@@ -1776,6 +1776,22 @@ MHD_METRO_JURISDICTIONS = {
             'purpose_allow': ['Routine', 'Follow-Up'],
             'tiers': 'aph-form', 'line_rewrite': 'aph', 'place_rewrite': 'austin',
             'supersedes': 'atx_'},
+    # Sacramento County CA (Environmental Management; 2026-12-24, the owner's
+    # card pick "Grade on the findings"): see the SACRAMENTO ON THE PORTAL
+    # section. The county's own reports with every cited item, joined to its
+    # open layer for each visit's type and result (_sacp_place, _sacp_post).
+    # The key is not 'sacramento': `--cities sacramento` is the open layer's
+    # reader (fetch_sacramento), which is off the weekly list and must never
+    # run in the same period. 'supersedes' / 'supersedes_source' replace the
+    # layer's copy of a visit, whose score was made up from a result word.
+    'ca:sacramento': {'path': 'sacramento', 'display_name': 'Sacramento County',
+                      'default_city': 'Sacramento', 'state': 'CA', 'score_scale': 'none',
+                      'metro': 'Sacramento', 'programs': ['FOOD PROTECTION'],
+                      'tiers': 'sac-form', 'line_rewrite': 'sac', 'place_rewrite': 'sacramento',
+                      'post': 'sacramento', 'supersedes': 'sac_',
+                      'supersedes_source': 'Sacramento County Open Data',
+                      'exclude': {'permitType': r'(?i)seasonal|temporary|\bmobile\b|vending|cater'},
+                      'clean_share_max': 0.9},
     # Three tenants found on 2026-12-24 by asking every tenant not yet read
     # for a search string, then sampled (thirty days, twelve reports each).
     # Uncas Health District CT (Norwich, Montville / Uncasville, Griswold,
@@ -1924,6 +1940,7 @@ MHD_METRO_SLUG_GROUPS = {
     'clevelandoh': ['oh_cleveland'],
     'kankakeeportal': ['il_kankakee'],
     'austinportal': ['aph'],
+    'sacramentoportal': ['ca:sacramento'],
     'uncasct': ['uhd'],
     'bearriverut': ['brhdut'],
     'joplin': ['jhd'],
@@ -13295,6 +13312,10 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
                 # this visit's score-only copy from the department's older
                 # feed is replaced in D1 (_d1_supersede_sql)
                 parsed['supersedes_source_id'] = str(config['supersedes'])
+                if config.get('supersedes_source'):
+                    # ... also where its score for the day is the better one
+                    # (the older feed's score was not the department's)
+                    parsed['supersedes_source'] = str(config['supersedes_source'])
             if parsed and config.get('placard_field'):
                 parsed['_placard'] = str(rec.get(config['placard_field']) or '')
             if parsed and config.get('verdict_field'):
@@ -32120,26 +32141,33 @@ MHD_FORM_SCORERS['jhd-form'] = _jhd_form_score
 
 
 # ─── SACRAMENTO ON THE PORTAL (Environmental Management, MyHealthDepartment 'sacramento') ─
-# HELD (2026-12-24): on no weekly list until the owner picks how Sacramento
-# is graded. What follows is the reader for "grade on the findings".
+# Switched on 2026-12-24 (the owner's card pick: "Grade on the findings"):
+# slug `sacramentoportal`, Sundays in 'MHD metros', in place of the open
+# layer's reader (`sacramento`, kept for a by-hand run and never run in the
+# same period: its rows would come back as second copies).
 #
-# Sacramento ships from the county's open ArcGIS layer (fetch_sacramento): a
-# result word per visit (PASS, CONDITIONAL PASS, CLOSED ...) mapped to a
-# made-up score (PASS = 100) and only the titles of the MAJOR violations. A
-# green PASS means "no more than one major violation, corrected during the
-# inspection" (the county's own definition), so a PASS is not a clean visit:
-# in December 2026 the layer showed no line on 716 of 1,006 visits, while on
-# the county's own reports, which it posts on the portal, 29 of 32 sampled
-# food visits list 1 to 15 cited items in the inspector's words and 14 carry
-# a 'MAJOR VIOLATION:' mark. All but one of those 32 read "Pass, 100" here.
+# Until then Sacramento shipped from the county's open ArcGIS layer
+# (fetch_sacramento): a result word per visit (PASS, CONDITIONAL PASS, CLOSED
+# ...) mapped to a made-up score (PASS = 100) and only the titles of the
+# MAJOR violations. A green PASS means "no more than one major violation,
+# corrected during the inspection" (the county's own definition), so a PASS
+# is not a clean visit: in December 2026 the layer showed no line on 716 of
+# 1,006 visits, while on the county's own reports, which it posts on the
+# portal, 29 of 32 sampled food visits list 1 to 15 cited items in the
+# inspector's words and 14 carry a 'MAJOR VIOLATION:' mark. All but one of
+# those 32 read "Pass, 100" on the layer.
 #   * The portal row has no visit type and no result (purpose and score are
 #     empty on every row), and a follow-up there lists only what is still
 #     open. The open layer has both, so each portal visit is joined to the
-#     layer's visit of the same facility and day (_sacp_place: the facility
+#     layer's visits of the same facility and day (_sacp_place: the facility
 #     by name, house number and street; 328 of 359 sampled rows found their
-#     visit). A joined visit ships under the layer's own spelling of the
-#     place, which is the stored one, so no place moves; a place the layer
-#     no longer lists (a closed permit) takes its stored spelling from
+#     visit). A facility can have several visits a day (a restaurant and its
+#     bar, each with a result; a closure and its reopening): the day's lead
+#     visit is an inspection before a follow-up before a visit that is none,
+#     at the day's worst result (_sacp_visits), so a cap is the day's. A
+#     joined visit ships under the layer's own spelling of the place, which
+#     is the stored one, so no place moves; a place the layer no longer
+#     lists (a closed permit) takes its stored spelling from
 #     data/sacramento_places.json when it has one.
 #   * Graded like the other California counties (Contra Costa, Sonoma, San
 #     Mateo): a line marked MAJOR VIOLATION is priority, any other citation
@@ -32151,43 +32179,49 @@ MHD_FORM_SCORERS['jhd-form'] = _jhd_form_score
 #     visits are graded; a follow-up is graded only when it closed the
 #     place, is the 'violations_corrected' follow-up when it lists nothing,
 #     and ships nothing while items are open (a recheck never lifts a
-#     grade: the owner's Hawaii rule); permit / opening visits, attempted
-#     visits and 'NOT APPLICABLE' results ship nothing. A visit the layer
-#     does not list yet is held for the next run while it is recent (the
-#     layer runs a few days behind); an older one (a permit since closed)
-#     ships on its findings, or not at all when it lists none (a clean
-#     visit cannot be told from a cleared follow-up there).
+#     grade: the owner's Hawaii rule). After a closure (the layer's visit
+#     before is CLOSED or a suspension) a follow-up that finds the place
+#     still closed ships nothing and the first one that does not is the
+#     'cleared_to_reopen' follow-up, as is any visit whose result is a
+#     reinstatement of the permit; a closure and its reopening on one day
+#     are the report that cites most (the closure) and the other, or, when
+#     the portal has one report for the day, a follow-up that links the
+#     county's page (SACP_PAGE, in FOLLOWUP_DATASET_URLS). Permit / opening
+#     visits, attempted visits and results that are not an inspection's
+#     ship nothing. A visit the layer does not list yet is held for the
+#     next run while it is recent (the layer runs a few days behind); an
+#     older one (a permit since closed) ships on its findings, or not at
+#     all when it lists none (a clean visit cannot be told from a cleared
+#     follow-up there).
 #   * A line is 'NN[a]: <CalCode sections> <the inspector's words>':
 #     _sacp_line cuts the section list (_ca_line) and gives a line with no
 #     words the form item's title (the vermin item in the registered pest
 #     wording, never a finding by itself).
-#   * 'supersedes': the layer's copy of a visit ('sac_<facility>_<date>')
-#     is replaced by the portal's. The layer's graded FOLLOW-UP rows stored
-#     before are a migration's job, not this reader's.
+#   * 'supersedes' / 'supersedes_source': the layer's copy of a visit
+#     ('sac_<facility>_<date>', source 'Sacramento County Open Data') is
+#     replaced by the portal's, in D1 and in data.js, also where the
+#     portal's score for the day is the better one (the layer's score was
+#     made up from the result word). The layer's graded FOLLOW-UP rows
+#     stored before stay as they are until the owner answers the sitewide
+#     question on re-inspections (CLAUDE.md, the Sacramento invariant).
 SACP_PLACES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 'data', 'sacramento_places.json')
+SACP_PAGE = 'https://inspections.myhealthdepartment.com/sacramento'
+SACP_OLD_SOURCE = 'Sacramento County Open Data'   # fetch_sacramento's label
 SACP_MIN_FACILITIES = 4000             # 6,190 facilities in the layer on 2026-12-24
 SACP_LAYER_LAG_DAYS = 6                # a visit this recent may not be in the layer yet
 SACP_MAJOR_RE = re.compile(r'\bMAJOR\s+VIOLATIONS?\b', re.I)
 SACP_ITEM_RE = re.compile(r'^\s*(\d{1,2})([A-Za-z]?)\s*:\s*')
 SACP_CLOSED_RESULTS = frozenset({'CLOSED', 'SUSPENSION', 'SUSPENSION OF PERMIT TO OPERATE'})
 SACP_CONDITIONAL_RESULTS = frozenset({'CONDITIONAL PASS'})
-SACP_NOT_A_VISIT_TYPE_RE = re.compile(r'attempt|unable to inspect|permit|initial|plan|consult', re.I)
+SACP_NOT_A_VISIT_TYPE_RE = re.compile(r'attempt|unable to inspect|permit|initial|plan|consult|cupa', re.I)
+SACP_NOT_A_VISIT_RESULT_RE = re.compile(r'not applicable|permit not approved|business plan', re.I)
+SACP_REINSTATED_RE = re.compile(r'reinstatement', re.I)
 SACP_CONDITIONAL_CAP = 79
 SACP_CLOSED_CAP = 65
-# The tenant's config, NOT registered in MHD_METRO_JURISDICTIONS: no slug,
-# no weekly list and no audit unit reaches it until the owner has picked. To
-# switch it on: MHD_METRO_JURISDICTIONS['ca:sacramento'] = SACP_CONFIG (the
-# key is not 'sacramento': `--cities sacramento` is the open layer's reader),
-# a slug group, the Sunday list in place of `sacramento`, and the migration
-# of the stored FOLLOW-UP rows.
-SACP_CONFIG = {'path': 'sacramento', 'display_name': 'Sacramento County', 'default_city': 'Sacramento',
-               'state': 'CA', 'score_scale': 'none', 'metro': 'Sacramento',
-               'programs': ['FOOD PROTECTION'],
-               'tiers': 'sac-form', 'line_rewrite': 'sac', 'place_rewrite': 'sacramento',
-               'post': 'sacramento', 'supersedes': 'sac_',
-               'exclude': {'permitType': r'(?i)seasonal|temporary|\bmobile\b|vending|cater'},
-               'clean_share_max': 0.9}
+# The tenant's config is MHD_METRO_JURISDICTIONS['ca:sacramento'] (slug
+# `sacramentoportal`).
+SACP_CONFIG = MHD_METRO_JURISDICTIONS['ca:sacramento']
 _SACP_LAYER = {'facilities': None, 'years': {}}
 _SACP_PLACES = None
 _SACP_TITLES = None
@@ -32229,16 +32263,37 @@ def _sacp_facilities():
     return _SACP_LAYER['facilities']
 
 
+def _sacp_visit_class(kind, result):
+    """'visit' (an inspection), 'followup' or 'none' (not an inspection)
+    for one of the layer's visits, from its type and result."""
+    kind, result = (kind or '').upper(), (result or '').upper()
+    if (result in SACRAMENTO_NOT_INSPECTED or SACP_NOT_A_VISIT_RESULT_RE.search(result)
+            or SACP_NOT_A_VISIT_TYPE_RE.search(kind)):
+        return 'none'
+    return 'followup' if 'FOLLOW' in kind else 'visit'
+
+
+def _sacp_visit_rank(visit):
+    """Which of a day's visits leads: an inspection before a follow-up
+    before a visit that is none, then the worst result."""
+    kind, result = visit
+    cls = _sacp_visit_class(kind, result)
+    return ({'visit': 2, 'followup': 1, 'none': 0}[cls],
+            3 if result in SACP_CLOSED_RESULTS else 2 if result in SACP_CONDITIONAL_RESULTS
+            else 1 if result else 0)
+
+
 def _sacp_visits(year):
-    """{(facility id, day): (type, result)} of the open layer's visits of one
-    calendar year. Two visits of one facility and day keep the one that is
-    not a follow-up."""
+    """{(facility id, day): (type, result, reopened)} of the open layer's
+    visits of one calendar year: the day's lead visit (_sacp_visit_rank),
+    and whether the day holds both a closure and a follow-up or
+    reinstatement that is not one (closed and reopened the same day)."""
     if year not in _SACP_LAYER['years']:
         rows = _arcgis_query_all(
             f'{SACRAMENTO_BASE}/1',
             where=f"Inspection_Date >= DATE '{year}-01-01' AND Inspection_Date < DATE '{year + 1}-01-01'",
             out_fields='Facility_ID,Inspection_Type,Inspection_Result,Inspection_Date')
-        visits = {}
+        days = defaultdict(set)
         for f in rows:
             a = f.get('attributes') or {}
             ts, fid = a.get('Inspection_Date'), str(a.get('Facility_ID') or '').strip()
@@ -32246,13 +32301,35 @@ def _sacp_visits(year):
                 continue
             day = (datetime.fromtimestamp(ts / 1000, timezone.utc).strftime('%Y-%m-%d')
                    if isinstance(ts, (int, float)) else str(ts)[:10])
-            visit = ((a.get('Inspection_Type') or '').strip().upper(),
-                     (a.get('Inspection_Result') or '').strip().upper())
-            old = visits.get((fid, day))
-            if old is None or (not old[1] and visit[1]) or ('FOLLOW' in old[0] and 'FOLLOW' not in visit[0]):
-                visits[(fid, day)] = visit
+            days[(fid, day)].add(((a.get('Inspection_Type') or '').strip().upper(),
+                                  (a.get('Inspection_Result') or '').strip().upper()))
+        visits = {}
+        for key, seen in days.items():
+            lead = max(seen, key=lambda v: (_sacp_visit_rank(v), v))
+            closed = any(r in SACP_CLOSED_RESULTS for _, r in seen)
+            reopened = closed and any(
+                r and r not in SACP_CLOSED_RESULTS
+                and (SACP_REINSTATED_RE.search(r) or _sacp_visit_class(k, r) == 'followup')
+                for k, r in seen)
+            visits[key] = (lead[0], lead[1], bool(reopened))
         _SACP_LAYER['years'][year] = visits
+        by_fac = defaultdict(list)
+        for fid, day in visits:
+            by_fac[fid].append(day)
+        _SACP_LAYER.setdefault('days', {})[year] = {f: sorted(d) for f, d in by_fac.items()}
     return _SACP_LAYER['years'][year]
+
+
+def _sacp_prior(fid, day):
+    """(day, result) of the facility's inspection or follow-up the layer
+    lists before `day`, this year or the one before; None with none."""
+    year = int(day[:4])
+    for y in (year, year - 1):
+        visits = _sacp_visits(y)
+        for d in reversed((_SACP_LAYER.get('days') or {}).get(y, {}).get(fid, ())):
+            if d < day and _sacp_visit_class(*visits[(fid, d)][:2]) != 'none':
+                return d, visits[(fid, d)][1]
+    return None
 
 
 def _sacp_places(path=None):
@@ -32294,7 +32371,9 @@ def _sacp_place(parsed, rec):
                       zip=fac['zip'] or parsed.get('zip') or '',
                       latitude=fac['lat'], longitude=fac['lng'])
         parsed['_sacp'] = {'facility': fac['id'], 'type': visit[0] if visit else '',
-                           'result': visit[1] if visit else '', 'listed': bool(visit)}
+                           'result': visit[1] if visit else '', 'listed': bool(visit),
+                           'reopened': bool(visit and visit[2]),
+                           'prior': _sacp_prior(fac['id'], day) if visit else None}
         return parsed
     city = ' '.join(str(rec.get('city') or '').split()) or 'Sacramento'
     name, address = _dfw_hole_title(name), re.sub(r"'S\b", "'s", street.title())
@@ -32303,7 +32382,8 @@ def _sacp_place(parsed, rec):
     if stored:
         name, address, city = stored
     parsed.update(name=name, address=address, city=city)
-    parsed['_sacp'] = {'facility': '', 'type': '', 'result': '', 'listed': False}
+    parsed['_sacp'] = {'facility': '', 'type': '', 'result': '', 'listed': False,
+                       'reopened': False, 'prior': None}
     return parsed
 
 
@@ -32368,12 +32448,34 @@ def _sacp_form_score(texts):
     return max(0, 100 - sum(points.get(t, 1) for t in tiers))
 
 
+def _sacp_event(r, status):
+    """A record as the ungraded follow-up it is (no score, no line)."""
+    r.update(risk_score=None, original_score=None, violations=[], total_violations=0,
+             priority_violations=0, priority_foundation_violations=0, core_violations=0,
+             results='Cleared to reopen' if status == REOPENING_STATUS else 'Violations corrected',
+             followup_status=status)
+    return r
+
+
 def _sacp_post(records, display_name, today=None):
     """What the open layer says about each visit, applied (see the section
     notes): which visits are graded, which become a follow-up, which ship
     nothing, and the caps of a conditional pass and a closure."""
     today = today or datetime.now(timezone.utc).date()
     out, counts = [], defaultdict(int)
+    # A closure and its reopening on one day: the report that cites most is
+    # the closure, any other report of that facility and day the reopening.
+    same_day = defaultdict(list)
+    for r in records:
+        info = r.get('_sacp') or {}
+        if info.get('listed') and info.get('reopened'):
+            same_day[(info.get('facility'), str(r.get('inspection_date') or '')[:10])].append(r)
+    reopening, lone = set(), set()
+    for group in same_day.values():
+        group.sort(key=lambda r: -len(_mhd_cited_lines(r.get('violations'))))
+        reopening.update(id(r) for r in group[1:])
+        if len(group) == 1:
+            lone.add(id(group[0]))
     for r in records:
         info = r.pop('_sacp', None) or {}
         kind, result = (info.get('type') or '').upper(), (info.get('result') or '').upper()
@@ -32396,25 +32498,44 @@ def _sacp_post(records, display_name, today=None):
             else:
                 counts['not in the open layer, nothing cited (left out)'] += 1
             continue
-        if result in SACRAMENTO_NOT_INSPECTED or SACP_NOT_A_VISIT_TYPE_RE.search(kind):
+        if id(r) in reopening:
+            counts['reopened the day it was closed'] += 1
+            r['inspection_type'] = 'Follow-Up'
+            out.append(_sacp_event(r, REOPENING_STATUS))
+            continue
+        if SACP_REINSTATED_RE.search(result):
+            counts['permit reinstated (cleared to reopen)'] += 1
+            r['inspection_type'] = kind.title() or 'Follow-Up'
+            out.append(_sacp_event(r, REOPENING_STATUS))
+            continue
+        cls = _sacp_visit_class(kind, result)
+        if cls == 'none':
             counts['not an inspection (attempted, permit or opening visit)'] += 1
             continue
         said = ' '.join(str(v[2]) for v in r.get('violations') or ()
                         if isinstance(v, (list, tuple)) and len(v) > 2)
-        closed = result in SACP_CLOSED_RESULTS and not (
+        closed_result = result in SACP_CLOSED_RESULTS
+        closed = closed_result and not (
             CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said))
+        prior = info.get('prior')
+        after_closure = bool(prior) and prior[1] in SACP_CLOSED_RESULTS
         r['results'] = result.title()
         r['inspection_type'] = kind.title() or 'Inspection'
-        if 'FOLLOW' in kind and not closed:
-            if cited:
-                counts['follow-up with items still open (left out)'] += 1
+        if cls == 'followup':
+            if closed_result and after_closure:
+                counts['follow-up, still closed (left out)'] += 1
                 continue
-            counts['follow-up, everything corrected'] += 1
-            r.update(risk_score=None, original_score=None, violations=[], total_violations=0,
-                     priority_violations=0, priority_foundation_violations=0, core_violations=0,
-                     results='Violations corrected', followup_status='violations_corrected')
-            out.append(r)
-            continue
+            if not closed_result and after_closure:
+                counts['follow-up, cleared to reopen'] += 1
+                out.append(_sacp_event(r, REOPENING_STATUS))
+                continue
+            if not closed:
+                if cited or closed_result:
+                    counts['follow-up with items still open (left out)'] += 1
+                    continue
+                counts['follow-up, everything corrected'] += 1
+                out.append(_sacp_event(r, 'violations_corrected'))
+                continue
         cap = (SACP_CLOSED_CAP if closed
                else SACP_CONDITIONAL_CAP if result in SACP_CONDITIONAL_RESULTS else None)
         if cap is not None and (r.get('risk_score') or 0) > cap:
@@ -32422,6 +32543,14 @@ def _sacp_post(records, display_name, today=None):
             counts[f'capped at {cap}'] += 1
         counts['graded'] += 1
         out.append(r)
+        if closed and id(r) in lone:
+            # the layer closes and reopens the place that day and the portal
+            # has the one report: the reopening links the county's page
+            counts['reopened the day it was closed'] += 1
+            event = {k: v for k, v in r.items() if k not in ('_jev', 'supersedes_source_id', 'supersedes_source')}
+            event.update(source_url=SACP_PAGE, source_id=f"{r.get('source_id') or ''}_reopen",
+                         inspection_type='Follow-Up')
+            out.append(_sacp_event(event, REOPENING_STATUS))
     log.info(f"{display_name}: visits by what the open layer says: {dict(counts)}")
     return out
 
@@ -83796,6 +83925,8 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
             compact['k'] = kind           # school / hospital / ... (FACILITY_KINDS)
         if r.get('_jev'):
             compact['_jev'] = r['_jev']   # the Jev reading of this inspection, stripped before writing
+        if r.get('supersedes_source'):
+            compact['_sups'] = str(r['supersedes_source'])   # the older feed's label, stripped before writing
         records.append(compact)
 
     # Merge with existing data.js if requested (restaurant-level overlay)
@@ -83818,7 +83949,12 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                 # still carry one (data.js drops it past the summaries
                 # budget); without it the worse report stands, as in D1.
                 same_report = bool(new.get('url')) and new.get('url') == old.get('url')
-                keep_prior = (newer == older and not same_report
+                # ... nor does the worse report stand when it is an older
+                # feed's copy of the day that this feed replaces (its score
+                # was not the department's; a record with no source left is
+                # read as that copy).
+                older_feed = bool(new.get('_sups')) and (old.get('src') or new['_sups']) == new['_sups']
+                keep_prior = (newer == older and not same_report and not older_feed
                               and _compact_day_rank(old) > _compact_day_rank(new))
                 # Combine score histories (dedupe by date, newest first; a
                 # reopening is its own entry beside a same-day visit)
@@ -83937,6 +84073,7 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     for rec in final:
         rec.pop('v', None)
         rec.pop('_jev', None)
+        rec.pop('_sups', None)
         for s in rec.get('vs') or []:          # records kept from earlier runs too
             if isinstance(s, dict) and s.get('text'):
                 s['text'] = display_summary_text(s['text'])
@@ -84000,7 +84137,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
                                    HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE, MIAG_URL,
-                                   TPC_LOOKUP, LCMO_PAGE, SJQ_PAGE, STAN_PAGE, ERPA_PAGE}) | YFS_PAGES | frozenset(
+                                   TPC_LOOKUP, LCMO_PAGE, SJQ_PAGE, STAN_PAGE, ERPA_PAGE, SACP_PAGE}) | YFS_PAGES | frozenset(
     f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail')) | frozenset(
     _oha_search_url(a) for a in OHA_AGENCIES)
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
@@ -84644,6 +84781,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
     caps = {}                       # restaurant id -> text cap of this file's latest report
     seen_insp_ids = set()
     superseded = []                 # (restaurant id, date, older feed's source_id prefix)
+    superseded_sources = set()      # the older feeds' source labels (a made-up score there)
 
     for rest_id, inspections in restaurants.items():
         reports = sorted((i for i in inspections if i.get('inspection_date')),
@@ -84665,6 +84803,8 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             seen_insp_ids.add(insp_id)
             if i.get('supersedes_source_id'):
                 superseded.append((rest_id, i.get('inspection_date'), i['supersedes_source_id']))
+                if i.get('supersedes_source'):
+                    superseded_sources.add(str(i['supersedes_source']))
             insp_rows.append('(' + ','.join([
                 _sql_quote(insp_id),
                 _sql_quote(day_id),
@@ -84738,6 +84878,15 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             _sql_quote(kind or None),
         ]) + ')')
 
+    # A place whose row still stands on an older feed's copy of the day is
+    # rewritten from this feed's report of that day whatever the two scores
+    # (Sacramento: the open layer's score was made up from a result word, and
+    # its copy of the visit is deleted above).
+    superseded_clause = ''
+    if superseded_sources:
+        labels = ','.join(_sql_quote(x) for x in sorted(superseded_sources))
+        superseded_clause = (f"OR (restaurants.source IN ({labels}) "
+                             f"AND excluded.source NOT IN ({labels})) ")
     rest_upsert_tail = (
         " ON CONFLICT(id) DO UPDATE SET "
         "name=excluded.name, address=excluded.address, city=excluded.city, "
@@ -84753,6 +84902,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
         "WHERE excluded.inspection_date > restaurants.inspection_date "
         "OR (excluded.inspection_date = restaurants.inspection_date AND ("
         "(NULLIF(excluded.source_url,'') IS NOT NULL AND excluded.source_url=restaurants.source_url) "
+        + superseded_clause +
         "OR (excluded.vetted_grade='F' AND COALESCE(restaurants.vetted_grade,'')!='F') "
         "OR (excluded.risk_score <= COALESCE(restaurants.risk_score,100) "
         "AND (COALESCE(restaurants.vetted_grade,'')!='F' OR excluded.vetted_grade='F'))));")

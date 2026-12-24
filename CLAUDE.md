@@ -2737,49 +2737,90 @@ read yet. The ones worth building next:
   Data' entry until the stored places have been read again from the portal
   (history chunks in the shared lane, newest months first). Tests:
   `tests/test_austin_portal.py`.
-- **Sacramento's reader for the county's own reports is written and
-  SWITCHED OFF: it changes how an existing source is graded, which is the
-  owner's pick (card of 2026-12-24, thread "Close the hardest coverage
-  gaps").** Today Sacramento ships from the county's open ArcGIS layer
-  (`fetch_sacramento`): a result word per visit mapped to a made-up score
-  (PASS = 100) and only the titles of MAJOR violations. A green PASS means
-  "no more than one major violation, corrected during the inspection" (the
-  county's definition), not a clean visit: in December 2026 the layer
-  showed no line on 716 of 1,006 visits, while the county's reports on the
-  MyHealthDepartment portal (tenant `sacramento`) list 1 to 15 cited items
-  in the inspector's words on 29 of 32 sampled food visits, 14 with a
-  'MAJOR VIOLATION:' mark. The reader (`SACP_`, `SACP_CONFIG`, the
-  SACRAMENTO ON THE PORTAL section) is NOT registered in
-  `MHD_METRO_JURISDICTIONS`: no slug, list or audit unit reaches it. What
-  it does when switched on: the portal row has no visit type and no result
-  and a follow-up there lists only what is still open, so each portal visit
-  is joined to the open layer's visit of the same facility and day
+- **Sacramento is graded on the findings in the county's own reports since
+  2026-12-24 (the owner's card pick, thread "Close the hardest coverage
+  gaps"); the open layer's reader is off the weekly list, and a visit is
+  joined to the layer for its type and result.** Until then Sacramento
+  shipped from the county's open ArcGIS layer (`fetch_sacramento`, slug
+  `sacramento`, source label 'Sacramento County Open Data'): a result word
+  per visit mapped to a made-up score (PASS = 100, CONDITIONAL PASS 70,
+  CRITICAL VIOLATIONS 60, CLOSED 40, an unknown word 70) and only the
+  titles of MAJOR violations. A green PASS means "no more than one major
+  violation, corrected during the inspection" (the county's definition),
+  not a clean visit: in December 2026 the layer showed no line on 716 of
+  1,006 visits, while the county's reports on the MyHealthDepartment portal
+  (tenant `sacramento`) list 1 to 15 cited items in the inspector's words
+  on 29 of 32 sampled food visits, 14 with a 'MAJOR VIOLATION:' mark. The
+  reader (`SACP_`, `MHD_METRO_JURISDICTIONS['ca:sacramento']`, slug
+  `sacramentoportal`, Sundays in 'MHD metros', source label 'Sacramento
+  County Health Dept') reads those reports. Never run `sacramento` and
+  `sacramentoportal` in the same period: the layer's rows would come back
+  as second copies. **The join**: the portal row has no visit type and no
+  result and a follow-up there lists only what is still open, so each
+  portal visit is joined to the layer's visits of the same facility and day
   (`_sacp_place`: name, house number, street; 328 of 359 sampled rows found
   theirs) and ships under the layer's spelling, which is the stored id (a
   place the layer dropped takes `data/sacramento_places.json`; 335 of 351
-  sampled rows land on a stored id). Graded like Contra Costa, Sonoma and
-  San Mateo (`'tiers': 'sac-form'`): a line marked MAJOR VIOLATION is
-  priority, any other citation on items 1-23 priority foundation, the rest
-  core, each item once ('14a' and '14b' are two), 100 - 5P - 2PF - C.
-  `_sacp_post` (the config's `'post'`, `MHD_POST_STEPS`: a last step over a
-  tenant's finished records) applies the layer's type and result: routine
-  and complaint visits are graded, CONDITIONAL PASS a C at best, CLOSED or
-  a suspension an F unless the report names only a fire or building work;
-  a follow-up is graded only when it closed the place, is the
-  `violations_corrected` follow-up when it lists nothing and ships nothing
-  while items are open; attempted, permit and 'NOT APPLICABLE' visits ship
-  nothing; a visit the layer does not list yet is held (uncounted) while it
-  is under `SACP_LAYER_LAG_DAYS` old, an older one ships on its findings or
-  not at all when it lists none. Measured with the finished reader on 25
-  sampled routine visits that all read Pass / 100 / A today: A 9, B 11, C 5
-  (its inspectors cite about seven items a visit). **To switch it on once
-  the owner picks "grade on the findings"**: register `SACP_CONFIG` under
-  the key 'ca:sacramento' (never 'sacramento': that slug is the layer's
-  reader), add a slug to the Sunday list in place of `sacramento`, and
-  write the migration of the stored FOLLOW-UP rows (the layer's follow-ups
-  are stored as graded visits at 100; `scripts/hawaii_followups.py` is the
-  pattern). If the pick is "show findings, keep grades", keep the layer's
-  result-mapped score in `_sacp_post` instead of the form score. Tests:
+  sampled rows land on a stored id). A facility can have several visits a
+  day (a restaurant and its bar, each with a result: 471 days of 2026 read
+  PASS and IN COMPLIANCE both): the day's lead is an inspection before a
+  follow-up before a visit that is none, at the day's worst result
+  (`_sacp_visits`, `_sacp_visit_rank`), so a cap is the day's.
+  **Grading** (`'tiers': 'sac-form'`, like Contra Costa, Sonoma and San
+  Mateo): a line marked MAJOR VIOLATION is priority, any other citation on
+  items 1-23 priority foundation, the rest core, each item once ('14a' and
+  '14b' are two), 100 - 5P - 2PF - C. `_sacp_post` (the config's `'post'`,
+  `MHD_POST_STEPS`: a last step over a tenant's finished records) applies
+  the layer's type and result: routine and complaint visits are graded,
+  CONDITIONAL PASS a C at best (79), CLOSED or a suspended permit an F (65)
+  unless the report names only a fire or building work. A follow-up is
+  never graded unless it closed the place: it is the `violations_corrected`
+  follow-up when it lists nothing and ships nothing while items are open.
+  After a closure (`_sacp_prior`: the layer's visit before is CLOSED or a
+  suspension) a follow-up that finds the place still closed ships nothing
+  and the first that does not is the `cleared_to_reopen` follow-up, as is
+  any visit whose result is a reinstatement of the permit (a phone approval
+  too). A closure and its reopening on one day (11 days of 2026) are the
+  report that cites most and the other, or, when the portal has one report
+  for the day, a follow-up that links the county's page (`SACP_PAGE`, in
+  `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js and `SEARCH_PAGES`).
+  Permit visits ('INITIAL/PERMIT (EH)': an opening visit, and a food
+  truck's yearly permit inspection), attempted visits and results that are
+  not an inspection's ('NOT APPLICABLE', a permit not approved) ship
+  nothing (`_sacp_visit_class`); mobile, seasonal, temporary, vending and
+  catering permits go by permit type. A visit the layer does not list yet
+  is held (uncounted) while it is under `SACP_LAYER_LAG_DAYS` old, an older
+  one ships on its findings or not at all when it lists none. **Replacing
+  the layer's copy**: `'supersedes': 'sac_'` deletes the layer's stored row
+  of the same restaurant and day (Austin's rule), and `'supersedes_source'`
+  (the old label, carried on the record) makes that replacement hold where
+  the portal's score for the day is the BETTER one: D1's restaurant upsert
+  and the data.js merge otherwise keep the worse report of a day, and the
+  layer's 60 for the words CRITICAL VIOLATIONS would have stood over a
+  report that lists two core items (`superseded_clause` in `write_d1_sql`,
+  `_sups` in `write_data_js`). Any source that moves to a feed with other
+  scores needs both keys; Austin's scores are the same on both feeds and it
+  carries only the first. **The layer's stored follow-ups are NOT taken
+  out yet**: 2,372 follow-up visits at 1,322 places sit in D1 as graded
+  100s (a follow-up that read PASS two days after a conditional pass), and
+  a place whose newest stored row is one still stands on it. Removing them
+  (a dry run on the export of 2026-12-24: 360 would become reopenings, 484
+  of 6,390 places would move a letter, 472 of them down) is deleting stored
+  data and waits on the owner's answer to the sitewide question "Stop
+  letting re-inspections lift a restaurant's grade?" (card of 2026-12-24,
+  thread "Compare our grading with Ecolab's method"), whose regrade covers
+  every source. Do not write a Sacramento-only cleanup ahead of that
+  answer. New follow-ups read from the portal are never graded (above).
+  The kept visits keep the layer's made-up scores until their days are read
+  again from the portal: history chunks in the shared lane, newest months
+  first (a chunk reads known days again: `_drop_known` is off for a tenant
+  with `supersedes`), about 1,000 visits a month and 4,000 detail pages a
+  run. Stored permit visits ('INITIAL/PERMIT (EH)') stay as they are too.
+  Never run the layer's reader again
+  by hand. `src/detailsRequest.js` keeps its 'Sacramento County Open Data'
+  entry until the stored places have been read again. Measured before the
+  switch on 25 sampled routine visits that all read Pass / 100 / A: A 9, B
+  11, C 5 (its inspectors cite about seven items a visit). Tests:
   `tests/test_sacramento_portal.py`.
 - **San Antonio since 2026-11-16 is read from the city's weekly
   spreadsheets and the report PDF each row links; the city's new search

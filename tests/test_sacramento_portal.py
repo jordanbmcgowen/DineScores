@@ -1,10 +1,13 @@
 """Sacramento County on the MyHealthDepartment portal: the county's own
-reports, joined to its open layer for each visit's type and result. HELD:
-the config is not registered (nothing runs it) until the owner picks how
-Sacramento is graded. The layer here is a stand-in; places are made up."""
+reports, joined to its open layer for each visit's type and result.
+Switched on 2026-12-24 (the owner's pick: grade on the findings). The layer
+here is a stand-in; places are made up."""
 import datetime as dt
+import json
 import os
+import sqlite3
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -35,9 +38,17 @@ FACILITIES = [
 ]
 VISITS = [
     ('FA1', DAY, 'ROUTINE', 'PASS'),
+    ('FA1', '2026-10-05', 'ATTEMPTED - UNABLE TO INSPECT', 'PASS'),
+    ('FA1', '2026-09-01', 'ROUTINE', 'CONDITIONAL PASS'),
     ('FA2', DAY, 'FOLLOW-UP', 'PASS'),
+    ('FA2', '2026-12-08', 'ROUTINE', 'CLOSED'),
     ('FA3', DAY, 'ROUTINE', 'CONDITIONAL PASS'),
+    ('FA3', DAY, 'ROUTINE', 'IN COMPLIANCE'),          # its bar, the same day
+    ('FA3', DAY, 'INITIAL/PERMIT (EH)', 'MINOR VIOLATIONS'),
     ('FA4', '2026-11-02', 'ROUTINE', 'CLOSED'),
+    ('FA4', '2026-11-02', 'FOLLOW-UP', 'PASS'),        # closed and reopened that day
+    ('FA4', '2025-12-30', 'FOLLOW-UP', 'CLOSED'),
+    ('FA4', '2026-01-03', 'FOLLOW-UP', 'REINSTATEMENT OF PERMIT FOLLOWING SUSPENSION'),
 ]
 
 
@@ -61,7 +72,7 @@ def _row(name, street, city='SACRAMENTO ', day=DAY, **kw):
 class Base(unittest.TestCase):
 
     def setUp(self):
-        dp._SACP_LAYER.update(facilities=None, years={})
+        dp._SACP_LAYER.update(facilities=None, years={}, days={})
         for target, value in ((dp, '_arcgis_query_all'),):
             p = mock.patch.object(target, value, side_effect=_layer)
             p.start()
@@ -70,7 +81,7 @@ class Base(unittest.TestCase):
             'samplegoneplace|77|sacramento': ['Sample Gone Place', '77 K St Ste 1', 'Sacramento']})
         p.start()
         self.addCleanup(p.stop)
-        self.addCleanup(lambda: dp._SACP_LAYER.update(facilities=None, years={}))
+        self.addCleanup(lambda: dp._SACP_LAYER.update(facilities=None, years={}, days={}))
 
     def place(self, *a, **kw):
         row = _row(*a, **kw)
@@ -85,11 +96,14 @@ class PlaceTests(Base):
         # exactly what fetch_sacramento ships for the facility, so the id is the stored one
         self.assertEqual((r['name'], r['address'], r['city'], r['zip']),
                          ('Sample Ten Room', '1010 10Th St', 'Sacramento', '95814'))
-        self.assertEqual(r['_sacp'], {'facility': 'FA1', 'type': 'ROUTINE', 'result': 'PASS', 'listed': True})
+        # the visit before it: the routine visit of September (an attempted visit is none)
+        self.assertEqual(r['_sacp'], {'facility': 'FA1', 'type': 'ROUTINE', 'result': 'PASS', 'listed': True,
+                                      'reopened': False, 'prior': ('2026-09-01', 'CONDITIONAL PASS')})
         self.assertEqual((r['latitude'], r['longitude']), (38.58, -121.49))
         r = self.place("SAMPLE BUD'S BUFFET", '1016 10th St')
         self.assertEqual((r['name'], r['address']), ("Sample Bud's Buffet", '1016 10Th St Ste 2'))
         self.assertEqual(r['_sacp']['type'], 'FOLLOW-UP')
+        self.assertEqual(r['_sacp']['prior'], ('2026-12-08', 'CLOSED'))
 
     def test_two_facilities_of_one_name_and_house_are_told_apart_by_the_street(self):
         self.assertEqual(self.place('SAMPLE SUBS', '195 Blue Ravine Rd Ste 300', city='Folsom')['_sacp']['facility'],
@@ -97,20 +111,43 @@ class PlaceTests(Base):
         r = self.place('SAMPLE SUBS', '195 Blue Ravine Rd Ste 700', city='Folsom', day='2026-11-02')
         self.assertEqual((r['_sacp']['facility'], r['_sacp']['result']), ('FA4', 'CLOSED'))
 
+    def test_a_days_lead_visit_is_an_inspection_at_the_days_worst_result(self):
+        visits = dp._sacp_visits(2026)
+        # a restaurant and its bar, and a permit visit, on one day: the conditional pass leads
+        self.assertEqual(visits[('FA3', DAY)], ('ROUTINE', 'CONDITIONAL PASS', False))
+        # closed and reopened the same day: the closure leads, and the day says so
+        self.assertEqual(visits[('FA4', '2026-11-02')], ('ROUTINE', 'CLOSED', True))
+        self.assertEqual(visits[('FA2', DAY)], ('FOLLOW-UP', 'PASS', False))
+        c = dp._sacp_visit_class
+        self.assertEqual([c('ROUTINE', 'PASS'), c('COMPLAINT', 'MINOR VIOLATIONS'), c('FOLLOW-UP', 'CLOSED')],
+                         ['visit', 'visit', 'followup'])
+        for kind, result in (('INITIAL/PERMIT (EH)', 'PASS'), ('ATTEMPTED - UNABLE TO INSPECT', 'PASS'),
+                             ('ROUTINE', 'NOT APPLICABLE'), ('CUPA SINGLE', 'PASS'),
+                             ('ROUTINE', 'MOBILE FOOD FACILITY PERMIT NOT APPROVED'),
+                             ('ROUTINE', 'INCOMPLETE BUSINESS PLAN - RETURNED TO SENDER')):
+            self.assertEqual(c(kind, result), 'none', (kind, result))
+
+    def test_the_visit_before_is_looked_up_across_the_new_year(self):
+        self.assertEqual(dp._sacp_prior('FA4', '2026-01-03'), ('2025-12-30', 'CLOSED'))
+        self.assertIsNone(dp._sacp_prior('FA4', '2025-12-30'))
+        self.assertEqual(dp._sacp_prior('FA2', DAY), ('2026-12-08', 'CLOSED'))
+
     def test_a_facility_the_layer_lists_without_that_visit(self):
         r = self.place('Sample Ten Room', '1010 10th St', day='2026-12-20')
-        self.assertEqual(r['_sacp'], {'facility': 'FA1', 'type': '', 'result': '', 'listed': False})
+        self.assertEqual(r['_sacp'], {'facility': 'FA1', 'type': '', 'result': '', 'listed': False,
+                                      'reopened': False, 'prior': None})
         self.assertEqual(r['name'], 'Sample Ten Room')
 
     def test_a_place_the_layer_no_longer_lists_takes_its_stored_spelling(self):
         r = self.place('SAMPLE GONE PLACE', '77 K ST')
         self.assertEqual((r['name'], r['address'], r['city']), ('Sample Gone Place', '77 K St Ste 1', 'Sacramento'))
-        self.assertEqual(r['_sacp'], {'facility': '', 'type': '', 'result': '', 'listed': False})
+        self.assertEqual(r['_sacp'], {'facility': '', 'type': '', 'result': '', 'listed': False,
+                                      'reopened': False, 'prior': None})
         r = self.place('SAMPLE NEW CAFE', '5 FRONT ST', city='ELK GROVE')
         self.assertEqual((r['name'], r['address'], r['city']), ('Sample New Cafe', '5 Front St', 'Elk Grove'))
 
     def test_a_short_layer_stops_the_read(self):
-        dp._SACP_LAYER.update(facilities=None, years={})
+        dp._SACP_LAYER.update(facilities=None, years={}, days={})
         with mock.patch.object(dp, '_arcgis_query_all', return_value=FACILITIES):
             with self.assertRaises(RuntimeError):
                 dp._sacp_facilities()
@@ -154,13 +191,16 @@ class LineTests(unittest.TestCase):
         self.assertIsNone(s([]))
 
 
-def _rec(kind, result, lines=(), listed=True, facility='FA1', day=DAY, risk=None):
+def _rec(kind, result, lines=(), listed=True, facility='FA1', day=DAY, risk=None, prior=None, reopened=False):
     v = [['x', dp._sacp_form_tier(line)[0] or 'core', line] for line in lines]
     return {'name': 'Sample Ten Room', 'address': '1010 10Th St', 'city': 'Sacramento', 'state': 'CA',
-            'inspection_date': day, 'violations': v, 'source_id': f'GUID-{kind}-{result}-{day}',
+            'inspection_date': day, 'violations': v, 'source_id': f'GUID-{kind}-{result}-{day}-{len(v)}',
+            'source': 'Sacramento County Health Dept', 'supersedes_source_id': 'sac_',
+            'source_url': 'https://inspections.myhealthdepartment.com/sacramento/inspection/?inspectionID=x',
             'risk_score': risk if risk is not None else (dp._sacp_form_score(list(lines)) if lines else 100),
             'original_score': None, 'results': '', 'inspection_type': 'Retail Food Facility',
-            '_sacp': {'facility': facility, 'type': kind, 'result': result, 'listed': listed}}
+            '_sacp': {'facility': facility, 'type': kind, 'result': result, 'listed': listed,
+                      'reopened': reopened, 'prior': prior}}
 
 
 class PostTests(unittest.TestCase):
@@ -200,8 +240,49 @@ class PostTests(unittest.TestCase):
 
     def test_visits_that_are_not_inspections_ship_nothing(self):
         out, _ = self.post(_rec('ROUTINE', 'NOT APPLICABLE'), _rec('ATTEMPTED - UNABLE TO INSPECT', ''),
-                           _rec('INITIAL/PERMIT (EH)', 'PASS', ['48: Plan check approved.']))
+                           _rec('INITIAL/PERMIT (EH)', 'PASS', ['48: Plan check approved.']),
+                           _rec('ROUTINE', 'MOBILE FOOD FACILITY PERMIT NOT APPROVED'),
+                           _rec('CUPA SINGLE', 'PASS'))
         self.assertEqual(out, [])
+
+    def test_after_a_closure_a_follow_up_is_still_closed_or_the_reopening(self):
+        closed = ('2026-12-08', 'CLOSED')
+        out, _ = self.post(_rec('FOLLOW-UP', 'CLOSED', ['21: Still no hot water.'], prior=closed),
+                           _rec('FOLLOW-UP', 'PASS', ['33: dirty shelf'], prior=closed),
+                           _rec('FOLLOW-UP', 'CONDITIONAL PASS', prior=('2026-12-08', 'SUSPENSION OF PERMIT TO OPERATE')),
+                           _rec('ROUTINE', 'PASS', ['33: dirty shelf'], prior=closed))
+        # still closed: nothing; then the reopenings (whatever they still list); a routine visit is graded
+        self.assertEqual([(r.get('followup_status'), r['risk_score'], r['results']) for r in out],
+                         [('cleared_to_reopen', None, 'Cleared to reopen'),
+                          ('cleared_to_reopen', None, 'Cleared to reopen'), (None, 99, 'Pass')])
+        self.assertEqual(out[0]['violations'], [])
+
+    def test_a_reinstated_permit_is_a_reopening_whatever_the_visit_is_called(self):
+        result = 'REINSTATEMENT OF PERMIT FOLLOWING SUSPENSION'
+        out, _ = self.post(_rec('FOLLOW-UP', result), _rec('/GFCI PHONE APPROVAL', result), _rec('ROUTINE', result))
+        self.assertEqual([r['followup_status'] for r in out], ['cleared_to_reopen'] * 3)
+        self.assertTrue(all(r['risk_score'] is None and r['violations'] == [] for r in out))
+
+    def test_closed_and_reopened_the_same_day(self):
+        # two reports that day: the one that cites most is the closure, the other the reopening
+        out, _ = self.post(_rec('ROUTINE', 'CLOSED', reopened=True),
+                           _rec('ROUTINE', 'CLOSED', ['21: No hot water in the facility.'], reopened=True))
+        self.assertEqual(sorted((r.get('followup_status') or '', r['risk_score'] or 0) for r in out),
+                         [('', 65), ('cleared_to_reopen', 0)])
+        # one report: the closure, and a reopening that links the county's page
+        out, _ = self.post(_rec('ROUTINE', 'CLOSED', ['22: Sewage backing up in the kitchen.'], reopened=True))
+        self.assertEqual([(r.get('followup_status'), r['risk_score']) for r in out],
+                         [(None, 65), ('cleared_to_reopen', None)])
+        event = out[1]
+        self.assertEqual(event['source_url'], dp.SACP_PAGE)
+        self.assertIn(dp.SACP_PAGE, dp.FOLLOWUP_DATASET_URLS)
+        self.assertNotEqual(event['source_id'], out[0]['source_id'])
+        self.assertNotIn('supersedes_source_id', event)
+        self.assertEqual((event['violations'], event['inspection_type']), ([], 'Follow-Up'))
+        self.assertIsNotNone(dp._d1_followup_row('0123456789abcdef', event))
+        # a closure for a fire is not a health closure: nothing to reopen from
+        out, _ = self.post(_rec('ROUTINE', 'CLOSED', ['45: Facility closed due to a kitchen fire.'], reopened=True))
+        self.assertEqual([r.get('followup_status') for r in out], [None])
 
     def test_a_visit_the_layer_does_not_list(self):
         recent = _rec('', '', ['7: cheese at 46F'], listed=False, day='2026-12-22')
@@ -218,17 +299,26 @@ class PostTests(unittest.TestCase):
                          [('2026-10-01', 98, 'Inspection'), ('2026-12-22', 99, 'Inspection')])
 
 
-class HeldTests(Base):
+class SwitchedOnTests(Base):
 
-    def test_nothing_can_run_the_reader_before_the_owner_has_picked(self):
-        self.assertNotIn('ca:sacramento', dp.MHD_METRO_JURISDICTIONS)
-        self.assertFalse(any(c.get('path') == 'sacramento' or c.get('post') == 'sacramento'
-                             for c in dp.MHD_METRO_JURISDICTIONS.values()))
-        self.assertNotIn('sacramentoportal', dp.MHD_METRO_SLUG_GROUPS)
+    def test_the_reader_runs_on_sundays_in_place_of_the_open_layers(self):
+        self.assertIs(dp.MHD_METRO_JURISDICTIONS['ca:sacramento'], CFG)
+        self.assertNotIn('sacramento', dp.MHD_METRO_JURISDICTIONS)      # that slug is the open layer's reader
+        self.assertEqual(dp.MHD_METRO_SLUG_GROUPS['sacramentoportal'], ['ca:sacramento'])
+        self.assertEqual(dp._mhd_metro_keys(['sacramentoportal']), ['ca:sacramento'])
+        self.assertEqual((CFG['supersedes'], CFG['supersedes_source']), ('sac_', dp.SACP_OLD_SOURCE))
         with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows', 'refresh-data.yml')) as f:
             text = f.read()
-        sunday = next(line for line in text.splitlines() if line.strip().startswith('SUNDAY="'))
-        self.assertIn('sacramento', sunday.split('"')[1].split())           # the open layer's reader still runs
+        sunday = next(line for line in text.splitlines() if line.strip().startswith('SUNDAY="')).split('"')[1].split()
+        self.assertIn('sacramentoportal', sunday)
+        self.assertNotIn('sacramento', sunday)          # never both in one period: second copies of every visit
+        for name in ('THURSDAY', 'WEDNESDAY'):
+            line = next((x for x in text.splitlines() if x.strip().startswith(f'{name}="')), '')
+            self.assertNotIn('sacramento', (line.split('"') + [''])[1].split())
+        # the reader's tiers are the source's own: never re-tiered from a category
+        import jev_reader as jr
+        self.assertEqual(jr.tier_policy('Sacramento County Health Dept'), 'fixed')
+        self.assertEqual(jr.score_policy('Sacramento County Health Dept'), 'source_tiers')
 
     def test_the_whole_reader_on_stand_in_rows(self):
         rows = [_row('Sample Ten Room', '1010 10TH ST'),
@@ -246,9 +336,11 @@ class HeldTests(Base):
         self.assertEqual(sorted(got), ["Sample Bud's Buffet", 'Sample Subs', 'Sample Ten Room'])
         self.assertEqual(got['Sample Ten Room']['source'], 'Sacramento County Health Dept')
         self.assertEqual(got['Sample Ten Room']['supersedes_source_id'], 'sac_')
+        self.assertEqual(got['Sample Ten Room']['supersedes_source'], 'Sacramento County Open Data')
         self.assertEqual((got['Sample Ten Room']['results'], got['Sample Ten Room']['inspection_type']),
                          ('Pass', 'Routine'))
-        self.assertEqual(got["Sample Bud's Buffet"]['followup_status'], 'violations_corrected')
+        # the follow-up after the closure of two days before is the reopening
+        self.assertEqual(got["Sample Bud's Buffet"]['followup_status'], 'cleared_to_reopen')
         self.assertEqual(got['Sample Subs']['results'], 'Conditional Pass')
         self.assertTrue(all('_sacp' not in r for r in out))
         # the stored ids: the layer's spelling is what fetch_sacramento hashes
@@ -262,6 +354,109 @@ class HeldTests(Base):
         self.assertIs(dp.MHD_TIER_READERS[CFG['tiers']], dp._sacp_form_tier)
         self.assertIs(dp.MHD_FORM_SCORERS[CFG['tiers']], dp._sacp_form_score)
         self.assertIs(dp.MHD_POST_STEPS[CFG['post']], dp._sacp_post)
+
+
+def _stored(day, score, result='Pass', kind='ROUTINE', fid='FA1'):
+    """A visit as fetch_sacramento stored it: a made-up score for the result word."""
+    return {'name': 'Sample Ten Room', 'address': '1010 10Th St', 'city': 'Sacramento', 'state': 'CA', 'zip': '95814',
+            'latitude': 38.58, 'longitude': -121.49, 'inspection_date': day, 'original_score': None,
+            'risk_score': score, 'priority_violations': 0, 'priority_foundation_violations': 0,
+            'core_violations': 0, 'total_violations': 0, 'violations': [], 'inspection_type': kind,
+            'results': result, 'source': dp.SACP_OLD_SOURCE, 'metro': 'Sacramento',
+            'source_url': f"{dp.SACRAMENTO_BASE}/1/query?where=Facility_ID%3D%27{fid}%27", 'source_id': f'sac_{fid}_{day}'}
+
+
+def _portal(day, score, guid, lines=('33: Ice buildup inside chest freezer.',), **extra):
+    rec = _stored(day, score)
+    rec.update(violations=[('equipment', 'core', t) for t in lines], core_violations=len(lines),
+               total_violations=len(lines), inspection_type='Routine', source='Sacramento County Health Dept',
+               source_url=f'https://inspections.myhealthdepartment.com/sacramento/inspection/?inspectionID={guid}',
+               source_id=guid, supersedes_source_id='sac_', supersedes_source=dp.SACP_OLD_SOURCE)
+    rec.update(extra)
+    return rec
+
+
+class SupersedeTests(unittest.TestCase):
+    """The open layer's copy of a visit gives way to the portal's report of
+    it, also where the layer's made-up score for the day was the lower one."""
+
+    def setUp(self):
+        self.db = sqlite3.connect(':memory:')
+        self.addCleanup(self.db.close)
+        self.rid = dp.make_restaurant_id('Sample Ten Room', '1010 10Th St', 'Sacramento')
+
+    def run_sql(self, records):
+        fd, path = tempfile.mkstemp(suffix='.sql')
+        os.close(fd)
+        self.addCleanup(os.remove, path)
+        dp.write_d1_sql(records, path)
+        with open(path) as f:
+            sql = f.read()
+        self.db.executescript(sql)
+        return sql
+
+    def place(self):
+        return self.db.execute('SELECT inspection_date, risk_score, weighted_score, vetted_grade, source, '
+                               'inspection_count FROM restaurants WHERE id = ?', (self.rid,)).fetchone()
+
+    def rows(self):
+        return self.db.execute('SELECT inspection_date, source_id, risk_score FROM inspections '
+                               'WHERE restaurant_id = ? ORDER BY inspection_date, source_id', (self.rid,)).fetchall()
+
+    def test_a_layer_score_worse_than_the_reports_does_not_stand(self):
+        # 'Critical Violations' read 60, an F; the county's report of that visit lists two core items
+        self.run_sql([_stored('2026-12-10', 60, 'Critical Violations')])
+        self.assertEqual(self.place()[:4], ('2026-12-10', 60, 60, 'F'))
+        sql = self.run_sql([_portal('2026-12-10', 98, 'GUID-1', lines=('33: a', '44: b'))])
+        self.assertIn("restaurants.source IN ('Sacramento County Open Data')", sql)
+        self.assertEqual(self.rows(), [('2026-12-10', 'GUID-1', 98)])
+        self.assertEqual(self.place(), ('2026-12-10', 98, 98, 'A', 'Sacramento County Health Dept', 1))
+        # a second load changes nothing
+        self.run_sql([_portal('2026-12-10', 98, 'GUID-1', lines=('33: a', '44: b'))])
+        self.assertEqual(self.place(), ('2026-12-10', 98, 98, 'A', 'Sacramento County Health Dept', 1))
+
+    def test_the_portals_own_worse_report_of_a_day_still_stands(self):
+        self.run_sql([_portal('2026-12-10', 79, 'GUID-1')])
+        self.run_sql([_portal('2026-12-10', 95, 'GUID-2')])     # the bar's report of the same day, posted later
+        self.assertEqual(self.place()[:2], ('2026-12-10', 79))
+        self.assertEqual(len(self.rows()), 2)
+
+    def test_an_older_day_read_again_moves_the_blend_and_not_the_newest_visit(self):
+        self.run_sql([_stored('2026-06-01', 100), _stored('2026-12-10', 100)])
+        self.run_sql([_portal('2026-12-10', 96, 'GUID-2')])
+        self.assertEqual(self.place()[:3], ('2026-12-10', 96, 97))            # 0.6 * 96 + 0.3 * 100, renormalised
+        self.run_sql([_portal('2026-06-01', 80, 'GUID-1')])                   # a history chunk
+        self.assertEqual(self.rows(), [('2026-06-01', 'GUID-1', 80), ('2026-12-10', 'GUID-2', 96)])
+        self.assertEqual(self.place()[:4], ('2026-12-10', 96, 91, 'A'))
+
+    def test_a_file_with_no_such_record_keeps_the_upsert_as_it_was(self):
+        sql = self.run_sql([_stored('2026-12-10', 100)])
+        self.assertNotIn('restaurants.source IN', sql)
+
+
+class DataJsTests(unittest.TestCase):
+
+    def merge(self, old, new):
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: [os.remove(os.path.join(d, f)) for f in os.listdir(d)] and os.rmdir(d))
+        path = os.path.join(d, 'data.js')
+        dp.write_data_js(old, path)
+        dp.write_data_js(new, path, merge_from=path)
+        with open(path, encoding='utf-8') as f:
+            recs = json.loads(f.read().split('window.DATA = ', 1)[1].rstrip().rstrip(';'))
+        return next(r for r in recs if r['n'] == 'Sample Ten Room')
+
+    def test_the_layers_copy_of_the_newest_day_gives_way(self):
+        rec = self.merge([_stored('2026-06-01', 100), _stored('2026-12-10', 60, 'Critical Violations')],
+                         [_portal('2026-12-10', 98, 'GUID-1', lines=('33: a', '44: b'))])
+        self.assertEqual((rec['d'], rec['rs'], rec['src']), ('2026-12-10', 98, 'Sacramento County Health Dept'))
+        self.assertEqual(rec['h'][:2], [['2026-12-10', 98], ['2026-06-01', 100]])
+        self.assertEqual(rec['vg'], 'A')
+        self.assertNotIn('_sups', rec)
+
+    def test_another_sources_worse_report_of_the_day_still_stands(self):
+        rec = self.merge([_portal('2026-12-10', 79, 'GUID-1')], [_portal('2026-12-10', 95, 'GUID-2')])
+        self.assertEqual(rec['rs'], 79)
 
 
 class TableTests(unittest.TestCase):

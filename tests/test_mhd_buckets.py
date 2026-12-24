@@ -2360,7 +2360,7 @@ class ColoradoTierTests(unittest.TestCase):
         self.assertEqual({c['tiers'] for c in dp.MHD_METRO_JURISDICTIONS.values() if c.get('tiers')},
                          {'colorado', 'ohio-form', 'wv-form', 'wa-form', 'ca-form', 'il-form', 'mo13-form',
                           'ca-form-items', 'fda13-items', 'tx-form', 'nc-form', 'aph-form',
-                          'jhd-form'})
+                          'jhd-form', 'sac-form'})
         self.assertEqual(with_tiers, sorted(['broomfield', 'colorado', 'mesacountyco', 'pueblo', 'acph', 'dchd',
                                              'epcph', 'larimer-county-health', 'weldcounty', 'adcogoveh']))
         self.assertEqual(sorted(k for k, c in dp.DFW_JURISDICTIONS.items() if c.get('tiers')),
