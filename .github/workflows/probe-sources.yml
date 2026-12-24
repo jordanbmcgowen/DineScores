@@ -86,6 +86,14 @@ on:
           DineScores user agent), printing the status and the start of the
           body. Only the probe job runs these.
         default: ''
+      urls_gentle:
+        description: >-
+          With urls: instead of the burst tests, ask each URL this many times
+          on one connection, one at a time (a host that drops a burst)
+        default: ''
+      urls_gentle_pause:
+        description: Seconds between the urls_gentle requests
+        default: '1'
       relay_url:
         description: >-
           Relay to probe through instead of the live one (a branch preview's
@@ -168,6 +176,8 @@ jobs:
         shell: bash
         env:
           URLS: ${{ inputs.urls }}
+          GENTLE: ${{ inputs.urls_gentle }}
+          GENTLE_PAUSE: ${{ inputs.urls_gentle_pause }}
         run: |
           for u in $URLS; do
             : > url_body.txt
@@ -179,9 +189,26 @@ jobs:
             # curl's: a host can answer one and reset the other (South
             # Carolina's report site, 2026-12-24)
             cat > url_probe.py <<'PY'
-          import ssl, sys, urllib.request
+          import os, ssl, sys, time, urllib.request
           u = sys.argv[1]
           ua = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+          if os.environ.get('GENTLE', '').strip():
+              # one connection, one request at a time, a pause between: what a
+              # host that drops a burst still answers
+              import requests
+              n, pause = int(os.environ['GENTLE']), float(os.environ.get('GENTLE_PAUSE') or 1)
+              s, out, t0 = requests.Session(), [], time.time()
+              s.headers['User-Agent'] = ua
+              for i in range(n):
+                  try:
+                      out.append(s.get(u, timeout=(20, 40)).status_code)
+                  except Exception as e:
+                      out.append(type(e).__name__)
+                  time.sleep(pause)
+              bad = [(i, x) for i, x in enumerate(out) if x != 200]
+              print(f"   gentle: {n} requests {pause}s apart in {time.time() - t0:.0f}s: "
+                    f"{out.count(200)} answered 200; not 200: {bad[:12]}")
+              sys.exit(0)
           for label, ctx in (('default', None), ('tls1.2', 'tls12')):
               try:
                   c = ssl.create_default_context()
@@ -213,7 +240,7 @@ jobs:
           PY
             # the system Python and the tool cache's (the refresh job runs
             # setup-python 3.11, which carries its own OpenSSL)
-            for py in python3 /opt/hostedtoolcache/Python/3.11.*/x64/bin/python3; do
+            for py in $( [ -n "$GENTLE" ] && echo python3 || echo python3 /opt/hostedtoolcache/Python/3.11.*/x64/bin/python3 ); do
               [ -x "$(command -v "$py" 2>/dev/null || echo "$py")" ] || continue
               echo "   -- $py: $("$py" -c 'import sys,ssl; print(sys.version.split()[0], ssl.OPENSSL_VERSION)' 2>&1)"
               "$py" url_probe.py "$u" || true
