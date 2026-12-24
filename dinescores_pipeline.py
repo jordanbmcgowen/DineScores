@@ -12623,6 +12623,11 @@ def _mhd_tenths(rec):
 MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line,
                       'ca-form': _ca_line, 'mo13-form': _mo13_line, 'ut-form': _ut_line,
                       'hs-form': _hs_line, 'nc-form': _ncm_line}
+# 'post' in a config → a last step over the jurisdiction's finished records
+# ((records, display name) -> records): what a second source of the same
+# department says about each visit (Sacramento's open layer: the visit's
+# type and result).
+MHD_POST_STEPS = {}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,
@@ -13487,6 +13492,10 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
 
     if config.get('verdict_field'):
         _mhd_apply_verdicts(all_records, config.get('verdict_caps') or (), display_name)
+
+    if config.get('post'):
+        # an unknown name raises: a visit's type and result must never be skipped silently
+        all_records = MHD_POST_STEPS[config['post']](all_records, display_name)
 
     if stopped_early:
         log.warning(f"{display_name}: scrape stopped early — run again to get remaining data")
@@ -32098,6 +32107,320 @@ MHD_LINE_REWRITERS['brh'] = _brh_line
 MHD_LINE_REWRITERS['jhd'] = _jhd_line
 MHD_TIER_READERS['jhd-form'] = _jhd_form_tier
 MHD_FORM_SCORERS['jhd-form'] = _jhd_form_score
+
+
+# ─── SACRAMENTO ON THE PORTAL (Environmental Management, MyHealthDepartment 'sacramento') ─
+# HELD (2026-12-24): on no weekly list until the owner picks how Sacramento
+# is graded. What follows is the reader for "grade on the findings".
+#
+# Sacramento ships from the county's open ArcGIS layer (fetch_sacramento): a
+# result word per visit (PASS, CONDITIONAL PASS, CLOSED ...) mapped to a
+# made-up score (PASS = 100) and only the titles of the MAJOR violations. A
+# green PASS means "no more than one major violation, corrected during the
+# inspection" (the county's own definition), so a PASS is not a clean visit:
+# in December 2026 the layer showed no line on 716 of 1,006 visits, while on
+# the county's own reports, which it posts on the portal, 29 of 32 sampled
+# food visits list 1 to 15 cited items in the inspector's words and 14 carry
+# a 'MAJOR VIOLATION:' mark. All but one of those 32 read "Pass, 100" here.
+#   * The portal row has no visit type and no result (purpose and score are
+#     empty on every row), and a follow-up there lists only what is still
+#     open. The open layer has both, so each portal visit is joined to the
+#     layer's visit of the same facility and day (_sacp_place: the facility
+#     by name, house number and street; 328 of 359 sampled rows found their
+#     visit). A joined visit ships under the layer's own spelling of the
+#     place, which is the stored one, so no place moves; a place the layer
+#     no longer lists (a closed permit) takes its stored spelling from
+#     data/sacramento_places.json when it has one.
+#   * Graded like the other California counties (Contra Costa, Sonoma, San
+#     Mateo): a line marked MAJOR VIOLATION is priority, any other citation
+#     on the form's risk factor items (1-23) priority foundation, the rest
+#     core, each item once, 100 - 5P - 2PF - C. CONDITIONAL PASS (two or
+#     more majors) is a C at best; CLOSED or a suspended permit an F, unless
+#     the report names only a fire or building work (CCEH_NOT_HEALTH_RE).
+#   * _sacp_post, from the layer's type and result: routine and complaint
+#     visits are graded; a follow-up is graded only when it closed the
+#     place, is the 'violations_corrected' follow-up when it lists nothing,
+#     and ships nothing while items are open (a recheck never lifts a
+#     grade: the owner's Hawaii rule); permit / opening visits, attempted
+#     visits and 'NOT APPLICABLE' results ship nothing. A visit the layer
+#     does not list yet is held for the next run while it is recent (the
+#     layer runs a few days behind); an older one (a permit since closed)
+#     ships on its findings, or not at all when it lists none (a clean
+#     visit cannot be told from a cleared follow-up there).
+#   * A line is 'NN[a]: <CalCode sections> <the inspector's words>':
+#     _sacp_line cuts the section list (_ca_line) and gives a line with no
+#     words the form item's title (the vermin item in the registered pest
+#     wording, never a finding by itself).
+#   * 'supersedes': the layer's copy of a visit ('sac_<facility>_<date>')
+#     is replaced by the portal's. The layer's graded FOLLOW-UP rows stored
+#     before are a migration's job, not this reader's.
+SACP_PLACES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                'data', 'sacramento_places.json')
+SACP_MIN_FACILITIES = 4000             # 6,190 facilities in the layer on 2026-12-24
+SACP_LAYER_LAG_DAYS = 6                # a visit this recent may not be in the layer yet
+SACP_MAJOR_RE = re.compile(r'\bMAJOR\s+VIOLATIONS?\b', re.I)
+SACP_ITEM_RE = re.compile(r'^\s*(\d{1,2})([A-Za-z]?)\s*:\s*')
+SACP_CLOSED_RESULTS = frozenset({'CLOSED', 'SUSPENSION', 'SUSPENSION OF PERMIT TO OPERATE'})
+SACP_CONDITIONAL_RESULTS = frozenset({'CONDITIONAL PASS'})
+SACP_NOT_A_VISIT_TYPE_RE = re.compile(r'attempt|unable to inspect|permit|initial|plan|consult', re.I)
+SACP_CONDITIONAL_CAP = 79
+SACP_CLOSED_CAP = 65
+# The tenant's config, NOT registered in MHD_METRO_JURISDICTIONS: no slug,
+# no weekly list and no audit unit reaches it until the owner has picked. To
+# switch it on: MHD_METRO_JURISDICTIONS['ca:sacramento'] = SACP_CONFIG (the
+# key is not 'sacramento': `--cities sacramento` is the open layer's reader),
+# a slug group, the Sunday list in place of `sacramento`, and the migration
+# of the stored FOLLOW-UP rows.
+SACP_CONFIG = {'path': 'sacramento', 'display_name': 'Sacramento County', 'default_city': 'Sacramento',
+               'state': 'CA', 'score_scale': 'none', 'metro': 'Sacramento',
+               'programs': ['FOOD PROTECTION'],
+               'tiers': 'sac-form', 'line_rewrite': 'sac', 'place_rewrite': 'sacramento',
+               'post': 'sacramento', 'supersedes': 'sac_',
+               'exclude': {'permitType': r'(?i)seasonal|temporary|\bmobile\b|vending|cater'},
+               'clean_share_max': 0.9}
+_SACP_LAYER = {'facilities': None, 'years': {}}
+_SACP_PLACES = None
+_SACP_TITLES = None
+
+
+def _sacp_key(text):
+    return re.sub(r'[^a-z0-9]', '', (text or '').lower())
+
+
+def _sacp_house(street):
+    m = re.match(r'\s*(\d+)', street or '')
+    return m.group(1) if m else ''
+
+
+def _sacp_facilities():
+    """{(name key, house number): [facility]} of the open layer, each
+    facility under the spelling fetch_sacramento ships it with."""
+    if _SACP_LAYER['facilities'] is None:
+        rows = _arcgis_query_all(f'{SACRAMENTO_BASE}/0',
+                                 out_fields='Facility_ID,Facility_Name,Facility_Address')
+        index = defaultdict(list)
+        for f in rows:
+            a = f.get('attributes') or {}
+            geom = f.get('geometry') or {}
+            fid, name = str(a.get('Facility_ID') or '').strip(), (a.get('Facility_Name') or '').strip()
+            if not fid or not name:
+                continue
+            street, city, zip_code = _sac_parse_address(a.get('Facility_Address'))
+            index[(_sacp_key(name), _sacp_house(street))].append({
+                'id': fid, 'name': _dfw_hole_title(name),
+                'address': re.sub(r"'S\b", "'s", street.title()),
+                'city': city.title() if city.isupper() else city, 'zip': zip_code,
+                'lat': geom.get('y'), 'lng': geom.get('x'), 'street': _sacp_key(street)})
+        listed = sum(len(v) for v in index.values())
+        if listed < SACP_MIN_FACILITIES:
+            raise RuntimeError(f"Sacramento County: the open layer lists {listed} facilities "
+                               f"(expected {SACP_MIN_FACILITIES}+): nothing fetched")
+        _SACP_LAYER['facilities'] = dict(index)
+    return _SACP_LAYER['facilities']
+
+
+def _sacp_visits(year):
+    """{(facility id, day): (type, result)} of the open layer's visits of one
+    calendar year. Two visits of one facility and day keep the one that is
+    not a follow-up."""
+    if year not in _SACP_LAYER['years']:
+        rows = _arcgis_query_all(
+            f'{SACRAMENTO_BASE}/1',
+            where=f"Inspection_Date >= DATE '{year}-01-01' AND Inspection_Date < DATE '{year + 1}-01-01'",
+            out_fields='Facility_ID,Inspection_Type,Inspection_Result,Inspection_Date')
+        visits = {}
+        for f in rows:
+            a = f.get('attributes') or {}
+            ts, fid = a.get('Inspection_Date'), str(a.get('Facility_ID') or '').strip()
+            if not fid or not ts:
+                continue
+            day = (datetime.fromtimestamp(ts / 1000, timezone.utc).strftime('%Y-%m-%d')
+                   if isinstance(ts, (int, float)) else str(ts)[:10])
+            visit = ((a.get('Inspection_Type') or '').strip().upper(),
+                     (a.get('Inspection_Result') or '').strip().upper())
+            old = visits.get((fid, day))
+            if old is None or (not old[1] and visit[1]) or ('FOLLOW' in old[0] and 'FOLLOW' not in visit[0]):
+                visits[(fid, day)] = visit
+        _SACP_LAYER['years'][year] = visits
+    return _SACP_LAYER['years'][year]
+
+
+def _sacp_places(path=None):
+    """{key: [name, address, city]} of the stored Sacramento places (the
+    fallback for a place the layer no longer lists); {} when the table is
+    not there, which only costs a closed place its old id."""
+    global _SACP_PLACES
+    if _SACP_PLACES is None or path:
+        try:
+            with open(path or SACP_PLACES_PATH, encoding='utf-8') as f:
+                places = json.load(f).get('places') or {}
+        except OSError:
+            places = {}
+        if path:
+            return places
+        _SACP_PLACES = places
+    return _SACP_PLACES
+
+
+def _sacp_place(parsed, rec):
+    """A portal row's record under its place's stored spelling, with what
+    the open layer says about the visit ('_sacp': the facility id, the
+    visit's type and result, and whether the layer lists the visit)."""
+    name = ' '.join(str(rec.get('establishmentName') or '').split())
+    street = ' '.join(str(rec.get('addressLine1') or '').split())
+    day = str(parsed.get('inspection_date') or '')[:10]
+    if not name or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
+        return None
+    found = _sacp_facilities().get((_sacp_key(name), _sacp_house(street))) or []
+    if len(found) > 1:
+        zip5 = str(rec.get('zip') or '')[:5]
+        found = ([f for f in found if f['street'] == _sacp_key(street)]
+                 or [f for f in found if f['zip'] == zip5] or found)
+    visits = _sacp_visits(int(day[:4])) if found else {}
+    fac = next((f for f in found if (f['id'], day) in visits), found[0] if found else None)
+    if fac:
+        visit = visits.get((fac['id'], day))
+        parsed.update(name=fac['name'], address=fac['address'], city=fac['city'],
+                      zip=fac['zip'] or parsed.get('zip') or '',
+                      latitude=fac['lat'], longitude=fac['lng'])
+        parsed['_sacp'] = {'facility': fac['id'], 'type': visit[0] if visit else '',
+                           'result': visit[1] if visit else '', 'listed': bool(visit)}
+        return parsed
+    city = ' '.join(str(rec.get('city') or '').split()) or 'Sacramento'
+    name, address = _dfw_hole_title(name), re.sub(r"'S\b", "'s", street.title())
+    city = city.title() if city.isupper() else city
+    stored = _sacp_places().get(_kkm_key(name, address, city))
+    if stored:
+        name, address, city = stored
+    parsed.update(name=name, address=address, city=city)
+    parsed['_sacp'] = {'facility': '', 'type': '', 'result': '', 'listed': False}
+    return parsed
+
+
+def _sacp_title(item):
+    """The California form's title for an item number (Alameda's table)."""
+    global _SACP_TITLES
+    if _SACP_TITLES is None:
+        titles = {}
+        for _, number, title in ALA_ITEMS:
+            titles.setdefault(number, title)
+        _SACP_TITLES = titles
+    return _SACP_TITLES.get(item, '')
+
+
+def _sacp_line(text):
+    """One Sacramento observation as it ships: 'NN[a]: <the inspector's
+    words>' without the CalCode section list; a line with no words gets its
+    form item's title (the vermin item in the registered pest wording)."""
+    line = _ca_line(' '.join((text or '').split()))
+    m = SACP_ITEM_RE.match(line)
+    if not m:
+        return line
+    words = line[m.end():].strip()
+    if words and not re.fullmatch(r'CalCode \S+', words):
+        return line
+    item = int(m.group(1))
+    title = MHD_PEST_ITEM_TITLE if item == 23 else _sacp_title(item)
+    return f'{m.group(1)}{m.group(2)}: {title}' if title else line
+
+
+def _sacp_form_tier(text):
+    """(tier, basis): a line the inspector marked MAJOR VIOLATION is
+    priority; any other line on a risk factor item (1-23) priority
+    foundation, on a good retail practice core."""
+    m = SACP_ITEM_RE.match(text or '')
+    if not m or not 1 <= int(m.group(1)) <= 54:
+        return None, None
+    if SACP_MAJOR_RE.search(text):
+        return 'priority', 'stated'
+    return ('priority_foundation' if int(m.group(1)) in CA_RISK_FACTOR_ITEMS else 'core'), 'item'
+
+
+def _sacp_form_score(texts):
+    """100 - 5P - 2PF - C, each form item ('14a' and '14b' are two) once at
+    its most severe line; a line with no item counts on its keyword tier.
+    None with no lines."""
+    rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+    items, loose = {}, []
+    for t in texts:
+        tier, _ = _sacp_form_tier(t)
+        m = SACP_ITEM_RE.match(t or '')
+        if not tier or not m:
+            loose.append(classify_violation(t)[1])
+            continue
+        key = (int(m.group(1)), m.group(2).lower())
+        if rank[tier] > rank.get(items.get(key), 0):
+            items[key] = tier
+    tiers = list(items.values()) + loose
+    if not tiers:
+        return None
+    points = {'priority': 5, 'priority_foundation': 2, 'core': 1}
+    return max(0, 100 - sum(points.get(t, 1) for t in tiers))
+
+
+def _sacp_post(records, display_name, today=None):
+    """What the open layer says about each visit, applied (see the section
+    notes): which visits are graded, which become a follow-up, which ship
+    nothing, and the caps of a conditional pass and a closure."""
+    today = today or datetime.now(timezone.utc).date()
+    out, counts = [], defaultdict(int)
+    for r in records:
+        info = r.pop('_sacp', None) or {}
+        kind, result = (info.get('type') or '').upper(), (info.get('result') or '').upper()
+        cited = _mhd_cited_lines(r.get('violations'))
+        day = str(r.get('inspection_date') or '')[:10]
+        if not info.get('listed'):
+            try:
+                age = (today - datetime.strptime(day, '%Y-%m-%d').date()).days
+            except ValueError:
+                age = 999
+            if info.get('facility') and age <= SACP_LAYER_LAG_DAYS:
+                # the layer runs a few days behind: read again next run
+                _hold_freshness(f'{display_name} Health Dept', day, key=str(r.get('source_id') or ''),
+                                counted=False)
+                counts['not in the open layer yet (held)'] += 1
+            elif cited:
+                r['inspection_type'] = 'Inspection'
+                counts['not in the open layer, graded on its findings'] += 1
+                out.append(r)
+            else:
+                counts['not in the open layer, nothing cited (left out)'] += 1
+            continue
+        if result in SACRAMENTO_NOT_INSPECTED or SACP_NOT_A_VISIT_TYPE_RE.search(kind):
+            counts['not an inspection (attempted, permit or opening visit)'] += 1
+            continue
+        said = ' '.join(str(v[2]) for v in r.get('violations') or ()
+                        if isinstance(v, (list, tuple)) and len(v) > 2)
+        closed = result in SACP_CLOSED_RESULTS and not (
+            CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said))
+        r['results'] = result.title()
+        r['inspection_type'] = kind.title() or 'Inspection'
+        if 'FOLLOW' in kind and not closed:
+            if cited:
+                counts['follow-up with items still open (left out)'] += 1
+                continue
+            counts['follow-up, everything corrected'] += 1
+            r.update(risk_score=None, original_score=None, violations=[], total_violations=0,
+                     priority_violations=0, priority_foundation_violations=0, core_violations=0,
+                     results='Violations corrected', followup_status='violations_corrected')
+            out.append(r)
+            continue
+        cap = (SACP_CLOSED_CAP if closed
+               else SACP_CONDITIONAL_CAP if result in SACP_CONDITIONAL_RESULTS else None)
+        if cap is not None and (r.get('risk_score') or 0) > cap:
+            r['risk_score'] = cap
+            counts[f'capped at {cap}'] += 1
+        counts['graded'] += 1
+        out.append(r)
+    log.info(f"{display_name}: visits by what the open layer says: {dict(counts)}")
+    return out
+
+
+MHD_PLACE_REWRITERS['sacramento'] = _sacp_place
+MHD_LINE_REWRITERS['sac'] = _sacp_line
+MHD_TIER_READERS['sac-form'] = _sacp_form_tier
+MHD_FORM_SCORERS['sac-form'] = _sacp_form_score
+MHD_POST_STEPS['sacramento'] = _sacp_post
 
 
 # ─── JEFFERSON COUNTY, AL (Birmingham; the county's own score pages) ────────

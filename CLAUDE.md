@@ -2718,6 +2718,50 @@ read yet. The ones worth building next:
   Data' entry until the stored places have been read again from the portal
   (history chunks in the shared lane, newest months first). Tests:
   `tests/test_austin_portal.py`.
+- **Sacramento's reader for the county's own reports is written and
+  SWITCHED OFF: it changes how an existing source is graded, which is the
+  owner's pick (card of 2026-12-24, thread "Close the hardest coverage
+  gaps").** Today Sacramento ships from the county's open ArcGIS layer
+  (`fetch_sacramento`): a result word per visit mapped to a made-up score
+  (PASS = 100) and only the titles of MAJOR violations. A green PASS means
+  "no more than one major violation, corrected during the inspection" (the
+  county's definition), not a clean visit: in December 2026 the layer
+  showed no line on 716 of 1,006 visits, while the county's reports on the
+  MyHealthDepartment portal (tenant `sacramento`) list 1 to 15 cited items
+  in the inspector's words on 29 of 32 sampled food visits, 14 with a
+  'MAJOR VIOLATION:' mark. The reader (`SACP_`, `SACP_CONFIG`, the
+  SACRAMENTO ON THE PORTAL section) is NOT registered in
+  `MHD_METRO_JURISDICTIONS`: no slug, list or audit unit reaches it. What
+  it does when switched on: the portal row has no visit type and no result
+  and a follow-up there lists only what is still open, so each portal visit
+  is joined to the open layer's visit of the same facility and day
+  (`_sacp_place`: name, house number, street; 328 of 359 sampled rows found
+  theirs) and ships under the layer's spelling, which is the stored id (a
+  place the layer dropped takes `data/sacramento_places.json`; 335 of 351
+  sampled rows land on a stored id). Graded like Contra Costa, Sonoma and
+  San Mateo (`'tiers': 'sac-form'`): a line marked MAJOR VIOLATION is
+  priority, any other citation on items 1-23 priority foundation, the rest
+  core, each item once ('14a' and '14b' are two), 100 - 5P - 2PF - C.
+  `_sacp_post` (the config's `'post'`, `MHD_POST_STEPS`: a last step over a
+  tenant's finished records) applies the layer's type and result: routine
+  and complaint visits are graded, CONDITIONAL PASS a C at best, CLOSED or
+  a suspension an F unless the report names only a fire or building work;
+  a follow-up is graded only when it closed the place, is the
+  `violations_corrected` follow-up when it lists nothing and ships nothing
+  while items are open; attempted, permit and 'NOT APPLICABLE' visits ship
+  nothing; a visit the layer does not list yet is held (uncounted) while it
+  is under `SACP_LAYER_LAG_DAYS` old, an older one ships on its findings or
+  not at all when it lists none. Measured with the finished reader on 25
+  sampled routine visits that all read Pass / 100 / A today: A 9, B 11, C 5
+  (its inspectors cite about seven items a visit). **To switch it on once
+  the owner picks "grade on the findings"**: register `SACP_CONFIG` under
+  the key 'ca:sacramento' (never 'sacramento': that slug is the layer's
+  reader), add a slug to the Sunday list in place of `sacramento`, and
+  write the migration of the stored FOLLOW-UP rows (the layer's follow-ups
+  are stored as graded visits at 100; `scripts/hawaii_followups.py` is the
+  pattern). If the pick is "show findings, keep grades", keep the layer's
+  result-mapped score in `_sacp_post` instead of the form score. Tests:
+  `tests/test_sacramento_portal.py`.
 - **San Antonio since 2026-11-16 is read from the city's weekly
   spreadsheets and the report PDF each row links; the city's new search
   page hides the low scores and is not read.** Metro Health left its Tyler

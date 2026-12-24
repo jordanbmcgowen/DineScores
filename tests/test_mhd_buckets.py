@@ -2219,7 +2219,9 @@ class ColoradoTierTests(unittest.TestCase):
                                                'ca-form-items': dp._ca_form_tier,
                                                'nc-form': dp._ncm_form_tier,
                                                'aph-form': dp._aph_form_tier,
-                                               'jhd-form': dp._jhd_form_tier})
+                                               'jhd-form': dp._jhd_form_tier,
+                                               # held, used by no config yet (SACP_CONFIG)
+                                               'sac-form': dp._sacp_form_tier})
 
     def test_cdphe_states_the_tier(self):
         self.assertEqual([dp._co_line_tier(t) for t in self.CDPHE],
