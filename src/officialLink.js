@@ -138,6 +138,8 @@ export const SEARCH_PAGES = new Set([
   'https://lfweb.sjgov.org/EHD/CustomSearch.aspx?SearchName=FacilitySearch',
   // Thurston County WA: one page lists every recent inspection
   'https://www.thurstoncountywa.gov/departments/public-health-and-social-services/environmental-health/food-safety/food-safety-look-up',
+  // Erie County PA: the county's public table of the last thirty days (no page per inspection)
+  'https://eriecountypa.gov/food-facility-inspection-reports',
   // Michigan Agriculture (MiSafe): a corrected follow-up links the search page; graded visits link their report PDF
   'https://www2.mda.state.mi.us/MiSafe/Default',
   // YourFoodSafety (Mahoning, Greene, Sandusky counties OH): one search page per county, no page per inspection

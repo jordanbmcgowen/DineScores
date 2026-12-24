@@ -291,6 +291,17 @@ inspection site, visits since 2024, since 2026-12-24)
 and Thurston County WA (Olympia, Lacey, Tumwater, Yelm, Tenino; Public
 Health & Social Services' inspection lookup page, the last sixteen weeks,
 since 2026-12-24)
+and Asheville / Buncombe County NC (Asheville, Arden, Black Mountain,
+Weaverville, Candler, Swannanoa; the county's report PDFs on Accela, visits
+since March 2025, since 2026-12-24)
+and Union County NC (Monroe, Indian Trail, Waxhaw, Wingate), Lenawee County
+MI (Adrian, Tecumseh), South Plains TX (Lamesa, Seminole, Brownfield), Ledge
+Light Health District CT (New London, Groton, Waterford, Old Lyme) and
+Jackson and Morgan counties OH (Jackson, Wellston, McConnelsville), each
+from its MyHealthDepartment pages, since 2026-12-24
+and Erie County PA (Erie, Millcreek, Corry, Edinboro, North East; the
+Department of Health's thirty-day table, the county's counts per visit and
+no findings, since 2026-12-24)
 and Pittsburgh / Allegheny County PA (Pittsburgh, McKeesport, Monroeville,
 Bethel Park, Carnegie, McKees Rocks, Sewickley; the Health Department's
 report PDFs on Accela, visits since August 2025, since 2026-12-22)
@@ -342,8 +353,10 @@ Kentucky (since 2026-12-03: the state's CDP list, every county but
 Louisville's Jefferson, which has its own source),
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
-Allegheny/Pittsburgh), North Carolina (since 2026-11-29: every county but
-Wake, which has its own source), Oklahoma (since 2026-11-30: the state's
+Allegheny/Pittsburgh or Erie County, which have their own sources), North
+Carolina (since 2026-11-29: every county on the state's site; Wake, Buncombe
+and Union have their own sources, and Halifax, Alexander and Swain post
+nowhere readable), Oklahoma (since 2026-11-30: the state's
 site, all 77 counties, Oklahoma City and Tulsa included), Mississippi (since
 2026-11-30: MSDH's statewide letter grades), Florida, New York State, Delaware, South Carolina, Alabama
 (since 2026-11-27: ADPH's statewide scores, 64 of 67 counties; not Birmingham
@@ -7674,6 +7687,194 @@ read yet. The ones worth building next:
   inspections at 280 places in two minutes, A 187, B 36, C 19, F 41; Lacey
   99, Olympia 95, Tumwater 58, Yelm 18. Tests: `tests/test_thurston.py`
   (markup in the page's shape, made-up places).
+- **A statewide source can have silent county holes: count its rows per
+  county.** North Carolina's CDP site lists a county only while that county
+  uses CDP's software. On 2026-12-24 a 120-day read of all 100 counties
+  (`_nc_county_csv`) found five with no row, while `fetch_north_carolina`
+  reported healthy every week: Union (left in April 2024 for the
+  MyHealthDepartment portal), Buncombe (March 2025, its own Accela site),
+  Swain (about September 2026), Halifax and Alexander. Asheville, Monroe and
+  Indian Trail had no place on DineScores for that reason. Union and
+  Buncombe shipped the same day (below); the other three post nowhere
+  readable: the state's own lookup (ehids.eh.ncdhhs.gov/eh-lookup) sends
+  every search to a sign-in, never worked around, and its public Power BI
+  dashboards (dataportal.dph.ncdhhs.gov) name no establishment. Run the
+  per-county count again when rechecking the dead-ends list
+  (`docs/coverage-dead-ends.md`), and do the same for any state source
+  that is really a vendor's site (Kentucky, Illinois's CDP departments,
+  Pennsylvania's jurisdictions).
+- **Buncombe County NC (Asheville) files the state's report form as a PDF
+  per inspection on its Accela site; a report is read only when the
+  deductions ticked add up to its total and its score.** `fetch_buncombe`
+  (`BNC_`, group 'Buncombe County NC', slugs `buncombe` / `asheville` /
+  `buncombecounty`, Thursdays, 2026-12-24) reads
+  aca-prod.accela.com/BUNCOMBECONC (module EnvHealth, no robots.txt) with
+  Allegheny County's session class (`_AchdSession`, given this agency's
+  addresses): every session opens the search page first, and a challenge or
+  401 / 403 stops the run as 'blocked', never retried around. One record per
+  permit, listed by the search grid's own CSV export, one export per record
+  type (`BNC_TYPES`: Restaurant, Food Stand, Meat Market, school lunchrooms
+  tagged school, educational food service, elderly nutrition sites tagged
+  senior, institutional food service tagged care; Limited Food Service,
+  mobile units and pushcarts are not read: 1,279 permits on 2026-12-24,
+  under `BNC_MIN_RECORDS` raises; a type with one permit answers that
+  permit's page instead of a list and is logged). No date filter: every run
+  opens every permit (about forty minutes at `BNC_WORKERS` 4) and downloads
+  the attachments UPLOADED in the window: staff name the files by hand
+  ('10/6/26', '012603INSPECT', '02_25_26'), so a file is chosen by its
+  upload day, never its name (letters and image or Office files are skipped
+  by name, `BNC_SKIP_FILE_RE`). The report is North Carolina's "Food
+  Establishment Inspection Report" drawn by the state's software, read by
+  position (`_bnc_report`): Score, the establishment id (it must be the
+  permit's own number: "another permit's report" otherwise), the date, the
+  visit kind's check box, the form's 56 items, each with one of IN / OUT /
+  N/A / N/O, a deduction box (all, half or none of the item's points,
+  `BNC_POINTS`: the state form's own weights, 100 in all) and CDI / R / VR
+  marks, and TOTAL DEDUCTIONS. Then the "Comment Addendum": a temperature
+  table and "Observations and Corrective Actions", the inspector's words by
+  item number, the number centred on its block (Iowa SAFHER's `_sfh_rows`).
+  Three layout traps, each found on real files: the 2025 layout draws a
+  cell's third line over its second (same y, same x: a piece that starts
+  back at the line's left edge is the next line, `BNC_LINE_PITCH`); the
+  older layout runs the grid's last row onto page 2; and the "Additional
+  Notes" row sits in the item column (read as item 99, the inspector's
+  remarks). The signature block starts at 'Person in Charge (Print' at the
+  left margin (a sentence that starts "Person in charge stated ..." is the
+  inspector's words, not the block): the names, phone and REHS id after it,
+  the permittee and the telephone on page 1 are never read. A report is
+  read only when the grid has its 56 items, at least `BNC_MIN_MARKS` (50)
+  carry one status, the deductions ticked add up to TOTAL DEDUCTIONS and
+  the score is 100 less that total (119 of 119 sampled text reports); else
+  it is logged by its reason, never held (it reads the same next week;
+  `BNC_UNREAD_ERROR_MIN` unread that are most of a run raise). About one
+  file in four is a picture of a paper report, a letter or another
+  document, and every report filed before about March 2025 is a scan:
+  those have no text and ship nothing, so such a visit is missing here. A
+  file that does not download holds its day, a permit that does not open
+  the window start; `BNC_OUTAGE_MIN` permits in a row stop the run, not
+  counted. A report whose Date box is empty takes the date typed as its
+  file's name when that is on or within `BNC_DATE_SLACK_DAYS` (45) before
+  the upload day, else the upload day when its visit times are filled in
+  (`_bnc_undated`). The score is the state's, shipped floored like every
+  North Carolina county's (an 89.5 stays the B the card shows),
+  `original_score` the state's number, `results` 'Grade A / B / C'
+  (`SOURCE_TIER_SOURCES`, never re-scored). A line is 'NN: <what the
+  inspector saw>' through the statewide reader's `_nc_line` (citation,
+  rule text and tier mark cut; the tier is the printed mark, else the Food
+  Code's, else the item's usual one, a label only), plus "Repeat
+  violation." from the R box; an item marked OUT with no words ships its
+  title (pest and sewage items in the registered wording); words under an
+  item the grid does not mark OUT, and the remarks, ship as inspector's
+  notes (never the sentences that say who led or watched the inspection,
+  nor the grade card rule: `BNC_REMARK_DROP_RE`, then Wyoming's name
+  filter); the temperatures ship as one note that is never counted. People
+  an inspector names become 'staff' (`_mdn_unname`; Allegheny's word-list
+  cleaner mangled food words here and is not used). Inspections and
+  Re-Inspections ship graded (a re-inspection is a full, scored inspection
+  in North Carolina; `source_id` 'bnc_<permit>_<YYYYMMDD>', '_re' for a
+  re-inspection); a Visit, Verification, Name or Status Change, Pre-Opening
+  or Education Visit ships nothing. The place is the permit list's name and
+  address ('street, unit, TOWN NC zip'; ', THE' moves to the front), the
+  town one of the county's (`BNC_TOWNS`; 'BUNCOMBE' or a slip takes the
+  ZIP's town, `BNC_ZIP_TOWNS`). The record links the permit's page, which
+  lists the files (it opens in a browser; a script's cold request is
+  refused, as on Allegheny's and Denver's sites). Every run re-reads
+  `BNC_REREAD_DAYS` (30) of upload days; history from `BNC_HISTORY_START`
+  (2025-03-01). No point (geocoded), `metro` 'Asheville'. Sample (154 files):
+  119 text reports, all read, A 118, B 1; 587 cited lines.
+  Tests: `tests/test_buncombe.py` (rows in the PDF reader's shape, made-up
+  places and people).
+- **Erie County PA publishes a thirty-day table of counts and nothing
+  else it lets a crawler read.** `fetch_erie_pa` (`ERPA_`: `ERNY_` is Erie
+  County NY; group 'Erie County PA', slugs `eriepa` / `eriecountypa`,
+  Sundays, 2026-12-24). The county inspects its own 1,600 food facilities;
+  the PDA's statewide site names it and carries none of its places, and its
+  own search page answers an error. Its "Food Facility Inspection Reports"
+  page (eriecountypa.gov) is an OpenGov dashboard, read from the report's
+  own API (controlpanel.opengov.com/api/reporting_service/v2; robots.txt
+  allows it; no session): the saved view named "Last 30 Days" gives a
+  configuration, which is posted back for the table's rows
+  (`queries/detailTable`, `ERPA_PAGE_SIZE` a page) and for its row count,
+  which must be the rows read. A row is the date, the establishment,
+  'street, MUNICIPALITY, PA zip', IN or OUT of compliance, the number of
+  violations, the number of risk factor violations and the purpose. Each
+  inspection's full report is on the county's permitting site
+  (eriecountypa.viewpointcloud.com), whose robots.txt disallows every
+  robot: never read, so no finding ships and the card links that site
+  (`src/detailsRequest.js`, 'online'). No score is published: 100 - 5 per
+  risk factor violation - 1 per other violation
+  (`SOURCE_TIER_SCORE_SOURCES`; Maine's and Erie County NY's rule for a
+  source that publishes two kinds). OUT is not a verdict of its own (every
+  sampled visit with a risk factor violation is OUT and no other is), so it
+  caps nothing and goes to `results` with the counts. Regular inspections
+  ship graded; a Follow-Up that is IN with no violation left is the
+  `violations_corrected` follow-up (it links the county's page:
+  `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js, `SEARCH_PAGES`);
+  other follow-ups, Opening and complaint visits ship nothing. The town is
+  the ZIP's postal town (a 165xx ZIP is Erie: Millcreek, Summit and
+  Harborcreek townships are Erie addresses; `ERPA_ZIP_TOWNS`), else the
+  municipality without 'City', 'Twp' or 'Boro'. No facility type: fuel,
+  convenience and dollar stores go by name (`_achd_name_out`), schools,
+  hospitals and care homes ship tagged; the trade name after 'DBA' ships.
+  `source_id` hashes name, address, day and purpose; a visit listed twice
+  ships once, the worse row. The table holds thirty days and no more, so a
+  missed month is lost: every run reads it whole (`ERPA_REREAD_DAYS` 35)
+  and history builds from the runs. Nothing is held; a table under
+  `ERPA_MIN_ROWS`, a missing column, a count that is not the rows read or a
+  fifth of the rows unread raises; a 401 / 403 is 'blocked'. First read
+  (2026-12-24, 163 rows): 109 graded visits (A 106, B 1, C 1, F 1) and 14
+  corrected follow-ups; 9 openings, 6 open follow-ups and 24 stores by name
+  left out. Tests: `tests/test_erie_pa.py`.
+- **The six portal tenants of 2026-12-24 each sit on a reader an earlier
+  tenant uses, except Union County NC, whose line is North Carolina's
+  comment.** A search-only recheck of 35 MyHealthDepartment slugs
+  (`probe-sources.yml`, `mhd_details` 0) found six publishing; a detail
+  sample of 12 pages each (run 51565816147) gave their shapes. **Union
+  County NC** (`ucnc`, slug `unioncountync`, 'MHD metros (Thursday)',
+  `metro` 'Charlotte'): the state's official 0-100 score, shipped floored
+  like every North Carolina county's, on Inspections and Re-Inspections
+  alike; a few rows print it without its decimal point ('955' for 95.5):
+  `score_tenths` reads a score over 100 as tenths and keeps the half point
+  on `original_score` (`_mhd_tenths`). A line is 'NN: S-SSS.SS <the rule's
+  text> (P|Pf|C) <the inspector's words>', or, from other inspectors,
+  'NN: S-SSS.SS Priority - <the rule's text> // <the words>': the tier as a
+  word before the rule and '//' before the words, which the statewide
+  reader's sentence splitter does not take for a break (the first branch
+  audit caught the words of such lines being dropped and the item's title
+  shipping instead; `NCM_TIER_WORD_RE`, `NCM_SLASHES_RE`; the audit's
+  allowlist strips the rule's sentence, `strip` > `ucnc`, so a lost
+  observation still shows). `'line_rewrite': 'nc-form'`
+  (`_ncm_line`) ships 'NN: <section> (<the county's mark>) <what was
+  seen>' through the statewide reader's `_nc_comment`: the rule's text
+  never ships (6-501.111's names every pest; with nothing seen the pest
+  and sewage items ship in the registered wording), the section's
+  paragraph is printed glued to it ('2-102.12(A)') and the county's mark
+  in a bracket of its own, so `'tiers': 'nc-form'` (`_ncm_form_tier`) never
+  takes a paragraph '(P)' for a mark; with no mark the Food Code's tier
+  for the section, else the item's. Programs: 'Food Service' with the
+  'Food Code 2017' form only (the slug also carries institutions, child
+  care and school building sanitation forms in demerits, pools and tattoo
+  studios); mobile units, pushcarts, commissaries and limited food service
+  go by permit type, as on the statewide source. **Lenawee County MI**
+  (`lenawee-mi`, `lenaweemi`): no score, 'NN: S-SSS.SS (paragraphs) <words>
+  Corrective Actions: <what was done>' on the 2013 FDA form's numbers, so
+  Taney County's tier reader (`'tiers': 'mo13-form'`, no rewriter); nine of
+  twelve sampled reports cite nothing (`clean_share_max` 0.9); Routine
+  visits; 501(c)(3) kitchens, mobile and temporary units by permit type.
+  **South Plains TX** (`tx_southplains`, `southplainstx`: Lamesa, Seminole,
+  Brownfield): the Texas form's demerits (`'score_scale': 'tx-demerit'`),
+  'NN: <words or the item's title>' on the Texas form's 47 items
+  (`'tiers': 'tx-form'`, the first tenant of this table to use it). **Ledge
+  Light Health District CT** (`llcthd`, `ledgelightct`: New London, Groton,
+  Waterford, East Lyme, Old Lyme, Stonington, Ledyard): Chatham's shape, no
+  score, `'tiers': 'wv-form'`; 'Groton (City)' and 'Groton (Town)' are
+  Groton (`city_map`), a row with no state is Connecticut's, charitable
+  feeding sites go by permit type. **Jackson and Morgan counties OH**
+  (`jacksoncountyhd`, `morgancountyhd`) are ordinary `_mhd_oh_district`
+  entries in the Ohio group (44 districts now); 'Mcconnelsville' ships as
+  'McConnelsville' (`MHD_OH_CITY_MAP`). Wasatch County UT (`wchd`) showed
+  only lodging rows in its sample and is not configured. Tests:
+  `tests/test_small_portals_2026_12d.py`.
 - **Allegheny County PA (Pittsburgh) files one report PDF per inspection on
   Accela; the county's High / Medium / Low risk marks are the tiers and its
   placard caps.** `fetch_allegheny` (`ACHD_`, group 'Allegheny County PA',

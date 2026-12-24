@@ -1923,6 +1923,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Monroe County IN (2026-12-14): no score published; the county's own
     # Priority / Priority Foundation / Core counts of each visit (no lines).
     'Monroe County Health Department (IN)',
+    # Erie County PA (2026-12-24): no score published; the county's counts
+    # of risk factor (priority) and other (core) violations per visit, no
+    # lines.
+    'Erie County Department of Health (PA)',
     # Porter County IN (2026-12-14): no score published; the tier the county
     # prints on each cited row (P / PF / C), each section once,
     # 100 - 5P - 2PF - C.
@@ -2286,6 +2290,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Foundation / Core counts of each visit, no finding published: never
     # re-scored.
     'Monroe County Health Department (IN)',
+    # Erie County PA (2026-12-24): the county's counts of risk factor and
+    # other violations per visit, no finding published: never re-scored.
+    'Erie County Department of Health (PA)',
     # Porter County IN (2026-12-14): the county prints P / PF / C on each
     # cited row of its monthly report; a blank tier takes the keyword tier
     # once, in the fetcher: never re-tiered or re-scored.
@@ -2445,6 +2452,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # Intermediate / Basic per line, matching the extract's counts) and South
     # Carolina (the tier the report prints per cited section, its Points).
     'North Carolina county health departments', 'Florida DBPR', 'SC DPH Food Grades',
+    # Buncombe County NC (2026-12-24): the state's score from each report
+    # PDF; a line's tier is the mark the inspector typed, else the Food
+    # Code's, else the form item's, a label only.
+    'Buncombe County Environmental Health',
     # Fairfax County VA (2026-12-10): the report's Priority / Priority
     # Foundation / Core heading over each citation.
     'Fairfax County Open Data',

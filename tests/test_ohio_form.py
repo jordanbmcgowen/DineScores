@@ -86,7 +86,8 @@ class OhioDistrictConfigTest(unittest.TestCase):
     their own Thursday run."""
 
     def test_every_district_has_the_same_shape(self):
-        self.assertEqual(len(OHIO), 42)   # 39 of 2026-11-30; Madison, Henry and Highland counties (2026-12-02)
+        # 39 of 2026-11-30; Madison, Henry and Highland counties (2026-12-02); Jackson and Morgan (2026-12-24)
+        self.assertEqual(len(OHIO), 44)
         self.assertEqual(dp.MHD_METRO_SLUG_GROUPS['ohio'], OHIO)
         for key in OHIO:
             cfg = dp.MHD_METRO_JURISDICTIONS[key]
