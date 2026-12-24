@@ -136,6 +136,8 @@ export const SEARCH_PAGES = new Set([
   'https://www.lchdmo.org/permanent-food-establishments',
   // San Joaquin County CA: a corrected re-inspection links the archive's search page; graded visits link their report
   'https://lfweb.sjgov.org/EHD/CustomSearch.aspx?SearchName=FacilitySearch',
+  // Thurston County WA: one page lists every recent inspection
+  'https://www.thurstoncountywa.gov/departments/public-health-and-social-services/environmental-health/food-safety/food-safety-look-up',
   // Michigan Agriculture (MiSafe): a corrected follow-up links the search page; graded visits link their report PDF
   'https://www2.mda.state.mi.us/MiSafe/Default',
   // YourFoodSafety (Mahoning, Greene, Sandusky counties OH): one search page per county, no page per inspection

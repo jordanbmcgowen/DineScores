@@ -79619,6 +79619,431 @@ def fetch_stanislaus(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── THURSTON COUNTY WA (the county's inspection lookup page) ───────────────
+# Olympia, Lacey, Tumwater, Yelm, Tenino. Logged on 2026-12-03 as stale
+# (newest row 2026-09-30); by 2026-12-24 Public Health & Social Services was
+# updating its "Food Safety Inspection Lookup" page again (the page says
+# weekly). One page, typed by hand, about sixteen weeks of inspections,
+# newest first (348 on 2026-12-24; www.thurstoncountywa.gov's robots.txt
+# keeps crawlers out of /admin/, /search/ and the like only). Each
+# inspection is a bold paragraph '<name> - <street>[, <town>]' and a table:
+# permit type, inspection date, red points, blue points, total points,
+# deficiencies ('#21- Proper Cold Holding Temperatures', the items of
+# Washington's form) and inspection notes (temperatures taken, then the
+# inspector's words for each item under its '#21', often a 'Correction:').
+# A store's departments are rows of one table.
+# The points are Washington's and ship like King, Snohomish, Kitsap and
+# Tacoma-Pierce counties': risk 100 - total points, `original_score` the
+# points; items 1-27 are the form's red items (priority), the rest blue
+# (core), labels only. A row whose red and blue points do not add up to its
+# total, or whose date does not read, is unread (logged; more than
+# THUR_UNREAD_MAX of the page raises).
+# More than half the entries give a street and no town, and the id hashes
+# the town. Thurston County's own address points (TCOMM 911's layer on the
+# county's ArcGIS server, no robots.txt) answer a house number and a street
+# word with the postal town, ZIP and point: an entry ships under the
+# county's spelling of its street ('4514 Lacey Blvd SE'), the town and ZIP
+# of its address point and that point, so the next typing of the same place
+# keeps its id. An address the layer does not know ships under its typed
+# street when the entry names a town, else nothing.
+# No visit type is published: every row ships as an inspection, a
+# department in its type. Mobile units, caterers, concession stands and
+# pre-opening rows go by permit type, event and market stalls by having no
+# street, fuel, convenience and liquor stores by name.
+THUR_GROUP = 'Thurston County WA'
+THUR_SOURCE = 'Thurston County Public Health & Social Services'
+THUR_PAGE = ('https://www.thurstoncountywa.gov/departments/public-health-and-social-services/'
+             'environmental-health/food-safety/food-safety-look-up')
+THUR_ADDRESS_LAYER = ('https://tconline.co.thurston.wa.us/server/rest/services/ThurstonExt/'
+                      'Thurston_AddressPoints_TCOMM/MapServer/0')
+THUR_UA = 'DineScores/1.0 (+https://dinescores.com)'
+THUR_REREAD_DAYS = 45
+THUR_TEST_WINDOW_DAYS = 14
+THUR_MIN_ENTRIES = 100
+THUR_UNREAD_MAX = 0.10
+THUR_RED_ITEMS = 27
+THUR_LOOKUP_BATCH = 12
+THUR_DELAY = 1.0
+THUR_TIMEOUT = 90
+THUR_TOWNS = ('Olympia', 'Lacey', 'Tumwater', 'Yelm', 'Tenino', 'Rainier', 'Bucoda', 'Rochester',
+              'Grand Mound', 'Littlerock', 'East Olympia', 'Nisqually')
+THUR_HEADER = ['permit type', 'inspection date', 'red points', 'blue points', 'total points', 'deficiencies',
+               'inspection notes']
+THUR_HEAD_RE = re.compile(r'^(?P<name>.+?)\s*[-\u2013\u2014,]\s*(?P<addr>\d{1,6}[A-Za-z]?\s+\S.*)$')
+THUR_HEAD_LOOSE_RE = re.compile(r'^(?P<name>.*?\S)\s+(?P<addr>\d{2,6}\s+[A-Za-z].*)$')
+THUR_TOWN_RE = re.compile(
+    r'(?:^|[\s,\-\u2013])(' + '|'.join(THUR_TOWNS) + r')\b(?!\s+(?:blvd|boulevard|ave|avenue|rd|road|st|street|way|hwy|'
+    r'highway|dr|drive|ln|lane|loop|pkwy|ct|pl|sq|trl|mall|farmer|market|high|school|waldorf)\b)', re.I)
+THUR_UNIT_RE = re.compile(r'(?:,|\s)\s*(?:\b(?:ste|suite|unit|bldg|building|spc|space|apt)\b\.?|#).*$', re.I)
+THUR_NOTE_SPLIT_RE = re.compile(r'\bNotes?\s*[:\-]', re.I)
+THUR_DIRS = frozenset({'N', 'S', 'E', 'W', 'NE', 'NW', 'SE', 'SW', 'NORTH', 'SOUTH', 'EAST', 'WEST',
+                       'NORTHEAST', 'NORTHWEST', 'SOUTHEAST', 'SOUTHWEST'})
+THUR_STREET_TYPES = {
+    'STREET': 'ST', 'AVENUE': 'AVE', 'BOULEVARD': 'BLVD', 'ROAD': 'RD', 'DRIVE': 'DR', 'LANE': 'LN',
+    'HIGHWAY': 'HWY', 'PARKWAY': 'PKWY', 'COURT': 'CT', 'PLACE': 'PL', 'TRAIL': 'TRL', 'CIRCLE': 'CIR',
+    'TERRACE': 'TER', 'SQUARE': 'SQ'}
+THUR_TYPE_WORDS = frozenset(THUR_STREET_TYPES) | frozenset(THUR_STREET_TYPES.values()) | frozenset(
+    {'WAY', 'LOOP', 'ROUTE', 'SR', 'STATE', 'OLD', 'US'})
+THUR_DIR_SHORT = {'NORTH': 'N', 'SOUTH': 'S', 'EAST': 'E', 'WEST': 'W', 'NORTHEAST': 'NE', 'NORTHWEST': 'NW',
+                  'SOUTHEAST': 'SE', 'SOUTHWEST': 'SW'}
+THUR_SKIP_TYPE_RE = re.compile(r'mobile|cater|concession|temporary|event|new fe\b|pre-?open|vending|farmers', re.I)
+THUR_ITEM_RE = re.compile(r'#\s?0?(\d{1,2})\b\s*[-\u2013:.]?\s*')
+THUR_NO_ITEMS_RE = re.compile(r'^\W*no (?:violations?|items?)\b', re.I)
+THUR_PEST_TITLE = 'Insects, rodents, and animals not present'
+THUR_SEWAGE_TITLE = 'Wastewater properly disposed'
+THUR_BOX = (46.70, 47.25, -123.25, -122.15)                 # the county: south, north, west, east
+
+
+class _ThurBlocked(Exception):
+    """A site refused a request (401, 403 or a challenge page)."""
+
+
+def _thur_get(url, params=None):
+    time.sleep(THUR_DELAY)
+    r = requests.get(url, params=params, headers={'User-Agent': THUR_UA}, timeout=THUR_TIMEOUT)
+    if r.status_code in (401, 403) or DNV_CHALLENGE_RE.search(r.text[:3000]):
+        raise _ThurBlocked(f'HTTP {r.status_code}')
+    if r.status_code != 200:
+        raise RuntimeError(f'HTTP {r.status_code}')
+    return r
+
+
+def _thur_text(fragment):
+    t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', fragment or '')).replace('\xa0', ' ').replace('\u200b', '')
+    return ' '.join(t.split())
+
+
+def _thur_entries(page):
+    """[(head paragraph, [row cells, ...])] of the page's inspection tables."""
+    out = []
+    parts = re.split(r'(<table.*?</table>)', page, flags=re.S | re.I)
+    for k in range(1, len(parts), 2):
+        rows = [[_thur_text(c) for c in re.findall(r'<t[dh][^>]*>(.*?)</t[dh]>', r, re.S | re.I)]
+                for r in re.findall(r'<tr[^>]*>(.*?)</tr>', parts[k], re.S | re.I)]
+        if not rows or [c.lower() for c in rows[0]] != THUR_HEADER:
+            continue
+        paras = [p for p in (_thur_text(p) for p in re.findall(r'<(?:p|h\d)[^>]*>(.*?)</(?:p|h\d)>', parts[k - 1],
+                                                              re.S | re.I)) if p]
+        out.append((paras[-1] if paras else '', rows[1:]))
+    return out
+
+
+def _thur_head(head):
+    """(name, street as typed, typed town, typed ZIP) of an entry's bold
+    paragraph, or None when it gives no street (a market or event stall)."""
+    head = ' '.join(str(head or '').replace('\u2019', "'").split())
+    m = THUR_HEAD_RE.match(head) or THUR_HEAD_LOOSE_RE.match(head)
+    if not m:
+        return None
+    name, addr = m.group('name').strip(' -\u2013\u2014,'), m.group('addr')
+    addr = re.sub(r',?\s*USA\s*$', '', addr, flags=re.I)
+    addr = re.sub(r'\b(\d+)\s+(st|nd|rd|th)\b(?=\s+(?:ave|st|street|avenue|ct|ln|way|pl)\b)', r'\1\2', addr, flags=re.I)
+    zip_m = re.search(r'\b(98\d{3})(?:-\d{4})?\b', addr)
+    zip_code = zip_m.group(1) if zip_m else ''
+    towns = [t for t in THUR_TOWN_RE.finditer(addr) if t.start(1) > len(addr.split()[0]) + 3]
+    town, street = '', addr
+    if towns:
+        town = next(t for t in THUR_TOWNS if t.lower() == towns[-1].group(1).lower())
+        street = addr[:towns[-1].start(1)]
+    elif zip_m:
+        street = addr[:zip_m.start()]
+    street = re.sub(r'[\s,]*\b(?:WA|Washington)\b[\s,.]*$', '', street, flags=re.I)
+    street = THUR_UNIT_RE.sub('', street).strip(' ,-\u2013.')
+    if not name or not re.match(r'\d+[A-Za-z]?\s+\S', street):
+        return None
+    return name, street, town, zip_code
+
+
+def _thur_street_tokens(street):
+    """(house number, the street's words in the layer's spelling)."""
+    toks = [t for t in re.split(r'[\s\-/]+', re.sub(r"[.,']", '', street.upper())) if t]
+    number = re.match(r'\d+', toks[0]).group(0)
+    words = [THUR_DIR_SHORT.get(t, THUR_STREET_TYPES.get(t, t)) for t in toks[1:]]
+    return number, words
+
+
+def _thur_street_word(words):
+    """The word of a street to ask the address layer for: a highway's
+    number, else the first word that is not a direction or a street type."""
+    plain = [w for w in words if w not in THUR_DIRS and w not in THUR_TYPE_WORDS]
+    if any(w in ('HWY', 'ROUTE', 'SR') for w in words):
+        digits = [w for w in words if w.isdigit()]
+        if digits:
+            return digits[0]
+    if not plain and len(words) >= 2 and len(words[0]) == 1 and words[1] == 'ST':
+        return f'{words[0]} ST'                            # 'E Street', 'B St'
+    return plain[0] if plain else ''
+
+
+def _thur_lookup(keys):
+    """{(number, word): [address point attributes]} for the house numbers and
+    street words asked, a few to a query."""
+    found = {k: [] for k in keys}
+    todo = sorted(k for k in keys if k[1])
+    step = THUR_LOOKUP_BATCH
+    i = 0
+    while i < len(todo):
+        batch = todo[i:i + step]
+        where = ' OR '.join(f"(Add_Number={int(n)} AND STREET LIKE '%{w.replace(chr(39), '')}%')" for n, w in batch)
+        d = _thur_get(THUR_ADDRESS_LAYER + '/query', {
+            'where': where, 'outFields': 'Add_Number,STREET,Post_Comm,Post_Code,Place_Type,Lat,Long',
+            'returnGeometry': 'false', 'f': 'json'}).json()
+        if isinstance(d, dict) and d.get('error'):
+            raise RuntimeError(f"the address layer answered an error ({(d['error'] or {}).get('code')})")
+        if d.get('exceededTransferLimit') and len(batch) > 1:
+            step = max(1, step // 2)                      # a tower of units: ask for fewer at once
+            continue
+        for f in d.get('features') or []:
+            a = f.get('attributes') or {}
+            for n, w in batch:
+                if str(a.get('Add_Number')) == n and w in str(a.get('STREET') or '').upper():
+                    found[(n, w)].append(a)
+        i += len(batch)
+    return found
+
+
+def _thur_place_at(number, words, town, zip_code, points):
+    """(address, town, ZIP, lat, lng) of an entry from the address points
+    asked for its house number and street word, or None when they do not
+    settle one town."""
+    if not points:
+        return None
+    want, dirs = set(words), {w for w in words if w in THUR_DIRS}
+    by_street = defaultdict(list)
+    for a in points:
+        by_street[' '.join(str(a.get('STREET') or '').upper().split())].append(a)
+
+    def score(street):
+        have = {THUR_DIR_SHORT.get(t, THUR_STREET_TYPES.get(t, t)) for t in re.split(r'[\s\-]+', street)}
+        have_dirs = have & THUR_DIRS
+        return (len(want & have) - (1 if dirs and have_dirs and not dirs & have_dirs else 0), -len(have - want))
+    best = max(score(s) for s in by_street)
+    picked = [s for s in by_street if score(s) == best]
+    places = defaultdict(list)
+    for s in picked:
+        for a in by_street[s]:
+            if a.get('Post_Comm'):
+                places[(s, _hh_title(str(a['Post_Comm']).strip().upper()), str(a.get('Post_Code') or '')[:5])].append(a)
+    if town and len({p[1] for p in places}) > 1:
+        places = {p: v for p, v in places.items() if p[1].lower() == town.lower()}
+    if zip_code and len({(p[1], p[2]) for p in places}) > 1:
+        places = {p: v for p, v in places.items() if p[2] == zip_code}
+    if len({(p[0], p[1]) for p in places}) != 1:
+        return None
+    (street, place_town, place_zip), rows = max(places.items(), key=lambda kv: len(kv[1]))
+    rows.sort(key=lambda a: (str(a.get('Place_Type') or '') not in ('Restaurant', 'Commercial'),))
+    lat, lng = rows[0].get('Lat'), rows[0].get('Long')
+    if not (isinstance(lat, (int, float)) and isinstance(lng, (int, float))
+            and THUR_BOX[0] <= lat <= THUR_BOX[1] and THUR_BOX[2] <= lng <= THUR_BOX[3]):
+        lat = lng = None
+    return _wm_address(f'{number} {street}'), place_town, place_zip, lat, lng
+
+
+def _thur_day(text, today):
+    """'YYYY-MM-DD' of a typed date ('12/22/26', '9/2/2026', a slip like
+    '12/22/826'), or '' when it does not read as a day of the last year."""
+    m = re.fullmatch(r'\s*(\d{1,2})/(\d{1,2})/(\d{2,4})\s*', text or '')
+    if not m:
+        return ''
+    year = 2000 + int(m.group(3)[-2:])
+    try:
+        day = datetime(year, int(m.group(1)), int(m.group(2)))
+    except ValueError:
+        return ''
+    if len(m.group(3)) == 4 and int(m.group(3)) != year:
+        return ''
+    return day.strftime('%Y-%m-%d') if timedelta(days=-1) <= today - day <= timedelta(days=400) else ''
+
+
+def _thur_words(text):
+    t = re.sub(r'\bCorrect(?:ion|ed)\s*[:;]\s*', 'Corrective action: ', str(text or ''))
+    t = re.sub(r'\bCDI\b\.?', 'Corrected during inspection.', t)
+    return re.sub(r'\s+([.,;:])', r'\1', _achd_words(' '.join(t.split()))).strip(' -\u2013')
+
+
+def _thur_lines(deficiencies, notes):
+    """(lines, notes) of one row: a line per cited item, in the inspector's
+    words where the notes give them under the item's number."""
+    cited = []
+    if not THUR_NO_ITEMS_RE.match(deficiencies or ''):
+        marks = list(THUR_ITEM_RE.finditer(deficiencies or ''))
+        for i, m in enumerate(marks):
+            title = deficiencies[m.end():marks[i + 1].start() if i + 1 < len(marks) else len(deficiencies)]
+            title = re.sub(r'\s*\(\s*\d+\s*pts?[^)]*\)', '', title).strip(' .;-\u2013')
+            if int(m.group(1)) not in [n for n, _ in cited]:
+                cited.append((int(m.group(1)), title))
+    numbers = {n for n, _ in cited}
+    said, extra = defaultdict(list), []
+    notes = notes or ''
+    marks = []
+    for m in THUR_ITEM_RE.finditer(notes):
+        num, lead = int(m.group(1)), notes[:m.start()].rstrip()
+        if not 1 <= num <= 50 or re.search(r'[A-Za-z0-9]$', notes[:m.start()]):
+            continue                                        # 'Costco#64', 'store #1503'
+        # an item the row cites, anywhere; any other number only where a sentence starts
+        if num in numbers or ((not lead or lead[-1] in '.;:!?)') and re.match(r'[A-Za-z]', notes[m.end():])):
+            marks.append(m)
+    before = notes[:marks[0].start()] if marks else notes
+    for i, m in enumerate(marks):
+        pieces = THUR_NOTE_SPLIT_RE.split(notes[m.end():marks[i + 1].start() if i + 1 < len(marks) else len(notes)], 1)
+        num = int(m.group(1))
+        if num in numbers:
+            said[num].append(pieces[0])
+        elif pieces[0].strip():
+            extra.append(f'#{num} {pieces[0]}')
+        extra += pieces[1:]
+    lines = []
+    for num, title in cited:
+        words = _thur_words(' '.join(said.get(num) or []))
+        if len(re.findall(r'[A-Za-z]{2,}', words)) < 2:
+            if re.search(r'rodent|insect|vermin|\bpest', title, re.I):
+                title = THUR_PEST_TITLE
+            elif re.search(r'sewage', title, re.I):
+                title = THUR_SEWAGE_TITLE
+            words = title[:1].upper() + title[1:] if title else 'Item cited, no description given'
+        text = f'{num}: {words}'
+        lines.append([classify_violation(text)[0], 'priority' if num <= THUR_RED_ITEMS else 'core',
+                      text[:LINE_TEXT_MAX]])
+    out_notes = []
+    if before.strip():
+        # the temperatures taken: a food before ', cook temp' is not a person
+        out_notes += note_lines(_tp_strip_contacts(' '.join(before.split())), min_words=3,
+                                tier=NOTE_TIER_ON_CITED if lines else NOTE_TIER)
+    out_notes += note_lines([_thur_words(e) for e in extra], min_words=3)
+    return lines, out_notes
+
+
+def _thur_name(raw):
+    name = re.sub(r'\s+', ' ', raw).strip(' -\u2013,')
+    m = re.match(r'^(.*\S),\s*The$', name, re.I)
+    if m:
+        name = 'The ' + m.group(1)
+    return _dvs_case(name) if name.upper() == name and len(name) > 4 else name
+
+
+def fetch_thurston(since_date=None, limit=None):
+    """
+    Fetch Thurston County, WA food inspections (see the section notes). The
+    page is read whole every run and its rows dated in the window ship:
+    since_date, never later than THUR_REREAD_DAYS ago; with no since_date
+    everything on the page.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=THUR_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=THUR_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=400)).strftime(fmt)
+    log.info(f"Fetching {THUR_GROUP} data (since={start}, limit={limit})")
+    try:
+        page = _thur_get(THUR_PAGE)
+    except _ThurBlocked as e:
+        _set_group_status(THUR_GROUP, 'blocked', f'the county site refused the page ({e})')
+        return []
+    page.encoding = 'utf-8'
+    entries = _thur_entries(page.text)
+    if len(entries) < THUR_MIN_ENTRIES:
+        raise RuntimeError(f'{THUR_GROUP}: only {len(entries)} inspection tables on the page; it changed')
+    skipped, unread, rows = collections_Counter(), collections_Counter(), []
+    for head, table in entries:
+        got = _thur_head(head)
+        for cells in table:
+            if len(cells) != len(THUR_HEADER):
+                unread['a row the reader does not know'] += 1
+                continue
+            day = _thur_day(cells[1], now)
+            if not day:
+                unread['a date that does not read'] += 1
+                continue
+            if day < start:
+                continue
+            if got is None:
+                skipped['no street (a market or event stall)'] += 1
+                continue
+            if THUR_SKIP_TYPE_RE.search(cells[0]):
+                skipped['a mobile unit, caterer, stand or pre-opening visit by type'] += 1
+                continue
+            try:
+                red, blue, total = (int(cells[k] or 0) for k in (2, 3, 4))
+            except ValueError:
+                unread['points that are not numbers'] += 1
+                continue
+            if red + blue != total or not 0 <= total <= 400:
+                unread['red and blue points that do not add up to the total'] += 1
+                continue
+            rows.append((got, cells, day, red, blue, total, len(table) > 1))
+    listed = sum(len(t) for _, t in entries)
+    if sum(unread.values()) > max(5, listed * THUR_UNREAD_MAX):
+        raise RuntimeError(f'{THUR_GROUP}: {sum(unread.values())} of {listed} rows did not read: {dict(unread)}')
+    if limit:
+        rows = rows[:max(5, min(limit, 40))]
+    keys = {}
+    for got, *_ in rows:
+        number, words = _thur_street_tokens(got[1])
+        keys[got] = (number, _thur_street_word(words), words)
+    try:
+        points = _thur_lookup({(k[0], k[1]) for k in keys.values()})
+    except _ThurBlocked as e:
+        _set_group_status(THUR_GROUP, 'blocked', f'the address layer refused a query ({e})')
+        return []
+    records, latest = [], ''
+    for got, cells, day, red, blue, total, departments in rows:
+        raw_name, street, town, zip_code = got
+        number, word, words = keys[got]
+        place = _thur_place_at(number, words, town, zip_code, points.get((number, word)))
+        if place is None:
+            if not town:
+                skipped['no town for the address'] += 1
+                continue
+            place = (_wm_address(street.upper()), town, zip_code, None, None)
+        name = _thur_name(raw_name)
+        if institution_excluded(name) or not _cceh_name_ships(name) or _achd_name_out(name):
+            skipped['not a restaurant by name'] += 1
+            continue
+        lines, notes = _thur_lines(cells[5], cells[6])
+        if total and not lines:
+            unread['points with no item cited'] += 1
+            continue
+        kind = ' '.join(cells[0].split())
+        department = re.sub(r'^Food (?:Service )?Establishment\s*[-(]?\s*|\)$', '', kind, flags=re.I).strip() \
+            if departments else ''
+        rid = make_restaurant_id(name, place[0], place[1])
+        tiers = [v[1] for v in lines]
+        rec = {
+            'name': name, 'address': place[0], 'city': place[1], 'state': 'WA', 'zip': place[2],
+            'latitude': place[3], 'longitude': place[4],
+            'inspection_date': day, 'original_score': total, 'risk_score': max(0, 100 - total),
+            'priority_violations': tiers.count('priority'), 'priority_foundation_violations': 0,
+            'core_violations': tiers.count('core'), 'total_violations': len(lines), 'violations': lines + notes,
+            'inspection_type': f'Inspection ({department})' if department else 'Inspection',
+            'results': f'{red} red and {blue} blue points' if total else 'No points',
+            'source': THUR_SOURCE, 'source_url': THUR_PAGE,
+            'source_id': f"thur_{rid}_{day.replace('-', '')}" + (
+                '_' + re.sub(r'[^a-z0-9]+', '', department.lower())[:20] if department else ''),
+            'metro': '', 'facility_type': kind,
+        }
+        kind_tag = institution_kind(name, '', 'WA')
+        if kind_tag:
+            rec['facility_kind'] = kind_tag
+        latest = max(latest, day)
+        records.append(rec)
+    if skipped:
+        log.info(f"  {THUR_GROUP}: rows left out {dict(skipped.most_common(8))}")
+    if unread:
+        log.warning(f"  {THUR_GROUP}: rows not read {dict(unread)}")
+    seen, out = set(), []
+    for rec in sorted(records, key=lambda r: (r['inspection_date'], r['source_id'], r['risk_score'])):
+        if rec['source_id'] not in seen:                 # a row typed twice: the worse one ships
+            seen.add(rec['source_id'])
+            out.append(rec)
+    if not limit:
+        _note_source_lag(THUR_GROUP, latest)
+    log.info(f"{THUR_GROUP}: {len(out)} inspections of {listed} rows on the page (newest {latest or 'n/a'})")
+    return out
+
+
 # ─── REOPENINGS ──────────────────────────────────────────────────────────────
 # A reopening after a closure that the agency publishes with no score and no
 # findings ('Reopened by COA', an MHD follow-up whose only text is "OK to
@@ -81938,6 +82363,7 @@ def main():
             (('sanjoaquin', 'stockton', 'sanjoaquincounty'), SJQ_GROUP, fetch_san_joaquin),
             (('solano', 'solanocounty', 'vallejo'), SLN_GROUP, fetch_solano),
             (('stanislaus', 'modesto', 'turlock', 'stanislauscounty'), STAN_GROUP, fetch_stanislaus),
+            (('thurston', 'olympia', 'thurstoncounty'), THUR_GROUP, fetch_thurston),
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
             (('ohioaccela', 'franklincountyoh', 'warrencountyoh', 'springfieldoh'), OHA_GROUP,
              fetch_ohio_accela),

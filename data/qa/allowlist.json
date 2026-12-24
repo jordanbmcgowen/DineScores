@@ -167,6 +167,16 @@
         "pattern": "\\bre-?inspection\\b.*\\b(?:conducted|scheduled|will be made|fee)\\b",
         "reason": "scheduling and fee sentences about the next visit"
       }
+    ],
+    "thurston": [
+      {
+        "pattern": "^#\\s?0?\\d{1,2}\\s*[-\\u2013:.]?\\s*(?:PIC (?:certified|present,)|Food worker (?:cards?|cars|current)|Hands washed|Proper |Adequate |Food (?:obtained|received|properly labeled|and non-?food)|Surfaces and utensils|Raw m(?:e)?ats (?:away|below)|No room temperature|Accurate thermometer|Toxic substances properly|Compliance with|Insects, rodents, animals|Potential food contamination|Wiping cloth(?:e)?s properly|Employee cleanliness|In[- ]use utensils|Ware ?washing facilities|Food-contact surfaces maintained|Non-? ?food[- ]contact|Plumbing properly|Physical facilities properly)",
+        "reason": "the form item's title in the Deficiencies column: the line that ships is the inspector's own words for that item from the Inspection Notes column (the title only when the notes give none)"
+      },
+      {
+        "pattern": "^no (?:violations?|items?) (?:observed|cited|noted|at)\\b|^Permit Type$|^Inspection (?:Date|Notes)$|^(?:Red|Blue|Total) Points$|^Deficiencies$|^Food Service Establishment\\b|^(?:Grocery|Deli|Bakery|Coffee Shop)\\b[^.]{0,40}$",
+        "reason": "the table's column headings, its permit type cell and the cell that says nothing was cited"
+      }
     ]
   },
   "fields": {
@@ -351,6 +361,12 @@
       {
         "end": "^Inspection Observation\\(s\\):",
         "reason": "the findings panel the search page prints after its grid for the row asked for; it names that place, which can be one fetch_arkansas leaves out (a school, a hospital, a concession stand), so it is never the row above it"
+      }
+    ],
+    "thurston": [
+      {
+        "end": "^[^\\n|]{3,200}\\n\\|\\nPermit Type$",
+        "reason": "the page lists every recent inspection, each a bold line naming the place and a table: a place's row ends at the next place's bold line, also when that place is one the fetcher leaves out (a gas station, a food truck, a market stall)"
       }
     ]
   }

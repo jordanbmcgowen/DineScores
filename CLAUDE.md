@@ -288,6 +288,9 @@ major violations only, visits since 2025, since 2026-12-24)
 and Stanislaus County CA (Modesto, Turlock, Ceres, Oakdale, Riverbank,
 Patterson, Newman; the Department of Environmental Resources' own
 inspection site, visits since 2024, since 2026-12-24)
+and Thurston County WA (Olympia, Lacey, Tumwater, Yelm, Tenino; Public
+Health & Social Services' inspection lookup page, the last sixteen weeks,
+since 2026-12-24)
 and Pittsburgh / Allegheny County PA (Pittsburgh, McKeesport, Monroeville,
 Bethel Park, Carnegie, McKees Rocks, Sewickley; the Health Department's
 report PDFs on Accela, visits since August 2025, since 2026-12-22)
@@ -7609,6 +7612,65 @@ read yet. The ones worth building next:
   cockroaches), 39 corrected follow-ups, 2 reopenings; 49 school kitchens.
   Tests: `tests/test_stanislaus.py` (answers in the API's shape, made-up
   places and people).
+- **Thurston County WA types its inspections onto one web page, half of
+  them with no town; the county's own address points give each its town,
+  ZIP, street spelling and pin.** `fetch_thurston` (`THUR_`, group 'Thurston
+  County WA', slugs `thurston` / `olympia` / `thurstoncounty`, Sundays,
+  2026-12-24). Logged on 2026-12-03 as stale (newest row 2026-09-30); three
+  weeks later the "Food Safety Inspection Lookup" page was current again
+  (it says weekly): **a "stale" row is worth one more look before its
+  recheck date.** One GET of the page (www.thurstoncountywa.gov; robots.txt
+  keeps crawlers out of /admin/, /search/ and the like only): about sixteen
+  weeks of inspections, newest first (348 on 2026-12-24), each a bold
+  paragraph '<name> - <street>[, <town>]' typed by hand (hyphen, en dash or
+  comma; some with 'WA 98597', a unit, a department) over a table: permit
+  type, date ('12/22/26', '9/2/2026', a slip like '12/22/826'), red, blue
+  and total points, deficiencies ('#21- Proper Cold Holding Temperatures',
+  Washington's form items) and inspection notes (the temperatures taken,
+  then the inspector's words under each item's '#21', often a
+  'Correction:'). A store's departments are rows of one table. The points
+  are Washington's and ship like King, Snohomish, Kitsap and Tacoma-Pierce
+  counties': risk 100 - total, `original_score` the points
+  (`src/officialScore.js`), items 1-27 red (priority), the rest blue (core),
+  labels only (`SOURCE_TIER_SOURCES`). The county re-inspects above 45 red
+  or 65 total points; on 100 - points a visit over 30 points is an F, as in
+  King County. A row whose red and blue points do not add up to its total
+  (5 of 350), or whose date does not read, is unread (logged; more than
+  `THUR_UNREAD_MAX` of the page raises, as do fewer than `THUR_MIN_ENTRIES`
+  tables). A line is 'NN: <the inspector's words for that item>'
+  ('Correction:' read as the advice label, 'CDI' as corrected during
+  inspection), else the item's title (the pest item in the registered
+  wording, sewage as 'Wastewater properly disposed'); the temperatures
+  ship as a note that is never counted when items are cited; words under
+  an item number the row does not cite, and 'Note:' remarks, ship as
+  inspector's notes. A '#' inside a store number ('Costco#64', 'store
+  #1503') is not an item. **Towns**: 194 of 348 entries give no town, and
+  the id hashes it. TCOMM 911's address points on the county's ArcGIS
+  server (`THUR_ADDRESS_LAYER`, no robots.txt) are asked for each house
+  number and one word of the street (`_thur_street_word`: a highway's
+  number, else the first word that is not a direction or a type; ordinals
+  typed apart are joined, 'E Street' is asked whole), twelve addresses a
+  query (`_thur_lookup`); the street whose words fit best wins, a typed
+  direction decides between 'Capitol Way N' and 'S', a typed town or ZIP
+  between two towns (`_thur_place_at`). An entry ships under the layer's
+  spelling of its street ('4514 Lacey Blvd SE', no unit), its postal town
+  and ZIP and the point (278 of 283 on the first read), so the next typing
+  of the place keeps its id; an address the layer does not settle ships
+  under its typed street when the entry names a town, else nothing (11
+  rows: a typo like 'Colombia St'). No visit type is published: every row
+  is an 'Inspection', a department in its type ('Inspection (Deli)'), and
+  the worse of two rows of one place, day and department ships. Mobile
+  units, caterers, concession stands and 'New FE' rows go by permit type,
+  market and event stalls by having no street, fuel, convenience and
+  liquor stores, pharmacies and hotels by name (the Indiana rules). The
+  record links the page (a search link: `SEARCH_PAGES`). The page is read
+  whole every run and rows dated in the window ship, never later than
+  `THUR_REREAD_DAYS` (45) ago; the first run ships the whole page; history
+  builds from the runs. The audit's allowlist says where a row ends (the
+  next bold line: `rows`). First read (2026-12-24): 350 rows, 283
+  inspections at 280 places in two minutes, A 187, B 36, C 19, F 41; Lacey
+  99, Olympia 95, Tumwater 58, Yelm 18. Tests: `tests/test_thurston.py`
+  (markup in the page's shape, made-up places).
 - **Allegheny County PA (Pittsburgh) files one report PDF per inspection on
   Accela; the county's High / Medium / Low risk marks are the tiers and its
   placard caps.** `fetch_allegheny` (`ACHD_`, group 'Allegheny County PA',

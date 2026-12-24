@@ -1324,7 +1324,10 @@ def _page_sibling(a, b):
 
 DATE_IN_TEXT_RE = re.compile(
     r'\b(?:(\d{1,2})/(\d{1,2})/(\d{4})|(\d{4})-(\d{2})-(\d{2})|'
-    r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2}),? (\d{4}))\b')
+    r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2}),? (\d{4}))\b|'
+    # a table cell that is a date with a two-digit year and nothing else
+    # ('12/22/26' on a line of its own: Thurston County's page)
+    r'(?<=\n)(\d{1,2})/(\d{1,2})/(\d{2})(?=\n)')
 _MONTHS = {m: i + 1 for i, m in enumerate('Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split())}
 
 
@@ -1337,6 +1340,8 @@ def _dates_in(text):
                 d = date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
             elif m.group(4):
                 d = date(int(m.group(4)), int(m.group(5)), int(m.group(6)))
+            elif m.group(10):
+                d = date(2000 + int(m.group(12)), int(m.group(10)), int(m.group(11)))
             else:
                 d = date(int(m.group(9)), _MONTHS[m.group(7)], int(m.group(8)))
         except ValueError:
