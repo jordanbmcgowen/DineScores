@@ -5148,7 +5148,10 @@ read yet. The ones worth building next:
   has no purpose box ticked at all, its grid and observations filled in:
   it ships, graded like any other, when its critical grid reads (owner
   decision 2026-12-07). A report whose date is not the listed one, or
-  whose critical grid does not read, is unread (dropped and held). The line
+  whose critical grid does not read, is unread (dropped and held). A form
+  filed with nothing filled in (no date, no purpose, no item marked: two of
+  a month's reports in December 2026) and a plan review form are not
+  inspections and are left out, never held. The line
   is the inspector's words: the regulation's sentence before the first
   citation ("... eliminate rodents, flies, roaches, and other vermin ...")
   is cut, so the text rule reads only what was recorded. `BAL_SHIP_CODES`

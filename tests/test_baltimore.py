@@ -135,6 +135,13 @@ class BaltimoreNewReportTest(unittest.TestCase):
         self.assertTrue(rep['plan_review'])
         self.assertEqual(dp._bal_build(FAC, '2026-12-14', rep), (None, 'a plan review visit, not an inspection'))
 
+    def test_blank_form_is_not_an_inspection(self):
+        # a form filed with no date, no purpose and no item marked
+        rep = dp._bal_report_v2(_v2('v2_blank'))
+        self.assertTrue(rep['blank'])
+        self.assertEqual(dp._bal_build(FAC, '2026-12-17', rep),
+                         (None, 'a form with nothing filled in, not an inspection'))
+
     def test_unreadable(self):
         self.assertIsNone(dp._bal_report_v2([]))
         self.assertIsNone(dp._bal_report_v2([[(10.0, -700.0, 'Something else')]]))
