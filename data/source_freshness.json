@@ -1369,6 +1369,19 @@
    },
    "latest": "2026-12-18"
   },
+  "Ohio districts (Accela)": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-24",
+    "detail": "209 licences not opened, 0 reports not downloaded",
+    "fail_streak": 1,
+    "latest": "2026-12-23",
+    "records": 5479,
+    "status": "error"
+   },
+   "latest": "2026-12-23"
+  },
   "Oklahoma": {
    "last_run": {
     "at": "2026-12-23",
@@ -2003,8 +2016,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T074925Z_weekly.jsonl.gz",
-  "counted_notes": 3,
+  "cache_file": "jev_20261224T082643Z_weekly.jsonl.gz",
+  "counted_notes": 46,
   "decide": [
    "hazard",
    "summary"
@@ -2015,51 +2028,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 102,
-    "regex": 748
+    "jev": 5087,
+    "regex": 21256
    },
    "summary": {
-    "jev": 732,
-    "regex": 118
+    "jev": 24022,
+    "regex": 2321
    }
   },
-  "distinct_texts": 829,
-  "elapsed_s": 76.6,
+  "distinct_texts": 20804,
+  "elapsed_s": 262.3,
   "f_vs_regex": {
-   "agree": 175,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 5171,
+   "jev_only": 13,
+   "regex_only": 25
   },
-  "lines": 850,
-  "lines_with_judgment": 850,
+  "lines": 26343,
+  "lines_with_judgment": 26343,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 703,
-   "hazard_verified_alone": 6,
-   "input_tokens": 1046535,
-   "latency_max": 0.1465771198272705,
-   "latency_total": 8.25944185256958,
-   "lines_asked": 822,
-   "lines_cached": 7,
+   "hazard_changed_on_verify": 13,
+   "hazard_not_asked": 15702,
+   "hazard_verified_alone": 555,
+   "input_tokens": 30123690,
+   "latency_max": 0.4870274066925049,
+   "latency_total": 248.41084027290344,
+   "lines_asked": 20786,
+   "lines_cached": 18,
    "lines_fallback": 0,
-   "lines_judged": 822,
+   "lines_judged": 20786,
    "mode": "decide",
-   "output_tokens": 292539,
+   "output_tokens": 7742839,
    "questions_asked": {
     "category": 0,
-    "hazard": 119,
-    "summary": 822
+    "hazard": 5084,
+    "summary": 20786
    },
    "request_failures": 0,
-   "requests": 75
+   "requests": 2288
   },
   "record_errors": 0,
-  "records": 175,
-  "records_with_violations": 175,
+  "records": 5479,
+  "records_with_violations": 5209,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3779,6 +3792,10 @@
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-14"
   },
+  "Clark County Combined Health District (OH)": {
+   "group": "Ohio districts (Accela)",
+   "latest": "2026-12-21"
+  },
   "Clark County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-09"
@@ -3849,6 +3866,10 @@
   "Coshocton County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-16"
+  },
+  "Crawford County Public Health (OH)": {
+   "group": "Ohio districts (Accela)",
+   "latest": "2026-06-18"
   },
   "Crook County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -4476,6 +4497,10 @@
    "group": "Erie County NY",
    "latest": "2026-12-16"
   },
+  "Erie County Health Department (OH)": {
+   "group": "Ohio districts (Accela)",
+   "latest": "2026-12-17"
+  },
   "Fairfax County Open Data": {
    "given_up": [
     "2025-11-17|ffx_3908374",
@@ -4668,6 +4693,10 @@
   "Fort Worth Health Dept": {
    "group": "DFW",
    "latest": "2026-12-18"
+  },
+  "Franklin County Public Health (OH)": {
+   "group": "Ohio districts (Accela)",
+   "latest": "2026-12-23"
   },
   "Fresno County Department of Public Health": {
    "given_up": [
@@ -7129,6 +7158,10 @@
    "group": "MHD West Virginia counties",
    "latest": "2026-12-15"
   },
+  "Noble County Health Department (OH)": {
+   "group": "Ohio districts (Accela)",
+   "latest": "2026-10-22"
+  },
   "North Carolina county health departments": {
    "group": "North Carolina",
    "latest": "2026-12-19"
@@ -8895,6 +8928,14 @@
   "Walla Walla County WA Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-14"
+  },
+  "Warren County Health District (OH)": {
+   "group": "Ohio districts (Accela)",
+   "latest": "2026-12-23"
+  },
+  "Washington County Health Department (OH)": {
+   "group": "Ohio districts (Accela)",
+   "latest": "2026-12-04"
   },
   "Washington County OR Health Dept": {
    "group": "MHD metros",
