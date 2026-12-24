@@ -83521,9 +83521,7 @@ def score_history_grade(entries):
     for no history."""
     if not entries:
         return None
-    if (entries[0][1] or 0) < 70:
-        return 'F'
-    return calculate_vetted_grade(_weighted_from_history(entries))
+    return history_grade(entries)[1]
 
 
 def reopening_score(prior_entries):
@@ -83548,7 +83546,7 @@ def score_reopenings(scored, reopen_days):
     """Newest-first history of the scored [date, score] entries plus one
     [day, score, 'r'] per reopening day, each scored from what came before it
     (oldest first, so an earlier reopening counts toward a later one)."""
-    entries = [list(e[:2]) for e in scored if e and e[0]]
+    entries = [[e[0], e[1]] + ([FOLLOWUP_FLAG] if _h_is_followup(e) else []) for e in scored if e and e[0]]
     for day in sorted(set(d for d in reopen_days if d)):
         prior = sorted((e for e in entries if e[0] < day or (e[0] == day and not _h_is_reopening(e))),
                        key=_h_sort_key, reverse=True)
@@ -83556,6 +83554,155 @@ def score_reopenings(scored, reopen_days):
         if score is not None:           # not after an F: the tag alone, no grade
             entries.append([day, score, REOPENING_FLAG])
     return sorted(entries, key=_h_sort_key, reverse=True)
+
+
+# ─── FOLLOW-UPS NEVER LIFT A GRADE ───────────────────────────────────────────
+# Owner decision 2026-12-24 (card "Never lift; after F, a C", after the Ecolab
+# / Hazel comparison): a follow-up or re-inspection checks the items an
+# earlier visit cited, not the whole kitchen, so it can lower a place's grade
+# but never raise it. Until then a clean follow-up counted as a full clean
+# visit and took 60% of the blend: a place that failed on Monday and passed
+# its re-check on Tuesday showed an A (87% of Boston's newest visits were such
+# a 100; Hazel Analytics never scores a re-inspection at all). The rule, the
+# same in data.js (`followup_effective`) and in D1 (`_d1_entries_sql`):
+#   - a day is a follow-up when every report of it names one in its type
+#     (FOLLOWUP_TYPE_WORDS, never a type that also names a routine or
+#     standard visit, a re-score or a reopening), or, for a report with no
+#     type at all (Boston, Houston, Oklahoma publish none), when it scores
+#     higher than the visit before it and comes within FOLLOWUP_GAP_DAYS of
+#     it;
+#   - a follow-up that scores higher than the visit before it (and 70 or more)
+#     is left out of the blend; after an F (the visit before it under 70) it
+#     counts as REOPENING_SCORE instead, a C held in the C band while it is
+#     the newest, exactly as a reopening after a closure does;
+#   - a follow-up that scores the same or lower counts like any visit.
+# Departments whose re-inspection is a full, scored inspection are left out
+# (FULL_REINSPECTION_SOURCES: New York City's grade comes from its
+# re-inspection; North Carolina's re-inspection is a full scored visit).
+# Measured on every stored visit (2026-12-24 grades export): about 27,000 of
+# 991,000 places move, almost all down one letter.
+FOLLOWUP_FLAG = 'f'          # third element of a data.js `h` entry: [date, score, 'f']
+FOLLOWUP_GAP_DAYS = 21
+FOLLOWUP_TYPE_WORDS = ('follow', 're-insp', 'reinsp', 're insp', 're-check', 'recheck',
+                       're check', 're-visit', 'revisit', 're visit', 'compliance')
+FOLLOWUP_TYPE_EXACT = ('compl',)
+FOLLOWUP_NOT_TYPE_WORDS = ('routine', 'standard', 'rescore', 're-score', 're score', 'reopen')
+FULL_REINSPECTION_SOURCES = frozenset({
+    'NYC Open Data',
+    'North Carolina county health departments',
+    'Wake County Open Data',
+    'Union County NC Health Dept',
+    'Buncombe County Environmental Health',
+    'Jefferson County Public Health (CO)',
+})
+
+
+def followup_type_class(inspection_type):
+    """'f' when the type names a follow-up, 'u' when there is no type at
+    all, else 'o' (the substrings and exceptions `_d1_followup_type_sql`
+    matches with LIKE, case aside)."""
+    t = str(inspection_type or '').strip().lower()
+    if not t:
+        return 'u'
+    if any(w in t for w in FOLLOWUP_NOT_TYPE_WORDS):
+        return 'o'
+    if t in FOLLOWUP_TYPE_EXACT or any(w in t for w in FOLLOWUP_TYPE_WORDS):
+        return 'f'
+    return 'o'
+
+
+def _day_type_class(classes):
+    """A day's class from its reports': a follow-up only when every report
+    is one; no type only when none has one; else an ordinary visit."""
+    classes = set(classes)
+    if classes == {'f'}:
+        return 'f'
+    if classes == {'u'}:
+        return 'u'
+    return 'o'
+
+
+def _h_is_followup(entry):
+    return isinstance(entry, (list, tuple)) and len(entry) > 2 and entry[2] == FOLLOWUP_FLAG
+
+
+def _h_is_counted_followup(entry):
+    """A follow-up after an F counted as a C ([date, 70, 'r', 'f'])."""
+    return _h_is_reopening(entry) and len(entry) > 3 and entry[3] == FOLLOWUP_FLAG
+
+
+def _days_between(later, earlier):
+    try:
+        return (datetime.strptime(str(later)[:10], '%Y-%m-%d')
+                - datetime.strptime(str(earlier)[:10], '%Y-%m-%d')).days
+    except ValueError:
+        return None
+
+
+def mark_followups(entries, day_classes=None, source=''):
+    """Newest-first history entries with FOLLOWUP_FLAG on the follow-up
+    days. day_classes: {day: 'f' | 'u' | 'o'} for the days whose report
+    types this run read (followup_type_class / _day_type_class); a day not
+    in it keeps the flag it has. A 'u' day is a follow-up when it scores
+    higher than the entry before it and comes within FOLLOWUP_GAP_DAYS of
+    it. Reopenings are never follow-ups; a source whose re-inspection is a
+    full inspection has none."""
+    day_classes = day_classes or {}
+    out = [list(e) for e in entries]
+    full = source in FULL_REINSPECTION_SOURCES
+    for i, e in enumerate(out):
+        if _h_is_reopening(e):
+            continue
+        day = str(e[0] or '')
+        cls = day_classes.get(day)
+        if cls is None and not full:
+            continue                      # an entry from an earlier run: its flag stands
+        flag = False
+        if not full and cls == 'f':
+            flag = True
+        elif not full and cls == 'u' and i + 1 < len(out):
+            prev = out[i + 1]
+            gap = _days_between(day, prev[0])
+            flag = gap is not None and gap <= FOLLOWUP_GAP_DAYS and (e[1] or 0) > (prev[1] or 0)
+        del e[2:]
+        if flag:
+            e.append(FOLLOWUP_FLAG)
+    return out
+
+
+def followup_effective(entries):
+    """The newest-first entries the blend reads (the rule above): a
+    follow-up that scores higher than the entry before it, and 70 or more,
+    is left out, or after an F counts as [date, REOPENING_SCORE, 'r', 'f'];
+    everything else as it stands."""
+    chron = list(reversed([list(e) for e in entries]))
+    out = []
+    for i, e in enumerate(chron):
+        if i and _h_is_followup(e):
+            s, ps = e[1] or 0, chron[i - 1][1] or 0
+            if s > ps and s >= 70:
+                if ps < 70:
+                    out.append([e[0], REOPENING_SCORE, REOPENING_FLAG, FOLLOWUP_FLAG])
+                continue
+        out.append(e)
+    return list(reversed(out)) or [list(e) for e in entries[:1]]
+
+
+def history_grade(entries):
+    """(weighted score, letter on the scores alone, counted follow-up?) for
+    newest-first history entries, follow-ups and reopenings applied: the
+    blend of followup_effective(entries); a reopening or a follow-up after an
+    F as the newest entry is a C held in the C band; a newest entry under 70
+    is an F."""
+    eff = followup_effective(entries)
+    if not eff:
+        return 0, 'F', False
+    if _h_is_reopening(eff[0]):
+        ws, letter = reopening_grade(eff)
+        return ws, letter, _h_is_counted_followup(eff[0])
+    ws = _weighted_from_history(eff)
+    letter = 'F' if (eff[0][1] or 0) < 70 else calculate_vetted_grade(ws)
+    return ws, letter, False
 
 
 def _apply_reopenings(rec, events=()):
@@ -83710,9 +83857,11 @@ def _apply_grades(rec):
         rec.pop('tc', None)
         rec['inf'], rec['vs'] = [], []
         return
-    rec['ws'] = _weighted_from_history(history)
+    # A follow-up never lifts the grade (FOLLOW-UPS, above): the blend reads
+    # the history with the follow-ups that would lift it left out, or after
+    # an F counted as a C. The latest visit's own findings still show.
+    rec['ws'], vg, _ = history_grade(history)
     jev = rec.get('_jev') or {}
-    vg = calculate_vetted_grade(rec['ws'])
     if has_violations:
         cap = _text_cap(violation_text, jev)
     else:
@@ -83927,6 +84076,12 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
             compact['_jev'] = r['_jev']   # the Jev reading of this inspection, stripped before writing
         if r.get('supersedes_source'):
             compact['_sups'] = str(r['supersedes_source'])   # the older feed's label, stripped before writing
+        # Each day's report types, for marking follow-ups once the history is
+        # merged (mark_followups; stripped before writing).
+        day_classes = defaultdict(list)
+        for i in all_for_rest:
+            day_classes[str(i.get('inspection_date') or '')].append(followup_type_class(i.get('inspection_type')))
+        compact['_fc'] = {d: _day_type_class(c) for d, c in day_classes.items() if d}
         records.append(compact)
 
     # Merge with existing data.js if requested (restaurant-level overlay)
@@ -83987,6 +84142,9 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                 kind = new.get('k') or old.get('k')
                 if kind:
                     rec['k'] = kind
+                if new.get('_fc') is not None:
+                    rec['_fc'] = new['_fc']
+                    rec['src'] = rec.get('src') or new.get('src') or ''
                 by_id[new['i']] = rec
                 updated += 1
             merged = list(by_id.values())
@@ -84002,6 +84160,12 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     # take effect dataset-wide on the next run rather than only for
     # restaurants that happen to be refetched.
     for rec in records:
+        # Follow-up days this run read the report types of get their flag
+        # (a follow-up never lifts the grade: FOLLOW-UPS); days kept from an
+        # earlier run keep theirs.
+        if rec.get('_fc') is not None:
+            rec['h'] = mark_followups(rec.get('h') or [[rec.get('d', ''), rec.get('rs', 0)]],
+                                      rec.pop('_fc'), rec.get('src') or '')
         # A reopening is an inspection: into the history, and the latest
         # visit when it is the newest (before the tags, which compare to d).
         _apply_reopenings(rec, reopen_events.get(rec.get('i'), ()))
@@ -84074,6 +84238,7 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
         rec.pop('v', None)
         rec.pop('_jev', None)
         rec.pop('_sups', None)
+        rec.pop('_fc', None)
         for s in rec.get('vs') or []:          # records kept from earlier runs too
             if isinstance(s, dict) and s.get('text'):
                 s['text'] = display_summary_text(s['text'])
@@ -84582,19 +84747,46 @@ def _d1_report_identity(rest_id, insp):
     return f"{day_id}_{hashlib.sha256(key.encode()).hexdigest()[:20]}", day_id, type_disambiguates
 
 
-# The reopening rule (REOPENINGS, above) in SQL, over everything D1 holds for
-# the place rather than what one run read. A place's visits are taken one per
-# day (the day's lowest score), a reopening as its own entry after a same-day
-# visit; the newest three blend 60/30/10.
+# The reopening rule (REOPENINGS, above) and the follow-up rule (FOLLOW-UPS)
+# in SQL, over everything D1 holds for the place rather than what one run
+# read. A place's visits are taken one per day (the day's lowest score), a
+# reopening as its own entry after a same-day visit; a follow-up that would
+# lift the grade is left out, or after an F counted as a C (`fc`); the newest
+# three blend 60/30/10.
+def _d1_followup_type_sql(col='inspection_type'):
+    """'f' / 'u' / 'o' for a report's type, as followup_type_class reads it."""
+    t = f"lower(TRIM(COALESCE({col},'')))"
+    nots = ' OR '.join(f"{t} LIKE '%{w}%'" for w in FOLLOWUP_NOT_TYPE_WORDS)
+    words = ' OR '.join([f"{t} LIKE '%{w}%'" for w in FOLLOWUP_TYPE_WORDS]
+                        + [f"{t} = '{w}'" for w in FOLLOWUP_TYPE_EXACT])
+    return f"(CASE WHEN {t} = '' THEN 'u' WHEN {nots} THEN 'o' WHEN {words} THEN 'f' ELSE 'o' END)"
+
+
 def _d1_entries_sql(where):
-    """Rows (rid, d, ro, s, url, rn) of the graded entries of the
-    restaurants `where` selects, newest first (rn 1)."""
-    return ("SELECT rid, d, ro, s, url, ROW_NUMBER() OVER (PARTITION BY rid ORDER BY d DESC, ro DESC) AS rn "
-            "FROM (SELECT restaurant_id AS rid, inspection_date AS d, "
-            f"(COALESCE(inspection_type,'') = '{REOPENING_TYPE}') AS ro, "
-            "MIN(COALESCE(risk_score,0)) AS s, "
-            f"MAX(CASE WHEN COALESCE(inspection_type,'') = '{REOPENING_TYPE}' THEN source_url END) AS url "
-            f"FROM inspections WHERE {where} GROUP BY restaurant_id, inspection_date, ro)")
+    """Rows (rid, d, ro, s, url, fc, ld, rn) of the graded entries of the
+    restaurants `where` selects, newest first (rn 1). ro: a reopening, or a
+    follow-up after an F counted as one (fc); ld: the place's newest stored
+    day, a follow-up left out of the blend included."""
+    full = ','.join(_sql_quote(src) for src in sorted(FULL_REINSPECTION_SOURCES))
+    base = ("SELECT restaurant_id AS rid, inspection_date AS d, "
+            f"(COALESCE(inspection_type,'') = '{REOPENING_TYPE}') AS ro0, "
+            "MIN(COALESCE(risk_score,0)) AS s0, "
+            f"MAX(CASE WHEN COALESCE(inspection_type,'') = '{REOPENING_TYPE}' THEN source_url END) AS url, "
+            f"CASE WHEN MAX({_d1_followup_type_sql()}) = 'f' THEN 'f' "
+            f"WHEN MIN({_d1_followup_type_sql()}) = 'u' THEN 'u' ELSE 'o' END AS cls "
+            f"FROM inspections WHERE {where} GROUP BY restaurant_id, inspection_date, ro0")
+    lagged = ("SELECT *, LAG(s0) OVER w AS ps, LAG(d) OVER w AS pd, MAX(d) OVER (PARTITION BY rid) AS ld, "
+              f"COALESCE((SELECT rr.source FROM restaurants rr WHERE rr.id = rid) IN ({full}), 0) AS full "
+              f"FROM ({base}) WINDOW w AS (PARTITION BY rid ORDER BY d, ro0)")
+    ruled = ("SELECT *, (NOT ro0 AND NOT full AND ps IS NOT NULL AND s0 > ps AND s0 >= 70 "
+             f"AND (cls = 'f' OR (cls = 'u' AND julianday(d) - julianday(pd) <= {FOLLOWUP_GAP_DAYS}))) AS lift "
+             f"FROM ({lagged})")
+    kept = ("SELECT rid, d, url, ld, (lift AND ps < 70) AS fc, "
+            "CASE WHEN lift AND ps < 70 THEN 1 ELSE ro0 END AS ro, "
+            f"CASE WHEN lift AND ps < 70 THEN {REOPENING_SCORE} ELSE s0 END AS s "
+            f"FROM ({ruled}) WHERE NOT (lift AND ps >= 70)")
+    return ("SELECT rid, d, ro, s, url, fc, ld, ROW_NUMBER() OVER (PARTITION BY rid ORDER BY d DESC, ro DESC) AS rn "
+            f"FROM ({kept})")
 
 
 # Whole-number weights (6/3/1 of 10) keep the blend exact: an integer sum over
@@ -84649,7 +84841,7 @@ def _d1_reopening_sql(events, now_iso):
         updates.append(
             f"WITH e AS ({entries}), "
             "top AS (SELECT rid, d, s, url, CASE WHEN s >= 90 THEN 'A' WHEN s >= 80 THEN 'B' "
-            "WHEN s >= 70 THEN 'C' ELSE 'F' END AS vg FROM e WHERE rn = 1 AND ro), "
+            "WHEN s >= 70 THEN 'C' ELSE 'F' END AS vg FROM e WHERE rn = 1 AND ro AND NOT fc), "
             f"b AS (SELECT rid, {_D1_BLEND} AS ws FROM e WHERE rn <= 3 GROUP BY rid) "
             "UPDATE restaurants SET inspection_date = t.d, risk_score = t.s, original_score = NULL, "
             "weighted_score = t.ws, vetted_grade = t.vg, infractions = '[]', summaries = '[]', "
@@ -84661,7 +84853,7 @@ def _d1_reopening_sql(events, now_iso):
     return out, updates, ids
 
 
-def _d1_reweight_sql(ids, caps, now_iso):
+def _d1_reweight_sql(ids, caps, now_iso, file_wrote_rows=True):
     """SQL that re-weights each restaurant in `ids` from every inspection D1
     holds for it, run after this file's inspections, restaurant upserts and
     reopenings. The upsert writes the blend of what THIS run read: a weekly
@@ -84681,12 +84873,21 @@ def _d1_reweight_sql(ids, caps, now_iso):
     stored F stays an F (data.js keeps an F the same way: never lifted
     without the text), a C over a blend of 80 or more stays a C; a reopening
     as the newest entry is a C with the blend held in the C band
-    (`reopening_grade`). Only a row whose newest stored day is its own
-    inspection_date is touched, and only when its score or letter moves.
+    (`reopening_grade`), and so is a follow-up after an F (FOLLOW-UPS), unless
+    its own text forces an F; a follow-up that would lift the grade is left
+    out of the blend, and the row keeps that visit as its latest (its date,
+    score and findings) while its grade comes from the visits before it.
+    Only a row whose newest stored day is its own inspection_date is
+    touched, and only when its score or letter moves.
     Statements of D1_RECOUNT_IDS ids, read through the inspections'
-    restaurant index like the recount. Idempotent."""
+    restaurant index like the recount. Idempotent. file_wrote_rows=False
+    (a seed that re-weights rows no upsert of its own wrote,
+    scripts/followup_regrade.py) reads every row's cap from its stored letter,
+    so a second load, which finds the rows it updated stamped with now_iso,
+    still keeps a stored text F."""
     out = []
     q_now = _sql_quote(now_iso)
+    wrote = f"r.updated_at = {q_now}" if file_wrote_rows else "0"
     for start in range(0, len(ids), D1_RECOUNT_IDS):
         chunk = ids[start:start + D1_RECOUNT_IDS]
         id_list = ','.join(_sql_quote(r) for r in chunk)
@@ -84694,25 +84895,27 @@ def _d1_reweight_sql(ids, caps, now_iso):
         cap_cte = ("c(rid, cap) AS (VALUES " + ','.join(cap_rows) + ")" if cap_rows
                    else "c(rid, cap) AS (SELECT NULL, NULL WHERE 0)")
         entries = _d1_entries_sql(f"restaurant_id IN ({id_list}) AND risk_score IS NOT NULL")
-        score = "(CASE WHEN e.rn = 1 AND NOT top.ro THEN COALESCE(r.risk_score, e.s) ELSE e.s END)"
+        score = ("(CASE WHEN e.rn = 1 AND NOT top.ro AND e.d = r.inspection_date "
+                 "THEN COALESCE(r.risk_score, e.s) ELSE e.s END)")
         weight = _d1_weight_sql('e.rn')
         out.append(
             f"WITH e AS ({entries}), {cap_cte}, "
-            "p AS (SELECT r.id AS rid, MAX(top.ro) AS ro, "
-            "MAX(CASE WHEN top.ro THEN top.s ELSE COALESCE(r.risk_score, top.s) END) AS s1, "
-            f"MAX(CASE WHEN top.ro THEN NULL WHEN r.updated_at = {q_now} THEN c.cap "
+            "p AS (SELECT r.id AS rid, MAX(top.ro) AS ro, MAX(top.fc) AS fc, "
+            "MAX(CASE WHEN top.ro OR top.d != r.inspection_date THEN top.s "
+            "ELSE COALESCE(r.risk_score, top.s) END) AS s1, "
+            f"MAX(CASE WHEN top.ro AND NOT top.fc THEN NULL WHEN {wrote} THEN c.cap "
             "WHEN r.vetted_grade = 'F' THEN 'F' "
             "WHEN r.vetted_grade = 'C' AND r.weighted_score >= 80 THEN 'C' END) AS cap, "
             f"CAST(ROUND(SUM({score} * {weight}) * 1.0 / SUM({weight})) AS INTEGER) AS ws "
             "FROM restaurants r "
-            "JOIN e AS top ON top.rid = r.id AND top.rn = 1 AND top.d = r.inspection_date "
+            "JOIN e AS top ON top.rid = r.id AND top.rn = 1 AND top.ld = r.inspection_date "
             "JOIN e ON e.rid = r.id AND e.rn <= 3 "
             "LEFT JOIN c ON c.rid = r.id "
             f"WHERE r.id IN ({id_list}) GROUP BY r.id), "
             "t AS (SELECT rid, CASE WHEN ro THEN (CASE " + _d1_letter_sql('s1') + " "
             "WHEN 'A' THEN MAX(ws, 90) WHEN 'B' THEN MIN(MAX(ws, 80), 89) "
             "WHEN 'C' THEN MIN(MAX(ws, 70), 79) ELSE MIN(ws, 69) END) ELSE ws END AS ws, "
-            "CASE WHEN ro THEN " + _d1_letter_sql('s1') + " "
+            "CASE WHEN ro AND fc AND cap = 'F' THEN 'F' WHEN ro THEN " + _d1_letter_sql('s1') + " "
             "WHEN s1 < 70 OR cap = 'F' OR ws < 70 THEN 'F' "
             "WHEN cap = 'C' AND ws >= 80 THEN 'C' ELSE " + _d1_letter_sql('ws') + " END AS vg FROM p) "
             f"UPDATE restaurants SET weighted_score = t.ws, vetted_grade = t.vg, updated_at = {q_now} "
@@ -84826,19 +85029,27 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
         text_cap = _text_cap(violation_text, jev)
         if text_cap:
             caps[rest_id] = text_cap
-        ws = compute_weighted_score(ordered)
-        vg = cap_grade(calculate_vetted_grade(ws), text_cap)
+        # The blend of what this run read, follow-ups that would lift it left
+        # out (FOLLOW-UPS); the re-weight below then sets the row from
+        # everything D1 holds.
+        classes = defaultdict(list)
+        for report in reports:
+            classes[report['inspection_date']].append(followup_type_class(report.get('inspection_type')))
+        entries = mark_followups([[o['inspection_date'], o.get('risk_score', 0)] for o in ordered],
+                                 {d: _day_type_class(c) for d, c in classes.items()},
+                                 latest.get('source') or '')
+        ws, vg, _ = history_grade(entries)
+        vg = cap_grade(vg, text_cap)
         if calculate_vetted_grade(latest.get('risk_score', 0)) == 'F':
             vg = 'F'
         if reopen_days.get(rest_id):
             # This run's reopenings blend in as inspections, scored from what
             # this run read before them; a place whose newest visit is one is
             # set from everything D1 holds (_d1_reopening_sql).
-            entries = score_reopenings([[o['inspection_date'], o.get('risk_score', 0)] for o in ordered],
-                                       reopen_days[rest_id])
+            entries = score_reopenings(entries, reopen_days[rest_id])
             if not _h_is_reopening(entries[0]):
-                ws = _weighted_from_history(entries)
-                vg = cap_grade(calculate_vetted_grade(ws), text_cap)
+                ws, vg, _ = history_grade(entries)
+                vg = cap_grade(vg, text_cap)
                 if calculate_vetted_grade(latest.get('risk_score', 0)) == 'F':
                     vg = 'F'
         if jev.get('summaries') is not None:

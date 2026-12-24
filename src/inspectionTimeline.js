@@ -37,7 +37,8 @@ export function inspectionForGrade(scored, date, score, url) {
 
 /**
  * The visits a record carries itself, for when the history API has none or
- * cannot be read: data.js's score history (`h`: [date, score, flag]), else
+ * cannot be read: data.js's score history (`h`: [date, score, flag]; 'r' a
+ * reopening, 'f' a follow-up, which never lifts the grade), else
  * the latest visit (`d`, `rs`, `os`), so the card never shows a grade with
  * no visit under it (2026-12-18: an A over "No history available" after the
  * history request failed). The latest visit keeps the record's own score, so
@@ -48,7 +49,7 @@ export function recordHistory(r) {
   const embedded = (Array.isArray(r.h) ? r.h : [])
     .filter(entry => Array.isArray(entry) && entry[0])
     .map(([date, rs, flag]) => ({ id: `${r.i}_${date}${flag === 'r' ? '_reopen' : ''}`, date, rs: rs || 0,
-      type: flag === 'r' ? 'Reopening' : '' }));
+      type: flag === 'r' ? 'Reopening' : flag === 'f' ? 'Follow-up' : '' }));
   if (embedded.length || !r.d) return embedded;
   return [{ id: `${r.i}_${r.d}`, date: r.d, rs: r.rs ?? 0, os: r.os ?? null, type: '' }];
 }

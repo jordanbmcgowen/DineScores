@@ -76,15 +76,17 @@ class ReopenedDataJsTests(unittest.TestCase):
         _, out = self.write([clearance('2026-11-16'), insp('2026-11-10', 61)], merge_from=again)
         self.assertEqual(out[0]['h'][:2], [['2026-11-16', 70, 'r'], ['2026-11-10', 61]])
         self.assertEqual(out[0]['vg'], 'C')
-        # a scored visit after it: the reopening is one of the three blended
-        _, out = self.write([insp('2026-12-01', 95)], merge_from=again)
+        # a routine visit after it: the reopening is one of the three blended
+        # (a visit with no type this soon after would read as a follow-up)
+        _, out = self.write([insp('2026-12-01', 95, inspection_type='Routine')], merge_from=again)
         rec = out[0]
         self.assertNotIn('ro', rec)
         self.assertEqual(rec['h'][:3], [['2026-12-01', 95], ['2026-11-16', 70, 'r'], ['2026-11-10', 61]])
         self.assertEqual((rec['ws'], rec['vg']), (round(0.6 * 95 + 0.3 * 70 + 0.1 * 61), 'B'))
 
     def test_older_clearance_is_history_not_the_latest(self):
-        _, out = self.write([insp('2026-11-10', 61), insp('2026-11-20', 92), clearance('2026-11-16')])
+        _, out = self.write([insp('2026-11-10', 61), insp('2026-11-20', 92, inspection_type='Routine'),
+                             clearance('2026-11-16')])
         rec = out[0]
         self.assertNotIn('ro', rec)
         self.assertEqual(rec['d'], '2026-11-20')

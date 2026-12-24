@@ -161,28 +161,38 @@ class ReweightTests(unittest.TestCase):
         self.assertLess(max(len(s.encode()) for s in stmts), 100_000)
 
     def test_any_order_of_runs_ends_on_the_full_history_blend(self):
+        """Visits two weeks apart, with no type, some of them labeled
+        follow-ups: whatever the order of the runs, D1 ends on the grade
+        data.js gives the whole history (mark_followups, history_grade)."""
         rnd = random.Random(20261214)
         days = [f'2026-{m:02d}-{d:02d}' for m in range(1, 13) for d in (3, 17)]
-        for case in range(60):
+        types = ['', '', 'Routine', 'Follow-up', 'Re-inspection']
+        for case in range(80):
             self.setUp()
             name = f'Place {case}'
             visits = {day: rnd.choice([55, 62, 68, 71, 75, 79, 80, 84, 88, 89, 90, 93, 97, 100])
                       for day in rnd.sample(days, rnd.randint(1, 6))}
+            kinds = {day: rnd.choice(types) for day in visits}
             order = list(visits)
             rnd.shuffle(order)
+            # The newest visit comes in the last run, as a weekly refresh
+            # brings it: an F stored from an earlier state is never lifted by
+            # a backfill of older visits alone (a stored F stays an F).
+            order.remove(max(visits))
+            order.append(max(visits))
             while order:                       # runs of one to three visits, any order
                 batch = order[:rnd.randint(1, 3)]
                 order = order[len(batch):]
-                self.run_sql([insp(d, visits[d], name=name) for d in batch])
+                self.run_sql([insp(d, visits[d], name=name, inspection_type=kinds[d]) for d in batch])
             newest = sorted(visits, reverse=True)
-            scores = [visits[d] for d in newest[:3]]
-            ws = exact_blend(scores)
-            vg = 'F' if scores[0] < 70 else dp.calculate_vetted_grade(ws)
-            self.assertEqual(self.place(name), (newest[0], scores[0], ws, vg), (visits, newest))
-            history = [[d, visits[d]] for d in newest]
+            history = dp.mark_followups([[d, visits[d]] for d in newest],
+                                        {d: dp.followup_type_class(kinds[d]) for d in newest}, 'Test County')
+            ws, vg, _ = dp.history_grade(history)
+            got = self.place(name)
+            self.assertEqual(got[:2], (newest[0], visits[newest[0]]), (visits, kinds))
+            self.assertEqual(got[3], vg, (visits, kinds, history))
+            self.assertLessEqual(abs(got[2] - ws), 1, (visits, kinds, history))
             self.assertEqual(vg, dp.score_history_grade(history), 'the letter data.js gives')
-            self.assertLessEqual(abs(ws - dp._weighted_from_history(history)), 1)
-
 
 if __name__ == '__main__':
     unittest.main()

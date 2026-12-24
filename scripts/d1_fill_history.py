@@ -61,15 +61,23 @@ HISTORY_SQL = ('SELECT restaurant_id, inspection_date, risk_score, inspection_ty
 def entries_of(visits):
     """[(day, is_reopening, score)] newest first: one entry a day (a
     reopening its own, after the visit of its day), the day's lowest score;
-    visits with no score are left out. As `_d1_entries_sql` reads D1."""
-    days = {}
+    visits with no score are left out. As `_d1_entries_sql` reads D1. A day
+    whose reports are all follow-ups, or none has a type, carries its class
+    ('f' / 'u', dp._day_type_class) as a fourth element, for marking the
+    follow-ups that never lift the grade (dp.mark_followups)."""
+    days, classes = {}, {}
     for v in visits or []:
         day, score, kind = (list(v) + [None, None, None])[:3]
         if not day or score is None:
             continue
         key = (str(day), (kind or '') == dp.REOPENING_TYPE)
         days[key] = score if key not in days else min(days[key], score)
-    return [(d, ro, s) for (d, ro), s in sorted(days.items(), reverse=True)]
+        classes.setdefault(key, []).append(dp.followup_type_class(kind))
+    out = []
+    for (d, ro), s in sorted(days.items(), reverse=True):
+        cls = None if ro else dp._day_type_class(classes[(d, ro)])
+        out.append((d, ro, s, cls) if cls in ('f', 'u') else (d, ro, s))
+    return out
 
 
 def history_entries(rec):
@@ -85,16 +93,24 @@ def fill_record(rec, entries):
     latest = str(rec.get('d') or '')
     h = history_entries(rec)
     held = {dp._h_sort_key(e) for e in h}
-    wanted = [e for e in entries if e[0] <= latest][:BLEND_DAYS]
-    added = []
-    for day, ro, score in wanted:
+    # The blend may leave a follow-up out (dp.followup_effective): when one
+    # of the days could be one, a day more than the blend reads is added.
+    older = [e for e in entries if e[0] <= latest]
+    wanted = older[:BLEND_DAYS]
+    if any(len(e) > 3 and e[3] for e in wanted):
+        wanted = older[:BLEND_DAYS + 1]
+    added, classes = [], {}
+    for entry in wanted:
+        day, ro, score = entry[:3]
         e = [day, score, dp.REOPENING_FLAG] if ro else [day, score]
         if dp._h_sort_key(e) not in held:
             added.append(e)
             held.add(dp._h_sort_key(e))
+            classes[day] = entry[3] if len(entry) > 3 and entry[3] else 'o'
     if not added:
         return 0
-    rec['h'] = sorted(h + added, key=dp._h_sort_key, reverse=True)[:dp.MAX_HISTORY]
+    h = sorted(h + added, key=dp._h_sort_key, reverse=True)[:dp.MAX_HISTORY]
+    rec['h'] = dp.mark_followups(h, classes, rec.get('src') or '')
     return len(added)
 
 

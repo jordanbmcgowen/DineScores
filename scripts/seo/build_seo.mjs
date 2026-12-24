@@ -69,7 +69,7 @@ const LIST_ROWS = 15;
 // "Updated" most days on pages that had not changed; Google trusts a
 // sitemap's dates only while they are true.
 export const PAGE_UPDATED = {
-  about: '2026-12-22',
+  about: '2026-12-24',
   developers: '2026-12-22',
   privacy: '2026-12-22',
   contact: '2026-12-22',
@@ -259,7 +259,7 @@ function rowsTable(records, { showCity = false, via = 'city_page' } = {}) {
 
 const FAQ_HTML = `
 <h2>About these grades</h2>
-<p><strong>How is the grade worked out?</strong> Each inspection is scored 0 to 100 from what the inspector found, or from the health department's own score where it publishes one. The grade blends the last three inspections (60%, 30%, 10%): A is 90 or above, B 80 to 89, C 70 to 79 and F below 70. Live pests, droppings or sewage make it an F whatever the score, and dead or trapped pests cap it at C. <a href="/about/">More on the method</a>.</p>
+<p><strong>How is the grade worked out?</strong> Each inspection is scored 0 to 100 from what the inspector found, or from the health department's own score where it publishes one. The grade blends the last three inspections (60%, 30%, 10%): A is 90 or above, B 80 to 89, C 70 to 79 and F below 70. A follow-up visit can lower a grade but never raise it. Live pests, droppings or sewage make it an F whatever the score, and dead or trapped pests cap it at C. <a href="/about/">More on the method</a>.</p>
 <p><strong>Where does the data come from?</strong> Official inspection records published by the local health department, linked from every restaurant's page.</p>
 <p><strong>How current is it?</strong> DineScores refreshes every week. Some departments post their reports days or weeks after the visit.</p>`;
 
@@ -487,6 +487,7 @@ ${TALLY_HTML}
 </ol>
 <h2 id="grade">The grade</h2>
 <p>The grade blends a restaurant's last three inspection days, 60% for the latest, 30% for the one before and 10% for the third, so one bad day does not define a place and a long record counts. When a department files several reports on one day, such as an inspection and a same-day follow-up, that day counts once, at its worst report.</p>
+<p>A follow-up or re-inspection checks only what an earlier visit found, not the whole kitchen, so it can lower a grade but never raise it. When a place fails and then passes its re-check, the re-check counts as a C until its next full inspection, the same as a reopening after a closure. The exceptions are departments whose re-inspection is a full inspection, such as New York City and North Carolina.</p>
 <table><thead><tr><th>Grade</th><th>Blended score</th><th>Meaning</th></tr></thead><tbody>
 <tr><td>${gradeBadge('A')} <strong>${GRADE_LABELS.A}</strong></td><td>90 to 100</td><td>Few or minor findings</td></tr>
 <tr><td>${gradeBadge('B')} <strong>${GRADE_LABELS.B}</strong></td><td>80 to 89</td><td>Some findings worth a look</td></tr>
@@ -520,7 +521,7 @@ ${CONTACT_SCRIPT}`;
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
       mainEntity: [
-        ['How does DineScores grade restaurants?', "Each inspection is scored 0 to 100: the health department's own score where it publishes one, otherwise computed from the cited findings (5 points per priority, 2 per priority foundation, 1 per core). Problems written only in the inspector's notes take the same points off, and a closure or failed inspection caps the score. The grade blends the last three inspections (60/30/10): A is 90+, B 80-89, C 70-79, F below 70. Live pests, droppings or sewage make it an F; dead or trapped pests cap it at C."],
+        ['How does DineScores grade restaurants?', "Each inspection is scored 0 to 100: the health department's own score where it publishes one, otherwise computed from the cited findings (5 points per priority, 2 per priority foundation, 1 per core). Problems written only in the inspector's notes take the same points off, and a closure or failed inspection caps the score. The grade blends the last three inspections (60/30/10), and a follow-up visit can lower it but never raise it: A is 90+, B 80-89, C 70-79, F below 70. Live pests, droppings or sewage make it an F; dead or trapped pests cap it at C."],
         ['What happens when a restaurant is cleared to reopen?', 'A closure that comes out of an inspection is an F, and the reopening after it counts as one of the three inspections, scored as a C when the department publishes no score for it. A place closed for a renovation, a new owner or the season keeps the grade it had.'],
         ['Where can I ask a question about a grade?', "Use the form at the end of the How grades work page. If the question is about one inspection, include the link to the health department's own report of it, and the grade is checked against that record."],
         ['Where does DineScores get its data?', 'From official public restaurant inspection records published by city, county and state health departments.'],
@@ -739,7 +740,7 @@ function llmsTxt(states, generated, total, dbTotal = 0) {
 
 Each restaurant has a page at ${SITE}/restaurant/<name>-<id> with its grade, latest inspection date, what the inspector found and its inspection history, plus a link to the health department's own report. City pages (${SITE}/inspections/<state>/<city>/) list every restaurant DineScores holds for a city with its grade, the city's grade mix and average score, and its lowest current grades.
 
-Grading: each inspection is scored 0 to 100 (the department's own score where published, otherwise computed from the findings: 5 points per priority, 2 per priority foundation, 1 per core item); problems recorded only in the inspector's notes take the same points off. The grade blends the last three inspections 60/30/10, and an unscored reopening after a closure counts as one of them, as a C (a closure for a renovation or a new owner changes nothing). A = 90-100, B = 80-89, C = 70-79, F = below 70. Live pests, droppings or sewage, a closure, or a failed inspection make it an F; dead or trapped pests or ants cap it at C. DineScores is not affiliated with any health department.
+Grading: each inspection is scored 0 to 100 (the department's own score where published, otherwise computed from the findings: 5 points per priority, 2 per priority foundation, 1 per core item); problems recorded only in the inspector's notes take the same points off. The grade blends the last three inspections 60/30/10, and an unscored reopening after a closure counts as one of them, as a C (a closure for a renovation or a new owner changes nothing). A follow-up or re-inspection can lower the grade but never raise it; after a failed visit a passing one counts as a C. A = 90-100, B = 80-89, C = 70-79, F = below 70. Live pests, droppings or sewage, a closure, or a failed inspection make it an F; dead or trapped pests or ants cap it at C. DineScores is not affiliated with any health department.
 
 ## Key pages
 
