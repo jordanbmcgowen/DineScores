@@ -234,15 +234,12 @@
    "latest": "2026-12-18"
   },
   "Buncombe County NC": {
-   "fail_streak": 2,
    "last_run": {
-    "alert": true,
     "at": "2026-12-24",
-    "detail": "0 permits not opened, 102 reports not downloaded",
-    "fail_streak": 2,
+    "detail": "",
     "latest": "2026-12-23",
-    "records": 2997,
-    "status": "error"
+    "records": 3061,
+    "status": "ok"
    },
    "latest": "2026-12-23"
   },
@@ -2128,7 +2125,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T162457Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T162628Z_weekly.jsonl.gz",
+  "counted_notes": 79,
   "decide": [
    "hazard",
    "summary"
@@ -2139,51 +2137,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 3823,
-    "regex": 7368
+    "jev": 2275,
+    "regex": 18815
    },
    "summary": {
-    "jev": 10316,
-    "regex": 875
+    "jev": 18223,
+    "regex": 2867
    }
   },
-  "distinct_texts": 10107,
-  "elapsed_s": 180.9,
+  "distinct_texts": 19870,
+  "elapsed_s": 114.5,
   "f_vs_regex": {
-   "agree": 2448,
+   "agree": 3048,
    "jev_only": 2,
    "regex_only": 46
   },
-  "lines": 11191,
-  "lines_with_judgment": 11191,
+  "lines": 21090,
+  "lines_with_judgment": 21090,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 91,
-   "hazard_not_asked": 6213,
-   "hazard_verified_alone": 915,
-   "input_tokens": 16744797,
-   "latency_max": 3.3920350074768066,
-   "latency_total": 178.4263837337494,
-   "lines_asked": 9854,
-   "lines_cached": 253,
+   "hazard_not_asked": 268,
+   "hazard_verified_alone": 6,
+   "input_tokens": 426547,
+   "latency_max": 0.47280359268188477,
+   "latency_total": 5.71411657333374,
+   "lines_asked": 321,
+   "lines_cached": 19549,
    "lines_fallback": 0,
-   "lines_judged": 9854,
+   "lines_judged": 321,
    "mode": "decide",
-   "output_tokens": 4052965,
+   "output_tokens": 116371,
    "questions_asked": {
     "category": 0,
-    "hazard": 3641,
-    "summary": 9854
+    "hazard": 53,
+    "summary": 321
    },
    "request_failures": 0,
-   "requests": 1737
+   "requests": 33
   },
   "record_errors": 0,
-  "records": 3307,
-  "records_with_violations": 2496,
+  "records": 3061,
+  "records_with_violations": 3056,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
