@@ -138,6 +138,10 @@
       {
         "pattern": "^Routine inspection\\b|within \\d+ days to\\s*$",
         "reason": "the note that only names the kind of visit and its result ('Routine inspection - No major violations'), and the start of a sentence that ends in the inspector's e-mail address: never shipped (SJQ_NOTE_BOILER_RE, _sjq_words)"
+      },
+      {
+        "pattern": "test strips are available|wiping cloth bucket \\d+ ?ppm|Provide a copy of a valid \\d-year\\s*$|certificate to within \\w+ (?:days|weeks)",
+        "reason": "rows of the temperature and sanitizer table that record no temperature (strips on hand, a bucket's strength), and the two halves of a sentence that gives the inspector's e-mail address: not findings, never shipped"
       }
     ],
     "solano": [
@@ -322,6 +326,12 @@
           "end": "^Visit Date\\b"
         },
         "reason": "the inspector's published comment on the visit, below the cited items: ships as note lines, the state's instructions removed"
+      }
+    ],
+    "stanislaus": [
+      {
+        "field": "^sFoodOffNoticeComment$",
+        "reason": "the inspector's comments on the visit: they ship as note lines, less the department's standard sentences, what a complaint alleged, contact sentences and any sentence that may name a person or a product (the name filter is strict on purpose)"
       }
     ]
   },
