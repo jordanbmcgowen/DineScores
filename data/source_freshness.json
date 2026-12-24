@@ -1829,6 +1829,16 @@
    },
    "latest": "2026-12-17"
   },
+  "Thurston County WA": {
+   "last_run": {
+    "at": "2026-12-24",
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 284,
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
+  },
   "Tippecanoe County IN": {
    "fail_streak": 2,
    "last_run": {
@@ -2030,8 +2040,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T095632Z_weekly.jsonl.gz",
-  "counted_notes": 4,
+  "cache_file": "jev_20261224T101221Z_weekly.jsonl.gz",
+  "counted_notes": 7,
   "decide": [
    "hazard",
    "summary"
@@ -2042,51 +2052,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 51,
-    "regex": 521
+    "jev": 118,
+    "regex": 638
    },
    "summary": {
-    "jev": 533,
-    "regex": 39
+    "jev": 681,
+    "regex": 75
    }
   },
-  "distinct_texts": 545,
-  "elapsed_s": 72.8,
+  "distinct_texts": 753,
+  "elapsed_s": 79.3,
   "f_vs_regex": {
-   "agree": 157,
-   "jev_only": 0,
+   "agree": 282,
+   "jev_only": 1,
    "regex_only": 0
   },
-  "lines": 572,
-  "lines_with_judgment": 572,
+  "lines": 756,
+  "lines_with_judgment": 756,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 490,
-   "hazard_verified_alone": 9,
-   "input_tokens": 671058,
-   "latency_max": 0.19486594200134277,
-   "latency_total": 5.6820337772369385,
-   "lines_asked": 543,
+   "hazard_not_asked": 630,
+   "hazard_verified_alone": 6,
+   "input_tokens": 978948,
+   "latency_max": 0.1861100196838379,
+   "latency_total": 7.744610786437988,
+   "lines_asked": 751,
    "lines_cached": 2,
    "lines_fallback": 0,
-   "lines_judged": 543,
+   "lines_judged": 751,
    "mode": "decide",
-   "output_tokens": 193622,
+   "output_tokens": 268581,
    "questions_asked": {
     "category": 0,
-    "hazard": 53,
-    "summary": 543
+    "hazard": 121,
+    "summary": 751
    },
    "request_failures": 0,
-   "requests": 55
+   "requests": 69
   },
   "record_errors": 0,
-  "records": 276,
-  "records_with_violations": 157,
+  "records": 284,
+  "records_with_violations": 283,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8694,6 +8704,10 @@
    ],
    "group": "MHD metros (midweek)",
    "latest": "2026-12-23"
+  },
+  "Thurston County Public Health & Social Services": {
+   "group": "Thurston County WA",
+   "latest": "2026-12-22"
   },
   "Tillamook County OR Health Dept": {
    "group": "MHD Oregon counties",
