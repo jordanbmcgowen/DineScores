@@ -1277,7 +1277,8 @@ middleware.
   somersetnj taneycountymo santacruzaz chathamct oakparkil
   montgomerycountyil tehama monroecountywi centralutah pikecountyil
   hancockcountyil clintoncountyil jaspernewtontx henrycountyil
-  navajocountyaz healthspacewi tennesseerest`
+  navajocountyaz healthspacewi tennesseerest` (and `southcarolina` since
+  2026-12-24: its report site does not answer on Sundays)
   (the 39 Ohio health districts of 2026-11-30 and three of 2026-12-02,
   fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
@@ -3738,7 +3739,16 @@ read yet. The ones worth building next:
   a row not answered, none read between them, stop the pass, and when the
   re-read pass finds the site down too the unread reports are held NOT
   counted (never given up for an outage) and the group goes red as "the
-  report site was not answering". Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
+  report site was not answering". **The report site does not answer on
+  Sundays, so South Carolina runs on Thursdays** (2026-12-24): both Sunday
+  runs since the reports became part of the read (2026-12-13 evening and
+  2026-12-20 morning, Eastern) met SSL and connect errors on every report
+  and shipped nothing, three weeks of the state missing while the layer
+  read fine; the same reports answered a GitHub runner in a quarter of a
+  second on Thursday 2026-12-24 (`probe-sources.yml`, `urls`).
+  `southcarolina` is on the Thursday list, not the Sunday one. A source
+  that reads two hosts can be dark while one of them answers: check on a
+  weekday before calling a report site down. Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
 - **South Carolina's layer leaves the town blank on about four permits in
   ten; such a place takes its ZIP's town, and the table that says so must
   be there** (2026-12-12). Until then `fetch_sc` filed every place with no
