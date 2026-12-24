@@ -176,7 +176,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Webster County MO (Marshfield) | No inspection results found online. | 2026-12-22 | 2027-06-22 |
 | Texas County MO (Houston) | No inspection results found online. | 2026-12-22 | 2027-06-22 |
 | Benton County MO (Warsaw) | No inspection results found online. | 2026-12-22 | 2027-06-22 |
-| Minnesota outside Minneapolis and Bloomington | Nothing published (re-checked for Duluth, Rochester and St. Cloud). | 2026-12-22 | 2027-06-22 |
+| Minnesota outside Minneapolis and Bloomington | Nothing published (re-checked for Duluth, Rochester and St. Cloud; on 2026-12-24 for Saint Paul, Hennepin County's suburbs, Ramsey County's suburbs, Brooklyn Park, Edina and Minnetonka: their pages describe licensing and inspections and link no results). | 2026-12-24 | 2027-06-24 |
 | Allen County IN (Fort Wayne) | Cloudflare 403. | 2026-12-03 | 2027-03-03 |
 | Howard County IN, Bucks County PA, Sussex County NJ | Tyler tenants with nothing recent. (Champaign IL moved to a Tyler EnerGov portal and ships, below.) | 2026-12-22 | 2027-05-30 |
 | Wabash IN | Tyler tenant stale (newest rows 2024 to mid-2026). San Angelo's Tyler tenant is stale too, but the city's own grade list ships (below); Tazewell and Iroquois IL moved to CDP's Illinois site and ship (below). | 2026-12-22 | 2027-03-06 |
@@ -227,6 +227,9 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Buncombe County NC (Asheville) | Its Tyler site (buncombe-nc.healthinspections.us) answers 503 to a cloud container, to all three GitHub runner types (probe run 50982923333) and through the site's relay (2026-12-22): the site is down for everyone, not refusing us. The county's North Carolina CDP page lists nothing. | 2026-12-22 | 2027-01-22 |
 | Chelan-Douglas Health District WA (Wenatchee, East Wenatchee, Chelan) | No inspection search or results online; reports by records request only. | 2026-12-24 | 2027-03-24 |
 | Rural Nevada (DPBH Environmental Health: Elko, Fallon, Winnemucca, Ely, Pahrump; not Las Vegas, Reno or Carson City) | The state program posts no inspection results; reports by written request only. | 2026-12-24 | 2027-06-24 |
+| Nebraska outside Omaha, Lincoln and Grand Island (Department of Agriculture: Bellevue, Papillion, Kearney, Norfolk, Fremont, North Platte, Hastings, Scottsbluff) | Every inspection is in the department's OnBase public viewer (`ecmp.nebraska.gov/agr-fspav`, custom query 711: date, name, owner, street, town; no robots.txt), but each report is a scanned image PDF with no text layer: reading it needs image reading (OCR), which the stdlib pipeline cannot do. The listing alone has no score or finding. Passed to the hardest-gaps thread. | 2026-12-24 | 2027-03-24 |
+| Macon County IL (Decatur) | The department's "Food Inspection Reports" page is empty; reports go out by FOIA (a TV station's monthly write-ups come from such requests). | 2026-12-24 | 2027-03-24 |
+| Rock Island County IL (Moline, Rock Island, East Moline) | The county inspects only unincorporated areas and posts no results; the three cities have their own inspectors and post nothing. | 2026-12-24 | 2027-03-24 |
 
 ## Built after being listed here
 
