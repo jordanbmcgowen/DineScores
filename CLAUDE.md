@@ -7969,12 +7969,14 @@ read yet. The ones worth building next:
   (2025-03-01). No point (geocoded), `metro` 'Asheville'. **An Accela
   attachment over about 240 KB arrives with a `<script>` tag in front of
   the file** (it hides the page's "downloading" overlay), so its bytes do
-  not start with '%PDF-': until 2026-12-24 every Accela reader (Washoe,
-  Denver, Davis, Allegheny, the Ohio districts, Buncombe) took such an
-  answer for "not downloaded", held it and gave it up. Buncombe's first load
-  lost the same 102 of 3,700 reports on two runs, each 244 to 500 KB.
-  `_accela_pdf` cuts the tag (`tests/test_accela_download.py`); the lost
-  reports of the other five come back only if their windows are read again.
+  not start with '%PDF-': until 2026-12-24 the reader took such an answer
+  for "not downloaded". Buncombe's first load lost the same 102 of 3,700
+  reports on two runs, each 244 to 500 KB. `_accela_pdf` cuts the tag, in
+  this reader and in the other Accela readers that download attachments the
+  same way (Washoe, Denver, Davis, Allegheny, the Ohio districts: their
+  weekly runs of December reported no report not downloaded, their reports
+  being smaller, but the same check sat in each;
+  `tests/test_accela_download.py`).
   Sample (154 files):
   119 text reports, all read, A 118, B 1; 587 cited lines.
   Tests: `tests/test_buncombe.py` (rows in the PDF reader's shape, made-up
