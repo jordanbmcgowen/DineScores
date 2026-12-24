@@ -68,6 +68,36 @@ class UnionCountyLineTest(unittest.TestCase):
         self.assertEqual(dp._ncm_line(U_CABINET), '47: 4-501.11 Observed warming cabinet in bad repair.')
         self.assertIs(dp.MHD_LINE_REWRITERS['nc-form'], dp._ncm_line)
 
+    def test_the_tier_typed_as_a_word_and_a_double_slash_before_the_words(self):
+        # the same comment as some inspectors type it: the words were lost before the reader knew the shape
+        self.assertEqual(dp._ncm_line('22: 3-501.16 Priority - Cold TIME/TEMPERATURE CONTROL FOR SAFETY FOOD shall be '
+                                      'maintained at 41F or less. // Observed all food in prep-top for three hours '
+                                      'between 50 F and 55 F. CDI: PIC moved items to the walk in cooler.'),
+                         '22: 3-501.16 (P) Observed all food in prep-top for three hours between 50 F and 55 F. '
+                         'Corrected during inspection: PIC moved items to the walk in cooler.')
+        self.assertEqual(dp._ncm_line('10: 6-301.12 Pf - Each HANDWASHING SINK or group of adjacent HANDWASHING SINKS '
+                                      'shall be provided with individual, disposable towels. // No paper towels at '
+                                      'front hand sink. CDI.'),
+                         '10: 6-301.12 (Pf) No paper towels at front hand sink.')
+        self.assertEqual(dp._ncm_line('2: 2-102.12 (A) The PERSON IN CHARGE shall be a certified FOOD protection manager '
+                                      'who has shown proficiency of required information through passing a test that is '
+                                      'part of an ACCREDITED PROGRAM. // Person in charge did not have a certificate.'),
+                         '2: 2-102.12(A) Person in charge did not have a certificate.')
+        core = dp._ncm_line('47: 4-501.11 Core - EQUIPMENT shall be maintained in a state of good repair and condition. '
+                            '// Torn gasket on reach in cooler door.')
+        self.assertEqual((core, dp._ncm_form_tier(core)), ('47: 4-501.11 (C) Torn gasket on reach in cooler door.',
+                                                           ('core', 'stated')))
+
+    def test_the_audit_sets_the_rule_sentence_aside_and_keeps_the_words(self):
+        import json
+        with open(os.path.join(os.path.dirname(__file__), '..', 'data', 'qa', 'allowlist.json'), encoding='utf-8') as fh:
+            strip = re.compile(json.load(fh)['strip']['ucnc'][0]['strip'], re.I)
+        self.assertEqual(strip.sub(' ', '3-501.16 Priority - Cold TIME/TEMPERATURE CONTROL FOR SAFETY FOOD shall be '
+                                        'maintained at 41F or less. // Observed all food between 50 F and 55 F.').strip(),
+                         'Observed all food between 50 F and 55 F.')
+        self.assertEqual(strip.sub(' ', '6-301.12 Each HANDWASHING SINK shall be provided with towels.').strip(), '')
+        self.assertEqual(strip.sub(' ', 'Observed mouse droppings in the office.'), 'Observed mouse droppings in the office.')
+
     def test_the_pest_rule_is_no_finding_and_recorded_droppings_are(self):
         # the rule names every pest: alone, the item ships in the registered wording
         self.assertEqual(dp._ncm_line(U_PEST_RULE), '38: Insects, rodents, and animals not present')

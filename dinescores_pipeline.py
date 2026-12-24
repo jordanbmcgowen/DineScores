@@ -11459,6 +11459,13 @@ NCM_LINE_RE = re.compile(r'^\s*(\d{1,2})\s*:\s*(.*)$', re.S)
 NCM_TIER_MARKS = {'priority': 'P', 'priority_foundation': 'Pf', 'core': 'C'}
 # the mark _ncm_line prints: a bracket of its own after the section, whose
 # paragraph is printed glued to it ('2-102.12(A)'), so the two never mix
+# two more ways Union County's inspectors type the same comment: the tier as a
+# word before the rule ('3-501.16 Priority - Cold TIME/TEMPERATURE ...') and
+# '//' between the rule and their own words, which the statewide reader's
+# sentence splitter does not take for a sentence break
+NCM_TIER_WORD_RE = re.compile(r'^(\s*\d-\d{3}\.\d{2,3}(?:\s*\([A-Za-z0-9]{1,3}\))*)\s+'
+                              r'(Priority Foundation|Priority|Core|Pf|P|C)\s+-\s+', re.I)
+NCM_SLASHES_RE = re.compile(r'\s*//+\s*')
 NCM_STATED_RE = re.compile(r'^\s*\d{1,2}\s*:\s*(?:\d-\d{3}\.\d{2,3}(?:\([A-Za-z0-9]{1,2}\))*\s+)?'
                            r'\((P|Pf|C)\)(?=\s|$)')
 
@@ -11475,7 +11482,14 @@ def _ncm_line(text):
     if not m:
         return text
     item = int(m.group(1))
-    seen, imperatives, notes, tiers, sections = _nc_comment(m.group(2))
+    typed = []
+
+    def lift(t):
+        typed.append(NC_TIER_WORDS[' '.join(t.group(2).lower().split())])
+        return t.group(1) + ' '
+    body = NCM_SLASHES_RE.sub('. ', NCM_TIER_WORD_RE.sub(lift, m.group(2)))
+    seen, imperatives, notes, tiers, sections = _nc_comment(body)
+    tiers = typed + tiers
     head = ''
     if sections:
         s = NC_SECTION_RE.match(sections[0])

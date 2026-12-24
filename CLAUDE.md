@@ -7836,7 +7836,14 @@ read yet. The ones worth building next:
   alike; a few rows print it without its decimal point ('955' for 95.5):
   `score_tenths` reads a score over 100 as tenths and keeps the half point
   on `original_score` (`_mhd_tenths`). A line is 'NN: S-SSS.SS <the rule's
-  text> (P|Pf|C) <the inspector's words>'; `'line_rewrite': 'nc-form'`
+  text> (P|Pf|C) <the inspector's words>', or, from other inspectors,
+  'NN: S-SSS.SS Priority - <the rule's text> // <the words>': the tier as a
+  word before the rule and '//' before the words, which the statewide
+  reader's sentence splitter does not take for a break (the first branch
+  audit caught the words of such lines being dropped and the item's title
+  shipping instead; `NCM_TIER_WORD_RE`, `NCM_SLASHES_RE`; the audit's
+  allowlist strips the rule's sentence, `strip` > `ucnc`, so a lost
+  observation still shows). `'line_rewrite': 'nc-form'`
   (`_ncm_line`) ships 'NN: <section> (<the county's mark>) <what was
   seen>' through the statewide reader's `_nc_comment`: the rule's text
   never ships (6-501.111's names every pest; with nothing seen the pest

@@ -304,6 +304,12 @@
         "strip": "\\b(?:To be c|C)orrect(?:ed)? (?:by|within|at|before)[^.]{0,80}\\.?",
         "reason": "the correction deadline typed after a finding; the finding ships without it (PHM_DEADLINE_RE)"
       }
+    ],
+    "ucnc": [
+      {
+        "strip": "^.*?\\b(?:shall|may not)\\b.*?(?:\\.\\s*//+\\s*|\\.\\s*$)",
+        "reason": "the Food Code's own sentence, which Union County prints before the inspector's words (often with '//' between them); only the inspector's words ship"
+      }
     ]
   },
   "notes": {
