@@ -1685,6 +1685,16 @@
    },
    "latest": "2026-12-18"
   },
+  "San Joaquin County CA": {
+   "last_run": {
+    "at": "2026-12-24",
+    "detail": "",
+    "latest": "2026-12-03",
+    "records": 375,
+    "status": "ok"
+   },
+   "latest": "2026-12-03"
+  },
   "San Mateo County CA": {
    "last_run": {
     "at": "2026-12-20",
@@ -2099,7 +2109,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T124350Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T125648Z_weekly.jsonl.gz",
+  "counted_notes": 1,
   "decide": [
    "hazard",
    "summary"
@@ -2110,51 +2121,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 13,
-    "regex": 50
+    "jev": 399,
+    "regex": 1283
    },
    "summary": {
-    "jev": 62,
-    "regex": 1
+    "jev": 1524,
+    "regex": 158
    }
   },
-  "distinct_texts": 63,
-  "elapsed_s": 71.4,
+  "distinct_texts": 1446,
+  "elapsed_s": 81.9,
   "f_vs_regex": {
-   "agree": 10,
-   "jev_only": 0,
+   "agree": 370,
+   "jev_only": 2,
    "regex_only": 0
   },
-  "lines": 63,
-  "lines_with_judgment": 63,
+  "lines": 1682,
+  "lines_with_judgment": 1682,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 42,
-   "hazard_verified_alone": 5,
-   "input_tokens": 97438,
-   "latency_max": 0.15875744819641113,
-   "latency_total": 0.9688689708709717,
-   "lines_asked": 60,
-   "lines_cached": 3,
+   "hazard_not_asked": 1029,
+   "hazard_verified_alone": 23,
+   "input_tokens": 2071203,
+   "latency_max": 0.5076119899749756,
+   "latency_total": 29.229345083236694,
+   "lines_asked": 1445,
+   "lines_cached": 1,
    "lines_fallback": 0,
-   "lines_judged": 60,
+   "lines_judged": 1445,
    "mode": "decide",
-   "output_tokens": 24123,
+   "output_tokens": 536192,
    "questions_asked": {
     "category": 0,
-    "hazard": 18,
-    "summary": 60
+    "hazard": 416,
+    "summary": 1445
    },
    "request_failures": 0,
-   "requests": 10
+   "requests": 144
   },
   "record_errors": 0,
-  "records": 11,
-  "records_with_violations": 10,
+  "records": 375,
+  "records_with_violations": 372,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8602,6 +8613,10 @@
   "San Diego County DEH": {
    "group": "San Diego County",
    "latest": "2026-12-18"
+  },
+  "San Joaquin County Environmental Health Department": {
+   "group": "San Joaquin County CA",
+   "latest": "2026-12-03"
   },
   "San Luis Obispo County Health Dept": {
    "group": "MHD metros (Thursday)",
