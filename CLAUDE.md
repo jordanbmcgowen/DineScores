@@ -4320,8 +4320,10 @@ read yet. The ones worth building next:
   then a row per citation (item, Ohio code section, C or NC, the code's own
   sentence and the inspector's words, COS / R boxes) and the remarks;
   "Person in Charge" and below are never read. No score is published:
-  critical is priority, non-critical core, each code section once at its
-  most severe, 100 - 5P - C (Columbus's and YourFoodSafety's rule). Rows
+  critical is priority, non-critical core, each form item once at its
+  most severe line, 100 - 5P - C (the MHD districts count this state form
+  the same way: a report cites an item once per paragraph of the rule;
+  counted per code section, a 30-day live read had 14 F's, per item 9). Rows
   under items 35-37 (critical control point, process review, variance)
   restate other citations and ship as notes on cited items; an item marked
   OUT with no row ships its form title at its usual tier (pest and sewage
@@ -4348,9 +4350,13 @@ read yet. The ones worth building next:
   skipped; one
   that does not download holds its day. `metro` 'Columbus' for Franklin,
   'Cincinnati' for Warren, else ''. Every run re-reads `OHA_REREAD_DAYS`
-  (30); history from `OHA_HISTORY_START` (2025-05-01). Sample (45 reports
-  of Franklin, Warren and Clark): 36 records, A 23, B 10, C 3; 5 packaged
-  or seasonal licences left out. Tests: `tests/test_ohio_accela.py` (rows
+  (30); history from `OHA_HISTORY_START` (2025-05-01). A licence named
+  '<company> / <trade name>' ships the trade name (`OHA_COMPANY_RE`). Live
+  read of Franklin, Warren, Erie and Crawford (2026-11-24 to 12-24, 30
+  minutes: 4,730 licences opened, 1,538 reports): 391 records, by item A
+  254, B 94, C 29, F 9, 5 corrected follow-ups; 20 reports filed under
+  another licence and 23 whose grid did not read left out. Tests:
+  `tests/test_ohio_accela.py` (rows
   in the PDF reader's shape, made-up places).
 - **Columbus OH is EnvisionConnect too, on two press agents, and grades
   on the department's critical mark.** `fetch_columbus` (`EC_SITES`

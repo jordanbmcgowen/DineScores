@@ -60010,6 +60010,7 @@ OHA_GRADED_TYPE_RE = re.compile(r'^(?:standard|30 day|critical control point|pro
 OHA_FOLLOWUP_TYPE_RE = re.compile(r'^follow', re.I)
 # the place itself closed or its licence suspended, in the present tense:
 # never "the bag of sugar must remain closed" or "the facility was closed"
+OHA_COMPANY_RE = re.compile(r'\b(?:LLC|L\.L\.C|Inc|Corp|Corporation|Co|Company|Ltd|Group|Holdings|Enterprises?|Partners|LP|LLP|Management|Hospitality|Restaurants?\s+Inc)\b\.?\s*$', re.I)
 OHA_CLOSED_RE = re.compile(
     r'\b(?:facility|establishment|operation|restaurant|business|kitchen|licen[cs]e)\b[^.]{0,40}?\b'
     r'(?:is|are|has been|shall remain|must remain|will remain|remains) (?:hereby )?(?:ordered )?(?:closed|suspended)\b'
@@ -60189,8 +60190,10 @@ def _oha_title_line(item, title):
 
 
 def _oha_lines(rep):
-    """(lines, priority count, core count): each code section once at its most
-    severe; rows under the review items are notes on cited items."""
+    """(lines, priority count, core count): each form item once at its most
+    severe line (Ohio's rule for this form, as on the MHD districts: a
+    report cites an item once per paragraph of the rule); rows under the
+    review items are notes on cited items."""
     lines, worst = [], {}
     cited = set()
     for it in rep['items']:
@@ -60201,7 +60204,7 @@ def _oha_lines(rep):
         cited.add(it['item'])
         tier = 'priority' if it['level'].startswith('C') else 'core'
         lines.append([classify_violation(text)[0], tier, text])
-        key = re.sub(r'\s+', '', it['code'] or '').upper() or f"item{it['item']}"
+        key = f"item{it['item']}"
         if key not in worst or tier == 'priority':
             worst[key] = tier
     for item, status in sorted(rep['grid'].items()):
@@ -60311,6 +60314,11 @@ def _oha_place(rep, row_name):
     m = re.search(r'\bDBA\b\s*(.+)$', name, re.I)
     if m and len(m.group(1).strip()) >= 3:
         name = m.group(1).strip()
+    # '<company> / <trade name>': the trade name ('LLC / Rebol' left '/Rebol')
+    left, slash, right = name.partition('/')
+    if slash and len(right.strip()) >= 3 and (not left.strip() or OHA_COMPANY_RE.search(left)):
+        name = right.strip()
+    name = name.strip(' /,-&')
     kind, why = _oha_kind(rep, name)
     if kind is None:
         return None, why
@@ -60433,7 +60441,7 @@ def fetch_ohio_accela(since_date=None, limit=None, agencies=None):
         wanted, other = _oha_report_files(files, start, last)
         reports, lost, bad = [], [], collections_Counter()
         if other:
-            bad['~a report on an older layout'] += other
+            bad['~report files on an older layout (any date, not read)'] += other
         for day, fname, page, target in wanted:
             data = b''
             for attempt in range(OHA_PDF_TRIES):
