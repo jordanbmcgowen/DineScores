@@ -1399,7 +1399,16 @@ middleware.
     2026-10-13, failing the 2026-10-18 run. Discovery follows such moves;
     the `LA_*_ITEM` constants are only the fallback when the hub search
     fails, so keep them on live items. **Austin** simply runs weeks behind
-    its own dataset.
+    its own dataset. **Cincinnati**'s dataset is rebuilt daily and has held
+    nothing after 2026-11-23: the Health Department moved its inspections to
+    CAGIS's ezTrak permit site (an Accela site), which lists licences and
+    complaint cases but no completed inspection to the public yet
+    (`CINCINNATI_MOVED_NOTE`, `docs/coverage-dead-ends.md`; checked
+    2026-12-24). **A big source that stops is usually a platform move, not a
+    quiet month**: San Antonio (2026-11-16) and Cincinnati were both found
+    by listing every source's newest inspection, weeks after they stopped.
+    Search the department's own pages for where it posts now before
+    waiting on a stale source.
   - **Self-healing windows**: weekly mode starts each group's window the day
     before its recorded latest SHIPPED inspection (`_lookback_since`)
     instead of a flat 8 days, so a lost week refetches itself. The caps

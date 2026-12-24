@@ -7256,6 +7256,31 @@ def _strip_wrapping_quotes(s):
 # HE_OutBus; the two closed places were deleted by
 # data/d1_seed_2026-12-02_cincinnati_out_of_business.sql.gz.
 CINCINNATI_OUT_OF_BUSINESS = frozenset({'closed - out of business'})
+# The dataset is rebuilt every day and has held no inspection after
+# 2026-11-23 (checked 2026-12-24): the Health Department moved its field
+# inspections to CAGIS's ezTrak site (eztrak.cagis.org, an Accela site) about
+# then. ezTrak lists the food licences and complaint cases to the public, but
+# a licence's page shows no completed inspection and its files only to the
+# signed-in licence holder (the city's licence page: "View Health inspection
+# reports (coming soon)"). Nothing to read until the city opens them, so a
+# stale Cincinnati carries this note instead of a bare STALE flag.
+CINCINNATI_MOVED_NOTE = ("the Health Department moved its inspections to its ezTrak permit site about "
+                         "2026-11-23, which shows none to the public yet")
+
+
+def _cincinnati_newest(rows):
+    """The dataset's newest inspection day: from the rows read, else asked
+    of the dataset (one small request; '' when it cannot be read)."""
+    newest = max((str(r.get('action_date') or '')[:10] for r in rows), default='')
+    if newest:
+        return newest
+    try:
+        r = requests.get(CINCINNATI_URL, params={'$select': 'max(action_date) as newest'},
+                         headers=_socrata_headers(), timeout=60)
+        r.raise_for_status()
+        return str((r.json() or [{}])[0].get('newest') or '')[:10]
+    except (requests.RequestException, ValueError, IndexError, AttributeError):
+        return ''
 
 
 def fetch_cincinnati(since_date=None, limit=None):
@@ -7269,6 +7294,11 @@ def fetch_cincinnati(since_date=None, limit=None):
     }
     rows = _socrata_fetch_pages(CINCINNATI_URL, params, limit)
     log.info(f"  Cincinnati: {len(rows)} violation-level rows")
+    if not limit:
+        _GROUP_NOTES.pop('Cincinnati', None)
+        _note_source_lag('Cincinnati', _cincinnati_newest(rows))
+        if 'Cincinnati' in _GROUP_NOTES:
+            _GROUP_NOTES['Cincinnati'] += '; ' + CINCINNATI_MOVED_NOTE
 
     by_insp = defaultdict(list)
     for rec in rows:
