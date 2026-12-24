@@ -178,7 +178,7 @@ jobs:
             # the pipeline reads with Python, whose TLS and HTTP stack is not
             # curl's: a host can answer one and reset the other (South
             # Carolina's report site, 2026-12-24)
-            python3 - "$u" <<'PY' || true
+            cat > url_probe.py <<'PY'
           import ssl, sys, urllib.request
           u = sys.argv[1]
           ua = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
@@ -211,6 +211,13 @@ jobs:
               print('   requests, honest agent, 6 at once x18:', list(ex.map(one, [ua] * 18)))
           print('   requests, honest agent x2 after:', [one(ua) for _ in range(2)])
           PY
+            # the system Python and the tool cache's (the refresh job runs
+            # setup-python 3.11, which carries its own OpenSSL)
+            for py in python3 /opt/hostedtoolcache/Python/3.11.*/x64/bin/python3; do
+              [ -x "$(command -v "$py" 2>/dev/null || echo "$py")" ] || continue
+              echo "   -- $py: $("$py" -c 'import sys,ssl; print(sys.version.split()[0], ssl.OPENSSL_VERSION)' 2>&1)"
+              "$py" url_probe.py "$u" || true
+            done
           done
       - name: Probe portals
         if: inputs.urls == ''
