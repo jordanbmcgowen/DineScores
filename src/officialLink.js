@@ -132,6 +132,8 @@ export const SEARCH_PAGES = new Set([
   'https://aca-prod.accela.com/NOBLECHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
   'https://aca-prod.accela.com/WARRENCNTYHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
   'https://aca-prod.accela.com/WASHINGTONCHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/TPCHD/GeneralProperty/PropertyLookUp.aspx?isFoodFacility=Y&TabName=APO',
+  'https://www.lchdmo.org/permanent-food-establishments',
   // YourFoodSafety (Mahoning, Greene, Sandusky counties OH): one search page per county, no page per inspection
   'https://www.yourfoodsafety.com/mahoning',
   'https://www.yourfoodsafety.com/greene',

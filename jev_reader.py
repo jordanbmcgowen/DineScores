@@ -1945,6 +1945,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Laclede County Health Department (MO)',
     'Stone County Health Department (MO)',
     'Perry County Health Department (MO)',
+    'Lincoln County Health Department (MO)',
     'Champaign-Urbana Public Health District',
     'McHenry County Department of Health (IL)',
     'Grundy County Health Department (MO)',
@@ -2131,6 +2132,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Kitsap County WA (2026-12-14): Washington's points recovered from the
     # district's score, each line red (priority) or blue (core) as printed.
     'Kitsap Public Health District',
+    # Tacoma-Pierce County WA (2026-12-24): Washington's points from each
+    # report, each line red (priority) or blue (core) by its form item.
+    'Tacoma-Pierce County Health Department',
     # Sioux Falls: the city's own 0-100 score and a critical flag per line.
     'Sioux Falls Health Department',
     # Jefferson County AL (Birmingham, 2026-12-06): the county's own 0-100
@@ -2285,6 +2289,7 @@ SOURCE_TIER_SOURCES = frozenset({
     'Laclede County Health Department (MO)',
     'Stone County Health Department (MO)',
     'Perry County Health Department (MO)',
+    'Lincoln County Health Department (MO)',
     'Champaign-Urbana Public Health District',
     'McHenry County Department of Health (IL)',
     'Grundy County Health Department (MO)',

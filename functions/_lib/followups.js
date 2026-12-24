@@ -15,6 +15,8 @@ const DATASET_URLS = new Set([
   'https://hcapps.co.hendricks.in.us/DataWarehouse/Food_InspectionSearch.aspx',
   'https://www.in.gov/counties/floyd/health-department/environmental-health/food-service/food-establishment-inspections/',
   'https://aca-prod.accela.com/ALLEGHENYCO/Cap/CapHome.aspx?module=EnvHealth&TabName=Home',
+  'https://aca-prod.accela.com/TPCHD/GeneralProperty/PropertyLookUp.aspx?isFoodFacility=Y&TabName=APO',
+  'https://www.lchdmo.org/permanent-food-establishments',
   'https://www.yourfoodsafety.com/mahoning/',
   'https://www.yourfoodsafety.com/greene/',
   'https://www.yourfoodsafety.com/sandusky/',

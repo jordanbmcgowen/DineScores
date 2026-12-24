@@ -271,6 +271,13 @@ routine visits with each report PDF, since 2026-12-22)
 and McHenry County IL (Crystal Lake, McHenry, Woodstock, Algonquin, Lake in
 the Hills, Huntley, Cary; the Department of Health's report PDFs, found
 through its name search, routine visits, since 2026-12-24)
+and Tacoma / Pierce County WA (Tacoma, Puyallup, Lakewood, Gig Harbor,
+Bonney Lake, Sumner, University Place, Fife; the Health Department's report
+PDFs, found through its restaurant inspection lookup, visits since 2025,
+since 2026-12-24)
+and Lincoln County MO (Troy, Moscow Mills, Elsberry, Winfield, Old Monroe,
+Silex, Hawk Point; the Health Department's report PDFs on InspectHub,
+visits since January 2026, since 2026-12-24)
 and Pittsburgh / Allegheny County PA (Pittsburgh, McKeesport, Monroeville,
 Bethel Park, Carnegie, McKees Rocks, Sewickley; the Health Department's
 report PDFs on Accela, visits since August 2025, since 2026-12-22)
@@ -1683,8 +1690,9 @@ people covered per unit of work:
   placards only, Hawaii's Tyler host resets connections, Albuquerque's CSV
   header-only since 2020; no machine-readable source for
   Charlotte, Milwaukee, Madison,
-  Philadelphia, Baltimore, Riverside/San Bernardino, Spokane, Tacoma.
-  (Kansas City MO turned out to be on Paragon Inspections Online and
+  Philadelphia, Baltimore, Riverside/San Bernardino, Spokane.
+  (Tacoma / Pierce County shipped 2026-12-24 from the Health Department's
+  own lookup page, see its invariant; Kansas City MO turned out to be on Paragon Inspections Online and
   shipped 2026-11-23; Denver files a report PDF per inspection on its
   Accela site and shipped 2026-12-12, see its invariant; Madison / Dane
   County's own inspection site lists every visit's findings and shipped
@@ -6869,7 +6877,8 @@ read yet. The ones worth building next:
   No point (geocoded), `metro` ''. First read (2026-12-21): 386
   paragraphs, 145 routine inspections at about 140 places, all A (the
   county cites few items: 33 visits with any). Lincoln County MO
-  (lchdmo.org) asks AI crawlers to stay out in its robots.txt: not read.
+  (lchdmo.org) was skipped here as closed to AI crawlers; its robots.txt
+  does not say that, and it shipped 2026-12-24 (its own invariant).
   Tests: `tests/test_laclede.py` (made-up places).
 - **Stone County MO (Table Rock Lake) posts one PDF a month: a paragraph
   per visit with the department's Priority and Core counts and the priority
@@ -7129,6 +7138,162 @@ read yet. The ones worth building next:
   school, child care, care home and hospital kitchens. Tests:
   `tests/test_mchenry.py` (a stand-in LIKE search and report entries in the
   reader's shape, made-up places).
+- **Tacoma-Pierce County WA posts every inspection on a lookup page of its
+  Accela site; the report link is built by the page's own script, and the
+  facility pages slow to a crawl around midnight Pacific.**
+  `fetch_tacoma_pierce` (`TPC_`, group 'Tacoma-Pierce County WA', slugs
+  `tacoma` / `tacomapierce` / `piercecounty`, Thursdays, 2026-12-24) reads
+  the Health Department's "Search for a Restaurant Inspection" page
+  (aca-prod.accela.com/TPCHD, `GeneralProperty/PropertyLookUp.aspx?
+  isFoodFacility=Y`; no robots.txt). The county was logged twice as a dead
+  end ("no machine-readable source", then "per-inspection PDFs need an id no
+  public page shows"): the id IS on the facility page, as plain text in the
+  "Inspection Report" column, and the page's script turns it into
+  `GET_INSP_DOCHandler.ashx?AltId=<permit>&InspId=<id>`, which answers the
+  report PDF with no session (the official record link). The same built-in
+  page exists on every Accela site and is empty on Monterey's, Butte's and
+  Boise's. A search with every field empty lists every food permit (4,513)
+  and the grid's own CSV export answers them (name, program, permit number,
+  'street   City WA zip'); `FoodFacilityInspectionDetail.aspx?
+  LicenseeNumber=<permit>` lists a permit's visits, ten a page (the next
+  page is a postback of this one), each with date, type, result and
+  inspection id. No date filter: every run lists the permits and opens
+  every facility that ships (about 3,300). Like Denver, every session
+  opens the site's home page first and a challenge or 401 / 403 stops the
+  run as 'blocked', never retried around. **A facility page answers in
+  about a second by day and in ten to thirty around midnight Pacific**
+  (2026-12-24; the report handler stays fast), so the pass runs at
+  `TPC_WORKERS` (2), stops at `TPC_MAX_MINUTES` (170) and starts at another
+  facility each day; what a short run did not open is held NOT counted and
+  the next run reads it. `TPC_OUTAGE_MIN` (12) facilities in a row not
+  answered stop the run as an outage. The report is Washington's Food
+  Establishment Inspection Report (Crystal Reports, two layouts, one
+  reader), read with `_oc_pdf_text_rows(simple_tounicode=True,
+  carry_font=True)`: name, address, date, TOTAL POINTS, RED POINTS, the
+  form's 50 items (1-27 red, 28-50 blue) with a CDI (corrected during
+  inspection) and an R (repeat) box each, then "OBSERVATIONS AND CORRECTIVE
+  ACTIONS": an entry per cited item (its number, '1900' or '19', sometimes
+  drawn in two runs; its title, sometimes wrapped or missing; its points)
+  and the inspector's paragraphs (what was seen, the rule, what was done),
+  a 'TEMP' entry of temperatures, then "Inspection Comments". IN and OUT
+  are rectangles, not text, so the cited items come from the entries. A
+  report is read only when its entries' points add up to TOTAL POINTS and
+  the red ones to RED POINTS (155 of 159 sampled, the rest scans) and its
+  date is within `TPC_DATE_SLACK_DAYS` (3) of the listed visit's; else it
+  is logged by its reason, never held. One that does not download holds
+  its day; a visit whose report the site does not have (or holds a picture
+  for) ships nothing. Never read: the person in charge, the inspector, their
+  phone and e-mail, and everything from the "Compliance Schedule" page on.
+  The points are Washington's, shipped like King, Snohomish and Kitsap
+  counties': risk 100 - TOTAL POINTS, `original_score` the points
+  (`src/officialScore.js`), red priority and blue core as labels only
+  (`SOURCE_TIER_SOURCES`). The department's rating sign (Great / Okay /
+  Needs to improve: red points over four routine visits) is not shipped.
+  'A Reinspection is Required' (35+ red points) goes to `results` and caps
+  nothing. A result that says the place is closed ('FSE IS CLOSED UNTIL
+  APPROVED TO REOPEN BY TPCHD', 'FACILITY CLOSED') caps at 65 on any kind
+  of visit, unless the report names a fire or building work and no pest or
+  sewage (`CCEH_NOT_HEALTH_RE`: a routine visit then ships uncapped, any
+  other nothing). Routine inspections ship graded; a reinspection whose
+  report cites nothing is the `violations_corrected` follow-up; the first
+  pre-opening visit that meets standards within `CCEH_STILL_CLOSED_DAYS`
+  of a closure is the `cleared_to_reopen` follow-up (both link the lookup
+  page: `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js,
+  `SEARCH_PAGES`); other reinspections and complaint, compliance, change
+  of ownership, screening, training and 'Other' visits ship nothing, nor a
+  visit still 'Scheduled'. A line is '<item>: <what was seen> Corrective
+  action: <the rule and what was done>' plus "Corrected on site." /
+  "Repeat violation." from the boxes, so `finding_text()` keeps the rule's
+  sentences out of the chips and the text rule; an entry with no words
+  ships its title (the pest item 32 in the registered wording, sewage 45
+  as 'Wastewater properly disposed'); people become 'staff' and contact
+  clauses go (`_achd_words`); temperatures ship as one note that is never
+  counted, the inspector's notes as notes without the department's
+  standard sentences (`TPC_NOTE_BOILER_RE`). Scope is the permit's program
+  (`TPC_SHIP_PROGRAMS`: restaurants by seats, low-risk and no-seat
+  establishments, buffets, a restaurant's cocktail lounge, bakeries,
+  groceries, meat and fish markets; school kitchens tagged school, the
+  highly-susceptible-population kitchens by their kind); mobile units,
+  caterers, commissaries, mealsites, food banks, vending, kiosks, camps and
+  hotel breakfasts ship nothing; fuel, convenience and liquor stores,
+  pharmacies, hotels, stands and hall kitchens go by name
+  (`_achd_name_out`), but "Stadium" is a Tacoma neighbourhood (Stadium
+  Thriftway, Stadium High School) and the word alone leaves nothing out
+  (`TPC_STADIUM_PLACE_RE`). A store's department typed after a dash ('-
+  DELI', '- BAR') goes to the visit type ('Routine (Deli)') so the
+  departments share the store's id, and notes typed there ('- SIP 2027',
+  '- SEASONAL') are cut; '(THE)' moves to the front. The place is the
+  permit list's name and address. History from `TPC_HISTORY_START`
+  (2025-01-01); every run re-reads `TPC_REREAD_DAYS` (21). No point
+  (geocoded), `metro` ''. Tests: `tests/test_tacoma_pierce.py` (rows in
+  the PDF reader's shape and pages in the site's markup, made-up places).
+- **Lincoln County MO's reports are a flattened PDF form on InspectHub: the
+  entries are form objects, a ticked button is a filled dot, and the
+  county's robots.txt never closed it.** `fetch_lincoln_mo` (`LCMO_`:
+  `LNK_` is Lincoln NE; group 'Lincoln County MO', slugs `lincolnmo` /
+  `troymo` / `lincolncountymo`, never a bare `lincoln`; Sundays,
+  2026-12-24). The county was logged as "robots.txt names AI crawlers to
+  stay out": www.lchdmo.org serves Squarespace's standard file, ONE group
+  that names the AI crawlers and `*` together and disallows only /config,
+  /search, /api and the like. **Read a robots.txt by its groups before
+  calling a site closed**: the same file is on Audrain County MO's site
+  (which stays unbuilt for another reason: its reports give no address). The
+  county's page links a listing on InspectHub (app.inspecthub.com, no
+  robots.txt; Corpus Christi's vendor) by a link token, read from the page
+  each run (`LCMO_TOKEN` is the fallback): every inspection since January
+  2026, 'NAME - STREET' and 'Month YYYY' (no day), each linking `&i=<id>`,
+  a page that opens with no session (the official record link) and names
+  the report PDF in its viewer's `DEFAULT_URL`. The report is the county's
+  one-page form filled in as a PDF form and flattened: the page's own text
+  is the blank form and each entry is a form XObject, read where it sits
+  with McHenry County's `_phm_placements`; a radio button is an XObject
+  with no text, and a ticked one draws a filled black dot (`_lcmo_ticks`).
+  Read by position (`_lcmo_report`): name, date, 'street, Town, MO, zip',
+  establishment type and purpose buttons, the temperature table, eleven
+  violation rows (Food Code section, the inspector's words, COS / NRI / a
+  date), the comments box and the YOUR PERMIT IS HEREBY SUSPENDED /
+  REINSTATED buttons. The phone, e-mail, person in charge, "received by"
+  and inspector are other positions and never read. A two-page variant is
+  the temporary-event form (fair stands): not read. No score or tier is
+  published: a row takes the Food Code's tier for its section
+  (`_lcmo_tier`: `_pa_code_tier`, `LCMO_CODE_TIERS`, then Madison's and
+  Macomb's tables; a mistyped section or none takes the keyword tier),
+  each section once at its most severe, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SCORE_SOURCES`). `_lcmo_plan` decides what a report is:
+  routine visits ship graded, and a visit with no purpose ticked that lists
+  violations or says there were none; a routine visit with no row ships at
+  100 when its comment (or a row typed 'NO VIOLATIONS NOTED') says so, or
+  carries its comment as an inspector's note; no row and no comment ships
+  nothing, as does an attempted inspection. A routine visit that suspends
+  the permit is a closure, capped at 65, unless the comment names a permit
+  fee, a fire or building work and no pest or sewage
+  (`LCMO_NOT_HEALTH_RE`: five permits were suspended for the 2026 fee). A
+  reinspection (or 'Other: reopening') that reinstates the permit is the
+  `cleared_to_reopen` follow-up, one that lists nothing, or a visit whose
+  comment starts "Violations corrected", the `violations_corrected`
+  follow-up (they link the county's page: `FOLLOWUP_DATASET_URLS`,
+  functions/_lib/followups.js, `SEARCH_PAGES`); a reinspection with the
+  permit still suspended, complaint and emergency-response visits (boil
+  orders, fires, water outages), openings, renewals and fee closures ship
+  nothing. Types: Restaurant ships, School tagged school, Daycare
+  childcare; Mobile, Lodging and Seasonal nothing; fuel and convenience
+  stores, dollar stores, pharmacies, the jail and lodges go by name (the
+  Indiana rules). The town is typed by hand ('Winfeld', 'Troy rcvd fee')
+  and the id hashes it: `_lcmo_town` reads it as one of the county's
+  (`LCMO_TOWNS`, each with its one ZIP, which replaces a mistyped ZIP); an
+  address outside the county ships nothing; a school typed with its own
+  name for a street ships with no street. A line is '<section> <words>'
+  plus "Corrected on site." for COS; the comments ship as notes through
+  Wyoming's name filter (`_wda_clean`), the temperatures as one note that
+  is never counted. A run reads the listing and the reports of the months
+  its window reaches (`LCMO_REREAD_DAYS` 45, one request a second); a
+  report dated outside its listed month is unread; one that does not
+  download holds its month. No point (geocoded), `metro` ''. All of 2026
+  (2026-12-24): 447 listed, 24 temporary-event forms, 276 records at 149
+  places: 259 graded (A 216, B 33, C 9, F 1: a closure), 15 corrected
+  follow-ups, 2 reopenings; 42 school kitchen records. Tests:
+  `tests/test_lincoln_mo.py` (form entries in the reader's shape, made-up
+  places).
 - **Allegheny County PA (Pittsburgh) files one report PDF per inspection on
   Accela; the county's High / Medium / Low risk marks are the tiers and its
   placard caps.** `fetch_allegheny` (`ACHD_`, group 'Allegheny County PA',

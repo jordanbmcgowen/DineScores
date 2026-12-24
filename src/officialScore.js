@@ -24,6 +24,7 @@ export const OFFICIAL_POINT_SCALES = {
   'King County Open Data': POINTS,
   'Snohomish County Health Department': POINTS,
   'Kitsap Public Health District': POINTS,
+  'Tacoma-Pierce County Health Department': POINTS,
   'Benton-Franklin WA Health Dept': POINTS,
   'Grant County WA Health Dept': POINTS,
   'Clallam County WA Health Dept': POINTS,
