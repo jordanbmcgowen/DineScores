@@ -61556,6 +61556,7 @@ MIAG_MIN_COUNTIES = 80
 MIAG_MIN_ESTABLISHMENTS = 10000
 MIAG_TEST_COUNTIES = ('LUCE', 'IOSCO')
 MIAG_UNREAD_ERROR_MIN = 20
+MIAG_DATE_SLACK_DAYS = 60              # the listing can date a visit up to this long after its report
 MIAG_ROW_RE = re.compile(r'<tr id="est-id-(\d+)">(.*?)</tr>', re.S)
 MIAG_FOUND_RE = re.compile(r'Records found:\s*([\d,]+)')
 MIAG_STATUS_RE = re.compile(r'^(?:(\d{2}/\d{2}/\d{4})\s+)?(\d{2}/\d{2}/\d{4})\s+(Priority Foundation|Priority|Core)'
@@ -61664,6 +61665,29 @@ def _miag_inspections(page):
             cur = cells[0]
             out.setdefault(cur, [])
     return out
+
+
+def _miag_visit_day(listed_day, insp_id, rep):
+    """The report's own day when the report is this visit's, else ''.
+
+    The inspections list can date a visit later than its report does (a
+    follow-up listed on 2025-03-17 whose report, inspection number the
+    same, says 2025-02-05; a routine visit listed a day after its report):
+    the list's date looks like the day the report was finished. A report
+    that prints this inspection's number and a date up to
+    MIAG_DATE_SLACK_DAYS before the listed one is this visit, dated as the
+    report dates it. Without a number to match, the dates must agree."""
+    if not rep.get('day') or (rep.get('id') and rep['id'] != insp_id):
+        return ''
+    if rep['day'] == listed_day:
+        return listed_day
+    if not rep.get('id'):
+        return ''
+    try:
+        gap = (datetime.strptime(listed_day, '%Y-%m-%d') - datetime.strptime(rep['day'], '%Y-%m-%d')).days
+    except (TypeError, ValueError):
+        return ''
+    return rep['day'] if 0 < gap <= MIAG_DATE_SLACK_DAYS else ''
 
 
 def _miag_report(pdf=None, lines=None):
@@ -61979,7 +62003,7 @@ def _miag_job(county, start, until, limit_reports, state):
         if rep['unread']:
             res['unread'][rep['unread']] += 1
             continue
-        if rep['day'] != day or (rep['id'] and rep['id'] != iid):
+        if not _miag_visit_day(day, iid, rep):
             res['unread']["a report of another visit"] += 1
             continue
         rec, why = _miag_record(est, iid, typ, day, rep, url)

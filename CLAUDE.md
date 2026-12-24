@@ -4717,10 +4717,16 @@ read yet. The ones worth building next:
   the `violations_corrected` follow-up (it links the search page,
   `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js, `SEARCH_PAGES`), any
   other follow-up and Initial, Consultation, Investigation and Sampling
-  visits ship nothing. A report whose date is not the listed visit's, whose
-  violation has no criticality or section, or that has neither violations
-  nor "No Violations Cited" is unread (logged, never held); one that does
-  not download holds its day. Every run lists every county (about 19,000
+  visits ship nothing. The inspections list can date a visit up to weeks
+  after its report (271 of the first history load's reports: a follow-up
+  listed 2025-03-17 whose report, same inspection number, says 2025-02-05;
+  routine visits a day apart): a report that prints the listed inspection's
+  number and a date up to `MIAG_DATE_SLACK_DAYS` (60) earlier is that visit,
+  shipped under the report's date (`_miag_visit_day`). A report of another
+  inspection, one dated after the listing, one whose violation has no
+  criticality or section, or that has neither violations nor "No
+  Violations Cited" is unread (logged, never held); one that does not
+  download holds its day. Every run lists every county (about 19,000
   establishments, three counties at a time) and reads the reports dated in
   the window, never later than `MIAG_REREAD_DAYS` (45) ago; history from
   `MIAG_HISTORY_START` (2025-01-01; the site holds April 2022 on). No point
