@@ -84164,6 +84164,7 @@ _MHD_DEADLINE_CUT = set()        # MHD display names whose fetch the deadline cu
 # drop was not a failure of that record (the deadline, a breaker or a block
 # cut the phase short), True when the record was tried and could not be read.
 _FRESHNESS_HOLDS = {}
+_FRESHNESS_WINDOW_HOLDS = {}       # {source: the keys of _FRESHNESS_HOLDS that are window-start holds}
 _FRESHNESS_HOLD_LOCK = threading.Lock()
 # A record TRIED and failed this many runs in a row is treated as
 # permanently unreadable: it is given up (remembered per source in the
@@ -84175,6 +84176,10 @@ _FRESHNESS_HOLD_LOCK = threading.Lock()
 # deadline or a breaker caused hold without counting: a backlog that drains
 # over several runs is never given up. No age limit.
 FRESHNESS_HOLD_GIVE_UP_RUNS = 3
+# A named window-start failure that has been given up is remembered under
+# this prefix and its name, whatever date it fails with next (see
+# _record_group). Ten characters and a bar, like a date key's 'YYYY-MM-DD|'.
+FRESHNESS_WINDOW_GIVEN_UP = 'any-window|'
 
 # A failed fetch group turns the run red (which e-mails the owner) only when
 # it starts to look persistent: on its FAIL_ALERT_STREAK-th failing run in a
@@ -84262,7 +84267,7 @@ def _kinds_only():
     return bool(_backfill_until()) and os.environ.get('BACKFILL_KINDS_ONLY', '').strip().lower() in ('1', 'true', 'yes')
 
 
-def _hold_freshness(source, inspection_date, counted=True, key='', advance=False):
+def _hold_freshness(source, inspection_date, counted=True, key='', advance=False, window=False):
     """Keep `source`'s recorded latest at or before the day before
     `inspection_date` this run (see _FRESHNESS_HOLDS). `key` names the
     dropped record (its inspection or permit id) so its failures are
@@ -84285,6 +84290,8 @@ def _hold_freshness(source, inspection_date, counted=True, key='', advance=False
         drops = _FRESHNESS_HOLDS.setdefault(source, {})
         was_counted, was_advance = drops.get(k, (True, False))
         drops[k] = (was_counted and bool(counted), was_advance or bool(advance))
+        if window:
+            _FRESHNESS_WINDOW_HOLDS.setdefault(source, set()).add(k)
 
 
 def _hold_window_start(source, start, counted=True, key='', advance=False):
@@ -84292,13 +84299,16 @@ def _hold_window_start(source, start, counted=True, key='', advance=False):
     (not two days before it, which is what holding at `start` itself gives:
     the cap is the day before, and the lookback re-reads one more day). For
     fetchers that must re-read a whole window rather than one day; the hold
-    date then repeats run after run, so the give-up count works."""
+    date then repeats run after run, so the give-up count works. (It does
+    not repeat once the hold is older than the lookback cap, which moves
+    the window's first day every run: _record_group counts a NAMED
+    window-start failure under whatever date it comes back with.)"""
     try:
         day = datetime.strptime(str(start)[:10], '%Y-%m-%d')
     except ValueError:
         return
     _hold_freshness(source, (day + timedelta(days=1 + FRESHNESS_OVERLAP_DAYS)).strftime('%Y-%m-%d'),
-                    counted, key, advance)
+                    counted, key, advance, window=True)
 
 
 def _hold_given_up(source, inspection_date, key=''):
@@ -84398,29 +84408,54 @@ def _record_group(group, records, status=None, detail=''):
         mine = [s for s in _FRESHNESS_HOLDS
                 if s in by_source or (_FRESHNESS['sources'].get(s) or {}).get('group') == group]
         dropped = {s: _FRESHNESS_HOLDS.pop(s) for s in mine}
+        window_keys = {s: _FRESHNESS_WINDOW_HOLDS.pop(s, set()) for s in mine}
     keep_from = (datetime.now() - timedelta(days=FRESHNESS_LOOKBACK_API_DAYS)).strftime('%Y-%m-%d')
     for s, drops in dropped.items():
         e = _FRESHNESS['sources'].setdefault(s, {'group': group})
         prev_fail = (e.get('hold') or {}).get('failures') or {}
         given_up = set(e.get('given_up') or [])
-        failures, live = {}, set()
+        # A window-start hold is dated at its window's first day. Once the
+        # hold is older than the lookback cap, that day moves every run, so
+        # the same failure came back under a new date, counted 1 again and
+        # was never given up: Hendricks County IN and Burleson TX re-read
+        # 400 days of reports every week for one place each whose page does
+        # not read (December 2026). So a NAMED window-start failure carries
+        # the count it had under any date, and once given up it stays given
+        # up, under FRESHNESS_WINDOW_GIVEN_UP and its name, for as long as
+        # it goes on failing (a run in which it does not fail forgets it).
+        prev_named = {}
+        for pk, n in prev_fail.items():
+            if pk[11:]:
+                prev_named[pk[11:]] = max(prev_named.get(pk[11:], 0), n)
+        still_failing = set()
+        failures, live, live_keys = {}, set(), set()
         for k in sorted(drops):
+            marker = FRESHNESS_WINDOW_GIVEN_UP + k[11:] if k in window_keys[s] and k[11:] else ''
+            if marker and marker in given_up:
+                still_failing.add(marker)
+                continue
             if k in given_up:
                 continue
-            runs = prev_fail.get(k, 0) + (1 if drops[k][0] else 0)
+            runs = max(prev_fail.get(k, 0), prev_named.get(k[11:], 0) if marker else 0)
+            runs += 1 if drops[k][0] else 0
             if runs >= FRESHNESS_HOLD_GIVE_UP_RUNS:
-                given_up.add(k)
+                given_up.add(marker or k)
+                if marker:
+                    still_failing.add(marker)
                 log.warning(f"{group}: {s} has failed to read a record from {k[:10]} "
                             f"({k[11:] or 'unnamed'}) {runs} runs in a row — giving up on it")
                 continue
             if runs:
                 failures[k] = runs
             live.add(k[:10])
+            live_keys.add(k)
+        given_up = {g for g in given_up
+                    if not g.startswith(FRESHNESS_WINDOW_GIVEN_UP) or g in still_failing}
         if live:
             first = min(live)
             e['hold'] = {'date': first, 'failures': failures}
             caps[s] = (datetime.strptime(first, '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d')
-            if any(v[1] for k, v in drops.items() if k[:10] == first and k not in given_up):
+            if any(v[1] for k, v in drops.items() if k[:10] == first and k in live_keys):
                 advance.add(s)
         else:
             e.pop('hold', None)
@@ -84441,6 +84476,12 @@ def _record_group(group, records, status=None, detail=''):
         e['group'] = group
         if s not in caps and s not in dropped and not _backfill_until():
             e.pop('hold', None)          # read cleanly this run (a backfill chunk reads another window)
+            if any(g.startswith(FRESHNESS_WINDOW_GIVEN_UP) for g in e.get('given_up') or ()):
+                kept = [g for g in e['given_up'] if not g.startswith(FRESHNESS_WINDOW_GIVEN_UP)]
+                if kept:
+                    e['given_up'] = kept
+                else:
+                    e.pop('given_up', None)
     for s, cap in caps.items():
         e = _FRESHNESS['sources'][s]
         if s in advance or (e.get('latest') or '') > cap:
