@@ -8622,18 +8622,32 @@ SC_REPORT_URL = 'https://pubdoc.dhec.sc.gov/inspection/{gid}.pdf'
 SC_GRADE_RISK = {'A': 95, 'B': 85, 'C': 75}      # the letter alone (no report read)
 SC_GRADE_CAP = {'A': 100, 'B': 89, 'C': 79}
 SC_CLOSURE_RISK_CAP = 65                          # 8-404.11, ceasing operations
-SC_DETAIL_WORKERS = int(os.environ.get('SC_DETAIL_WORKERS', '6'))
+# The report site drops a client that asks too fast. Measured 2026-12-24
+# from a GitHub runner (probe-sources.yml, `urls`): 26 requests in a few
+# seconds answered and every one after them timed out or lost its TLS
+# handshake, while 90 and then 200 requests one at a time on one kept-open
+# connection all answered. The pass used to run six workers, each on its own
+# connection, with no pause and a retry two seconds after a failure; from
+# 2026-12-14 on it read nothing at all (830, 1,797 and 3,269 reports on
+# three runs: three weeks with no new South Carolina inspection while the
+# layer read fine). So: one worker on one connection, SC_DETAIL_DELAY after
+# each report, the site's honest user agent, and a report that was not
+# answered is asked again SC_RETRY_PAUSE later, not at once.
+SC_DETAIL_WORKERS = int(os.environ.get('SC_DETAIL_WORKERS', '1'))
+SC_DETAIL_DELAY = float(os.environ.get('SC_DETAIL_DELAY', '0.5'))
 SC_DETAIL_ATTEMPTS = 3
-SC_REREAD_PAUSE = 60
+SC_RETRY_PAUSE = 30
+SC_REREAD_PAUSE = 300
 SC_UNREAD_ERROR_MIN = 25
-# The report site can be down for hours (2026-12-14: every one of 830
+SC_USER_AGENT = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
+# The report site can also be down for hours (2026-12-14: every one of 830
 # reports timed out or failed its TLS handshake from 00:54 to 05:55 UTC
 # while the layer read; the reads took five hours of the fetch deadline and
 # each failure counted toward giving the report up). SC_OUTAGE_STREAK
 # reports in a row not answered, with none read between them, mean the
-# site is down: the rest of the pass is not asked, and the reports that
-# were not answered are held without counting.
-SC_OUTAGE_STREAK = 30
+# site is not answering this run: the rest of the pass is not asked, and the
+# reports that were not answered are held without counting.
+SC_OUTAGE_STREAK = 10
 SC_SITE_DOWN = 'report site not answering'
 SC_CONNECT_TIMEOUT = 20
 SC_TIERS = {'priority': 'priority', 'priority foundation': 'priority_foundation', 'core': 'core'}
@@ -8928,9 +8942,9 @@ def _sc_read(rec, session=None):
     why = 'report not answered'
     for attempt in range(SC_DETAIL_ATTEMPTS):
         if attempt:
-            time.sleep(2 * attempt)
+            time.sleep(SC_RETRY_PAUSE * attempt)
         try:
-            r = (session or requests).get(url, headers={'User-Agent': CHROME_UA},
+            r = (session or requests).get(url, headers={'User-Agent': SC_USER_AGENT},
                                           timeout=(SC_CONNECT_TIMEOUT, 60))
         except requests.RequestException as e:
             why = f'report not answered ({type(e).__name__})'
@@ -9010,6 +9024,7 @@ def _sc_details(results):
         if s is None:
             s = local.s = requests.Session()
         rep, why = _sc_read(rec, s)
+        time.sleep(SC_DETAIL_DELAY)
         with lock:
             if rep is not None:
                 site['streak'] = 0

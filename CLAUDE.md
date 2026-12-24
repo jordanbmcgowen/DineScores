@@ -1277,8 +1277,7 @@ middleware.
   somersetnj taneycountymo santacruzaz chathamct oakparkil
   montgomerycountyil tehama monroecountywi centralutah pikecountyil
   hancockcountyil clintoncountyil jaspernewtontx henrycountyil
-  navajocountyaz healthspacewi tennesseerest` (and `southcarolina` since
-  2026-12-24: its report site does not answer on Sundays)
+  navajocountyaz healthspacewi tennesseerest`
   (the 39 Ohio health districts of 2026-11-30 and three of 2026-12-02,
   fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
@@ -3788,16 +3787,28 @@ read yet. The ones worth building next:
   a row not answered, none read between them, stop the pass, and when the
   re-read pass finds the site down too the unread reports are held NOT
   counted (never given up for an outage) and the group goes red as "the
-  report site was not answering". **The report site does not answer on
-  Sundays, so South Carolina runs on Thursdays** (2026-12-24): both Sunday
-  runs since the reports became part of the read (2026-12-13 evening and
-  2026-12-20 morning, Eastern) met SSL and connect errors on every report
-  and shipped nothing, three weeks of the state missing while the layer
-  read fine; the same reports answered a GitHub runner in a quarter of a
-  second on Thursday 2026-12-24 (`probe-sources.yml`, `urls`).
-  `southcarolina` is on the Thursday list, not the Sunday one. A source
-  that reads two hosts can be dark while one of them answers: check on a
-  weekday before calling a report site down. Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
+  report site was not answering". **The report site drops a client that
+  asks too fast, and from 2026-12-14 to 12-24 the pass read nothing at
+  all** (830, 1,797 and 3,269 reports on three runs: three weeks with no
+  new South Carolina inspection while the layer read and the group only
+  said "the report site was not answering"). Measured 2026-12-24 from a
+  GitHub runner (`probe-sources.yml`, `urls`, which now also asks with
+  Python and has `urls_gentle`): 26 requests in a few seconds answered and
+  every one after them timed out or lost its TLS handshake, while 90 and
+  then 200 requests one at a time on one kept-open connection all answered.
+  The pass ran six workers, each on its own connection, with no pause and a
+  retry two seconds after a failure. It now asks one report at a time on one
+  connection (`SC_DETAIL_WORKERS` 1, `SC_DETAIL_DELAY` 0.5 s), under the
+  site's honest user agent (`SC_USER_AGENT`; it sent a browser's until
+  then), asks a report that was not answered again `SC_RETRY_PAUSE` (30 s)
+  later, calls the site down after `SC_OUTAGE_STREAK` (10) in a row and
+  waits `SC_REREAD_PAUSE` (300 s) before its one second pass. A week of the
+  state is about 800 reports, ten minutes. It was first put down to the
+  site not answering on Sundays and the source moved to Thursdays for a few
+  hours (PR 376): wrong, the same reports answered one runner and timed out
+  for the refresh job minutes apart on a Thursday. **When a source reads
+  nothing for a second week, ask its host one request at a time before
+  believing "the site is down".** Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
 - **South Carolina's layer leaves the town blank on about four permits in
   ten; such a place takes its ZIP's town, and the table that says so must
   be there** (2026-12-12). Until then `fetch_sc` filed every place with no
