@@ -59923,7 +59923,8 @@ def fetch_yourfoodsafety(since_date=None, limit=None, counties=None):
 # leading '/'), made the day of the visit, the official record. Other files
 # filed as reports (scans uploaded by hand in 2025) are not read, nor is a
 # report of an earlier visit filed later (a 2021 report stamped 2026) or a
-# blank one. Many districts list their licences and attach no report
+# draft saved during the visit (no date anywhere; the finished report is filed
+# beside it). Many districts list their licences and attach no report
 # (sampled 2026-12-24: eight active licences each, none with a report) or
 # publish no food records at all; they are not configured (see
 # `OHA_AGENCIES`). Districts already read from MyHealthDepartment,
@@ -60007,9 +60008,13 @@ OHA_SKIP_NAME_RE = re.compile(r'(?:^|[-\s])mkt\b|micro[- ]?market', re.I)
 OHA_NONCOMMERCIAL_RE = re.compile(r'non[- ]?commercial', re.I)
 OHA_GRADED_TYPE_RE = re.compile(r'^(?:standard|30 day|critical control point|process review)', re.I)
 OHA_FOLLOWUP_TYPE_RE = re.compile(r'^follow', re.I)
-OHA_CLOSED_RE = re.compile(r'\b(?:is|are|has been|have been) (?:hereby )?(?:ordered )?(?:closed|suspended)\b|'
-                           r'\bmust (?:close|cease operat|discontinue operat)|\blicen[cs]e (?:is |has been )?suspended\b'
-                           r'|\bclosure order\b|\bremain closed\b', re.I)
+# the place itself closed or its licence suspended, in the present tense:
+# never "the bag of sugar must remain closed" or "the facility was closed"
+OHA_CLOSED_RE = re.compile(
+    r'\b(?:facility|establishment|operation|restaurant|business|kitchen|licen[cs]e)\b[^.]{0,40}?\b'
+    r'(?:is|are|has been|shall remain|must remain|will remain|remains) (?:hereby )?(?:ordered )?(?:closed|suspended)\b'
+    r'|\b(?:facility|establishment|operation|business)\s+(?:must|shall) (?:close|cease operat|discontinue operat)'
+    r'|\bclosure order\b|\blicen[cs]e (?:is |has been )?(?:hereby )?suspended\b', re.I)
 OHA_NOTE_DROP_RE = re.compile(
     r'^\W*this (?:is|was) (?:a |an |\d+ of \d+ )?[\w/ -]*(?:inspection|review)s?\b|follow[- ]?up (?:inspection )?will (?:occur|be conducted)'
     r'|\bcorrect(?:ed)? (?:the )?(?:remaining|all)?\s*(?:open )?violations?\b|violations? (?:noted|are required)[^.]*corrected'
@@ -60233,8 +60238,10 @@ def _oha_record(agency, number, place, rep, query, followup=''):
         'metro': metro, 'facility_kind': place['kind'],
     }
     if followup:
+        # one follow-up event a licence a day, however many reports it filed
         rec.update({'results': 'Violations corrected', 'followup_status': followup,
-                    'source_url': _oha_search_url(agency)})
+                    'source_url': _oha_search_url(agency),
+                    'source_id': f"oha_{number}_{rep['date'].replace('-', '')}_followup"})
         return rec
     lines, pv, cv = _oha_lines(rep)
     risk = max(0, 100 - 5 * pv - cv)
@@ -60458,8 +60465,10 @@ def fetch_ohio_accela(since_date=None, limit=None, agencies=None):
                 rep, rwhy = None, f'a report that does not parse ({type(e).__name__})'
             if rep is not None and rep['date'] and rep['date'] < start:
                 bad['~a report of an earlier visit, filed later'] += 1     # history before the window
-            elif rep is not None and not rep['date'] and not rep['items'] and not rep['grid']:
-                bad['~a blank report (no date, nothing marked)'] += 1
+            elif rep is not None and not rep['date'] and not rep['date_text']:
+                # a copy saved during the visit: no date anywhere; the finished
+                # report of the visit is filed beside it
+                bad['~a draft report with no date'] += 1
             elif rwhy:
                 bad[rwhy] += 1
             elif rep['date'] <= until:

@@ -4343,7 +4343,9 @@ read yet. The ones worth building next:
   source_id carries a hash of each report's content, so they stay apart
   while a report made twice ships once. A report whose date, facility or
   grid does not read, or that is another licence's, is logged, never held;
-  a blank report and one of an earlier visit filed later are skipped; one
+  one follow-up event a licence a day (a visit can file several);
+  a draft with no date and a report of an earlier visit filed later are
+  skipped; one
   that does not download holds its day. `metro` 'Columbus' for Franklin,
   'Cincinnati' for Warren, else ''. Every run re-reads `OHA_REREAD_DAYS`
   (30); history from `OHA_HISTORY_START` (2025-05-01). Sample (45 reports

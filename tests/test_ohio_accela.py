@@ -156,6 +156,18 @@ class OhioAccelaReportTest(unittest.TestCase):
         self.assertEqual([w[0] for w in wanted], ['2026-10-06', '2026-10-06'])
         self.assertEqual(other, 1)
 
+    def test_closure_rule(self):
+        self.assertFalse(P.OHA_CLOSED_RE.search('Discussed with PIC that the bag of sugar must remain closed between uses.'))
+        self.assertFalse(P.OHA_CLOSED_RE.search('The facility was closed for the holiday.'))
+        self.assertTrue(P.OHA_CLOSED_RE.search('The facility is hereby closed until hot water is restored.'))
+        self.assertTrue(P.OHA_CLOSED_RE.search('Food service operation license has been suspended.'))
+
+    def test_one_followup_a_day(self):
+        a = dict(self.rep, types=['Follow up'], items=[], grid={}, notes=['All items corrected.'])
+        b = dict(a, notes=['Re-checked the cooler.'])
+        recs = P._oha_records('WARRENCNTYHD', 'N1', 'Example Grill', [a, b], 'a=1', collections.Counter())
+        self.assertEqual(len(recs), 1)
+
 
 if __name__ == '__main__':
     unittest.main()
