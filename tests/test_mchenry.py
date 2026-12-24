@@ -352,6 +352,12 @@ class ReportTest(unittest.TestCase):
         lines, _notes = P._phm_lines(rep)
         self.assertEqual(lines[0][1:], ['core', '36: A thermometer is not provided in all cold holding units.'])
 
+    def test_curly_quotes_in_an_entry_read_as_characters(self):
+        # entries are drawn in a base font: byte 0x92 is an apostrophe, not U+0092
+        self.assertEqual(P._phm_cp1252('children\x92s \x93hot\x94 sink \x96 caf\xe9'),
+                         'children\u2019s \u201chot\u201d sink \u2013 caf\xe9')
+        self.assertEqual(P._phm_cp1252('plain text'), 'plain text')
+
     def test_record(self):
         rep, _ = P._phm_report(pages=make_pages(out=(3, 16), obs=OBS))
         row = {'number': 87001, 'button': 'b', 'establishment': 'EXAMPLE FOODS LLC', 'site': 'EXAMPLE TAQUERIA',

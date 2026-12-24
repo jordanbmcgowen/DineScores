@@ -74252,6 +74252,17 @@ def _phm_crawl(site, since):
     return found, n, capped, True
 
 
+def _phm_cp1252(text):
+    """A form entry's text with the Windows-1252 bytes 0x80-0x9f (curly
+    quotes, dashes) read as the characters they stand for: the entries are
+    drawn in a base font with no ToUnicode map, and read as Latin-1 an
+    apostrophe came out as the control character U+0092."""
+    if not any('\x80' <= ch <= '\x9f' for ch in text):
+        return text
+    return ''.join(bytes([ord(ch)]).decode('cp1252', 'ignore') if '\x80' <= ch <= '\x9f' else ch
+                   for ch in text)
+
+
 def _phm_placements(pdf):
     """Per page, the form entries drawn on it: [(x, y, width, height,
     [(text y, text x, text)])], where (x, y) is where the entry's box sits."""
@@ -74302,7 +74313,7 @@ def _phm_placements(pdf):
                         text = ''.join(_pdf_decode_string(h if h else lt, bool(h), cmap)
                                        for h, lt in parts if h or lt)
                         if text.strip():
-                            texts.append((round(ty, 1), round(tx, 1), text))
+                            texts.append((round(ty, 1), round(tx, 1), _phm_cp1252(text)))
             items.append((nums[4], nums[5], box[2] if len(box) == 4 else 0.0,
                           box[3] if len(box) == 4 else 0.0, texts))
         pages.append(items)
