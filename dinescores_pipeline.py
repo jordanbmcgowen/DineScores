@@ -8726,17 +8726,18 @@ SC_REPORT_URL = 'https://pubdoc.dhec.sc.gov/inspection/{gid}.pdf'
 SC_GRADE_RISK = {'A': 95, 'B': 85, 'C': 75}      # the letter alone (no report read)
 SC_GRADE_CAP = {'A': 100, 'B': 89, 'C': 79}
 SC_CLOSURE_RISK_CAP = 65                          # 8-404.11, ceasing operations
-# The report site drops a client that asks too fast. Measured 2026-12-24
-# from a GitHub runner (probe-sources.yml, `urls`): 26 requests in a few
-# seconds answered and every one after them timed out or lost its TLS
-# handshake, while 90 and then 200 requests one at a time on one kept-open
-# connection all answered. The pass used to run six workers, each on its own
-# connection, with no pause and a retry two seconds after a failure; from
-# 2026-12-14 on it read nothing at all (830, 1,797 and 3,269 reports on
-# three runs: three weeks with no new South Carolina inspection while the
-# layer read fine). So: one worker on one connection, SC_DETAIL_DELAY after
-# each report, the site's honest user agent, and a report that was not
-# answered is asked again SC_RETRY_PAUSE later, not at once.
+# From 2026-12-14 the pass read nothing at all (830, 1,797 and 3,269 reports
+# on three runs: three weeks with no new South Carolina inspection while the
+# layer read fine). The cause was the TLS handshake (_ScTLSAdapter, below):
+# the site has only RSA key exchange suites, which the refresh job's Python
+# does not offer. It was first taken for a rate limit (a probe in which the
+# runner's own Python answered and the tool cache's then failed), and the
+# pass was slowed from six workers to one worker on one connection with
+# SC_DETAIL_DELAY after each report, the site's honest user agent, and a
+# retry SC_RETRY_PAUSE later instead of at once. That was not the fix, and
+# it stays: a probe that opened two new connections every three seconds saw
+# handshakes time out after about thirty, so one kept-open connection is the
+# right shape for this host.
 SC_DETAIL_WORKERS = int(os.environ.get('SC_DETAIL_WORKERS', '1'))
 SC_DETAIL_DELAY = float(os.environ.get('SC_DETAIL_DELAY', '0.5'))
 SC_DETAIL_ATTEMPTS = 3
@@ -9037,6 +9038,49 @@ def _sc_check(rec, rep):
     return None
 
 
+class _ScTLSAdapter(requests.adapters.HTTPAdapter):
+    """The report site (pubdoc.dhec.sc.gov) completes a handshake only with
+    an RSA key exchange suite, TLS 1.2 AES256-GCM-SHA384: it has no ECDHE
+    suite at all. Python's own cipher list has none of the RSA suites, so
+    the refresh job's Python (setup-python's build) got "EOF occurred in
+    violation of protocol" on every request from 2026-12-14 on, while curl
+    and a distribution's Python, which use OpenSSL's list, were served
+    (measured 2026-12-24 with probe-sources.yml's `urls_tls`). This adapter
+    adds the two RSA AES-GCM suites to Python's list for this one host; the
+    certificate and host name are verified as on every other request."""
+
+    CIPHERS = ('ECDH+AESGCM:ECDH+CHACHA20:ECDH+AES:DHE+AES:AES256-GCM-SHA384:AES128-GCM-SHA256:'
+               '!aNULL:!eNULL:!aDSS:!SHA1:!AESCCM')
+
+    @classmethod
+    def _context(cls):
+        import ssl
+        ctx = ssl.create_default_context()
+        ctx.set_ciphers(cls.CIPHERS)
+        return ctx
+
+    def init_poolmanager(self, *args, **kwargs):
+        kwargs['ssl_context'] = self._context()
+        return super().init_poolmanager(*args, **kwargs)
+
+    def proxy_manager_for(self, proxy, **kwargs):
+        kwargs['ssl_context'] = self._context()
+        return super().proxy_manager_for(proxy, **kwargs)
+
+
+SC_REPORT_HOST = 'https://pubdoc.dhec.sc.gov/'
+_SC_LOCAL = threading.local()
+
+
+def _sc_session():
+    """This thread's session for the report site (see _ScTLSAdapter)."""
+    s = getattr(_SC_LOCAL, 'session', None)
+    if s is None:
+        s = _SC_LOCAL.session = requests.Session()
+        s.mount(SC_REPORT_HOST, _ScTLSAdapter())
+    return s
+
+
 def _sc_read(rec, session=None):
     """(report, None) for a record's PDF, or (None, why)."""
     gid = rec.get('_sc_gid')
@@ -9048,8 +9092,8 @@ def _sc_read(rec, session=None):
         if attempt:
             time.sleep(SC_RETRY_PAUSE * attempt)
         try:
-            r = (session or requests).get(url, headers={'User-Agent': SC_USER_AGENT},
-                                          timeout=(SC_CONNECT_TIMEOUT, 60))
+            r = (session or _sc_session()).get(url, headers={'User-Agent': SC_USER_AGENT},
+                                               timeout=(SC_CONNECT_TIMEOUT, 60))
         except requests.RequestException as e:
             why = f'report not answered ({type(e).__name__})'
             continue
@@ -9124,10 +9168,7 @@ def _sc_details(results):
             return rec, None, 'fetch deadline reached'
         if site['down']:
             return rec, None, SC_SITE_DOWN
-        s = getattr(local, 's', None)
-        if s is None:
-            s = local.s = requests.Session()
-        rep, why = _sc_read(rec, s)
+        rep, why = _sc_read(rec, _sc_session())
         time.sleep(SC_DETAIL_DELAY)
         with lock:
             if rep is not None:
@@ -40312,6 +40353,27 @@ def _wash_form(text):
     return d
 
 
+# An Accela attachment download answers a file over about 240 KB with a
+# <script> tag in front of it (the script hides the page's "downloading"
+# overlay), so the bytes do not start with '%PDF-'. Until 2026-12-24 every
+# Accela reader took such an answer for "not downloaded": 102 of Buncombe
+# County's 3,700 reports, the same 102 on two runs, each from 244 to 500 KB.
+ACCELA_SCRIPT_PREFIX_MAX = 4096
+
+
+def _accela_pdf(content):
+    """The PDF in an Accela attachment answer, without the script tag the
+    site puts in front of a large file; b'' when the answer is no PDF."""
+    content = content or b''
+    if content[:5] == b'%PDF-':
+        return content
+    at = content.find(b'%PDF-', 0, ACCELA_SCRIPT_PREFIX_MAX)
+    head = content[:max(at, 0)].strip().lower()
+    if at > 0 and head.startswith(b'<script') and head.endswith(b'</script>'):
+        return content[at:]
+    return b''
+
+
 class _WashSession:
     """One Accela session: the search form's state, then record by record."""
 
@@ -40383,7 +40445,7 @@ class _WashSession:
         d = _wash_form(page.text)
         d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
         r = self._post(WASH_ATTACH, d)
-        return r.content if r.status_code == 200 else b''
+        return (_accela_pdf(r.content) or r.content) if r.status_code == 200 else b''
 
 
 def fetch_washoe(since_date=None, limit=None):
@@ -41422,7 +41484,7 @@ class _DnvSession:
         d = _wash_form(page)
         d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
         r = self._post(DNV_ATTACH, d)
-        return r.content if r.status_code == 200 and r.content[:5] == b'%PDF-' else b''
+        return _accela_pdf(r.content) if r.status_code == 200 else b''
 
 
 def fetch_denver(since_date=None, limit=None):
@@ -60933,7 +60995,7 @@ class _AchdSession:
         d = _wash_form(page)
         d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
         r = self._post(self.attach_url, d)
-        return r.content if r.status_code == 200 and r.content[:5] == b'%PDF-' else b''
+        return _accela_pdf(r.content) if r.status_code == 200 else b''
 
 
 def _achd_report_files(files, start, last):
@@ -67237,7 +67299,7 @@ class _DvsSession:
         d = _pa_hidden(page)
         d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
         r = self._post(DVS_ATTACHMENTS, d, timeout=240)
-        return r.content if r.status_code == 200 and r.content[:5] == b'%PDF-' else b''
+        return _accela_pdf(r.content) if r.status_code == 200 else b''
 
     def next_page(self, page):
         """The result page after `page`, or None on the last one."""
@@ -82046,8 +82108,9 @@ def _bnc_download(session, page, target):
     d = _wash_form(page)
     d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
     r = session._post(session.attach_url, d)
-    if r.status_code == 200 and r.content[:5] == b'%PDF-':
-        return r.content, ''
+    pdf = _accela_pdf(r.content) if r.status_code == 200 else b''
+    if pdf:
+        return pdf, ''
     kind = r.headers.get('content-type', '').lower()
     if r.status_code == 200 and r.content and 'html' not in kind and r.content.lstrip()[:1] != b'<':
         return b'', 'other'

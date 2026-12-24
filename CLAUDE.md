@@ -3797,28 +3797,39 @@ read yet. The ones worth building next:
   a row not answered, none read between them, stop the pass, and when the
   re-read pass finds the site down too the unread reports are held NOT
   counted (never given up for an outage) and the group goes red as "the
-  report site was not answering". **The report site drops a client that
-  asks too fast, and from 2026-12-14 to 12-24 the pass read nothing at
-  all** (830, 1,797 and 3,269 reports on three runs: three weeks with no
-  new South Carolina inspection while the layer read and the group only
-  said "the report site was not answering"). Measured 2026-12-24 from a
-  GitHub runner (`probe-sources.yml`, `urls`, which now also asks with
-  Python and has `urls_gentle`): 26 requests in a few seconds answered and
-  every one after them timed out or lost its TLS handshake, while 90 and
-  then 200 requests one at a time on one kept-open connection all answered.
-  The pass ran six workers, each on its own connection, with no pause and a
-  retry two seconds after a failure. It now asks one report at a time on one
-  connection (`SC_DETAIL_WORKERS` 1, `SC_DETAIL_DELAY` 0.5 s), under the
-  site's honest user agent (`SC_USER_AGENT`; it sent a browser's until
-  then), asks a report that was not answered again `SC_RETRY_PAUSE` (30 s)
-  later, calls the site down after `SC_OUTAGE_STREAK` (10) in a row and
-  waits `SC_REREAD_PAUSE` (300 s) before its one second pass. A week of the
-  state is about 800 reports, ten minutes. It was first put down to the
-  site not answering on Sundays and the source moved to Thursdays for a few
-  hours (PR 376): wrong, the same reports answered one runner and timed out
-  for the refresh job minutes apart on a Thursday. **When a source reads
-  nothing for a second week, ask its host one request at a time before
-  believing "the site is down".** Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
+  report site was not answering". **The report site completes a handshake only with an RSA key exchange
+  cipher suite, which Python's own list leaves out, and from 2026-12-14 to
+  12-24 the pass read nothing at all** (830, 1,797 and 3,269 reports on
+  three runs: three weeks with no new South Carolina inspection while the
+  layer read and the group only said "the report site was not answering").
+  Every request failed at once with "EOF occurred in violation of
+  protocol" (an `SSLError`, which the log named only inside a count). The
+  site (pubdoc.dhec.sc.gov) negotiates TLS 1.2 AES256-GCM-SHA384 and has no
+  ECDHE suite at all; curl and a distribution's Python, which use OpenSSL's
+  cipher list, are served, and setup-python's build, which uses Python's
+  own list (ECDHE and DHE only), is dropped. Measured 2026-12-24 with
+  `probe-sources.yml`'s `urls_tls` input (a dozen TLS client settings, the
+  tool cache's Python first, then the runner's own, then curl): under the
+  refresh job's Python only a context that offers the RSA suites got an
+  answer. `_ScTLSAdapter` adds the two RSA AES-GCM suites to Python's list
+  for that one host (`_sc_session`; the security level, the certificate and
+  the host name checks are unchanged), as `_MercTLSAdapter` does for Merced
+  County. Two wrong explanations came first and cost a day: "the site does
+  not answer on Sundays" (PR 376: the source moved to Thursdays for a few
+  hours) and "the site drops a client that asks too fast" (PR 378: read off
+  a probe in which the runner's own Python answered 26 times and the tool
+  cache's Python then failed; the pass was slowed to one report at a time,
+  `SC_DETAIL_WORKERS` 1 and `SC_DETAIL_DELAY` 0.5 s under an honest user
+  agent. That did not fix it, and it stays: the TLS probe, which opens
+  two new connections every three seconds, saw handshakes that had just
+  worked time out after about thirty connections, so one kept-open
+  connection is the right shape for this host). A report not
+  answered is asked again `SC_RETRY_PAUSE` (30 s) later, the site is called
+  down after `SC_OUTAGE_STREAK` (10) in a row and the one second pass waits
+  `SC_REREAD_PAUSE` (300 s). **When a source reads nothing for a second
+  week, get the exception's own words before explaining it, and ask the
+  host with the refresh job's own Python (`urls_tls`): curl and the
+  runner's Python are different TLS clients.** Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
 - **South Carolina's layer leaves the town blank on about four permits in
   ten; such a place takes its ZIP's town, and the table that says so must
   be there** (2026-12-12). Until then `fetch_sc` filed every place with no
@@ -7955,7 +7966,16 @@ read yet. The ones worth building next:
   lists the files (it opens in a browser; a script's cold request is
   refused, as on Allegheny's and Denver's sites). Every run re-reads
   `BNC_REREAD_DAYS` (30) of upload days; history from `BNC_HISTORY_START`
-  (2025-03-01). No point (geocoded), `metro` 'Asheville'. Sample (154 files):
+  (2025-03-01). No point (geocoded), `metro` 'Asheville'. **An Accela
+  attachment over about 240 KB arrives with a `<script>` tag in front of
+  the file** (it hides the page's "downloading" overlay), so its bytes do
+  not start with '%PDF-': until 2026-12-24 every Accela reader (Washoe,
+  Denver, Davis, Allegheny, the Ohio districts, Buncombe) took such an
+  answer for "not downloaded", held it and gave it up. Buncombe's first load
+  lost the same 102 of 3,700 reports on two runs, each 244 to 500 KB.
+  `_accela_pdf` cuts the tag (`tests/test_accela_download.py`); the lost
+  reports of the other five come back only if their windows are read again.
+  Sample (154 files):
   119 text reports, all read, A 118, B 1; 587 cited lines.
   Tests: `tests/test_buncombe.py` (rows in the PDF reader's shape, made-up
   places and people).
