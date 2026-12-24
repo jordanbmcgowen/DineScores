@@ -59264,10 +59264,15 @@ def _achd_place_records(reports, row_name, row_address, cap_query, skipped):
 class _AchdSession:
     """One session that opened the public search page first."""
 
-    def __init__(self):
+    def __init__(self, base=None, search=None, record_type=None, attach=None):
         self.s = requests.Session()
         self.s.headers['User-Agent'] = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
         self.form = None
+        # another agency on the same Accela host (the Ohio districts) passes its own addresses
+        self.base = base or ACHD_BASE
+        self.search_url = search or ACHD_SEARCH
+        self.record_type = record_type or ACHD_RECORD_TYPE
+        self.attach_url = attach or ACHD_ATTACH
 
     def _get(self, url, referer=None, timeout=120):
         time.sleep(ACHD_DELAY)
@@ -59280,7 +59285,7 @@ class _AchdSession:
 
     def _search(self, timeout=180, **fields):
         if self.form is None:
-            r = self._get(ACHD_SEARCH)
+            r = self._get(self.search_url)
             if r.status_code != 200 or 'btnNewSearch' not in r.text:
                 raise RuntimeError(f'search page HTTP {r.status_code}')
             self.form = _wash_form(r.text)
@@ -59289,20 +59294,20 @@ class _AchdSession:
         for key, value in fields.items():
             d[ACHD_FORM + key] = value
         d['__EVENTTARGET'], d['__EVENTARGUMENT'] = 'ctl00$PlaceHolderMain$btnNewSearch', ''
-        return self._post(ACHD_SEARCH, d, timeout=timeout)
+        return self._post(self.search_url, d, timeout=timeout)
 
     def export(self):
         """Every food facility permit, as the result grid's CSV export."""
-        r = self._search(ddlGSPermitType=ACHD_RECORD_TYPE, timeout=600)
+        r = self._search(ddlGSPermitType=self.record_type, timeout=600)
         if r.status_code != 200 or 'gdvPermitList' not in r.text:
             raise RuntimeError(f'permit search HTTP {r.status_code}')
         d = _wash_form(r.text)
         d['__EVENTTARGET'], d['__EVENTARGUMENT'] = ACHD_EXPORT_TARGET, ''
-        p = self._post(ACHD_SEARCH, d, timeout=900)
+        p = self._post(self.search_url, d, timeout=900)
         if p.status_code != 200:
             raise RuntimeError(f'export HTTP {p.status_code}')
-        c = self._get(ACHD_BASE + 'Export2CSV.ashx?flag=' + datetime.now().strftime('%S%M'),
-                      referer=ACHD_SEARCH, timeout=900)
+        c = self._get(self.base + 'Export2CSV.ashx?flag=' + datetime.now().strftime('%S%M'),
+                      referer=self.search_url, timeout=900)
         if c.status_code != 200 or 'csv' not in c.headers.get('content-type', '').lower():
             raise RuntimeError(f"export file HTTP {c.status_code} {c.headers.get('content-type', '')[:40]}")
         return list(csv.DictReader(io.StringIO(c.content.decode('utf-8-sig', 'replace'))))
@@ -59317,12 +59322,12 @@ class _AchdSession:
             for href, text in re.findall(r'<a[^>]+href="([^"]*CapDetail\.aspx[^"]*)"[^>]*>\s*'
                                          r'(?:<[^>]+>\s*)*([^<]+?)\s*<', r.text):
                 if text.strip() == number:
-                    r = self._get(urljoin(ACHD_ORIGIN, html_lib.unescape(href)), referer=ACHD_SEARCH)
+                    r = self._get(urljoin(ACHD_ORIGIN, html_lib.unescape(href)), referer=self.search_url)
                     break
         if r.status_code != 200 or 'CapDetail.aspx' not in r.url or number not in r.text:
             raise RuntimeError(f'permit page HTTP {r.status_code}')
         query = r.url.split('?', 1)[1]
-        a = self._get(ACHD_ATTACH, referer=r.url)
+        a = self._get(self.attach_url, referer=r.url)
         if a.status_code != 200 or '__VIEWSTATE' not in a.text:
             raise RuntimeError(f'attachments HTTP {a.status_code}')
         page = a.text
@@ -59330,7 +59335,7 @@ class _AchdSession:
             for _ in range(2):   # newest first: the second click on the date header
                 d = _wash_form(page)
                 d['__EVENTTARGET'], d['__EVENTARGUMENT'] = ACHD_SORT_TARGET, ''
-                page = self._post(ACHD_ATTACH, d).text
+                page = self._post(self.attach_url, d).text
         files = []
         for _ in range(ACHD_MAX_PAGES):
             oldest = '9999-99-99'
@@ -59354,13 +59359,13 @@ class _AchdSession:
                 break
             d = _wash_form(page)
             d['__EVENTTARGET'], d['__EVENTARGUMENT'] = nxt.group(1), ''
-            page = self._post(ACHD_ATTACH, d).text
+            page = self._post(self.attach_url, d).text
         return query, files
 
     def download(self, page, target):
         d = _wash_form(page)
         d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
-        r = self._post(ACHD_ATTACH, d)
+        r = self._post(self.attach_url, d)
         return r.content if r.status_code == 200 and r.content[:5] == b'%PDF-' else b''
 
 
@@ -59899,6 +59904,632 @@ def fetch_yourfoodsafety(since_date=None, limit=None, counties=None):
     log.info(f"{YFS_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
     return results
 
+
+# ─── OHIO HEALTH DISTRICTS ON THE STATE'S ACCELA SITE ───────────────────────
+# In May 2025 the Ohio Department of Health moved its local health districts'
+# inspection records to Accela Citizen Access (aca-prod.accela.com/<agency>,
+# one agency code per district: FRANKLINCPH, WARRENCNTYHD, CLARKCCHD ...;
+# found 2026-12-24 by asking the host for each county's name with the usual
+# suffixes: an unknown agency answers 404). Each district's Environmental
+# Health module lists its "Permanent Food Facility License" records
+# (`EnvHealth/Food/NA/License`, the same type everywhere); the search with
+# both date boxes emptied and the grid's own CSV export list every licence
+# (Allegheny's `_AchdSession`, given the agency's addresses). There is no
+# date filter: a run opens every licence that can have a report in the
+# window (Active, About to Expire or Delinquent, or any status whose licence
+# expires on or after the window start) and lists its attachments: each
+# inspection is a 'Final Inspection Report' file named
+# 'Food_Inspection_HEA5302A_280_<YYYYMMDD>_<HHMMSS>.pdf' (sometimes with a
+# leading '/'), made the day of the visit, the official record. Other files
+# filed as reports (scans uploaded by hand in 2025) are not read, nor is a
+# report of an earlier visit filed later (a 2021 report stamped 2026) or a
+# draft saved during the visit (no date anywhere; the finished report is filed
+# beside it). Many districts list their licences and attach no report
+# (sampled 2026-12-24: eight active licences each, none with a report) or
+# publish no food records at all; they are not configured (see
+# `OHA_AGENCIES`). Districts already read from MyHealthDepartment,
+# YourFoodSafety or Columbus's own portal are left there, so no district is
+# read twice. A store inspected department by department files several
+# reports a day: the source_id carries a hash of what each says, so they
+# stay apart while a report made twice ships once.
+# The report is the state's form HEA 5302 / AGR 1268 ("State of Ohio Food
+# Inspection Report"), read by position (`_oha_report`): page 1's header
+# (facility, licence number, date, address, 'Town OH zip', the licence
+# category and the type of inspection boxes; the licence holder is never
+# read), the grid (items 1-37 on page 1, 38-66 on page 2, each IN / OUT /
+# N/A / N/O, the checked box a 'þ'), then "Observations and Corrective
+# Actions": a row per citation, the form item, the Ohio Food Code section,
+# the department's priority level (C critical, NC non-critical), the comment
+# (the code's own sentence, then the inspector's words, sometimes labelled
+# 'Observation:' and 'Correction:') and the COS / R boxes; then the
+# inspector's remarks; "Person in Charge", the specialist and everything
+# below are never read. No score is published: a critical citation is
+# priority, a non-critical one core, each code section once at its most
+# severe, 100 - 5P - C (`SOURCE_TIER_SCORE_SOURCES`; Columbus's and
+# YourFoodSafety's rule). Rows under items 35-37 (the critical control
+# point, process review and variance items) restate other citations ("SEE
+# ITEMS #16,28,45") and ship as notes on cited items that never count. An
+# item the grid marks OUT with no row of its own ships its form title at its
+# usual tier (critical when the form calls it priority; the pest and sewage
+# items in the registered wording). A line is 'NN: <the comment>' with
+# 'Correction:' read as the advice label and "Corrected on site." / "Repeat
+# violation." from the boxes; people are written as 'staff' and contacts cut
+# (`_achd_words`). The remarks ship as inspector's notes without the
+# districts' standard sentences (`OHA_NOTE_DROP_RE`) and never the manager
+# certification line (a name). Standard inspections ship graded (with or
+# without the 30 Day, critical control point and process review boxes); a
+# follow-up that cites nothing is the `violations_corrected` follow-up (it
+# links the agency's search page: `FOLLOWUP_DATASET_URLS`,
+# functions/_lib/followups.js, `SEARCH_PAGES`), any other follow-up and
+# complaint, foodborne illness, pre-licensing and consultation visits ship
+# nothing. A closure written in the present tense caps at 65 unless it names
+# only a fire or building work. A report is read only when its date and
+# licence number are the listed ones and the grid reads; else it is logged
+# by its reason, never held (it reads the same next week); one that does not
+# download holds its day. Licence categories naming mobile units, vending,
+# micro-markets or temporary stands ship nothing; a non-commercial licence
+# (schools, churches, care homes) only when its name names a kind; fuel,
+# convenience and liquor stores and the like go by name (`_achd_name_out`).
+# Each district is its own source label; `metro` is 'Columbus' for Franklin
+# County, 'Cincinnati' for Warren and Clermont, else ''. Every run re-reads
+# `OHA_REREAD_DAYS` of report stamps; history from `OHA_HISTORY_START`.
+OHA_GROUP = 'Ohio districts (Accela)'
+OHA_ORIGIN = ACHD_ORIGIN
+OHA_RECORD_TYPE = 'EnvHealth/Food/NA/License'
+# agency code: (source label, metro). Only districts that attach their
+# reports; the others on the site list licences with no report filed
+# (Champaign, Shelby, Ottawa, Putnam, Jackson, Monroe, Vinton, Williams,
+# Belmont, Columbiana on 2026-12-24) or publish no food records (Trumbull,
+# Ashland, Brown, Paulding, Wayne, Perry): docs/coverage-dead-ends.md.
+OHA_AGENCIES = {
+    'FRANKLINCPH': ('Franklin County Public Health (OH)', 'Columbus'),
+    'WARRENCNTYHD': ('Warren County Health District (OH)', 'Cincinnati'),
+    'CLARKCCHD': ('Clark County Combined Health District (OH)', ''),
+    'WASHINGTONCHD': ('Washington County Health Department (OH)', ''),
+    'ERIECGHD': ('Erie County Health Department (OH)', ''),
+    'CRAWFORDCPH': ('Crawford County Public Health (OH)', ''),
+    'NOBLECHD': ('Noble County Health Department (OH)', ''),
+}
+OHA_SOURCES = frozenset(v[0] for v in OHA_AGENCIES.values())
+OHA_HISTORY_START = '2025-05-01'
+OHA_REREAD_DAYS = 30
+OHA_TEST_WINDOW_DAYS = 30
+OHA_WORKERS = 6
+OHA_PDF_TRIES = 3
+OHA_UNREAD_ERROR_MIN = 20
+OHA_OPEN_STATUSES = frozenset({'Active', 'About to Expire', 'Delinquent'})
+OHA_REPORT_RE = re.compile(r'^/?Food_Inspection_HEA5302\w*?_(\d{8})_(\d{6})\.pdf$', re.I)
+OHA_REPORT_TYPE = 'final inspection report'
+OHA_CHECK, OHA_BOX = '\u00fe', '\u00a8'
+OHA_REVIEW_ITEMS = frozenset({35, 36, 37})
+OHA_PEST_ITEM, OHA_SEWAGE_ITEM = 45, 59
+OHA_SKIP_CATEGORY_RE = re.compile(r'mobile|vending|micro[- ]?market|temporary|seasonal|risk level i\b(?![iv])', re.I)
+OHA_SKIP_NAME_RE = re.compile(r'(?:^|[-\s])mkt\b|micro[- ]?market', re.I)
+OHA_NONCOMMERCIAL_RE = re.compile(r'non[- ]?commercial', re.I)
+OHA_GRADED_TYPE_RE = re.compile(r'^(?:standard|30 day|critical control point|process review)', re.I)
+OHA_FOLLOWUP_TYPE_RE = re.compile(r'^follow', re.I)
+# the place itself closed or its licence suspended, in the present tense:
+# never "the bag of sugar must remain closed" or "the facility was closed"
+OHA_COMPANY_RE = re.compile(r'\b(?:LLC|L\.L\.C|Inc|Corp|Corporation|Co|Company|Ltd|Group|Holdings|Enterprises?|Partners|LP|LLP|Management|Hospitality|Restaurants?\s+Inc)\b\.?\s*$', re.I)
+OHA_CLOSED_RE = re.compile(
+    r'\b(?:facility|establishment|operation|restaurant|business|kitchen|licen[cs]e)\b[^.]{0,40}?\b'
+    r'(?:is|are|has been|shall remain|must remain|will remain|remains) (?:hereby )?(?:ordered )?(?:closed|suspended)\b'
+    r'|\b(?:facility|establishment|operation|business)\s+(?:must|shall) (?:close|cease operat|discontinue operat)'
+    r'|\bclosure order\b|\blicen[cs]e (?:is |has been )?(?:hereby )?suspended\b', re.I)
+OHA_NOTE_DROP_RE = re.compile(
+    r'^\W*this (?:is|was) (?:a |an |\d+ of \d+ )?[\w/ -]*(?:inspection|review)s?\b|follow[- ]?up (?:inspection )?will (?:occur|be conducted)'
+    r'|\bcorrect(?:ed)? (?:the )?(?:remaining|all)?\s*(?:open )?violations?\b|violations? (?:noted|are required)[^.]*corrected'
+    r'|remaining violations|violations? (?:are|must be|be|is) corrected|warning letter|enforcement process'
+    r'|reach out|contact (?:the )?(?:inspector|office|health)|questions or concerns|\bcall\b|e-?mail|\bphone\b'
+    r'|certif|person in charge\s*:|\bPIC\s*:|renewal|no violations (?:observed|noted|found)|^\W*CCP\b'
+    r'|thank|great job|good job|keep up|see you|^\W*(?:please )?correct violations and maintain', re.I)
+
+
+def _oha_join(runs):
+    return ' '.join(''.join(t for _, t in runs).split())
+
+
+def _oha_header(rows, rep):
+    for i, row in enumerate(rows):
+        labels = {t.strip(): x for _, x, b, t in row if b}
+        nxt = rows[i + 1] if i + 1 < len(rows) else []
+        if 'Name of facility' in labels:
+            lx = labels.get('License Number', 395.0)
+            dx = labels.get('Date', 492.0)
+            rep['name'] = _oha_join([(x, t) for _, x, _, t in nxt if x < lx - 140])
+            rep['licence'] = _oha_join([(x, t) for _, x, _, t in nxt if lx - 15 <= x < dx - 15])
+            rep['date_text'] = _oha_join([(x, t) for _, x, _, t in nxt if x >= dx - 15])
+        elif 'Address' in labels and 'City/State/Zip Code' in labels:
+            cx = labels['City/State/Zip Code']
+            rep['street'] = _oha_join([(x, t) for _, x, _, t in nxt if x < cx - 15])
+            rep['citystzip'] = _oha_join([(x, t) for _, x, _, t in nxt if x >= cx - 15])
+        elif 'Category/Descriptive' in labels:
+            cx = labels['Category/Descriptive']
+            parts = []
+            for r2 in rows[i + 1:i + 4]:
+                if any(b and x < 100 for _, x, b, _ in r2):
+                    break
+                parts += [(x, t) for _, x, b, t in r2 if x >= cx - 2 and not b]
+            rep['category'] = _oha_join(parts)
+        elif any(b and t.startswith('Type of inspection') for _, _, b, t in row):
+            for r2 in rows[i + 1:i + 4]:
+                if any('FOODBORNE ILLNESS' in t for _, _, _, t in r2):
+                    break
+                for k, (_, x, b, t) in enumerate(r2):
+                    if t.strip() == OHA_CHECK and k + 1 < len(r2):
+                        rep['types'].append(' '.join(r2[k + 1][3].split()))
+
+
+def _oha_report(data=None, pages=None):
+    """The HEA 5302 report as {'name', 'licence', 'date', 'street', 'city',
+    'zip', 'category', 'types', 'grid': {item: status}, 'titles': {item:
+    title}, 'items': [{'item', 'code', 'level', 'text', 'cos', 'repeat'}],
+    'notes'}, or (None, why) through `_oha_unread`."""
+    pages = pages if pages is not None else _oc_pdf_text_rows(data)
+    rep = {'name': '', 'licence': '', 'date_text': '', 'date': '', 'street': '', 'citystzip': '', 'city': '',
+           'zip': '', 'category': '', 'types': [], 'grid': {}, 'titles': {}, 'items': [], 'notes': [],
+           'pages': len(pages), 'stopped': False}
+    if not pages:
+        return rep
+    _oha_header(pages[0], rep)
+    m = re.match(r'^(.*?)\s+OH\s+(\d{5})', rep['citystzip'])
+    if m:
+        rep['city'], rep['zip'] = m.group(1).strip(), m.group(2)
+    try:
+        rep['date'] = datetime.strptime(rep['date_text'], '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        rep['date'] = ''
+    in_obs, cur = False, None
+    for pi, rows in enumerate(pages):
+        items_here, checks = [], []
+        for row in rows:
+            y0 = row[0][0]
+            if y0 < 36:
+                continue
+            if any(b and t.strip() == 'Person in Charge' for _, _, b, t in row):
+                rep['stopped'] = True
+                break
+            texts = [t for _, _, _, t in row]
+            if any('Observations and Corrective Actions' in t for t in texts):
+                in_obs = True
+                continue
+            if not in_obs:
+                for k, (y, x, b, t) in enumerate(row):
+                    s = t.strip()
+                    if not b and re.fullmatch(r'\d{1,2}', s) and (x < 30 or 315 < x < 330):
+                        col = 0 if x < 300 else 1
+                        title = _oha_join([(x2, t2) for _, x2, b2, t2 in row
+                                           if x2 > (100 if col == 0 else 390) and (col == 1 or x2 < 315)
+                                           and t2.strip() not in (OHA_CHECK, OHA_BOX)])
+                        items_here.append((y, col, int(s)))
+                        rep['titles'].setdefault(int(s), title)
+                    elif s == OHA_CHECK and k + 1 < len(row):
+                        checks.append((y, 0 if x < 300 else 1, ' '.join(row[k + 1][3].split())))
+                continue
+            if pi >= 1 and y0 > 712:           # the continuation page's header
+                continue
+            if any(t.strip() in ('Item No.', 'PRIORITY LEVEL:') or t.startswith('Mark "X"') for t in texts):
+                continue
+            first = row[0]
+            if first[1] < 40 and re.fullmatch(r'\d{1,2}', first[3].strip()):
+                cur = {'item': int(first[3].strip()),
+                       'code': _oha_join([(x, t) for _, x, _, t in row if 40 < x < 120]),
+                       'level': _oha_join([(x, t) for _, x, _, t in row if 120 < x < 180]).upper(),
+                       'segs': [[(x, t) for _, x, _, t in row if 180 < x < 545]],
+                       'cos': any(t.strip() == OHA_CHECK for _, x, _, t in row if 545 <= x < 575),
+                       'repeat': any(t.strip() == OHA_CHECK for _, x, _, t in row if x >= 575)}
+                rep['items'].append(cur)
+            elif first[1] > 180 and cur is not None:
+                cur['segs'].append([(x, t) for _, x, _, t in row if x < 545])
+            elif first[1] < 40:
+                cur = None
+                rep['notes'].append(_oha_join([(x, t) for _, x, _, t in row]))
+        for y, col, label in checks:
+            near = [(iy - y, it) for iy, c, it in items_here if c == col and -2 <= iy - y <= 16]
+            if near:
+                rep['grid'].setdefault(min(near)[1], label)
+        if rep['stopped']:
+            break
+    for it in rep['items']:
+        it['text'] = ' '.join(_oha_join(seg) for seg in it.pop('segs') if seg)
+    return rep
+
+
+def _oha_unread(rep, number):
+    """Why a report cannot be read as it stands, or ''."""
+    if not rep['date']:
+        return 'a report whose date does not read'
+    if not rep['name'] or not rep['street']:
+        return 'a report whose facility does not read'
+    if rep['licence'] and number and rep['licence'] != number:
+        return "another licence's report"
+    graded = any(OHA_GRADED_TYPE_RE.match(t) for t in rep['types'])
+    if graded and len(rep['grid']) < 50:
+        return 'a report whose grid does not read'
+    if not rep['stopped']:
+        return 'a report that does not end where the form ends'
+    return ''
+
+
+def _oha_kind(rep, name):
+    """(the place's kind, or None when it ships nothing; why)."""
+    cat = rep['category']
+    if OHA_SKIP_CATEGORY_RE.search(cat):
+        return None, 'a mobile, vending, seasonal or packaged-food (risk level I) licence'
+    if OHA_SKIP_NAME_RE.search(name):
+        return None, 'a micro-market by name'
+    kind = institution_kind(name, '', 'OH')
+    if OHA_NONCOMMERCIAL_RE.search(cat) and not kind:
+        return None, 'a non-commercial licence that names no school, hospital or care home'
+    if not kind:
+        why = _achd_name_out(name)
+        if why:
+            return None, why
+    return kind or '', ''
+
+
+def _oha_line(it):
+    text = re.sub(r'\bObservations?:\s*', '', it['text'])
+    text = re.sub(r'\bCorrections?:\s*', 'Corrective action: ', text)
+    text = _achd_words(text) or ' '.join((it['code'] or '').split())
+    if it['cos'] and not re.search(r'\bcorrected\b|\bCOS\b', text, re.I):
+        text = f"{text.rstrip(' .')}. Corrected on site."
+    if it['repeat'] and not re.search(r'\brepeat\b', text, re.I):
+        text = f"{text.rstrip(' .')}. Repeat violation."
+    return f"{it['item']}: {text}"[:LINE_TEXT_MAX]
+
+
+def _oha_title_line(item, title):
+    if item == OHA_PEST_ITEM or _mi_title_names_pest(title or ''):
+        words = 'Insects, rodents, and animals not present'
+    elif item == OHA_SEWAGE_ITEM or re.search(r'sewage', title or '', re.I):
+        words = 'Wastewater properly disposed'
+    else:
+        words = ' '.join((title or '').split()) or f'Ohio form item {item}'
+    return f'{item}: {words}'
+
+
+def _oha_lines(rep):
+    """(lines, priority count, core count): each form item once at its most
+    severe line (Ohio's rule for this form, as on the MHD districts: a
+    report cites an item once per paragraph of the rule); rows under the
+    review items are notes on cited items."""
+    lines, worst = [], {}
+    cited = set()
+    for it in rep['items']:
+        text = _oha_line(it)
+        if it['item'] in OHA_REVIEW_ITEMS:
+            lines.append([NOTE_CATEGORY, NOTE_TIER_ON_CITED, text])
+            continue
+        cited.add(it['item'])
+        tier = 'priority' if it['level'].startswith('C') else 'core'
+        lines.append([classify_violation(text)[0], tier, text])
+        key = f"item{it['item']}"
+        if key not in worst or tier == 'priority':
+            worst[key] = tier
+    for item, status in sorted(rep['grid'].items()):
+        if status.upper().startswith('OUT') and item not in cited and item not in OHA_REVIEW_ITEMS:
+            text = _oha_title_line(item, rep['titles'].get(item))
+            tier = 'priority' if _oh_form_item_tier(item) == 'priority' else 'core'
+            lines.append([classify_violation(text)[0], tier, text])
+            worst[f'item{item}'] = tier
+    tiers = list(worst.values())
+    return lines, tiers.count('priority'), tiers.count('core')
+
+
+def _oha_notes(rep):
+    """The remarks as one inspector's note: rows joined (a sentence wraps over
+    rows), the districts' standard sentences left out."""
+    text = ' '.join(' '.join(rep['notes']).split())
+    kept = [s for s in SMC_NOTE_SPLIT_RE.split(text) if s.strip() and not OHA_NOTE_DROP_RE.search(s)]
+    words = _achd_words(' '.join(kept))
+    return note_lines([words] if words else [], min_words=3)
+
+
+def _oha_record(agency, number, place, rep, query, followup=''):
+    source, metro = OHA_AGENCIES[agency]
+    kind_label = '/'.join(t.split(' (')[0] for t in rep['types']) or 'Inspection'
+    rec = {
+        'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'OH',
+        'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': rep['date'], 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [], 'inspection_type': kind_label, 'results': '',
+        'source': source,
+        'source_url': f"{OHA_ORIGIN}/{agency}/Cap/CapDetail.aspx?{query}" if query else _oha_search_url(agency),
+        'source_id': _oha_source_id(number, rep, kind_label),
+        'metro': metro, 'facility_kind': place['kind'],
+    }
+    if followup:
+        # one follow-up event a licence a day, however many reports it filed
+        rec.update({'results': 'Violations corrected', 'followup_status': followup,
+                    'source_url': _oha_search_url(agency),
+                    'source_id': f"oha_{number}_{rep['date'].replace('-', '')}_followup"})
+        return rec
+    lines, pv, cv = _oha_lines(rep)
+    risk = max(0, 100 - 5 * pv - cv)
+    everything = ' '.join(rep['notes'] + [it['text'] for it in rep['items']])
+    if OHA_CLOSED_RE.search(everything) and (not CCEH_NOT_HEALTH_RE.search(everything)
+                                             or CCEH_HAZARD_RE.search(everything)):
+        risk, rec['results'] = min(risk, VERDICT_FAIL_RISK_CAP), 'Closed'
+    cited = [v for v in lines if v[0] != NOTE_CATEGORY]
+    rec.update({'risk_score': risk, 'priority_violations': pv, 'core_violations': cv,
+                'total_violations': len(cited), 'violations': lines + _oha_notes(rep)})
+    return rec
+
+
+def _oha_source_id(number, rep, kind_label):
+    """Licence, day, visit type and a hash of what the report says: a store's
+    departments are inspected the same day on separate reports, while a report
+    made twice for one visit says the same thing and ships once."""
+    body = '|'.join([f"{it['item']}:{it['code']}:{it['text']}" for it in rep['items']] + rep['notes'])
+    digest = hashlib.sha1(body.encode('utf-8')).hexdigest()[:8]
+    kind = re.sub(r'[^a-z0-9]+', '', kind_label.lower())[:20]
+    return f"oha_{number}_{rep['date'].replace('-', '')}_{kind}_{digest}"
+
+
+def _oha_search_url(agency):
+    return f'{OHA_ORIGIN}/{agency}/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth'
+
+
+def _oha_session(agency):
+    base = f'{OHA_ORIGIN}/{agency}/'
+    # the short form of the list: its second column is the file's type
+    attach = base + 'FileUpload/AttachmentsList.aspx?iframeid=ctl00_PlaceHolderMain_attachmentEdit&contents=Attachment&module=EnvHealth'
+    return _AchdSession(base=base, search=_oha_search_url(agency), record_type=OHA_RECORD_TYPE, attach=attach)
+
+
+def _oha_open(row, start):
+    """Whether a licence can have a report filed on or after `start`."""
+    status = (row.get('Status') or '').strip()
+    if status in OHA_OPEN_STATUSES:
+        return True
+    if not status or status in ('Void', 'Withdrawn'):
+        return False
+    m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', (row.get('Expiration Date') or '').strip())
+    return bool(m) and f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}' >= start
+
+
+def _oha_report_files(files, start, last):
+    """[(stamp day, file name, page, target)] of the HEA 5302 reports filed in
+    [start, last], newest file per day; and the count of other report files."""
+    out, other = {}, 0
+    for fname, ftype, upload_day, page, target in files:
+        m = OHA_REPORT_RE.match(fname.strip())     # the name says what it is, whatever the columns
+        if not m:
+            other += ftype.strip().lower() == OHA_REPORT_TYPE
+            continue
+        day = f'{m.group(1)[:4]}-{m.group(1)[4:6]}-{m.group(1)[6:]}'
+        if start <= day <= last:
+            out[fname.strip()] = (day, fname.strip(), page, target)
+    return sorted(out.values()), other
+
+
+def _oha_place(rep, row_name):
+    """The place a licence ships as (from the licence's name and the report's
+    address), or (None, why)."""
+    name = ' '.join((row_name or rep['name']).split())
+    name = _dvs_case(name) if not re.search(r'[a-z]', name) else name
+    name = ACHD_LEGAL_SUFFIX_RE.sub('', name).strip()
+    m = re.search(r'\bDBA\b\s*(.+)$', name, re.I)
+    if m and len(m.group(1).strip()) >= 3:
+        name = m.group(1).strip()
+    # '<company> / <trade name>': the trade name ('LLC / Rebol' left '/Rebol')
+    left, slash, right = name.partition('/')
+    if slash and len(right.strip()) >= 3 and (not left.strip() or OHA_COMPANY_RE.search(left)):
+        name = right.strip()
+    name = name.strip(' /,-&')
+    kind, why = _oha_kind(rep, name)
+    if kind is None:
+        return None, why
+    street = rep['street']
+    street = _dvs_case(street) if not re.search(r'[a-z]', street) else street
+    city = rep['city']
+    city = _dvs_case(city) if not re.search(r'[a-z]', city) else city
+    if not re.match(r'\s*\d', street) or re.match(r'\s*P\.?\s*O\.?\s*Box', street, re.I) or not city:
+        return None, 'no street address'
+    return {'name': name, 'address': street, 'city': city, 'zip': rep['zip'], 'kind': kind}, ''
+
+
+def _oha_records(agency, number, row_name, reports, query, skipped):
+    """Records of one licence's reports, oldest first."""
+    out = []
+    reports = sorted(reports, key=lambda r: (r['date'], r.get('_stamp', '')))
+    for rep in reports:
+        place, why = _oha_place(rep, row_name)
+        if place is None:
+            skipped[why] += 1
+            continue
+        types = rep['types']
+        if any(OHA_GRADED_TYPE_RE.match(t) for t in types):
+            out.append(_oha_record(agency, number, place, rep, query))
+        elif any(OHA_FOLLOWUP_TYPE_RE.match(t) for t in types):
+            if rep['items'] or any(s.upper().startswith('OUT') for s in rep['grid'].values()):
+                skipped['a follow-up with items still open'] += 1
+            else:
+                out.append(_oha_record(agency, number, place, rep, query, followup='violations_corrected'))
+        else:
+            skipped[f"visit type {'/'.join(types)[:40] or 'none'}"] += 1
+    # one report a day and kind: the later file
+    seen = {}
+    for r in out:
+        seen[r['source_id']] = r
+    return list(seen.values())
+
+
+def fetch_ohio_accela(since_date=None, limit=None, agencies=None):
+    """
+    Fetch the Ohio health districts' food inspections from the state's
+    Accela site (see the section notes). Window, by the day a report was
+    made: since_date, never later than OHA_REREAD_DAYS ago; test mode
+    OHA_TEST_WINDOW_DAYS; no since and no limit from OHA_HISTORY_START. A
+    backfill chunk ends at its until date. OHA_AGENCY_LIST (comma-separated
+    agency codes) narrows a run.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=OHA_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=OHA_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = OHA_HISTORY_START
+    start = max(start, OHA_HISTORY_START)
+    until = _backfill_until('OHA') or '9999-12-31'
+    last = until if until < '9999' else '9999-12-31'
+    env = [a.strip().upper() for a in os.environ.get('OHA_AGENCY_LIST', '').split(',') if a.strip()]
+    codes = [a for a in (agencies or env or list(OHA_AGENCIES)) if a in OHA_AGENCIES]
+    log.info(f"Fetching {OHA_GROUP} data ({len(codes)} districts, since={start}, until={until}, limit={limit})")
+    todo, listed, problems, blocked = [], collections_Counter(), [], []
+    for agency in codes:
+        source = OHA_AGENCIES[agency][0]
+        try:
+            rows = _oha_session(agency).export()
+        except _AchdBlocked as e:
+            blocked.append(f'{agency}: {e}')
+            _hold_window_start(source, start, counted=False, key='list')
+            continue
+        except Exception as e:                  # noqa: BLE001 - one district must not sink the rest
+            problems.append(f'{agency}: the licence list did not read ({type(e).__name__}: {str(e)[:80]})')
+            _hold_window_start(source, start, counted=True, key='list')
+            continue
+        if not rows or 'Record Number' not in rows[0]:
+            problems.append(f'{agency}: the licence list has {len(rows)} rows')
+            _hold_window_start(source, start, counted=True, key='list')
+            continue
+        mine = []
+        for row in rows:
+            number = (row.get('Record Number') or '').strip()
+            if not number or not _oha_open(row, start):
+                listed['closed before the window'] += 1
+            else:
+                mine.append((agency, number, ' '.join((row.get('Project Name') or '').split())))
+        if limit:
+            mine = mine[:max(3, min(limit, 15))]
+        todo.extend(mine)
+
+    local = threading.local()
+
+    def session(agency, fresh=False):
+        cache = getattr(local, 'sessions', None)
+        if cache is None:
+            cache = local.sessions = {}
+        if fresh or agency not in cache:
+            cache[agency] = _oha_session(agency)
+        return cache[agency]
+
+    def read_licence(item):
+        agency, number, _name = item
+        if blocked:
+            return item, None, 'blocked'
+        if _past_deadline():
+            return item, None, 'deadline'
+        got, why = None, ''
+        for attempt in range(2):
+            try:
+                got = session(agency, fresh=bool(attempt)).record(number, start)
+                break
+            except _AchdBlocked as e:
+                blocked.append(str(e))
+                return item, None, 'blocked'
+            except Exception as e:          # noqa: BLE001 - a licence page that does not open is held
+                why = type(e).__name__
+                time.sleep(5)
+        if got is None:
+            return item, None, why
+        query, files = got
+        wanted, other = _oha_report_files(files, start, last)
+        reports, lost, bad = [], [], collections_Counter()
+        if other:
+            bad['~report files on an older layout (any date, not read)'] += other
+        for day, fname, page, target in wanted:
+            data = b''
+            for attempt in range(OHA_PDF_TRIES):
+                if blocked or _past_deadline():
+                    break
+                try:
+                    if attempt:
+                        time.sleep(3)
+                        _q, again = session(agency).record(number, start)
+                        hit = [f for f in again if f[0].strip() == fname]
+                        if hit:
+                            page, target = hit[0][3], hit[0][4]
+                    data = session(agency).download(page, target)
+                except _AchdBlocked as e:
+                    blocked.append(str(e))
+                    break
+                except Exception:           # noqa: BLE001 - tried again with a new session
+                    session(agency, fresh=True)
+                    data = b''
+                if data:
+                    break
+            if not data:
+                lost.append((day, fname))
+                continue
+            try:
+                rep = _oha_report(data)
+                rwhy = _oha_unread(rep, number)
+            except Exception as e:          # noqa: BLE001 - a report that does not parse is logged
+                rep, rwhy = None, f'a report that does not parse ({type(e).__name__})'
+            if rep is not None and rep['date'] and rep['date'] < start:
+                bad['~a report of an earlier visit, filed later'] += 1     # history before the window
+            elif rep is not None and not rep['date'] and not rep['date_text']:
+                # a copy saved during the visit: no date anywhere; the finished
+                # report of the visit is filed beside it
+                bad['~a draft report with no date'] += 1
+            elif rwhy:
+                bad[rwhy] += 1
+            elif rep['date'] <= until:
+                rep['_stamp'] = fname
+                reports.append(rep)
+        return item, (query, reports, lost, bad), ''
+
+    with ThreadPoolExecutor(max_workers=OHA_WORKERS) as pool:
+        answers = list(pool.map(read_licence, todo))
+
+    results, failed, lost_all = [], [], []
+    skipped, n_reports = collections_Counter(), 0
+    for (agency, number, row_name), got, why in answers:
+        source = OHA_AGENCIES[agency][0]
+        if got is None:
+            failed.append((agency, number, why))
+            continue
+        query, reports, lost, bad = got
+        lost_all.extend((agency, day, fname) for day, fname in lost)
+        n_reports += len(reports) + sum(bad.values())
+        for rwhy, n in bad.items():
+            skipped[rwhy[1:] if rwhy.startswith('~') else f'unread: {rwhy}'] += n
+        if reports:
+            results.extend(_oha_records(agency, number, row_name, reports, query, skipped))
+    cut = sum(1 for _, _, w in failed if w in ('deadline', 'blocked'))
+    for agency, number, why in failed:
+        source = OHA_AGENCIES[agency][0]
+        if why in ('deadline', 'blocked'):
+            _hold_window_start(source, start, counted=False, key='cut')
+        else:
+            _hold_window_start(source, start, counted=True, key=f'licence:{number}')
+    for agency, day, fname in lost_all:
+        _hold_freshness(OHA_AGENCIES[agency][0], day, counted=not (blocked or _past_deadline()),
+                        key=f'report:{fname}')
+    unread = sum(n for k, n in skipped.items() if k.startswith('unread'))
+    log.info(f"  {OHA_GROUP}: {len(todo)} licences opened ({dict(listed)}), {n_reports} reports; "
+             f"left out {dict(skipped.most_common(14))}")
+    if unread >= OHA_UNREAD_ERROR_MIN and unread * 2 > n_reports:
+        raise RuntimeError(f"{OHA_GROUP}: {unread} of {n_reports} reports unread; the report changed")
+    if blocked:
+        _set_group_status(OHA_GROUP, 'blocked', f"the site refused the session ({blocked[0][:80]}); "
+                                                f"{len(failed)} licences not opened")
+    elif problems or failed or lost_all:
+        status = 'skipped' if (cut == len(failed) and not lost_all and not problems) else 'error'
+        _set_group_status(OHA_GROUP, status, '; '.join(problems[:2]) or
+                          f"{len(failed)} licences not opened, {len(lost_all)} reports not downloaded")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    elif results and not (problems or failed or lost_all or blocked) and until >= '9999':
+        _note_source_lag(OHA_GROUP, max(r['inspection_date'] for r in results))
+    log.info(f"{OHA_GROUP}: {len(results)} records")
+    return results
 
 # ─── FARMINGTON VALLEY HEALTH DISTRICT CT (ratings by town) ─────────────────
 # Connecticut's local health districts post little online (see the dead-ends
@@ -75207,7 +75838,8 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
                                    HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE}) | YFS_PAGES | frozenset(
-    f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail'))
+    f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail')) | frozenset(
+    _oha_search_url(a) for a in OHA_AGENCIES)
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -76870,6 +77502,8 @@ def main():
             (('delcopa', 'delawarecountypa', 'upperdarby'), DCPA_GROUP, fetch_delaware_pa),
             (('champaignil', 'champaign', 'urbana'), CUPHD_GROUP, fetch_champaign_il),
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
+            (('ohioaccela', 'franklincountyoh', 'warrencountyoh', 'springfieldoh'), OHA_GROUP,
+             fetch_ohio_accela),
             (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh'),
              YFS_GROUP, fetch_yourfoodsafety),
             (('fvhd', 'farmingtonvalley', 'farmingtonct', 'simsbury', 'avonct'), FVHD_GROUP, fetch_fvhd),
