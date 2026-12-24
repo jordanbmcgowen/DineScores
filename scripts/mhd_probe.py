@@ -317,7 +317,7 @@ FIND_FIELDS = ('establishmentName', 'addressLine1', 'city', 'zip', 'inspectionDa
                'programName', 'permitType', 'inspectionType', 'score', 'inspectionID')
 
 
-def probe_find(session, slug, terms, since, purpose=''):
+def probe_find(session, slug, terms, since, purpose='', sort=None):
     """Which permits a name, street or ZIP search finds, a calendar year at a
     time from `since`. A window longer than a day answers one row per permit
     (its latest inspection in the window), so each year's rows are the
@@ -334,7 +334,7 @@ def probe_find(session, slug, terms, since, purpose=''):
             rng = f"{y:%Y-%m-%d} to {end:%Y-%m-%d}"
             rows = dp._mhd_search_all_pages(session, dp._mhd_path(slug, {}), rng,
                                             search_str='' if term == '*' else term,
-                                            purpose=purpose, label=slug)
+                                            purpose=purpose, sort=sort, label=slug)
             if rows is None:
                 years[str(y.year)] = None
             else:
@@ -400,6 +400,8 @@ def main(argv=None):
                          "a year at a time from --find-from")
     ap.add_argument('--find-from', default='2024-01-01')
     ap.add_argument('--find-purpose', default='', help='the purpose filter of the --find searches')
+    ap.add_argument('--find-sort', default='',
+                    help="sort of the --find searches, 'field:asc|desc' (empty = the portal's own order)")
     ap.add_argument('--row-ids', action='store_true',
                     help="also write every row's [inspectionID, date, purpose] (no names)")
     ap.add_argument('--out', default='mhd_probe.json')
@@ -408,7 +410,11 @@ def main(argv=None):
     session = dp._mhd_session()
     if args.find.strip():
         terms = [t.strip() for t in args.find.split('|') if t.strip()]
-        res = [probe_find(session, slug, terms, args.find_from, args.find_purpose) for slug in slugs]
+        sort = None
+        if args.find_sort.strip():
+            field, _, direction = args.find_sort.strip().partition(':')
+            sort = {'field': field, 'direction': direction or 'asc'}
+        res = [probe_find(session, slug, terms, args.find_from, args.find_purpose, sort) for slug in slugs]
         for r in res:
             if args.details:
                 probe_find_details(session, r, args.details, args.lines)
