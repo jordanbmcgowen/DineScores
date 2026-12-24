@@ -1550,12 +1550,15 @@
    "latest": "2026-11-30"
   },
   "Rhode Island": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-20",
-    "detail": "",
-    "latest": "2026-12-17",
-    "records": 125,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-24",
+    "detail": "search page(s) that error on every try were skipped and held: 2026-01-13 page 1, 2026-03-17 page 2",
+    "fail_streak": 1,
+    "latest": "2026-12-15",
+    "records": 865,
+    "status": "error"
    },
    "latest": "2026-12-04"
   },
@@ -1641,10 +1644,10 @@
   },
   "San Bernardino County": {
    "last_run": {
-    "at": "2026-12-22",
+    "at": "2026-12-24",
     "detail": "",
-    "latest": "2026-12-21",
-    "records": 12971,
+    "latest": "2026-12-23",
+    "records": 1096,
     "status": "ok"
    },
    "latest": "2026-12-21"
@@ -2073,8 +2076,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T112057Z_weekly.jsonl.gz",
-  "counted_notes": 33,
+  "cache_file": "jev_20261224T121721Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2085,51 +2087,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 397,
-    "regex": 3213
+    "jev": 456,
+    "regex": 731
    },
    "summary": {
-    "jev": 3274,
-    "regex": 336
+    "jev": 1056,
+    "regex": 131
    }
   },
-  "distinct_texts": 3260,
-  "elapsed_s": 92.1,
+  "distinct_texts": 1085,
+  "elapsed_s": 80.1,
   "f_vs_regex": {
-   "agree": 1252,
-   "jev_only": 9,
+   "agree": 557,
+   "jev_only": 12,
    "regex_only": 5
   },
-  "lines": 3610,
-  "lines_with_judgment": 3610,
+  "lines": 1187,
+  "lines_with_judgment": 1187,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 2706,
-   "hazard_verified_alone": 61,
-   "input_tokens": 4016787,
-   "latency_max": 0.3695807456970215,
-   "latency_total": 33.202818155288696,
-   "lines_asked": 3147,
-   "lines_cached": 113,
+   "hazard_changed_on_verify": 10,
+   "hazard_not_asked": 496,
+   "hazard_verified_alone": 71,
+   "input_tokens": 1457573,
+   "latency_max": 0.47890281677246094,
+   "latency_total": 21.704930067062378,
+   "lines_asked": 855,
+   "lines_cached": 230,
    "lines_fallback": 0,
-   "lines_judged": 3147,
+   "lines_judged": 855,
    "mode": "decide",
-   "output_tokens": 1136148,
+   "output_tokens": 351635,
    "questions_asked": {
     "category": 0,
-    "hazard": 441,
-    "summary": 3147
+    "hazard": 359,
+    "summary": 855
    },
    "request_failures": 0,
-   "requests": 324
+   "requests": 143
   },
   "record_errors": 0,
-  "records": 1917,
-  "records_with_violations": 1266,
+  "records": 1961,
+  "records_with_violations": 569,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
