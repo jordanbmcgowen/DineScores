@@ -124,17 +124,14 @@
    "latest": "2026-11-24"
   },
   "Baltimore City MD": {
-   "fail_streak": 1,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-17",
-    "detail": "Baltimore City MD: the facility lists of 100 ZIPs could not be read (21200, 21201, 21202, 21203, 21204, 21205, 21206, 21207)",
-    "fail_streak": 1,
-    "latest": "",
-    "records": 0,
-    "status": "error"
+    "at": "2026-12-24",
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 4333,
+    "status": "ok"
    },
-   "latest": "2026-11-08"
+   "latest": "2026-12-22"
   },
   "Barry-Eaton District MI": {
    "last_run": {
@@ -2016,8 +2013,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T082643Z_weekly.jsonl.gz",
-  "counted_notes": 46,
+  "cache_file": "jev_20261224T085505Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2028,51 +2024,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 5087,
-    "regex": 21256
+    "jev": 18973,
+    "regex": 7338
    },
    "summary": {
-    "jev": 24022,
-    "regex": 2321
+    "jev": 24195,
+    "regex": 2116
    }
   },
-  "distinct_texts": 20804,
-  "elapsed_s": 262.3,
+  "distinct_texts": 21333,
+  "elapsed_s": 136.3,
   "f_vs_regex": {
-   "agree": 5171,
-   "jev_only": 13,
-   "regex_only": 25
+   "agree": 3678,
+   "jev_only": 4,
+   "regex_only": 16
   },
-  "lines": 26343,
-  "lines_with_judgment": 26343,
+  "lines": 26311,
+  "lines_with_judgment": 26311,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 13,
-   "hazard_not_asked": 15702,
-   "hazard_verified_alone": 555,
-   "input_tokens": 30123690,
-   "latency_max": 0.4870274066925049,
-   "latency_total": 248.41084027290344,
-   "lines_asked": 20786,
-   "lines_cached": 18,
+   "hazard_changed_on_verify": 5,
+   "hazard_not_asked": 2515,
+   "hazard_verified_alone": 174,
+   "input_tokens": 4941061,
+   "latency_max": 0.25200486183166504,
+   "latency_total": 66.17810416221619,
+   "lines_asked": 3370,
+   "lines_cached": 17963,
    "lines_fallback": 0,
-   "lines_judged": 20786,
+   "lines_judged": 3370,
    "mode": "decide",
-   "output_tokens": 7742839,
+   "output_tokens": 1294960,
    "questions_asked": {
     "category": 0,
-    "hazard": 5084,
-    "summary": 20786
+    "hazard": 855,
+    "summary": 3370
    },
    "request_failures": 0,
-   "requests": 2288
+   "requests": 455
   },
   "record_errors": 0,
-  "records": 5479,
-  "records_with_violations": 5209,
+  "records": 4333,
+  "records_with_violations": 3698,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3324,7 +3320,7 @@
      "2026-11-09|WANNA SMASH BAR & GRILL|3500 O'DONNELL ST": 1
     }
    },
-   "latest": "2026-11-08"
+   "latest": "2026-12-22"
   },
   "Barron County Department of Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
