@@ -995,13 +995,13 @@
   },
   "MHD Ohio counties": {
    "last_run": {
-    "at": "2026-12-17",
+    "at": "2026-12-24",
     "detail": "",
-    "latest": "2026-12-17",
-    "records": 714,
+    "latest": "2026-12-23",
+    "records": 945,
     "status": "ok"
    },
-   "latest": "2026-12-17"
+   "latest": "2026-12-23"
   },
   "MHD Oregon counties": {
    "last_run": {
@@ -1015,13 +1015,13 @@
   },
   "MHD West Virginia counties": {
    "last_run": {
-    "at": "2026-12-17",
+    "at": "2026-12-24",
     "detail": "",
-    "latest": "2026-12-17",
-    "records": 300,
+    "latest": "2026-12-18",
+    "records": 106,
     "status": "ok"
    },
-   "latest": "2026-12-17"
+   "latest": "2026-12-18"
   },
   "MHD metros": {
    "last_run": {
@@ -1037,11 +1037,11 @@
    "last_run": {
     "at": "2026-12-24",
     "detail": "",
-    "latest": "2026-12-22",
-    "records": 925,
+    "latest": "2026-12-23",
+    "records": 103,
     "status": "ok"
    },
-   "latest": "2026-12-22"
+   "latest": "2026-12-23"
   },
   "MHD metros (midweek)": {
    "last_run": {
@@ -2135,8 +2135,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T174906Z_weekly.jsonl.gz",
-  "counted_notes": 10,
+  "cache_file": "jev_20261224T183848Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2147,51 +2146,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1407,
-    "regex": 12701
+    "jev": 1045,
+    "regex": 3951
    },
    "summary": {
-    "jev": 12896,
-    "regex": 1212
+    "jev": 4611,
+    "regex": 385
    }
   },
-  "distinct_texts": 8513,
-  "elapsed_s": 105.8,
+  "distinct_texts": 4004,
+  "elapsed_s": 92.5,
   "f_vs_regex": {
-   "agree": 2776,
-   "jev_only": 7,
-   "regex_only": 0
+   "agree": 918,
+   "jev_only": 2,
+   "regex_only": 6
   },
-  "lines": 14108,
-  "lines_with_judgment": 14108,
+  "lines": 4996,
+  "lines_with_judgment": 4996,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 3474,
-   "hazard_verified_alone": 67,
-   "input_tokens": 5404808,
-   "latency_max": 0.34970760345458984,
-   "latency_total": 84.37112498283386,
-   "lines_asked": 4183,
-   "lines_cached": 4330,
+   "hazard_changed_on_verify": 2,
+   "hazard_not_asked": 3124,
+   "hazard_verified_alone": 89,
+   "input_tokens": 5433698,
+   "latency_max": 0.4934237003326416,
+   "latency_total": 78.85071039199829,
+   "lines_asked": 3928,
+   "lines_cached": 76,
    "lines_fallback": 0,
-   "lines_judged": 4183,
+   "lines_judged": 3928,
    "mode": "decide",
-   "output_tokens": 1514250,
+   "output_tokens": 1443792,
    "questions_asked": {
     "category": 0,
-    "hazard": 709,
-    "summary": 4183
+    "hazard": 804,
+    "summary": 3928
    },
    "request_failures": 0,
-   "requests": 416
+   "requests": 417
   },
   "record_errors": 0,
-  "records": 3264,
-  "records_with_violations": 2783,
+  "records": 1154,
+  "records_with_violations": 926,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3927,6 +3926,10 @@
    "group": "MHD Ohio counties",
    "latest": "2026-12-17"
   },
+  "Cleveland OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-12-23"
+  },
   "Clinton County IL Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-16"
@@ -4937,6 +4940,10 @@
    "group": "Hardin County TX",
    "latest": "2026-09-30"
   },
+  "Hardy County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-12-18"
+  },
   "Harney County OR Health Dept": {
    "group": "MHD Oregon counties",
    "latest": "2026-12-07"
@@ -5114,6 +5121,10 @@
    ],
    "group": "Kankakee County IL",
    "latest": "2026-11-25"
+  },
+  "Kankakee County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-23"
   },
   "Kansas City MO Health Department": {
    "group": "Kansas City",
@@ -8396,6 +8407,10 @@
   },
   "VDH Western Tidewater Health Dept": {
    "group": "MHD metros (midweek)",
+   "latest": "2026-12-16"
+  },
+  "Van Wert County OH Health Dept": {
+   "group": "MHD Ohio counties",
    "latest": "2026-12-16"
   },
   "Vanderburgh County Health Department (IN)": {
