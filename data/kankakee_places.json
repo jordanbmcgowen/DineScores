@@ -1,4 +1,4 @@
-{"_about": "Kankakee County IL: each stored place's own spelling (name, address, city), keyed as dinescores_pipeline._kkm_key keys a portal row. Built by scripts/kankakee_places.py from an export-d1.yml artifact and the site's public API.",
+{"_about": "Kankakee County IL Health Department: each stored place's own spelling (name, address, city), keyed as dinescores_pipeline._kkm_key keys a row of the agency's new site. Built by scripts/place_table.py from an export-d1.yml artifact and the site's public API.",
 "built": "2026-12-24",
 "places": {
 "4sprytavern|121|momence": ["4 Spry Tavern", "121 E Washington", "Momence"],
@@ -265,6 +265,7 @@
 "littlepigbarrelroom|159|bradley": ["Little Pig / Barrel Room", "159 N Bradley Blvd", "Bradley"],
 "locavorefarmllc|11588|grantpark": ["Locavore Farm Llc", "11588 N 17500 E Rd", "Grant Park"],
 "longhornsteakhouse5726|1503|bourbonnais": ["Longhorn Steakhouse #5726", "1503 N State Route 50", "Bourbonnais"],
+"lorenzorsmithschool|4120|pembroketwp": ["Lorenzo R Smith School", "4120 S Wheeler Rd", "Pembroke Twp."],
 "lorisrestaurantllc|364|kankakee": ["Lori's Restaurant Llc", "364 E Court St", "Kankakee"],
 "losdospueblarestaurant|120|manteno": ["Los Dos Puebla Restaurant", "120 N Walnut", "Manteno"],
 "losperezsupermarketkankakee|1717|kankakee": ["Los Perez Supermarket Kankakee", "1717 E Maple St", "Kankakee"],

@@ -617,7 +617,7 @@ Cloudflare Pages builds on deploy, serves public/
   Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, San Angelo, Rosenberg, Greenville TX, Mobile County AL, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
-  (Austin, Sacramento, Monroe County IN) it links that site (`src/detailsRequest.js`, keyed by
+  (Austin's visits not yet read from its portal, Sacramento, Monroe County IN) it links that site (`src/detailsRequest.js`, keyed by
   source label, then source URL; `node tests/test_details_request.mjs`;
   `official_record` via `records_request` / `department_search`). Drop a
   source from the table once its findings ship. The restaurant page does the same, and lists
@@ -1794,11 +1794,10 @@ probing each one, plus five regional surveys of Texas and Montana, fed the
 `mhd.md` there lists the ~120 portal tenants that answer rows and are not
 read yet. The ones worth building next:
 
-- **Austin on MHD ('aph')**: official scores and observation text, current
-  to within days, where the Socrata dataset runs six weeks behind with
-  scores only. NOT a config entry: the portal's names and addresses hash to
-  different restaurant ids than the stored ones (1 match in 74), so it needs
-  an id map from a D1 export first, as King County did.
+- **Austin on MHD ('aph')**: shipped 2026-12-24 (the Austin-on-the-portal
+  invariant below). The "1 match in 74" measured in November was the open
+  dataset's address bug of the time; with the ids as they are stored now,
+  43 of 47 sampled portal visits land on a stored place as typed.
 - **Galveston County** (Salesforce guest endpoint, scores only; shipped
   2026-12-12), **Bell County** (Killeen/Temple: weekly PDFs, weeks
   late; shipped 2026-12-11), **Brazos County** (shipped 2026-12-11),
@@ -2670,6 +2669,58 @@ read yet. The ones worth building next:
   ids stored before the change. The dataset's own point ships when it lies
   in `AUSTIN_BOX` (`_austin_point`; 19,376 of 19,941 rows), else the Census
   geocoder places the record as before. Tests: `tests/test_austin.py`.
+- **Austin is read from the department's portal since 2026-12-24; the open
+  dataset's reader is off the weekly list, and its score-only copy of a
+  visit is replaced, never kept beside the portal's.** The dataset
+  (`fetch_austin`, slug `austin`, source label 'Austin Open Data') carries a
+  score per visit and no finding and runs about six weeks late. Austin
+  Public Health posts the same visits on the MyHealthDepartment portal
+  within days, with every cited item (tenant `aph`, slug `austinportal`,
+  Sundays in 'MHD metros', source label 'Austin-Travis County Health Dept',
+  `metro` ''). Measured on 47 sampled visits (`mhd_find` by ZIP): 43
+  reproduce a stored restaurant id, 4 are places not stored yet, and all 40
+  that fall on a stored day carry the stored score. Program 'Food' and the
+  '2017 FDA Food Inspection' form only (mobile vendor permits, pools,
+  pre-opening, wholesale and central preparation visits are other forms);
+  Routine and Follow-Up visits; the department's 0-100 score ships as it is
+  and is never recomputed (a published 0 is "not scored", as on every
+  0-100 tenant). **The place**: `'place_rewrite': 'austin'` (`_aph_place`)
+  gives a row the old reader's name (`_dfw_hole_title`), street
+  (`.title()`) and town (`AUSTIN_AREA_CITIES`), and where the row's key
+  (`_kkm_key`) is a stored place's, that place's spelling from
+  `data/austin_places.json` (5,844 places; a missing table or one under
+  `APH_PLACES_MIN` stops the tenant). `scripts/place_table.py --source
+  '<old label>' --state XX --export <export-d1.yml artifact> --out <file>
+  --write` builds such a table for any source that moves (Kankakee's too):
+  ids from the export, addresses from the site's own API, a place kept only
+  when its spelling reproduces its id. **The visit**: a record of a config
+  with `'supersedes': 'atx_'` carries `supersedes_source_id`, and
+  `write_d1_sql` then deletes, after the inspection upsert, the stored row
+  of the SAME restaurant and day whose source_id starts with that prefix
+  (`_d1_supersede_sql`, through the restaurant index, idempotent): the
+  visit stays, under the portal's report, with its findings. Never run
+  `austin` and `austinportal` in the same period: the dataset's rows would
+  come back as second copies. A history chunk of such a tenant (an
+  `until_date`) reads known days again (`_drop_known` is off for it: the
+  known copy is the one to replace); a weekly run skips them as usual.
+  **The lines**: 'NN: <Food Code or 25 TAC 228 section> <the department's
+  sentence for the citation, the inspector's words written into it or
+  after it> Corrective Actions: [CORRECTIVE ACTION] <the standard
+  correction, or what was done>'. A line ships whole but for the bracketed
+  tag (`_aph_line`; `finding_text()` already keeps advice out of the chips
+  and the text rule). Four standard wordings that name sewage or list every
+  pest and report neither are reworded (`APH_REWORDS`: "Observed sewage
+  that was not conveyed to the point of disposal and sewage system was not
+  constructed ..." is printed under a leaking hand sink and ships as waste
+  water; "a direct connection between the sewage system and a drain"; the
+  advice "to dispose of sewage properly"; 6-501.112's "dead or trapped
+  birds, insects, rodents or other pests"), so only an inspector's own
+  words can read as sewage or a rodent. Tiers only label a line
+  (`'tiers': 'aph-form'`: West Virginia's reader, the form's lettered item
+  '1a' read as item 1). `src/detailsRequest.js` keeps its 'Austin Open
+  Data' entry until the stored places have been read again from the portal
+  (history chunks in the shared lane, newest months first). Tests:
+  `tests/test_austin_portal.py`.
 - **San Antonio since 2026-11-16 is read from the city's weekly
   spreadsheets and the report PDF each row links; the city's new search
   page hides the low scores and is not read.** Metro Health left its Tyler
@@ -8170,10 +8221,12 @@ read yet. The ones worth building next:
   (`_kk_ships`) and the portal's test rows, and where the row's key
   (`_kkm_key`: the name's letters and digits, the house number, the town
   with Saint read as St) is a stored place's, ships that place's own
-  spelling from `data/kankakee_places.json` (516 places;
-  `scripts/kankakee_places.py --export <export-d1.yml artifact of the old
-  source label> --write` builds it from the export's ids and the site's
-  public API, keeping a place only when its spelling reproduces its id). A
+  spelling from `data/kankakee_places.json` (517 places;
+  `scripts/place_table.py --source 'Kankakee County IL Health Department'
+  --state IL --export <export-d1.yml artifact of that label> --out
+  data/kankakee_places.json --write` builds it from the export's ids and
+  the site's public API, keeping a place only when its spelling reproduces
+  its id). A
   missing table, or one under `KKM_PLACES_MIN` (400), stops the tenant. On
   118 sampled rows: 76 land on a stored id, 28 are places not stored before,
   14 are left out by name. Rebuild the table only from an export that still

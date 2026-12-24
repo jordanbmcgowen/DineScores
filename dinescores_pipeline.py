@@ -1760,6 +1760,22 @@ MHD_METRO_JURISDICTIONS = {
                     'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending'},
                     'place_rewrite': 'kankakee',
                     'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Austin / Travis County (Austin Public Health, 2026-12-24; see the
+    # AUSTIN ON THE PORTAL section by _aph_place). The city's open dataset
+    # (fetch_austin) carries a score and nothing else and runs six weeks
+    # late; the portal carries the same visits within days (same day and
+    # score on 40 of 40 sampled) with every cited item in the inspector's
+    # words. The official 0-100 score ships as it is. Only the '2017 FDA
+    # Food Inspection' form: mobile vendor permits, pools, pre-opening and
+    # wholesale visits are other forms. 'place_rewrite' keeps each place on
+    # its stored id and 'supersedes' replaces the dataset's score-only copy
+    # of a visit ('atx_...') with the portal's.
+    'aph': {'display_name': 'Austin-Travis County', 'default_city': 'Austin', 'state': 'TX',
+            'score_scale': '100', 'metro': '', 'programs': ['Food'],
+            'inspection_types': ['2017 FDA Food Inspection'],
+            'purpose_allow': ['Routine', 'Follow-Up'],
+            'tiers': 'aph-form', 'line_rewrite': 'aph', 'place_rewrite': 'austin',
+            'supersedes': 'atx_'},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -1857,6 +1873,7 @@ MHD_METRO_SLUG_GROUPS = {
     'stclairmi': ['st-clair-county'],
     'clevelandoh': ['oh_cleveland'],
     'kankakeeportal': ['il_kankakee'],
+    'austinportal': ['aph'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -13216,6 +13233,10 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             if parsed and config.get('place_rewrite'):
                 # the place's stored spelling (an unknown name raises)
                 parsed = MHD_PLACE_REWRITERS[config['place_rewrite']](parsed, rec)
+            if parsed and config.get('supersedes'):
+                # this visit's score-only copy from the department's older
+                # feed is replaced in D1 (_d1_supersede_sql)
+                parsed['supersedes_source_id'] = str(config['supersedes'])
             if parsed and config.get('placard_field'):
                 parsed['_placard'] = str(rec.get(config['placard_field']) or '')
             if parsed and config.get('verdict_field'):
@@ -13286,9 +13307,12 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     if limit:
         all_records = all_records[:limit]
 
-    if SKIP_KNOWN_INSPECTIONS and all_records and not (only_purposes and config.get('purposes')):
+    if (SKIP_KNOWN_INSPECTIONS and all_records and not (only_purposes and config.get('purposes'))
+            and not (config.get('supersedes') and _backfill_until())):
         # (Not in a one-purpose backfill: a follow-up listed alone on a day
-        # whose routine visit is stored looks known and would be dropped.)
+        # whose routine visit is stored looks known and would be dropped.
+        # Nor in a history chunk of a tenant that replaces an older feed's
+        # score-only copies: a known day there is the copy to replace.)
         before = len(all_records)
         all_records, dropped = _drop_known(
             all_records, lambda r: (make_restaurant_id(r['name'], r['address'], r['city']),
@@ -31761,7 +31785,7 @@ def fetch_kankakee(since_date=None, limit=None):
 # portal row the old reader's name, address and city, and where the row's
 # key (_kkm_key: the name's letters and digits, the house number, the town)
 # is a stored place's, that place's own spelling (data/kankakee_places.json,
-# scripts/kankakee_places.py). Without the table every place whose spelling
+# scripts/place_table.py). Without the table every place whose spelling
 # differs would be filed a second time, so a missing or short table stops
 # the tenant.
 KKM_PLACES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -31813,6 +31837,121 @@ def _kkm_place(parsed, rec):
 # config 'place_rewrite' → (parsed record, raw row) -> the record under its
 # place's stored spelling, or None to leave the row out
 MHD_PLACE_REWRITERS = {'kankakee': _kkm_place}
+
+
+# ─── AUSTIN ON THE PORTAL (Austin Public Health, MyHealthDepartment 'aph') ───
+# Austin and Travis County (Pflugerville, Lakeway, Bee Cave, Manor, West Lake
+# Hills, Sunset Valley, Rollingwood: the department's contract cities, which
+# it prefixes 'PF - ', 'LW - ', 'BC - ' ... in a place's name) shipped from
+# the city's open dataset until 2026-12-24 (fetch_austin): a score per visit,
+# no finding, published about six weeks late. The department's own portal
+# lists the same visits within days with every cited item. Measured on 47
+# sampled visits: 43 reproduce a stored restaurant id with the old reader's
+# formatting alone, the other 4 are places not stored yet, and all 40 that
+# fall on a stored day carry the stored score.
+#   * The place: _aph_place gives a row the old reader's name
+#     (_dfw_hole_title), street (.title()) and town (AUSTIN_AREA_CITIES), and
+#     where the row's key (_kkm_key) is a stored place's, that place's own
+#     spelling (data/austin_places.json, scripts/place_table.py). A missing
+#     or short table stops the tenant.
+#   * The visit: the dataset's copy of a visit ('atx_<facility>_<date>') is
+#     taken out of D1 when the portal's copy of that restaurant and day is
+#     written ('supersedes' in the config, _d1_supersede_sql), so a visit is
+#     never stored twice. fetch_austin is off the weekly list for the same
+#     reason: run both and every visit comes back as a second row.
+#   * A line is 'NN: <Food Code or 25 TAC 228 section> <the department's
+#     sentence for the citation, with the inspector's words written into it
+#     or after it> Corrective Actions: [CORRECTIVE ACTION] <the standard
+#     correction, or what was done>'. It ships whole but for the bracketed
+#     tag (_aph_line): finding_text() already keeps advice after the label
+#     out of the chips and the text rule. Four of the department's standard
+#     sentences name sewage or list every pest and report neither: they are
+#     worded on waste water, drains and 'pests', so only what an inspector
+#     wrote can read as sewage or a rodent (APH_REWORDS; "Observed sewage
+#     that was not conveyed to the point of disposal ..." is printed under a
+#     leaking hand sink).
+#   * The score is the department's (100 minus the points it takes); the
+#     tier only labels a line: the Food Code's for the section, else the
+#     2017 form item's usual one ('1a' is the form's permit item).
+APH_PLACES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               'data', 'austin_places.json')
+APH_PLACES_MIN = 5000                  # 5,844 stored places on 2026-12-24
+_APH_PLACES = None
+APH_TAG_RE = re.compile(r'\s*\[\s*CORR\w*\s+ACTIONS?\s*\]\s*', re.I)
+APH_ITEM_LETTER_RE = re.compile(r'^(\s*\d{1,2})[a-z](\s*:)')
+APH_REWORDS = (
+    (re.compile(r'\bsewage that was not conveyed to the point of disposal and sewage system was not '
+                r'constructed,\s*maintained,?\s*and operated according to law', re.I),
+     'waste water that was not conveyed to the point of disposal as the law requires'),
+    (re.compile(r'\ba direct connection between the sewage system and a drain\b', re.I),
+     'a direct connection between the drain system and a drain'),
+    (re.compile(r'\bto dispose of sewage properly', re.I), 'so that it drains properly'),
+    (re.compile(r'\bdead or trapped birds, insects, rodents,? (?:or|and) other pests\b', re.I),
+     'dead or trapped pests'),
+)
+
+
+def _aph_places(path=None):
+    """{key: [name, address, city]} of the stored Austin places. Raises when
+    the table is missing or short."""
+    global _APH_PLACES
+    if _APH_PLACES is None or path:
+        with open(path or APH_PLACES_PATH, encoding='utf-8') as f:
+            places = json.load(f).get('places') or {}
+        if len(places) < APH_PLACES_MIN:
+            raise RuntimeError(f"Austin's place table holds {len(places)} places "
+                               f"(expected {APH_PLACES_MIN}+): nothing fetched")
+        if path:
+            return places
+        _APH_PLACES = places
+    return _APH_PLACES
+
+
+def _aph_place(parsed, rec):
+    """A portal row's record under the name, street and town the open
+    dataset's reader shipped the place with (see the section notes); None
+    for a row with no name."""
+    name = _dfw_hole_title(str(rec.get('establishmentName') or ''))
+    address = re.sub(r"'S\b", "'s", ' '.join(str(rec.get('addressLine1') or '').split()).title())
+    city = ' '.join(str(rec.get('city') or '').split()).title()
+    city = AUSTIN_AREA_CITIES.get(city, city) or 'Austin'
+    if not name:
+        return None
+    stored = _aph_places().get(_kkm_key(name, address, city))
+    if stored:
+        name, address, city = stored
+    parsed.update(name=name, address=address, city=city)
+    return parsed
+
+
+def _aph_line(text):
+    """One Austin observation as it ships: whole, without the bracketed
+    '[CORRECTIVE ACTION]' tag, the department's four standard sewage and
+    pest-list wordings reworded (APH_REWORDS)."""
+    text = ' '.join(APH_TAG_RE.sub(' ', text or '').split())
+    for pattern, wording in APH_REWORDS:
+        text = pattern.sub(wording, text)
+    return text
+
+
+def _aph_form_tier(text):
+    """West Virginia's reader (the Food Code's tier for the section, else
+    the 2017 form item's) with the form's lettered items read as their
+    number ('1a:')."""
+    return _wv_form_tier(APH_ITEM_LETTER_RE.sub(r'\1\2', text or '', count=1))
+
+
+def _aph_form_score(texts):
+    """Each form item once (only for a visit the department left unscored:
+    its own score ships otherwise)."""
+    return _form_item_once_score([APH_ITEM_LETTER_RE.sub(r'\1\2', t or '', count=1) for t in texts],
+                                 _wv_form_tier)
+
+
+MHD_PLACE_REWRITERS['austin'] = _aph_place
+MHD_LINE_REWRITERS['aph'] = _aph_line
+MHD_TIER_READERS['aph-form'] = _aph_form_tier
+MHD_FORM_SCORERS['aph-form'] = _aph_form_score
 
 
 # ─── JEFFERSON COUNTY, AL (Birmingham; the county's own score pages) ────────
@@ -83801,6 +83940,35 @@ def _d1_reweight_sql(ids, caps, now_iso):
     return out
 
 
+def _d1_supersede_sql(pairs):
+    """Statements that take out the copy of a visit an older feed of the
+    same department stored, once this file has written the fuller copy.
+    pairs: (restaurant id, inspection date, the older feed's source_id
+    prefix), from records carrying 'supersedes_source_id' (Austin: the open
+    dataset's 'atx_<facility>_<date>' rows, a score and nothing else, against
+    the portal's report of the same visit). Only a stored row of the same
+    restaurant AND day whose source_id starts with the prefix goes, found
+    through the restaurant index; the visit stays, under the new report.
+    Run after the inspection upsert; a second run deletes nothing."""
+    by_prefix = defaultdict(set)
+    for rest_id, day, prefix in pairs:
+        day = str(day or '')[:10]
+        if rest_id and prefix and re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
+            by_prefix[str(prefix)].add((rest_id, day))
+    out = []
+    for prefix, rows in sorted(by_prefix.items()):
+        like = prefix.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+        rows = sorted(rows)
+        for start in range(0, len(rows), D1_RECOUNT_IDS):
+            values = ','.join(f"({_sql_quote(r)},{_sql_quote(d)})"
+                              for r, d in rows[start:start + D1_RECOUNT_IDS])
+            out.append(f"WITH n(rid,d) AS (VALUES {values}) DELETE FROM inspections WHERE id IN ("
+                       "SELECT o.id FROM n JOIN inspections o ON o.restaurant_id = n.rid "
+                       "AND o.inspection_date = n.d "
+                       f"WHERE o.source_id LIKE {_sql_quote(like)} ESCAPE '\\');\n")
+    return out
+
+
 def write_d1_sql(all_inspections, output_path, include_schema=True):
     """
     Write idempotent D1 SQL: retain each source report and count each date
@@ -83831,6 +83999,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
     kinds = defaultdict(list)       # FACILITY_KINDS kind -> restaurant ids
     caps = {}                       # restaurant id -> text cap of this file's latest report
     seen_insp_ids = set()
+    superseded = []                 # (restaurant id, date, older feed's source_id prefix)
 
     for rest_id, inspections in restaurants.items():
         reports = sorted((i for i in inspections if i.get('inspection_date')),
@@ -83850,6 +84019,8 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             if insp_id in seen_insp_ids:
                 continue
             seen_insp_ids.add(insp_id)
+            if i.get('supersedes_source_id'):
+                superseded.append((rest_id, i.get('inspection_date'), i['supersedes_source_id']))
             insp_rows.append('(' + ','.join([
                 _sql_quote(insp_id),
                 _sql_quote(day_id),
@@ -83975,6 +84146,9 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
                     "inspection_type=excluded.inspection_type, results=excluded.results, "
                     "violations=excluded.violations, "
                     "source_url=COALESCE(NULLIF(excluded.source_url,''),inspections.source_url);\n")
+        # an older feed's score-only copy of a visit just written in full
+        for statement in _d1_supersede_sql(superseded):
+            f.write(statement)
         for batch in _d1_row_batches(rest_rows):
             f.write("INSERT INTO restaurants "
                     "(id,name,address,city,state,zip,lat,lng,metro,inspection_date,"
