@@ -599,7 +599,12 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const timeline = inspectionTimeline(history, followups);
   const historyList = visitsHtml(row, history, timeline, { gradeReport, official, evp });
 
-  const recentFollowup = timeline[0]?.ungraded && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
+  // Only a reopening clearance gets the box over the grade: a follow-up that
+  // found the cited items corrected checks only those items, and beside the
+  // grade it read like a clean bill of health (owner, 2026-12-24). It is
+  // still a row of "Every inspection".
+  const recentFollowup = timeline[0]?.ungraded && timeline[0].status === 'cleared_to_reopen'
+    && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
   // A C or F from the last month: point at the town's closures page, which
   // lists this place with the others (functions/_lib/closures.js).
   const recentLow = !!(cityLink && (grade === 'C' || grade === 'F') && row.inspection_date

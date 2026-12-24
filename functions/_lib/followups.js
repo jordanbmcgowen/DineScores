@@ -26,7 +26,7 @@ const DATASET_URLS = new Set([
 // and the area-record field that carries the newest one's date.
 const KINDS = {
   cleared_to_reopen: { label: 'Cleared to reopen', field: 'ro' },
-  violations_corrected: { label: 'Violations corrected', field: 'fx' },
+  violations_corrected: { label: 'Findings corrected', field: 'fx' },
 };
 // Lake County IL's per-inspection report (LAKE_REPORT_URL in the pipeline).
 const LAKE_REPORT = /^https:\/\/il\.healthinspections\.us\/_templates\/132\/Food%20Inspection\/_report_full\.cfm\?inspectionID=\d+$/;
