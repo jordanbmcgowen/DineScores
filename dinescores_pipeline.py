@@ -82890,8 +82890,7 @@ SPK_POINTS = dict(zip(range(1, 51), (
 SPK_PEST_ITEM, SPK_SEWAGE_ITEM = 32, 45
 # the form's titles in full (the report cuts a title at 100 characters)
 SPK_TITLES = dict(zip(range(1, 51), (
-    'Person in charge present, demonstrates knowledge and performs duties to maintain active managerial '
-    'control; certified manager on staff',
+    'PIC present, demonstrates knowledge and performs duties to maintain AMC; certified manager on staff',
     'Food worker cards current for all food workers; new food workers trained',
     'Proper ill worker and conditional employee practices; no ill workers present; proper reporting of illness',
     'Hands washed as required',
@@ -83074,7 +83073,8 @@ def _spk_report(pdf):
 
 def _spk_text(pdf):
     """The report as plain text for a person or the audit to read ('' when
-    the file is not this report): a facility's visits newest first."""
+    the file is not this report): a facility's visits newest first, a title
+    the report cut at 100 characters printed whole."""
     try:
         facs, meta = _spk_report(pdf)
     except Exception:
@@ -83089,7 +83089,11 @@ def _spk_text(pdf):
             y, mth, d = v['date'].split('-')
             out.append(f"Inspection Date: {mth}/{d}/{y} {v['type']}")
             out.append('Violations')
-            out.extend(f'{n:02d} {title}' for n, title in v['items'])
+            for n, title in v['items']:
+                whole = SPK_TITLES.get(n, '')
+                if len(title) >= 95 and whole.lower().startswith(title.lower()):
+                    title = whole                    # the report cut it at 100 characters
+                out.append(f'{n:02d} {title}')
         out.append('')
     return '\n'.join(out)
 
@@ -83182,7 +83186,7 @@ def _spk_title(number, printed):
     seen = ' '.join(SPK_POINTS_REMARK_RE.sub('', printed or '').split())
     if title and number not in (SPK_PEST_ITEM, SPK_SEWAGE_ITEM):
         a, b = re.sub(r'[^a-z]', '', seen.lower())[:12], re.sub(r'[^a-z]', '', title.lower())
-        if a and not (b.startswith(a) or (number == 1 and a.startswith('pic'))):
+        if a and not b.startswith(a):
             return seen, False          # the form numbers another item here: its own words ship
     return title or seen or 'Item cited, no description given', True
 

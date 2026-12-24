@@ -154,6 +154,8 @@ class ReportTest(unittest.TestCase):
                       'Inspection Date: 08/06/2025 ROUTINE INSPECTION\nViolations\n06 Adequate handwashing facilities',
                       text)
         self.assertLess(text.index('Inspection Date: 08/06/2025'), text.index('Inspection Date: 03/05/2025'))
+        self.assertIn('41 ' + dp.SPK_TITLES[41], text)                    # cut at 100 characters in the file
+        self.assertIn('21 ' + COLD, text)                                 # the rest as printed
         self.assertEqual(dp._spk_text(b'%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n'), '')
 
 
@@ -193,7 +195,7 @@ class LinesTest(unittest.TestCase):
     def test_titles(self):
         self.assertEqual(dp._spk_title(21, COLD), ('Proper cold holding temperatures', True))
         self.assertEqual(dp._spk_title(41, WARE)[0], dp.SPK_TITLES[41])                 # cut at 100 characters
-        self.assertTrue(dp._spk_title(1, PIC)[0].startswith('Person in charge present'))
+        self.assertEqual(dp._spk_title(1, PIC), (PIC, True))                            # as the form prints it
         self.assertEqual(dp._spk_title(32, 'Insects, rodents, animals not present; entrance controlled')[0],
                          'Insects, rodents, and animals not present')
         self.assertEqual(dp._spk_title(45, 'Sewage, wastewater properly disposed')[0], 'Wastewater properly disposed')
