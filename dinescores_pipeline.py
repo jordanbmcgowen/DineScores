@@ -84772,7 +84772,11 @@ def main():
         try:
             ocs_data = fetch_orange_county_sweep(since_date=args.since_date,
                                                  until_date=_backfill_until() or None,
-                                                 limit=record_limit)
+                                                 limit=record_limit if args.mode == 'test' else None)
+            # The portal has no coordinates and these are places the site has
+            # never held: place them in this run (a run with an until_date
+            # leaves them to the geocode backlog, as every backfill chunk does).
+            geocode_missing_coords(ocs_data)
             all_inspections.extend(ocs_data)
             log.info(f"Orange County permit sweep: {len(ocs_data)} records")
             _record_group(OC_DISPLAY_NAME, ocs_data)
