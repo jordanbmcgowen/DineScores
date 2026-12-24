@@ -1816,11 +1816,11 @@
    "last_run": {
     "at": "2026-12-24",
     "detail": "",
-    "latest": "2025-06-30",
-    "records": 2177,
+    "latest": "2026-12-23",
+    "records": 1917,
     "status": "ok"
    },
-   "latest": "2025-06-30"
+   "latest": "2026-12-23"
   },
   "Stone County MO": {
    "last_run": {
@@ -2073,8 +2073,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T110424Z_weekly.jsonl.gz",
-  "counted_notes": 46,
+  "cache_file": "jev_20261224T112057Z_weekly.jsonl.gz",
+  "counted_notes": 33,
   "decide": [
    "hazard",
    "summary"
@@ -2085,51 +2085,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 407,
-    "regex": 3294
+    "jev": 397,
+    "regex": 3213
    },
    "summary": {
-    "jev": 3313,
-    "regex": 388
+    "jev": 3274,
+    "regex": 336
    }
   },
-  "distinct_texts": 3495,
-  "elapsed_s": 93.0,
+  "distinct_texts": 3260,
+  "elapsed_s": 92.1,
   "f_vs_regex": {
-   "agree": 1327,
-   "jev_only": 6,
-   "regex_only": 24
+   "agree": 1252,
+   "jev_only": 9,
+   "regex_only": 5
   },
-  "lines": 3701,
-  "lines_with_judgment": 3701,
+  "lines": 3610,
+  "lines_with_judgment": 3610,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 2,
-   "hazard_not_asked": 3000,
-   "hazard_verified_alone": 59,
-   "input_tokens": 4427965,
-   "latency_max": 0.5028460025787354,
-   "latency_total": 64.45586943626404,
-   "lines_asked": 3488,
-   "lines_cached": 7,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 2706,
+   "hazard_verified_alone": 61,
+   "input_tokens": 4016787,
+   "latency_max": 0.3695807456970215,
+   "latency_total": 33.202818155288696,
+   "lines_asked": 3147,
+   "lines_cached": 113,
    "lines_fallback": 0,
-   "lines_judged": 3488,
+   "lines_judged": 3147,
    "mode": "decide",
-   "output_tokens": 1255121,
+   "output_tokens": 1136148,
    "questions_asked": {
     "category": 0,
-    "hazard": 488,
-    "summary": 3488
+    "hazard": 441,
+    "summary": 3147
    },
    "request_failures": 0,
-   "requests": 350
+   "requests": 324
   },
   "record_errors": 0,
-  "records": 2177,
-  "records_with_violations": 1333,
+  "records": 1917,
+  "records_with_violations": 1266,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8676,7 +8676,7 @@
   },
   "Stanislaus County Department of Environmental Resources": {
    "group": "Stanislaus County CA",
-   "latest": "2025-06-30"
+   "latest": "2026-12-23"
   },
   "Stark County OH Health Dept": {
    "group": "MHD Ohio counties",
