@@ -39,6 +39,7 @@ SHARED_SLUGS = {
     'lasvegas': 'Las Vegas (SNHD rate limit)',
     'orangecounty': 'Orange County CA (MyHealthDepartment)',
     'anaheim': 'Orange County CA (MyHealthDepartment)',
+    'orangecountysweep': 'Orange County CA (MyHealthDepartment)',
     'dfw': 'DFW (MyHealthDepartment)',
 }
 
