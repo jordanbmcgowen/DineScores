@@ -1972,6 +1972,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # item of the state's 50-item form takes the usual tier of the FDA form
     # item it stands for, each item once, 100 - 5P - 2PF - C, in the fetcher.
     'Alaska Department of Environmental Conservation',
+    # Michigan Agriculture (MiSafe, 2026-12-24): the department's Priority /
+    # Priority Foundation / Core on each cited section, each section once,
+    # 100 - 5P - 2PF - C, in the fetcher.
+    'Michigan Department of Agriculture and Rural Development',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -2308,6 +2312,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Alaska DEC (2026-12-24): each cited item at its form item's usual
     # tier, set by the fetcher: never re-tiered or re-scored.
     'Alaska Department of Environmental Conservation',
+    # Michigan Agriculture (2026-12-24): the department's Criticality on each
+    # cited section: never re-tiered or re-scored.
+    'Michigan Department of Agriculture and Rural Development',
     # Summit County UT (2026-12-21): the county's own 0-100 score and the
     # P / Pf / C field each cited Food Code section is filed under: never
     # re-tiered or re-scored.
