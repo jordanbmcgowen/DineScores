@@ -566,6 +566,33 @@ class DenverFetchTest(unittest.TestCase):
         self.assertEqual(dp._GROUP_STATUS[dp.DNV_GROUP][0], 'error')
         self.assertIn(dp.DNV_SOURCE, dp._FRESHNESS_HOLDS)
 
+    def test_a_record_that_opens_on_the_second_pass_ships_with_no_hold(self):
+        """aca-prod.accela.com is one host for every agency: a record that
+        did not open while it was busy is asked again at the end."""
+        class Busy(_FakeSession):
+            tries = {}
+
+            def record(self, number):
+                n = type(self).tries[number] = type(self).tries.get(number, 0) + 1
+                if number.endswith('2') and n <= 2:            # both first-pass tries fail
+                    raise RuntimeError('record page HTTP 503')
+                return super().record(number)
+        recs = self._fetch(Busy)
+        self.assertEqual({r['name'] for r in recs}, {'Sample Kitchen One', 'Sample Kitchen Two'})
+        self.assertNotIn(dp.DNV_GROUP, dp._GROUP_STATUS)
+        self.assertNotIn(dp.DNV_SOURCE, dp._FRESHNESS_HOLDS)
+
+    def test_a_record_that_never_opens_names_the_reason(self):
+        class Broken(_FakeSession):
+            def record(self, number):
+                if number.endswith('2'):
+                    raise TimeoutError('slow')
+                return super().record(number)
+        self._fetch(Broken)
+        status, detail = dp._GROUP_STATUS[dp.DNV_GROUP]
+        self.assertEqual(status, 'error')
+        self.assertIn('1 records not opened (TimeoutError 1)', detail)
+
     def test_a_report_filed_under_another_inspections_name_is_not_shipped(self):
         class Mixed(_FakeSession):
             files = dict(_FakeSession.files)

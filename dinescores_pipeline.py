@@ -17400,6 +17400,7 @@ def fetch_maricopa(since_date=None, limit=None):
     streak_lock = threading.Lock()
     streak_box = [0]
     pending_before = set(pending)
+    reason_before = {k: (v or {}).get('reason') for k, v in pending.items()}
     t0 = time.time()
 
     def work(cand):
@@ -17446,6 +17447,7 @@ def fetch_maricopa(since_date=None, limit=None):
 
     dropped_ids = defaultdict(list)
     new_pending = []
+    fresh_ours_keys = []                 # pages we could not read, not already queued as such
     with ThreadPoolExecutor(max_workers=max(1, MCESD_DETAIL_WORKERS)) as pool:
         for cand, outcome in pool.map(work, candidates):
             d, permit, row = cand
@@ -17455,6 +17457,8 @@ def fetch_maricopa(since_date=None, limit=None):
                 resolved_pending.add(pending_key)
                 continue
             failures[outcome] += 1
+            if outcome in ('unread', 'unavailable') and reason_before.get(pending_key) != 'unread':
+                fresh_ours_keys.append(pending_key)
             tried = outcome in ('download', 'unavailable') or outcome in MCESD_PENDING_OUTCOMES
             if tried:
                 dropped_ids[outcome].append(f"{row['permit']}/{row['inspection']}")   # every id: a blind spot is diagnosed from the log
@@ -17499,19 +17503,25 @@ def fetch_maricopa(since_date=None, limit=None):
     # Already-queued reports the county has not fixed are failures it did
     # not newly make: counting them made every run red for the same dozen
     # pages (dog-friendly patios and play areas print no tier, and never
-    # will). Red is for a NEW pending report or a fresh burst of unread
-    # pages; the known queue is a note on the report row.
-    known_failed = sum(1 for k in pending_before if k not in resolved_pending)
-    fresh_not_read = max(0, not_read - known_failed)
-    if fresh_not_read >= MCESD_UNREAD_ERROR_MIN or new_pending:
+    # will). Red is for a NEW page this reader cannot read or a fresh burst
+    # of them; the known queue is a note on the report row.
+    # A new report the county published with no tier, or as 'Data Not
+    # Currently Available', is the county's: one or two a week, and each made
+    # the run red (eight runs in a row to 2026-12-24) for nothing anyone could
+    # do. Only a page this reader could not read is a blind spot of ours.
+    new_unread = [k for k in new_pending if (pending.get(k) or {}).get('reason') == 'unread']
+    new_county = [k for k in new_pending if k not in new_unread]
+    fresh_ours = len(fresh_ours_keys)
+    if fresh_ours >= MCESD_UNREAD_ERROR_MIN or new_unread:
         # Pages the portal answered that gave no inspection are a parser
         # blind spot or a portal change, never a transient: red, with every
         # id in the log.
         status = status or 'error'
-        problems.append(summary + (f"; new this run: {', '.join(new_pending)}" if new_pending else ''))
+        problems.append(summary + (f"; new this run: {', '.join(new_unread)}" if new_unread else ''))
     elif remaining_pending:
-        note = (f"{remaining_pending} reports the county published incomplete are re-read "
-                f"every run (none new); ids in the log")
+        note = (f"{remaining_pending} reports the county published incomplete are re-read every run"
+                + (f" ({len(new_county)} new: {', '.join(new_county[:5])})" if new_county else " (none new)")
+                + "; ids in the log")
         _GROUP_NOTES[MCESD_GROUP] = '; '.join(x for x in (_GROUP_NOTES.get(MCESD_GROUP), note) if x)
     if problems:
         _set_group_status(MCESD_GROUP, status or 'error', '; '.join(problems))
@@ -40985,6 +40995,46 @@ def _wash_form(text):
 ACCELA_SCRIPT_PREFIX_MAX = 4096
 
 
+# Records an Accela reader could not open on its first pass are asked once
+# more at the end, after a pause and with fewer workers. aca-prod.accela.com is
+# one host for every agency, and on 2026-12-23/24 the Wednesday run (Denver,
+# Allegheny and the Ohio districts side by side) and the history chunks of
+# other lanes left 9 to 11% of each list unopened (725 Allegheny permits, 526
+# Denver records, 2,267 Ohio licences), each one a counted hold and a red
+# group. A cut (the deadline, a block) is never asked again.
+ACCELA_REREAD_PAUSE = 120
+ACCELA_REREAD_WORKERS = 2
+ACCELA_CUT_WHYS = ('deadline', 'blocked', 'outage', 'next run')
+
+
+def _accela_read_again(answers, read_one, label, workers=None, pause=None):
+    """answers: [(item, got or None, why)] from a first pass. Returns the
+    list with the items that failed for any reason but a cut read again."""
+    retry = [i for i, (_item, got, why) in enumerate(answers) if got is None and why not in ACCELA_CUT_WHYS]
+    if not retry or _past_deadline():
+        return answers
+    pause = ACCELA_REREAD_PAUSE if pause is None else pause
+    workers = workers or ACCELA_REREAD_WORKERS
+    log.info(f"  {label}: {len(retry)} not opened on the first pass ({_accela_whys(answers)}); "
+             f"asking them again in {pause}s with {workers} workers")
+    time.sleep(pause)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        again = list(pool.map(read_one, [answers[i][0] for i in retry]))
+    out = list(answers)
+    for i, answer in zip(retry, again):
+        out[i] = answer
+    log.info(f"  {label}: {sum(1 for _item, got, _why in again if got is not None)} of {len(retry)} "
+             f"opened on the second pass")
+    return out
+
+
+def _accela_whys(answers, n=3):
+    """The commonest reasons records did not open, for the run's detail line
+    ('ReadTimeout 600, HTTPError 125'); the reason is the exception's type."""
+    whys = collections_Counter((why or 'no answer') for _item, got, why in answers if got is None)
+    return ', '.join(f'{w} {c}' for w, c in whys.most_common(n))
+
+
 def _accela_pdf(content):
     """The PDF in an Accela attachment answer, without the script tag the
     site puts in front of a large file; b'' when the answer is no PDF."""
@@ -42219,6 +42269,7 @@ def fetch_denver(since_date=None, limit=None):
 
     with ThreadPoolExecutor(max_workers=DNV_WORKERS) as pool:
         answers = list(pool.map(read_record, todo))
+    answers = _accela_read_again(answers, read_record, DNV_GROUP)
 
     results, failed, lost_all = [], [], []
     skipped, n_reports = collections_Counter(), 0
@@ -42256,7 +42307,9 @@ def fetch_denver(since_date=None, limit=None):
                                                 f"{len(failed)} records not opened")
     elif failed or lost_all:
         _set_group_status(DNV_GROUP, 'skipped' if cut == len(failed) and not lost_all else 'error',
-                          f"{len(failed)} records not opened, {len(lost_all)} reports not downloaded")
+                          f"{len(failed)} records not opened"
+                          + (f" ({_accela_whys(answers)})" if failed else '')
+                          + f", {len(lost_all)} reports not downloaded")
     results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
     if limit:
         results = results[-limit:]
@@ -61750,6 +61803,7 @@ def fetch_allegheny(since_date=None, limit=None):
 
     with ThreadPoolExecutor(max_workers=ACHD_WORKERS) as pool:
         answers = list(pool.map(read_permit, todo))
+    answers = _accela_read_again(answers, read_permit, ACHD_GROUP)
 
     results, failed, lost_all = [], [], []
     skipped, n_reports = collections_Counter(), 0
@@ -61782,7 +61836,9 @@ def fetch_allegheny(since_date=None, limit=None):
                                                  f"{len(failed)} permits not opened")
     elif failed or lost_all:
         _set_group_status(ACHD_GROUP, 'skipped' if cut == len(failed) and not lost_all else 'error',
-                          f"{len(failed)} permits not opened, {len(lost_all)} reports not downloaded")
+                          f"{len(failed)} permits not opened"
+                          + (f" ({_accela_whys(answers)})" if failed else '')
+                          + f", {len(lost_all)} reports not downloaded")
     results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
     if limit:
         results = results[-limit:]
@@ -62739,6 +62795,7 @@ def fetch_ohio_accela(since_date=None, limit=None, agencies=None):
 
     with ThreadPoolExecutor(max_workers=OHA_WORKERS) as pool:
         answers = list(pool.map(read_licence, todo))
+    answers = _accela_read_again(answers, read_licence, OHA_GROUP)
 
     results, failed, lost_all = [], [], []
     skipped, n_reports = collections_Counter(), 0
@@ -62775,7 +62832,9 @@ def fetch_ohio_accela(since_date=None, limit=None, agencies=None):
     elif problems or failed or lost_all:
         status = 'skipped' if (cut == len(failed) and not lost_all and not problems) else 'error'
         _set_group_status(OHA_GROUP, status, '; '.join(problems[:2]) or
-                          f"{len(failed)} licences not opened, {len(lost_all)} reports not downloaded")
+                          f"{len(failed)} licences not opened"
+                          + (f" ({_accela_whys(answers)})" if failed else '')
+                          + f", {len(lost_all)} reports not downloaded")
     results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
     if limit:
         results = results[-limit:]
@@ -84949,6 +85008,15 @@ FRESHNESS_WINDOW_GIVEN_UP = 'any-window|'
 FAILED_GROUP_STATUSES = ('error', 'blocked', 'skipped')
 FAIL_ALERT_STREAK = 2
 FAIL_REMIND_EVERY = 6
+# A group that failed but still shipped records (a few pages unread and held,
+# the deadline cutting the tail) is a partial failure. Its holds give
+# themselves up after FRESHNESS_HOLD_GIVE_UP_RUNS runs, so one stubborn page
+# fails three runs in a row and then heals: it alerts only once it outlasts
+# that, on its fourth failing run in a row (2026-12-24: "1 establishment page
+# did not answer" and "3 visits unread" made Sunday runs red; the warnings are
+# still in every run summary and the Monday report). A group that shipped
+# nothing alerts on its second failing run, as before.
+FAIL_ALERT_STREAK_PARTIAL = 4
 
 
 def _fail_streak(prev_group, status):
@@ -84965,11 +85033,25 @@ def _fail_streak(prev_group, status):
     return before + 1
 
 
-def _fail_alert(streak):
-    """Whether a group failing `streak` runs in a row should fail the run."""
-    if streak < FAIL_ALERT_STREAK:
+def _fail_alert(streak, partial=False, prev_partial=False):
+    """Whether a group failing `streak` runs in a row should fail the run.
+    partial: it shipped records this run. prev_partial: its last failing run
+    shipped records, so a run that now ships nothing is news at once."""
+    first = FAIL_ALERT_STREAK_PARTIAL if partial else FAIL_ALERT_STREAK
+    if streak < first:
         return False
-    return (streak - FAIL_ALERT_STREAK) % FAIL_REMIND_EVERY == 0
+    if not partial and prev_partial:
+        return True
+    return (streak - first) % FAIL_REMIND_EVERY == 0
+
+
+def _backfill_alert(status, records):
+    """Whether a history chunk's (BACKFILL_UNTIL_DATE) failed group should
+    fail the run: only when it shipped nothing because the source errored or
+    refused us. A chunk the deadline cut, or that left a few records unread,
+    is routine (the next chunk carries on) and is a warning; it used to make
+    every backfill run red and e-mail the owner for it."""
+    return status in ('error', 'blocked') and not records
 
 # A fetcher that shipped only PART of its window (a breaker tripped, the
 # deadline cut its detail phase) reports the group's real status here, since
@@ -85121,6 +85203,17 @@ def _record_group(group, records, status=None, detail=''):
     outcome = {'status': status, 'records': len(records), 'latest': latest,
                'detail': (detail or '')[:300],
                'at': datetime.now().strftime('%Y-%m-%d')}
+    # The run that wrote it: the workflow's checks read only their own run's
+    # outcomes. Reading every outcome dated today made each run red with the
+    # failures of every other run that day: 63 of the 79 red refresh runs
+    # from 2026-12-13 to 12-24 failed only on another run's source (four
+    # lanes and dozens of manual runs a day share the freshness file).
+    if os.environ.get('GITHUB_RUN_ID'):
+        outcome['run'] = os.environ['GITHUB_RUN_ID']
+    backfill = bool(_backfill_until())
+    if backfill:
+        outcome['backfill'] = True
+        outcome['alert'] = _backfill_alert(status, len(records))
     _RUN_GROUPS[group] = outcome
     if _FRESHNESS is None:
         return
@@ -85139,13 +85232,24 @@ def _record_group(group, records, status=None, detail=''):
         else:
             source_state.pop('pending_details', None)
     g = _FRESHNESS['groups'].setdefault(group, {})
-    streak = _fail_streak(g, status)
-    if streak:
-        g['fail_streak'] = streak
-        outcome['fail_streak'] = streak
-        outcome['alert'] = _fail_alert(streak)
+    if backfill:
+        # A history chunk leaves the weekly runs' failure count as it was:
+        # its cut or its success says nothing about the weekly window. A
+        # count of 0 keeps a failed chunk from reading as a long failure
+        # (`_fail_streak`'s fallback for a group with no count).
+        if status in FAILED_GROUP_STATUSES and 'fail_streak' not in g:
+            g['fail_streak'] = 0
     else:
-        g.pop('fail_streak', None)
+        prev = g.get('last_run') or {}
+        prev_partial = (prev.get('status') in FAILED_GROUP_STATUSES and bool(prev.get('records'))
+                        and not prev.get('backfill'))
+        streak = _fail_streak(g, status)
+        if streak:
+            g['fail_streak'] = streak
+            outcome['fail_streak'] = streak
+            outcome['alert'] = _fail_alert(streak, partial=bool(records), prev_partial=prev_partial)
+        else:
+            g.pop('fail_streak', None)
     g['last_run'] = outcome
     by_source = defaultdict(str)
     for r in records:

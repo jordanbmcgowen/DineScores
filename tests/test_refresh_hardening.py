@@ -800,3 +800,54 @@ class FailAlertTests(unittest.TestCase):
     def test_empty_source_is_not_a_failure(self):
         dp._record_group('Sonoma County', [])
         self.assertNotIn('alert', dp._FRESHNESS['groups']['Sonoma County']['last_run'])
+
+    REC = [{'source': 'Sonoma County Environmental Health', 'inspection_date': '2026-12-01'}]
+
+    def _partial(self, status='error'):
+        dp._record_group('Sonoma County', list(self.REC), status=status, detail='1 facility unread')
+        return dp._FRESHNESS['groups']['Sonoma County']['last_run']
+
+    def test_a_partial_failure_alerts_only_once_it_outlasts_the_hold_give_up(self):
+        """2026-12-24: "1 establishment page did not answer" and "3 visits
+        unread" made Sunday runs red; such a hold gives itself up after three
+        runs. A group that ships records alerts on its fourth failing run."""
+        alerts = [self._partial().get('alert') for _ in range(11)]
+        self.assertEqual([i + 1 for i, a in enumerate(alerts) if a], [4, 10])
+        self.assertGreater(dp.FAIL_ALERT_STREAK_PARTIAL, dp.FRESHNESS_HOLD_GIVE_UP_RUNS)
+
+    def test_shipping_nothing_after_a_partial_failure_alerts_at_once(self):
+        self.assertFalse(self._partial()['alert'])
+        self.assertTrue(self._run('error')['alert'])    # streak 2, and now nothing shipped
+        self.assertFalse(self._run('error')['alert'])   # streak 3: every sixth from here
+
+    def test_each_outcome_names_the_run_that_wrote_it(self):
+        with mock.patch.dict(os.environ, {'GITHUB_RUN_ID': '123'}):
+            self.assertEqual(self._run('error')['run'], '123')
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('GITHUB_RUN_ID', None)
+            self.assertNotIn('run', self._run('error'))
+
+    def test_a_history_chunk_leaves_the_weekly_count_alone(self):
+        """A backfill chunk's cut or unread pages are routine: they used to
+        make every chunk red and count toward the weekly runs' streak."""
+        self._run('error')                         # a weekly failure: streak 1
+        with mock.patch.dict(os.environ, {'BACKFILL_UNTIL_DATE': '2025-06-30'}):
+            cut = self._partial('skipped')
+            self.assertTrue(cut['backfill'])
+            self.assertFalse(cut['alert'])
+            self.assertFalse(self._partial('error')['alert'])
+            self.assertEqual(dp._FRESHNESS['groups']['Sonoma County']['fail_streak'], 1)
+            ok = dp._record_group('Sonoma County', list(self.REC)) or \
+                dp._FRESHNESS['groups']['Sonoma County']['last_run']
+            self.assertEqual(ok['status'], 'ok')
+            self.assertEqual(dp._FRESHNESS['groups']['Sonoma County']['fail_streak'], 1)
+            # a chunk that shipped nothing because the source errored is red
+            self.assertTrue(self._run('error')['alert'])
+            self.assertFalse(self._run('skipped')['alert'])
+        self.assertTrue(self._run('error')['alert'])   # the weekly streak goes on: 2
+
+    def test_a_failed_chunk_on_a_group_with_no_count_starts_none(self):
+        with mock.patch.dict(os.environ, {'BACKFILL_UNTIL_DATE': '2025-06-30'}):
+            self._run('error')
+        self.assertEqual(dp._FRESHNESS['groups']['Sonoma County']['fail_streak'], 0)
+        self.assertEqual(self._run('error')['fail_streak'], 1)

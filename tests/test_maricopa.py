@@ -1128,7 +1128,29 @@ class IncompleteReportRetryTests(MaricopaTestCase):
         self.assertEqual(len(state['pending_details']), 12)
         self.assertEqual(set(state['hold']['failures'].values()), {2})
         self.assertNotIn('given_up', state)
-        self.assertEqual(dp._FRESHNESS['groups'][GROUP]['last_run']['status'], 'error')
+        # the county published them incomplete: a note on the report row,
+        # not a red run (2026-12-24: one or two new a week kept it red)
+        run = dp._FRESHNESS['groups'][GROUP]['last_run']
+        self.assertEqual(run['status'], 'empty')
+        self.assertIn('12 new', run['detail'])
+
+    def test_a_new_page_this_reader_cannot_read_is_red_once(self):
+        first = next(m for m in self.manifest if m['reason'] == 'missing_tiers')
+        marker = _load('nov8_incomplete/' + first['inspection'] + '.html')
+        real = dp._mcesd_parse_detail
+
+        def parse(page, problems):
+            if page == marker:
+                return None                  # no tier problem named: a page we cannot read
+            return real(page, problems)
+        with mock.patch.object(dp, '_mcesd_parse_detail', parse):
+            self.fetch()
+            run = dp._FRESHNESS['groups'][GROUP]['last_run']
+            self.assertEqual(run['status'], 'error')
+            self.assertIn(first['inspection'], run['detail'])
+            # queued now: the next run's sighting of the same page is a note
+            self.fetch(since='2026-11-01')
+            self.assertEqual(dp._FRESHNESS['groups'][GROUP]['last_run']['status'], 'empty')
 
     def test_retries_survive_give_up_window_known_dates_and_absent_listing(self):
         self.fetch()
@@ -1205,7 +1227,7 @@ class IncompleteReportRetryTests(MaricopaTestCase):
         # 2026-09-20 and turned every Sunday red.
         self.fetch()
         run = dp._FRESHNESS['groups'][GROUP]['last_run']
-        self.assertEqual(run['status'], 'error')                  # the first sighting is red
+        self.assertEqual(run['status'], 'empty')                  # the county's, a note even when new
         self.assertEqual(self.portal.detail_requests(), 12)
         self.fetch(since='2026-11-01', record=False)
         self.assertEqual(self.portal.detail_requests(), 24)        # still retried, outside the window
