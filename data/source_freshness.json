@@ -55,13 +55,13 @@
   },
   "Albuquerque NM": {
    "last_run": {
-    "at": "2026-12-20",
+    "at": "2026-12-24",
     "detail": "",
-    "latest": "2026-12-18",
-    "records": 211,
+    "latest": "2026-12-23",
+    "records": 3314,
     "status": "ok"
    },
-   "latest": "2026-12-18"
+   "latest": "2026-12-23"
   },
   "Allegheny County PA": {
    "fail_streak": 1,
@@ -2109,8 +2109,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T125648Z_weekly.jsonl.gz",
-  "counted_notes": 1,
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -2121,51 +2120,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 399,
-    "regex": 1283
+    "jev": 0,
+    "regex": 0
    },
    "summary": {
-    "jev": 1524,
-    "regex": 158
+    "jev": 0,
+    "regex": 0
    }
   },
-  "distinct_texts": 1446,
-  "elapsed_s": 81.9,
+  "distinct_texts": 0,
+  "elapsed_s": 0.2,
   "f_vs_regex": {
-   "agree": 370,
-   "jev_only": 2,
+   "agree": 0,
+   "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 1682,
-  "lines_with_judgment": 1682,
+  "lines": 0,
+  "lines_with_judgment": 0,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 1029,
-   "hazard_verified_alone": 23,
-   "input_tokens": 2071203,
-   "latency_max": 0.5076119899749756,
-   "latency_total": 29.229345083236694,
-   "lines_asked": 1445,
-   "lines_cached": 1,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 1445,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 536192,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 416,
-    "summary": 1445
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 144
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 375,
-  "records_with_violations": 372,
+  "records": 3314,
+  "records_with_violations": 0,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3732,7 +3731,7 @@
   },
   "City of Albuquerque Environmental Health Department": {
    "group": "Albuquerque NM",
-   "latest": "2026-12-18"
+   "latest": "2026-12-23"
   },
   "City of Anna Health Services": {
    "group": "Anna TX",
