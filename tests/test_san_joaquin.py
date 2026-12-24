@@ -258,7 +258,7 @@ class RecordTest(unittest.TestCase):
         rec, why = self.record(pages=[clean])
         self.assertEqual((rec['followup_status'], rec['source_url'], rec['source_id']),
                          ('violations_corrected', P.SJQ_PAGE, 'sjq_PR0100001_20260827_re'))
-        self.assertNotIn('risk_score', rec)
+        self.assertEqual((rec['risk_score'], rec['violations']), (None, []))
 
     def test_other_visits_ship_nothing(self):
         rec, why = self.record(kind='2160 - Field Activity/Other Inspection')

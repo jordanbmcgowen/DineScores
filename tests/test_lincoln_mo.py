@@ -220,7 +220,7 @@ class RecordTest(unittest.TestCase):
         self.assertIsNone(why)
         self.assertEqual((rec['followup_status'], rec['source_url']), ('cleared_to_reopen', P.LCMO_PAGE))
         self.assertIn(rec['source_url'], P.FOLLOWUP_DATASET_URLS)
-        self.assertNotIn('risk_score', rec)
+        self.assertEqual((rec['risk_score'], rec['violations']), (None, []))
 
     def test_scope(self):
         rec, _ = self.record(name='Example R-II', est='school', comments=['No violations'],

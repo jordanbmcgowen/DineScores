@@ -75651,6 +75651,14 @@ def write_records_json(all_inspections, output_path):
     """Dump every inspection of this run (the full fetcher dicts, Jev reading
     included) so a backfill can be split across runs or machines and put
     back together with --input-records. Gzipped when the path ends in .gz."""
+    for rec in all_inspections:
+        # an ungraded follow-up a fetcher built with no line list (Lincoln
+        # County MO's first load, 2026-12-24: read_records_json refused the
+        # run's own file, so its data.js could not be merged again after a
+        # conflict and its history fill was skipped)
+        if isinstance(rec, dict) and rec.get('followup_status') in FOLLOWUP_STATUSES:
+            rec.setdefault('violations', [])
+            rec.setdefault('risk_score', None)
     opener = gzip.open if str(output_path).endswith('.gz') else open
     with opener(output_path, 'wt', encoding='utf-8') as f:
         json.dump(all_inspections, f, default=str)
@@ -77089,7 +77097,7 @@ def _tpc_followup(place, visit, status):
     rec = {
         'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'WA',
         'zip': place['zip'], 'latitude': None, 'longitude': None,
-        'inspection_date': day, 'followup_status': status,
+        'inspection_date': day, 'followup_status': status, 'risk_score': None, 'violations': [],
         'source': TPC_SOURCE,
         # a follow-up is stored only under a page FOLLOWUP_DATASET_URLS names
         'source_url': TPC_LOOKUP,
@@ -77719,7 +77727,7 @@ def _lcmo_record(rep, insp, url):
     if kind:
         base['facility_kind'] = kind
     if what == 'followup':
-        return dict(base, followup_status=detail, source_url=LCMO_PAGE), None
+        return dict(base, followup_status=detail, source_url=LCMO_PAGE, risk_score=None, violations=[]), None
     worst, violations = {}, []
     rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
     for code, words, by in rep['rows']:
@@ -78338,7 +78346,7 @@ def _sjq_record(doc, place, rep):
         if lines or closed:
             return None, 'a re-inspection with items still open'
         base.update({'followup_status': 'violations_corrected', 'source_url': SJQ_PAGE,
-                     'source_id': f"sjq_{rep['record']}_{stamp}_re"})
+                     'source_id': f"sjq_{rep['record']}_{stamp}_re", 'risk_score': None, 'violations': []})
         return base, ''
     if not SJQ_ROUTINE_RE.match(kind):
         return None, f"not graded: {re.sub(r'[^a-z /-]', '', kind.lower())[:30].strip(' -') or 'no type'}"
@@ -79280,14 +79288,16 @@ def _stan_record(detail, place):
         if closed is None:
             return None, 'a closure for a permit, a fire or building work'
         if STAN_REOPENING_RE.match(kind):
-            base.update({'followup_status': 'cleared_to_reopen', 'source_url': STAN_PAGE})
+            base.update({'followup_status': 'cleared_to_reopen', 'source_url': STAN_PAGE,
+                         'risk_score': None, 'violations': []})
             return base, ''
         if STAN_REINSPECTION_RE.match(kind):
             prev, fixed = str(detail.get('lNumPrevViols') or ''), str(detail.get('lNumPrevViolsCor') or '')
             if lines or (prev.isdigit() and fixed.isdigit() and int(fixed) < int(prev)):
                 return None, 'a reinspection with items still open'
             base.update({'followup_status': 'cleared_to_reopen' if STAN_REOPEN_RE.search(comments)
-                         else 'violations_corrected', 'source_url': STAN_PAGE})
+                         else 'violations_corrected', 'source_url': STAN_PAGE,
+                         'risk_score': None, 'violations': []})
             return base, ''
         return None, f'not graded: {_stan_kind_label(kind)}'
     if not lines:

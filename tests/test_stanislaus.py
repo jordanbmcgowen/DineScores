@@ -227,7 +227,7 @@ class RecordTest(unittest.TestCase):
         rec, _ = record(detail(kind='Reinspection 1', lNumPrevViols='3', lNumPrevViolsCor='3',
                                comments=['Of the three violations noted previously, 3 of 3 have been corrected.']))
         self.assertEqual((rec['followup_status'], rec['source_url']), ('violations_corrected', P.STAN_PAGE))
-        self.assertNotIn('risk_score', rec)
+        self.assertEqual((rec['risk_score'], rec['violations']), (None, []))
         self.assertEqual(record(detail(kind='Reinspection 1', viols=[viol(*COLD)])),
                          (None, 'a reinspection with items still open'))
         self.assertEqual(record(detail(kind='Reinspection', lNumPrevViols='3', lNumPrevViolsCor='1')),
