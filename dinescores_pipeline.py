@@ -73908,6 +73908,770 @@ def _weighted_from_history(history_pairs):
     return round(total / total_w) if total_w else 0
 
 
+# ─── McHENRY COUNTY IL (ABS PHIMS: a 20-row name search + one report PDF per visit)
+# The Department of Health's "Food Safety Inspection Results" page
+# (central.phims.org/Mchenry/Result.aspx, ABS's PHIMS; no robots.txt) is one
+# ASP.NET form: a box for part of an establishment or site name (three
+# characters at least) and a grid of the matching inspections, newest
+# first, 20 rows at most, with no pager, no date filter and no list of
+# places. Each row has the inspection number (one county-wide sequence),
+# the establishment and site names, the street, the visit type and date and
+# a View button whose postback answers the report PDF. The inspector column
+# is never read.
+#
+# Reading every inspection of a window through a 20-row search: the box is
+# a SQL LIKE pattern between two '%', and '_' and character classes work in
+# it (as on Snohomish County's search). A pattern whose answer is under 20
+# rows, or whose 20th row is older than the window, has shown every row of
+# the window that matches it. One that is "full" is split: the first
+# position that still holds several characters is halved (PHM_ATOMS and one
+# negated class for every other character, so the halves together match
+# what the parent did), and a full literal is lengthened by one character
+# on its right, up to PHM_MAX_LITERAL. Starting from '___', every name of
+# three characters or more is behind some pattern that is not full unless
+# every stretch of it up to seven characters is shared by 20 visits of the
+# window (counted and logged as 'capped'; none seen). Lengthening a literal
+# on its LEFT as well was tried first and is not done: a phrase 20 visits
+# share ('ELEMENTARY SCHOOL' in December) then costs a search for every
+# stretch of it, and 700 searches found nothing the first 300 had not.
+# About 100 inspections are entered a week; nine days took about 700
+# searches. The numbers found are checked for holes (PHM_MIN_DENSITY): the
+# sequence has a few numbers that are never listed (8% in the first trial).
+#
+# The report is the Illinois form filled in by iTextSharp: every entry is
+# a small form XObject placed on the page, so the page text is the blank
+# form and the entries are read from the XObjects by where they sit
+# (`_phm_placements`). Page 1: the date, establishment, street, city, ZIP,
+# licence, purpose and risk classification, and items 1-29 marked IN / OUT /
+# NO / NA. The phone, the e-mail (the inspector's), the permit holder (often
+# a person), the person in charge and the inspector are at other positions
+# and are never read. Page 2: temperatures and the sanitizer (the certified
+# manager's name and number are never read). Pages 3-5: "OBSERVATIONS AND
+# CORRECTIVE ACTIONS", one text block: 'Item #N', then one line per
+# citation, 'Section N (P|Pf|C) <the department's standard sentence>
+# Reference <Food Code section>.', then the inspector's own words; standard
+# administrative paragraphs sit before, between and after. Page 6 on: the
+# inspector's comments.
+#
+# The header's count of risk factor violations and the grid are NOT a check
+# on the observations: the count is the software's own (1 on a visit that
+# cites nothing) and inspectors cite an item under a row left IN (a
+# Priority citation under item 16 with every row IN). The observations are
+# the record. An item the grid marks OUT that the observations do not cite
+# ships under its form title at the item's usual tier.
+#
+# No score is published. Each cited item counts once at its most severe
+# printed tier, 100 - 5P - 2PF - C (DeKalb County's rule; 57-59 are
+# Illinois's training and allergen items). A line is 'NN: <the inspector's
+# words>'; with no words, the standard sentence(s), and never a standard
+# sentence that names pests or sewage (then the item's title, the pest and
+# sewage items in the registered wording). Sentences that may name a person
+# never ship (`_wda_clean`), nor the administrative paragraphs
+# (PHM_BOILER_RE); the deadline clause ('Correct by next routine
+# inspection') is cut and a repeat counter ('1st repeat violation') reads
+# "Repeat violation." The comments ship as inspector's notes, the temperatures
+# as one note that is never counted.
+#
+# 'Full' visits and '30 Days Full Operational' (the first full inspection
+# after opening) ship graded. A Re-inspection reprints the routine visit's
+# items with dated notes, a Partial is a memo ("No items were evaluated"),
+# and Complaint, Training, Opening, Pre-Opening and Closure visits report
+# on one thing: none ships. A place with a graded visit in the window also
+# ships its PHM_PRIOR_VISITS graded visits before it (since
+# PHM_HISTORY_START), found by a search of its own name, so a place is not
+# one visit deep when it first appears.
+#
+# The official record link is the search page (a report opens only by a
+# postback): PHM_URL is in SEARCH_PAGES. A report that does not download
+# holds its day; one whose date or name is not the row's, or whose layout
+# does not read, is logged and never held (it reads the same next week).
+PHM_URL = 'https://central.phims.org/Mchenry/Result.aspx'
+PHM_GROUP = 'McHenry County IL'
+PHM_SOURCE = 'McHenry County Department of Health (IL)'
+PHM_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+PHM_ROWS = 20                   # rows a search answers at most
+PHM_REREAD_DAYS = 9
+PHM_FIRST_DAYS = 30             # no since date and no limit: the first load
+PHM_TEST_WINDOW_DAYS = 2
+PHM_HISTORY_START = '2025-01-01'
+PHM_PRIOR_VISITS = 2
+PHM_DELAY = 0.4
+PHM_TIMEOUT = 120
+PHM_TRIES = 3
+PHM_MAX_LITERAL = 7
+PHM_SEEN_MAX = 6                # a split follows the listed names when they show this few characters there
+PHM_MAX_SEARCHES = 8000
+PHM_MIN_DENSITY = 0.75
+PHM_UNREAD_ERROR_MIN = 15
+PHM_ATOMS = tuple(' eaorsitnlcdmhpubgkyfwvxjzq0123456789') + ('#', '&', "'", '.', '-')
+PHM_REST = 'rest'               # every character PHM_ATOMS does not name
+PHM_ALL = PHM_ATOMS + (PHM_REST,)
+PHM_ROW_RE = re.compile(
+    r'<tr>\s*<td>(\d+)</td><td[^>]*>\s*<input type="submit" name="(GVInspections\$ctl\d+\$BtnView)"[^>]*>\s*</td>'
+    r'<td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td>', re.S)
+PHM_HIDDEN_RE = re.compile(r'<input type="hidden" name="([^"]+)" id="[^"]*" value="([^"]*)"')
+PHM_GRADED_RE = re.compile(r'^(?:full|30 days full operational)$', re.I)
+PHM_HEAD = {'date': (531.8, 740.2), 'name': (66.4, 702.4), 'address': (47.9, 686.2), 'city': (261.2, 686.5),
+            'zip': (471.3, 686.3), 'purpose': (269.0, 669.1), 'risk': (472.3, 670.0)}
+PHM_HEAD_SLACK = (9.0, 7.0)
+PHM_GRID_LEFT_X = 200.0         # a status left of it is in the form's left column (items 1-14)
+PHM_GRID_Y = ({1: 579.0, 2: 565.0, 3: 539.0, 4: 523.9, 5: 508.9, 6: 478.7, 7: 463.6, 8: 442.7, 9: 427.8,
+               10: 407.7, 11: 382.9, 12: 372.1, 13: 361.8, 14: 346.3},
+              {15: 584.6, 16: 574.1, 17: 559.4, 18: 534.3, 19: 523.5, 20: 513.3, 21: 502.9, 22: 492.4,
+               23: 482.3, 24: 467.1, 25: 438.0, 26: 407.7, 27: 381.6, 28: 366.6, 29: 340.6})
+PHM_GRID_SLACK = 4.5
+PHM_BLOCK_MIN = (500.0, 100.0)  # a text block (observations, comments) is at least this wide and tall
+PHM_ITEM_RE = re.compile(r'^\s*Item\s*#\s*(\d{1,2})\s*$')
+PHM_CITE_RE = re.compile(r'^\s*(?:Section\s+)?(\d{1,2})\s*\(\s*(Pf|PF|P|C)\s*\)\s*(.*)$')
+PHM_REFERENCE_RE = re.compile(r'\bReference\b')
+PHM_REFERENCE_END_RE = re.compile(r'\bReference\b.*?[\d)]\.(?=\s|$)')
+PHM_REFERENCE_OPEN_RE = re.compile(r'\bReference\s+\S.*[\d)]\s*$')
+PHM_COS_RE = re.compile(r'\bcorrected\s+on[- ]?site\b\.?', re.I)
+PHM_EXCLUDED_NAME_RE = re.compile(r'\bcorrection(?:al|s)?\s+(?:facility|center|centre)\b|\bjail\b|\bdetention\b', re.I)
+PHM_TIERS = {'p': 'priority', 'pf': 'priority_foundation', 'c': 'core'}
+PHM_BOILER_RE = re.compile(
+    r"re-?inspection fee|extension of time|Public Health Ordinance|Public Health Administrator|"
+    r"Hearing Committee|responsibility of the operator|evaluate compliance during|"
+    r"re-?inspection will be conducted|shall be corrected within|marked .in compliance.|"
+    r"evaluated for compliance|seek review|file a petition|^Administrative\.?$|fee will be due|"
+    r"§\s?8\.04|records request", re.I)
+PHM_REPEAT_RE = re.compile(r'\b(?:first|second|third|fourth|fifth|\d+(?:st|nd|rd|th))\s+repeat(?:\s+violation)?\b\.?', re.I)
+PHM_DEADLINE_RE = re.compile(
+    r'\bcorrect(?:ed)?\s+by\s+(?:the\s+)?(?:next\s+routine(?:\s+inspection)?|\d{1,2}[-/]\d{1,2}(?:[-/]\d{2,4})?)\b\.?',
+    re.I)
+PHM_HAZARD_WORD_RE = re.compile(r'insect|rodent|\bpests?\b|vermin|roach|\bmice\b|\bmouse\b|\bflies\b|sewage|waste ?water',
+                                re.I)
+PHM_ITEM_TITLES = dict(TIPP_FORM_TITLES)
+PHM_ITEM_TITLES.update({38: 'Insects, rodents, and animals not present', 52: 'Wastewater properly disposed',
+                        57: 'Food handler training', 58: 'Allergen awareness training for the certified manager',
+                        59: 'Allergen awareness notice'})
+PHM_OWN_TIERS = {57: 'core', 58: 'core', 59: 'core'}
+
+
+class _PhmBlocked(Exception):
+    pass
+
+
+class _PhmUnread(Exception):
+    pass
+
+
+def _phm_class(atoms):
+    """The LIKE text of one position holding `atoms` (a tuple of PHM_ALL)."""
+    if len(atoms) == len(PHM_ALL):
+        return '_'
+    named = [a for a in atoms if a != PHM_REST]
+    if PHM_REST in atoms:
+        named = [a for a in PHM_ATOMS if a not in named]
+        return '[^' + ''.join(a for a in named if a != '-') + ('-' if '-' in named else '') + ']'
+    if len(named) == 1 and named[0] not in "[]%_^-'":
+        return named[0]
+    return '[' + ''.join(a for a in named if a != '-') + ('-' if '-' in named else '') + ']'
+
+
+def _phm_pattern(pos):
+    return ''.join(_phm_class(p) for p in pos)
+
+
+def _phm_atom(ch):
+    ch = ch.lower()
+    return ch if ch in PHM_ATOMS else PHM_REST
+
+
+def _phm_regex(pos):
+    """A regex for the names a pattern matches, as near as the reader can
+    tell (the server's collation decides; this only chooses how to split)."""
+    rest = '[^' + ''.join(re.escape(a) for a in PHM_ATOMS) + ']'
+    parts = []
+    for p in pos:
+        if len(p) == len(PHM_ALL):
+            parts.append('.')
+        else:
+            parts.append('(?:' + '|'.join(rest if a == PHM_REST else re.escape(a) for a in p) + ')')
+    return re.compile('(?=(' + ''.join(parts) + ')(.?))', re.I | re.S)
+
+
+def _phm_split(pos, rows=()):
+    """The patterns that together match what the full pattern `pos` does
+    (see the section notes); [] for a literal at its longest. The position
+    split is the first that still holds several characters, else a new one
+    on the right. When the listed names show PHM_SEEN_MAX characters or
+    fewer there, its children are one pattern per such character and one
+    for every other character of its class (the rows a full pattern hides
+    mostly continue the way the rows it shows do, so the last is seldom
+    full); else the class is halved."""
+    at = next((i for i, p in enumerate(pos) if len(p) > 1), None)
+    if at is None:
+        if len(pos) >= PHM_MAX_LITERAL:
+            return []
+        at, pos = len(pos), pos + (PHM_ALL,)
+        probe = _phm_regex(pos[:-1])
+    else:
+        probe = _phm_regex(pos)
+    cls = pos[at]
+    seen = []
+    for row in rows:
+        for name in (row.get('site') or '', row.get('establishment') or ''):
+            for m in probe.finditer(name):
+                ch = m.group(1)[at:at + 1] if at < len(m.group(1)) else m.group(2)
+                atom = _phm_atom(ch) if ch else None
+                if atom in cls and atom not in seen:
+                    seen.append(atom)
+    if not seen or len(seen) > PHM_SEEN_MAX or len(seen) == len(cls):
+        h = len(cls) // 2                           # too spread out to follow: halve the class
+        groups = [cls[:h], cls[h:]]
+    else:
+        groups = [(a,) for a in seen] + [tuple(a for a in cls if a not in seen)]
+    return [pos[:at] + (g,) + pos[at + 1:] for g in groups if g]
+
+
+def _phm_literal(name):
+    """The LIKE text that matches `name` itself."""
+    return ''.join('[' + c + ']' if c in '[%_' else c for c in name)
+
+
+def _phm_day(text):
+    m = re.fullmatch(r'\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*', text or '')
+    if not m:
+        return None
+    try:
+        return datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return None
+
+
+def _phm_cell(fragment):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', fragment)).split())
+
+
+def _phm_rows(page):
+    """[{'number', 'button', 'establishment', 'site', 'address', 'type',
+    'date'}] of a result page; the inspector column is never read. None when
+    the page is not a result page."""
+    if 'id="txtSearch"' not in page:
+        return None
+    rows = []
+    for m in PHM_ROW_RE.finditer(page):
+        day = _phm_day(_phm_cell(m.group(7)))
+        if not day:
+            return None
+        rows.append({'number': int(m.group(1)), 'button': html_lib.unescape(m.group(2)),
+                     'establishment': _phm_cell(m.group(3)), 'site': _phm_cell(m.group(4)),
+                     'address': _phm_cell(m.group(5)), 'type': _phm_cell(m.group(6)), 'date': day})
+    if len(rows) != page.count('$BtnView"'):
+        return None                     # a row the pattern does not know
+    return rows
+
+
+class _PhmSite:
+    """One cookie session on the search page. A search is a postback of the
+    page before it; a report is a postback of the result page that lists it."""
+
+    def __init__(self, url=PHM_URL):
+        self.url = url
+        self.s = requests.Session()
+        self.s.headers['User-Agent'] = PHM_UA
+        self.page = None
+        self.searches = 0
+
+    def _check(self, r):
+        if r.status_code in (401, 403) or (r.status_code in (429, 503) and DNV_CHALLENGE_RE.search(r.text[:20000])):
+            raise _PhmBlocked(f'HTTP {r.status_code}')
+        if r.status_code != 200:
+            raise requests.RequestException(f'HTTP {r.status_code}')
+        return r
+
+    def _form(self):
+        if self.page is None:
+            r = self._check(self.s.get(self.url, timeout=PHM_TIMEOUT))
+            if 'id="txtSearch"' not in r.text:
+                raise _PhmUnread('the search page did not read')
+            self.page = r.text
+        return {html_lib.unescape(n): html_lib.unescape(v) for n, v in PHM_HIDDEN_RE.findall(self.page)}
+
+    def search(self, query):
+        """(the result page, its rows) of one name search."""
+        why = 'not read'
+        for attempt in range(PHM_TRIES):
+            if attempt:
+                time.sleep(3 * attempt)
+                self.page = None
+            try:
+                d = self._form()
+                d['txtSearch'], d['BtnSearch'] = query, 'Search'
+                time.sleep(PHM_DELAY)
+                self.searches += 1
+                r = self._check(self.s.post(self.url, data=d, headers={'Referer': self.url}, timeout=PHM_TIMEOUT))
+            except requests.RequestException as e:
+                why = str(e)[:80]
+                continue
+            rows = _phm_rows(r.text)
+            if rows is None:
+                why = 'a result page the reader does not know'
+                continue
+            self.page = r.text
+            return r.text, rows
+        raise _PhmUnread(why)
+
+    def view(self, page, query, button):
+        """The report PDF behind one row's View button, or b''."""
+        d = {html_lib.unescape(n): html_lib.unescape(v) for n, v in PHM_HIDDEN_RE.findall(page)}
+        d['txtSearch'], d[button] = query, 'View'
+        for attempt in range(PHM_TRIES):
+            if attempt:
+                time.sleep(3 * attempt)
+            try:
+                time.sleep(PHM_DELAY)
+                r = self._check(self.s.post(self.url, data=d, headers={'Referer': self.url}, timeout=PHM_TIMEOUT))
+            except requests.RequestException:
+                continue
+            if r.content[:5] == b'%PDF-':
+                return r.content
+        return b''
+
+
+def _phm_crawl(site, since):
+    """({inspection number: row} of every row seen, searches made, patterns
+    still full at their longest, whether the crawl ran to its end)."""
+    found, capped, queue, n = {}, [], [(PHM_ALL, PHM_ALL, PHM_ALL)], 0
+    while queue:
+        if _past_deadline() or n >= PHM_MAX_SEARCHES:
+            return found, n, capped, False
+        pos = queue.pop()
+        query = _phm_pattern(pos)
+        _page, rows = site.search(query)
+        n += 1
+        for row in rows:
+            found[row['number']] = row
+        if len(rows) >= PHM_ROWS and min(r['date'] for r in rows) >= since:
+            kids = _phm_split(pos, rows)
+            if kids:
+                queue.extend(kids)
+            else:
+                capped.append(query)
+    return found, n, capped, True
+
+
+def _phm_placements(pdf):
+    """Per page, the form entries drawn on it: [(x, y, width, height,
+    [(text y, text x, text)])], where (x, y) is where the entry's box sits."""
+    objs = _sgl_objects(pdf)
+    fonts = _pdf_fonts(objs, simple_tounicode=True)
+    pages = []
+    for pn in _pdf_page_order(objs):
+        body = objs[pn]
+        res = _pdf_dict(objs, body, b'Resources')
+        xmap = {n: int(r) for n, r in _PDF_NAME_REF_RE.findall(_pdf_dict(objs, res, b'XObject'))}
+        one = re.search(rb'/Contents\s+(\d+)\s+0\s+R', body)
+        arr = re.search(rb'/Contents\s*\[(.*?)\]', body, re.S)
+        refs = ([int(one.group(1))] if one else
+                [int(r) for r in _PDF_REF_RE.findall(arr.group(1))] if arr else [])
+        content = b'\n'.join(_pdf_stream(objs[r]) or b'' for r in refs if r in objs)
+        items = []
+        for m in re.finditer(rb'q\s+([-\d.]+(?:\s+[-\d.]+){5})\s+cm\s+/([^\s/]+)\s+Do\s+Q', content):
+            num = xmap.get(m.group(2))
+            if num not in objs:
+                continue
+            nums = [float(v) for v in m.group(1).split()]
+            xobj = objs[num]
+            bbox = re.search(rb'/BBox\s*\[([^\]]*)\]', xobj)
+            box = [float(v) for v in bbox.group(1).split()] if bbox else [0.0, 0.0, 0.0, 0.0]
+            fmap = {n: int(r) for n, r in _PDF_NAME_REF_RE.findall(
+                _pdf_dict(objs, _pdf_dict(objs, xobj, b'Resources'), b'Font'))}
+            texts = []
+            for _start, _end, blk in _pdf_text_blocks(_pdf_stream(xobj) or b''):
+                cmap, tx, ty = None, 0.0, 0.0
+                for op in HVL_OP_RE.finditer(blk):
+                    if op.group('font') is not None:
+                        cmap = fonts.get(fmap.get(op.group('font')), (None, False))[0]
+                    elif op.group('tm') is not None:
+                        t = op.group('tm').split()
+                        tx, ty = float(t[4]), float(t[5])
+                    elif op.group('td') is not None:
+                        dx, dy = op.group('td').split()
+                        tx, ty = tx + float(dx), ty + float(dy)
+                    else:
+                        if op.group('arr') is not None:
+                            parts = _PDF_STRING_RE.findall(op.group('arr'))
+                        elif op.group('hex') is not None:
+                            parts = [(op.group('hex'), b'')]
+                        elif op.group('lit') is not None:
+                            parts = [(b'', op.group('lit'))]
+                        else:
+                            parts = [(b'', op.group('q'))]
+                        text = ''.join(_pdf_decode_string(h if h else lt, bool(h), cmap)
+                                       for h, lt in parts if h or lt)
+                        if text.strip():
+                            texts.append((round(ty, 1), round(tx, 1), text))
+            items.append((nums[4], nums[5], box[2] if len(box) == 4 else 0.0,
+                          box[3] if len(box) == 4 else 0.0, texts))
+        pages.append(items)
+    return pages
+
+
+def _phm_block_lines(texts):
+    lines = defaultdict(list)
+    for ty, tx, text in texts:
+        lines[ty].append((tx, text))
+    return [' '.join(''.join(t for _, t in sorted(v)).split()) for _, v in sorted(lines.items(), reverse=True)]
+
+
+def _phm_blocks(page):
+    """The page's text blocks (observations, comments), top to bottom."""
+    out = []
+    for _x, y, w, h, texts in sorted(page, key=lambda i: -i[1]):
+        if w >= PHM_BLOCK_MIN[0] and h >= PHM_BLOCK_MIN[1]:
+            out.append((y, h, _phm_block_lines(texts)))
+    return out
+
+
+def _phm_report(pdf=None, pages=None):
+    """{'date', 'name', 'address', 'city', 'zip', 'purpose', 'risk', 'out':
+    the items 1-29 marked OUT, 'lines': the observations' lines, 'comments',
+    'temps'}, or (None, why). `pages` (the placements) stands in for the PDF
+    in tests."""
+    if pages is None:
+        try:
+            pages = _phm_placements(pdf)
+        except Exception as e:                      # noqa: BLE001 - any PDF fault is an unread report
+            return None, f'PDF {type(e).__name__}'
+    if len(pages) < 3:
+        return None, 'fewer than three pages'
+    rep = {}
+    for key, (x, y) in PHM_HEAD.items():
+        value = ''
+        for px, py, _w, _h, texts in pages[0]:
+            if texts and abs(px - x) < PHM_HEAD_SLACK[0] and abs(py - y) < PHM_HEAD_SLACK[1]:
+                value = ' '.join(' '.join(t for _, _, t in texts).split())
+        rep[key] = value
+    rep['date'] = _phm_day(rep['date'])
+    if not rep['date'] or not rep['name'] or not rep['purpose']:
+        return None, 'the header did not read'
+    grid = {}
+    for px, py, _w, _h, texts in pages[0]:
+        if not texts or texts[0][2].strip() not in ('IN', 'OUT', 'NO', 'NA'):
+            continue
+        table = PHM_GRID_Y[0] if px < PHM_GRID_LEFT_X else PHM_GRID_Y[1]
+        item = min(table, key=lambda i: abs(table[i] - py))
+        if abs(table[item] - py) > PHM_GRID_SLACK:
+            return None, 'a status off the grid'
+        grid[item] = texts[0][2].strip()
+    if len(grid) < 25:
+        return None, 'the grid did not read'
+    rep['out'] = sorted(i for i, v in grid.items() if v == 'OUT')
+    lines = []
+    for page in pages[2:5]:
+        for _y, _h, block in _phm_blocks(page):
+            lines.extend(block)
+    rep['lines'] = [ln for ln in lines if ln]
+    comments = []
+    for page in pages[5:]:
+        blocks = _phm_blocks(page)
+        if page is pages[5] and blocks:
+            blocks = blocks[1:]                     # the first block is the administrative remarks
+        for _y, _h, block in blocks:
+            comments.extend(ln for ln in block if ln)
+    rep['comments'] = comments
+    rep['temps'] = []
+    for _y, _h, block in _phm_blocks(pages[1])[:1]:  # the first block; the second is administrative remarks
+        if not PHM_BOILER_RE.search(' '.join(block)):
+            rep['temps'] = [ln for ln in block if ln]
+    return rep, ''
+
+
+def _phm_items(lines):
+    """(the lines before the first item, [{'item', 'cites': [[tier,
+    standard sentence]], 'words': [line]}]). A citation starts a line; its
+    standard sentence ends with its reference, and the inspector's words
+    follow on the next line or, in a report typed as one paragraph, on the
+    same one."""
+    before, items, cur, open_cite = [], [], None, False
+    for ln in lines:
+        m = PHM_ITEM_RE.match(ln)
+        if m:
+            cur = {'item': int(m.group(1)), 'cites': [], 'words': []}
+            items.append(cur)
+            open_cite = False
+            continue
+        if cur is None:
+            before.append(ln)
+            continue
+        c = PHM_CITE_RE.match(ln)
+        if c and int(c.group(1)) == cur['item']:
+            cur['cites'].append([PHM_TIERS[c.group(2).lower()], c.group(3)])
+            open_cite = True
+        elif open_cite:
+            cur['cites'][-1][1] += ' ' + ln
+        else:
+            cur['words'].append(ln)
+            continue
+        text = cur['cites'][-1][1]
+        end = PHM_REFERENCE_END_RE.search(text)
+        if end:                                     # '... Reference 4-501.116. <words on the same line>'
+            cur['cites'][-1][1] = text[:end.end()]
+            if text[end.end():].strip():
+                cur['words'].append(text[end.end():].strip())
+            open_cite = False
+        elif PHM_REFERENCE_OPEN_RE.search(text):    # a reference with no full stop, at the line's end
+            open_cite = False
+    return before, items
+
+
+def _phm_own_words(text, note=False):
+    """The inspector's own sentences of `text`: the administrative
+    paragraphs and sentences that may name a person are left out."""
+    kept = [s for s in re.split(r'(?<=[.!?])\s+(?=[A-Z0-9"(\'])', ' '.join((text or '').split()))
+            if s.strip() and not PHM_BOILER_RE.search(s.strip())]
+    return _wda_clean(' '.join(kept), note=note)[0]
+
+
+def _phm_tier(item, cites, text):
+    rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+    if cites:
+        return max((t for t, _ in cites), key=rank.get)
+    tier = PHM_OWN_TIERS.get(item) or CO_ITEM_TIERS.get(item) or FDA_FORM_EXTRA_TIERS.get(item)
+    if item == NC_PLUMBING_ITEM and tier and not PHL_BACKFLOW_RE.search(text):
+        tier = 'core'
+    return tier or 'core'
+
+
+def _phm_title(item):
+    return PHM_ITEM_TITLES.get(item) or f'Item {item}'
+
+
+def _phm_lines(rep):
+    """([category, tier, text] per cited item, the inspector's notes)."""
+    before, items = _phm_items(rep['lines'])
+    merged = {}
+    for it in items:                                # an item printed twice is one item
+        m = merged.setdefault(it['item'], {'item': it['item'], 'cites': [], 'words': []})
+        m['cites'].extend(it['cites'])
+        m['words'].extend(it['words'])
+    for item in rep['out']:
+        merged.setdefault(item, {'item': item, 'cites': [], 'words': []})
+    lines = []
+    for item in sorted(merged):
+        it = merged[item]
+        raw = ' '.join(it['words'])
+        repeat = bool(PHM_REPEAT_RE.search(raw))
+        fixed = bool(PHM_COS_RE.search(raw))
+        # the deadline ('Correct by next routine inspection') and the repeat
+        # counter come out as clauses: inspectors run them into the finding
+        # with no capital ('... of dust. correct by next routine inspection.').
+        # '(300)' is a reading in ppm, which the shared filter takes for an
+        # area code and drops with its sentence.
+        raw = re.sub(r'\((\d{3})\)(?!\s?\d{3}[-. ]\d{4})', r'\1', raw)
+        raw = PHM_DEADLINE_RE.sub(' ', PHM_REPEAT_RE.sub(' ', raw))
+        raw = re.sub(r'(?:\s*\.){2,}', '.', re.sub(r'\s+([.,])', r'\1', raw))
+        words = _phm_own_words(raw).rstrip(' ,;:-')
+        if len(re.findall(r'[A-Za-z]{2,}', PHM_COS_RE.sub(' ', words))) < 3:
+            # nothing of the inspector's is left to say what was wrong
+            standard = []
+            for _tier, sentence in it['cites']:
+                s = ' '.join(PHM_REFERENCE_RE.split(sentence)[0].split())
+                if s and not PHM_HAZARD_WORD_RE.search(s) and s not in standard:
+                    standard.append(s)
+            words = _nc_join(standard) if standard else _phm_title(item)
+            if fixed:
+                words = _nc_join([words, 'Corrected on site'])
+        elif not words.endswith(('.', '!', '?', ')')):
+            words += '.'
+        if repeat:
+            words = _nc_join([words, 'Repeat violation'])
+        text = f'{item}: {words}'
+        cat, _kw, _ = classify_violation(text)
+        lines.append([cat, _phm_tier(item, it['cites'], words), text[:LINE_TEXT_MAX]])
+    notes = note_lines([_phm_own_words(' '.join(before), note=True),
+                        _phm_own_words(' '.join(rep['comments']), note=True)])
+    if rep['temps']:
+        notes += note_lines(['Temperatures recorded: ' + '; '.join(rep['temps'])], tier=NOTE_TIER_ON_CITED)
+    return lines, notes
+
+
+def _phm_name_key(name):
+    return re.sub(r'[^a-z0-9]', '', (name or '').lower())
+
+
+def _phm_scope(row):
+    """(ship name, kind) of a listed row in scope, or (None, why)."""
+    raw = row['site'] or row['establishment']
+    if not re.match(r'\s*\d', row['address'] or '') or re.match(r'\s*P\.?\s*O\.?\s*Box', row['address'] or '', re.I):
+        return None, 'no street address'
+    if PHM_EXCLUDED_NAME_RE.search(raw):
+        return None, 'a jail by name'
+    why = _vbh_name_out(raw)
+    if why:
+        return None, why
+    name = _vbh_ship_name(raw)
+    return name, institution_kind(name, '', 'IL')
+
+
+def _phm_record(row, rep, name, kind):
+    lines, notes = _phm_lines(rep)
+    points = {'priority': 5, 'priority_foundation': 2, 'core': 1}
+    risk = max(0, 100 - sum(points.get(v[1], 1) for v in lines))
+    street = _dvs_case(row['address']) if not re.search(r'[a-z]', row['address']) else row['address']
+    city = _dvs_case(rep['city']) if rep['city'] and not re.search(r'[a-z]', rep['city']) else rep['city']
+    rec = {
+        'name': name, 'address': ' '.join(street.split()), 'city': city, 'state': 'IL',
+        'zip': ''.join(re.findall(r'^\s*(\d{5})', rep['zip'] or '')),
+        'latitude': None, 'longitude': None,
+        'inspection_date': row['date'],
+        'original_score': None,
+        'risk_score': risk,
+        'priority_violations': sum(1 for v in lines if v[1] == 'priority'),
+        'priority_foundation_violations': sum(1 for v in lines if v[1] == 'priority_foundation'),
+        'core_violations': sum(1 for v in lines if v[1] == 'core'),
+        'total_violations': len(lines),
+        'violations': lines + notes,
+        'inspection_type': 'Routine',
+        'results': '',
+        'source': PHM_SOURCE,
+        'source_url': PHM_URL,
+        'source_id': f"phm_{row['number']}",
+        'metro': '',
+        'facility_type': rep['risk'],
+    }
+    if kind:
+        rec['facility_kind'] = kind
+    return rec
+
+
+def _phm_read(site, page, query, row, name, kind):
+    """(record, '') of one listed visit, or (None, why)."""
+    pdf = site.view(page, query, row['button'])
+    if not pdf:
+        return None, 'the report did not download'
+    rep, why = _phm_report(pdf)
+    if rep is None:
+        return None, why
+    if rep['date'] != row['date']:
+        return None, "the report's date is not the listed one"
+    if _phm_name_key(rep['name']) not in (_phm_name_key(row['site']), _phm_name_key(row['establishment'])):
+        return None, "the report is another place's"
+    if not rep['city']:
+        return None, 'the report names no town'
+    return _phm_record(row, rep, name, kind), ''
+
+
+def fetch_mchenry(since_date=None, limit=None):
+    """
+    Fetch routine food inspections of McHenry County IL (see the section
+    notes). Window: since_date, never later than PHM_REREAD_DAYS ago; test
+    mode (limit) PHM_TEST_WINDOW_DAYS; no since and no limit PHM_FIRST_DAYS.
+    A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=PHM_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        since = (now - timedelta(days=PHM_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        since = (now - timedelta(days=PHM_FIRST_DAYS)).strftime(fmt)
+    until = str(_backfill_until('PHM') or now.strftime(fmt))[:10]
+    log.info(f"Fetching {PHM_GROUP} data (since={since}, until={until}, limit={limit})")
+    site = _PhmSite()
+    try:
+        found, searches, capped, whole = _phm_crawl(site, since)
+    except _PhmBlocked as e:
+        _hold_window_start(PHM_SOURCE, since, counted=False, key='list')
+        _set_group_status(PHM_GROUP, 'blocked', f'the search refused us ({e})')
+        return []
+    except _PhmUnread as e:
+        _hold_window_start(PHM_SOURCE, since, key='list')
+        _set_group_status(PHM_GROUP, 'error', f'the search stopped answering ({e}); nothing shipped')
+        return []
+    window = {n: r for n, r in found.items() if since <= r['date'] <= until}
+    numbers = sorted(n for n, r in found.items() if r['date'] >= since)
+    density = len(numbers) / (numbers[-1] - numbers[0] + 1) if numbers else 1.0
+    log.info(f"  {PHM_GROUP}: {searches} searches, {len(found)} rows seen, {len(window)} visits in the window, "
+             f"{len(capped)} patterns full at their longest, {density:.0%} of the numbers in its span listed")
+    problems = []
+    if not whole:
+        _hold_window_start(PHM_SOURCE, since, counted=not _past_deadline(), key='list')
+        problems.append(f'the search was cut after {searches} searches')
+    if len(numbers) >= 40 and density < PHM_MIN_DENSITY:
+        problems.append(f'only {density:.0%} of the inspection numbers in the window were listed')
+
+    # the visits to read: every graded visit of the window, then (once per
+    # place) the graded visits before it
+    skipped, places = collections_Counter(), {}
+    for n in sorted(window):
+        row = window[n]
+        if not PHM_GRADED_RE.match(row['type']):
+            skipped[f"a {row['type'] or 'visit with no type'} visit"] += 1
+            continue
+        name, kind = _phm_scope(row)
+        if name is None:
+            skipped[kind] += 1
+            continue
+        if _kinds_only() and not kind:
+            continue
+        key = (row['site'] or row['establishment'], row['address'])
+        places.setdefault(key, {'name': name, 'kind': kind, 'rows': []})['rows'].append(row)
+    todo = sorted(places.items(), key=lambda kv: min(r['date'] for r in kv[1]['rows']))
+    if limit:
+        todo = todo[:max(3, min(limit, 25))]
+    records, unread, prior = [], [], 0
+    blocked = False
+    for (raw, address), place in todo:
+        if _past_deadline() or blocked:
+            for row in place['rows']:
+                _hold_freshness(PHM_SOURCE, row['date'], counted=False, key=f"phm:{row['number']}")
+            continue
+        query = _phm_literal(raw)
+        want = {r['number']: r for r in place['rows']}
+        try:
+            page, rows = site.search(query) if len(raw) >= 3 else ('', [])
+        except _PhmBlocked:
+            blocked = True
+            continue
+        except _PhmUnread:
+            page, rows = '', []
+        listed = {r['number']: r for r in rows
+                  if (r['site'] or r['establishment']) == raw and r['address'] == address}
+        older = sorted((r for r in listed.values()
+                        if r['number'] not in want and PHM_GRADED_RE.match(r['type'])
+                        and PHM_HISTORY_START <= r['date'] < min(w['date'] for w in want.values())),
+                       key=lambda r: r['date'], reverse=True)[:0 if limit else PHM_PRIOR_VISITS]
+        for row in sorted(want.values(), key=lambda r: r['date']) + older:
+            live = listed.get(row['number'])
+            if live is None:
+                unread.append((row, 'not listed under its own name', True))
+                continue
+            try:
+                rec, why = _phm_read(site, page, query, live, place['name'], place['kind'])
+            except _PhmBlocked:
+                blocked = True
+                break
+            if rec:
+                records.append(rec)
+                prior += row['number'] not in want
+            elif row['number'] in want:
+                unread.append((row, why, why in ('the report did not download', 'not listed under its own name')))
+    if skipped:
+        log.info(f"  {PHM_GROUP}: skipped {dict(skipped.most_common(12))}")
+    if blocked:
+        problems.append('the site refused a search or a report')
+    if unread:
+        reasons = collections_Counter(why for _, why, _ in unread)
+        log.warning(f"  {PHM_GROUP}: {len(unread)} visits dropped, report not read: {dict(reasons)}")
+        for row, _why, held in unread:
+            if held:
+                _hold_freshness(PHM_SOURCE, row['date'], key=f"phm:{row['number']}")
+        if len(unread) >= PHM_UNREAD_ERROR_MIN and len(unread) * 4 > len(records):
+            problems.append(f'{len(unread)} reports did not read ({reasons.most_common(1)[0][0]})')
+    if problems:
+        status = 'blocked' if blocked else ('skipped' if _past_deadline() else 'error')
+        _set_group_status(PHM_GROUP, status, '; '.join(problems))
+    elif records and until >= now.strftime(fmt):
+        _note_source_lag(PHM_GROUP, max(r['inspection_date'] for r in records))
+    log.info(f"{PHM_GROUP}: {len(records)} routine inspections ({prior} of them earlier visits of the "
+             f"window's places)")
+    return records
+
+
 # ─── REOPENINGS ──────────────────────────────────────────────────────────────
 # A reopening after a closure that the agency publishes with no score and no
 # findings ('Reopened by COA', an MHD follow-up whose only text is "OK to
@@ -76217,6 +76981,7 @@ def main():
             (('ilcdp', 'illinoiscounties', 'springfieldil', 'peoriail'), ILC_GROUP, fetch_illinois_cdp),
             (('delcopa', 'delawarecountypa', 'upperdarby'), DCPA_GROUP, fetch_delaware_pa),
             (('champaignil', 'champaign', 'urbana'), CUPHD_GROUP, fetch_champaign_il),
+            (('mchenry', 'mchenryil', 'crystallake'), PHM_GROUP, fetch_mchenry),
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
             (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh'),
              YFS_GROUP, fetch_yourfoodsafety),
