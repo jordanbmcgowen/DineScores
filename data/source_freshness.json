@@ -1156,6 +1156,16 @@
    },
    "latest": "2026-12-18"
   },
+  "Michigan Agriculture (MDARD)": {
+   "last_run": {
+    "at": "2026-12-24",
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 5806,
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
+  },
   "Michigan counties": {
    "last_run": {
     "at": "2026-12-20",
@@ -2053,8 +2063,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T104859Z_weekly.jsonl.gz",
-  "counted_notes": 193,
+  "cache_file": "jev_20261224T105432Z_weekly.jsonl.gz",
+  "counted_notes": 66,
   "decide": [
    "hazard",
    "summary"
@@ -2065,51 +2075,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 56,
-    "regex": 281
+    "jev": 3017,
+    "regex": 16361
    },
    "summary": {
-    "jev": 303,
-    "regex": 34
+    "jev": 17762,
+    "regex": 1616
    }
   },
-  "distinct_texts": 316,
-  "elapsed_s": 78.4,
+  "distinct_texts": 18758,
+  "elapsed_s": 205.8,
   "f_vs_regex": {
-   "agree": 58,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 5215,
+   "jev_only": 29,
+   "regex_only": 24
   },
-  "lines": 337,
-  "lines_with_judgment": 337,
+  "lines": 19378,
+  "lines_with_judgment": 19378,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 210,
-   "hazard_verified_alone": 8,
-   "input_tokens": 405151,
-   "latency_max": 0.19024395942687988,
-   "latency_total": 3.362351179122925,
-   "lines_asked": 278,
-   "lines_cached": 38,
+   "hazard_changed_on_verify": 23,
+   "hazard_not_asked": 15113,
+   "hazard_verified_alone": 596,
+   "input_tokens": 26745740,
+   "latency_max": 1.1844887733459473,
+   "latency_total": 231.69437313079834,
+   "lines_asked": 18755,
+   "lines_cached": 3,
    "lines_fallback": 0,
-   "lines_judged": 278,
+   "lines_judged": 18755,
    "mode": "decide",
-   "output_tokens": 103795,
+   "output_tokens": 6951943,
    "questions_asked": {
     "category": 0,
-    "hazard": 68,
-    "summary": 278
+    "hazard": 3642,
+    "summary": 18755
    },
    "request_failures": 0,
-   "requests": 32
+   "requests": 2159
   },
   "record_errors": 0,
-  "records": 58,
-  "records_with_violations": 58,
+  "records": 5806,
+  "records_with_violations": 5268,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -6976,6 +6986,10 @@
   "Miami County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-16"
+  },
+  "Michigan Department of Agriculture and Rural Development": {
+   "group": "Michigan Agriculture (MDARD)",
+   "latest": "2026-12-22"
   },
   "Mid-Ohio Valley WV Health Dept": {
    "group": "MHD West Virginia counties",
