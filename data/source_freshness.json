@@ -1025,13 +1025,13 @@
   },
   "MHD metros": {
    "last_run": {
-    "at": "2026-12-20",
+    "at": "2026-12-24",
     "detail": "",
-    "latest": "2026-12-20",
-    "records": 1980,
+    "latest": "2026-12-23",
+    "records": 413,
     "status": "ok"
    },
-   "latest": "2026-12-20"
+   "latest": "2026-12-23"
   },
   "MHD metros (Thursday)": {
    "last_run": {
@@ -2145,7 +2145,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T201054Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T202152Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2156,51 +2156,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1526,
-    "regex": 4618
+    "jev": 454,
+    "regex": 1606
    },
    "summary": {
-    "jev": 5565,
-    "regex": 579
+    "jev": 1870,
+    "regex": 190
    }
   },
-  "distinct_texts": 5682,
-  "elapsed_s": 124.3,
+  "distinct_texts": 1556,
+  "elapsed_s": 87.7,
   "f_vs_regex": {
-   "agree": 1387,
+   "agree": 347,
    "jev_only": 1,
-   "regex_only": 10
+   "regex_only": 3
   },
-  "lines": 6144,
-  "lines_with_judgment": 6144,
+  "lines": 2060,
+  "lines_with_judgment": 2060,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 4,
-   "hazard_not_asked": 4202,
-   "hazard_verified_alone": 160,
-   "input_tokens": 8083893,
-   "latency_max": 0.6982622146606445,
-   "latency_total": 71.08099722862244,
-   "lines_asked": 5622,
-   "lines_cached": 60,
+   "hazard_changed_on_verify": 2,
+   "hazard_not_asked": 1067,
+   "hazard_verified_alone": 71,
+   "input_tokens": 2369247,
+   "latency_max": 0.4578993320465088,
+   "latency_total": 24.519509315490723,
+   "lines_asked": 1552,
+   "lines_cached": 4,
    "lines_fallback": 0,
-   "lines_judged": 5622,
+   "lines_judged": 1552,
    "mode": "decide",
-   "output_tokens": 2103898,
+   "output_tokens": 599662,
    "questions_asked": {
     "category": 0,
-    "hazard": 1420,
-    "summary": 5622
+    "hazard": 485,
+    "summary": 1552
    },
    "request_failures": 0,
-   "requests": 629
+   "requests": 201
   },
   "record_errors": 0,
-  "records": 2191,
-  "records_with_violations": 1398,
+  "records": 413,
+  "records_with_violations": 351,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3023,6 +3023,10 @@
   "Austin Open Data": {
    "group": "Austin",
    "latest": "2026-11-24"
+  },
+  "Austin-Travis County Health Dept": {
+   "group": "MHD metros",
+   "latest": "2026-12-23"
   },
   "Baker County OR Health Dept": {
    "group": "MHD Oregon counties",
