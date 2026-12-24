@@ -60531,6 +60531,551 @@ def fetch_ohio_accela(since_date=None, limit=None, agencies=None):
     log.info(f"{OHA_GROUP}: {len(results)} records")
     return results
 
+# ─── MICHIGAN DEPARTMENT OF AGRICULTURE (MiSafe: groceries, delis, gas-station kitchens) ──
+# MDARD licenses and inspects Michigan's grocery and convenience stores (their
+# delis, bakeries, meat and seafood counters, a gas station's roller grill and
+# hot case), food processors and warehouses; restaurants are the 45 local
+# health departments'. Its "Food Inspections Online Postings" site
+# (www2.mda.state.mi.us/MiSafe, robots.txt a 404) lists every active
+# establishment and its inspections since April 2022, each a report PDF. Read
+# 2026-12-24:
+#   - the list: GET Default?<the search form's fields>&Page=N, ten rows a page,
+#     no session needed; a county's "Records found: N" says when it ends.
+#   - the inspections: "View Inspections" posts the selected establishment ids
+#     and answers each one's visits (id, type, date, report link). It needs a
+#     session that has run a search, and the session ADDS each post's
+#     selection to the last, so every batch is asked in a fresh session.
+#   - the report: Default/DisplayReport/<id>, a PDF that opens with no session
+#     (the official record link). It prints the establishment, licence,
+#     "Establishment Description" (free text: what the place does), the visit
+#     type and date, then each violation: the Food Code or Michigan Food Law
+#     section, the rule's text (never shipped), the department's Criticality
+#     (Priority / Priority Foundation / Core), its status, "Observation:" (the
+#     inspector's words) and "Correction Details:"; then the evaluation
+#     comment and, on the last page, who got the report and the inspector
+#     (never read). "Cited On" is the first time that section was cited at the
+#     place: a date before the visit marks a repeat.
+MIAG_SITE = 'https://www2.mda.state.mi.us'
+MIAG_URL = MIAG_SITE + '/MiSafe/Default'
+MIAG_GROUP = 'Michigan Agriculture (MDARD)'
+MIAG_SOURCE = 'Michigan Department of Agriculture and Rural Development'
+MIAG_HISTORY_START = '2025-01-01'
+MIAG_REREAD_DAYS = 45
+MIAG_BATCH = 50                      # establishments per inspections request
+MIAG_WORKERS = int(os.environ.get('MIAG_WORKERS', '3'))
+MIAG_DELAY = float(os.environ.get('MIAG_DELAY', '0.4'))
+MIAG_TIMEOUT = 120
+MIAG_UA = 'DineScores/1.0 (+https://dinescores.com)'
+MIAG_TRIES = 4
+MIAG_MIN_COUNTIES = 80
+MIAG_MIN_ESTABLISHMENTS = 10000
+MIAG_TEST_COUNTIES = ('LUCE', 'IOSCO')
+MIAG_UNREAD_ERROR_MIN = 20
+MIAG_ROW_RE = re.compile(r'<tr id="est-id-(\d+)">(.*?)</tr>', re.S)
+MIAG_FOUND_RE = re.compile(r'Records found:\s*([\d,]+)')
+MIAG_STATUS_RE = re.compile(r'^(?:(\d{2}/\d{2}/\d{4})\s+)?(\d{2}/\d{2}/\d{4})\s+(Priority Foundation|Priority|Core)'
+                            r'\s+(Not Corrected|Corrected)\b', re.I)
+MIAG_TYPE_RE = re.compile(r'Evaluation Type:\s*(.*?)\s+Evaluation Date/Time In:\s*(\d{2}/\d{2}/\d{4})')
+MIAG_TIERS = {'priority': 'priority', 'priority foundation': 'priority_foundation', 'core': 'core'}
+MIAG_HEADINGS = ('ESTABLISHMENT INFORMATION', 'Training and Certifications', 'EVALUATION INFORMATION', 'SEIZURES',
+                 'VIOLATIONS', 'EVALUATION COMMENT', 'Report Provided To')
+# What the place does decides whether it ships: food made or served there
+# (a deli, bakery, meat or seafood counter, a hot case or roller grill, a
+# coffee bar), never packaged goods alone, a processor or a warehouse.
+MIAG_PREP_RE = re.compile(
+    r'\bdeli\b|delicatessen|bakery|bakes?\b|baked (?:goods|on site|in[- ]store)|meat (?:department|dept|market|counter|'
+    r'cutting|processing|case)|butcher|seafood|fish (?:counter|market|department)|sushi|hot (?:food|holding|case|bar|'
+    r'foods|dogs?)|roller grill|prepar(?:ed|es|ation)|pizza|\bcaf[eé]\b|coffee (?:shop|bar|house)|espresso|smoothie|'
+    r'juice bar|salad bar|food ?service|restaurant|grill\b|sandwich|donut|doughnut|bagel|fried|chicken|tacos?|'
+    r'ice cream|frozen yogurt|food court|cook(?:ed|ing)', re.I)
+MIAG_NOPREP_RE = re.compile(
+    r'wholesale|warehouse|distribut|manufactur|processor|processing plant|bottl|roast(?:s|ing|er)? (?:coffee|beans|nuts)|'
+    r'shared kitchen|commissary|vending|cottage|farm market|farmers market|food bank|pantry', re.I)
+MIAG_MIGRATED_RE = re.compile(r'^Migrated Data', re.I)
+MIAG_GROCERY_NAME_RE = re.compile(
+    r'\b(?:meijer|kroger|family fare|spartan|d ?& ?w|busch|hiller|plum market|whole foods|fresh thyme|aldi|walmart|'
+    r'target|costco|sam\'?s club|save ?a ?lot|gordon food|vg\'?s|grocery|grocer|supermarket|market|foods?|bakery|deli|'
+    r'meats?|fish|seafood|pizza|caf[eé]|coffee|donut)\b', re.I)
+MIAG_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:liquor|wine|winery|vineyard|brewery|brewing|distill|cidery|vape|smoke|tobacco|pharmacy|cvs|walgreens|'
+    r'rite aid|dollar (?:general|tree)|family dollar|vending|warehouse|distribution|ice co|water co)\b', re.I)
+MIAG_NOTE_DROP_RE = re.compile(r'@|\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}|please contact|questions|\binspector\b|'
+                               r'follow-up inspection will be conducted', re.I)
+
+
+class _MiagUnread(RuntimeError):
+    """A list, inspection page or report that did not answer or does not read."""
+
+
+def _miag_get(session, url, params=None, data=None, binary=False):
+    last = ''
+    for attempt in range(MIAG_TRIES):
+        if attempt and _past_deadline():
+            break
+        try:
+            if data is None:
+                r = session.get(url, params=params, timeout=MIAG_TIMEOUT)
+            else:
+                r = session.post(url, data=data, timeout=MIAG_TIMEOUT)
+            if r.status_code == 200:
+                time.sleep(MIAG_DELAY)
+                if binary:
+                    if r.content[:5] == b'%PDF-':
+                        return r.content
+                    last = 'not a PDF'
+                else:
+                    return r.text
+            elif r.status_code in (401, 403):
+                raise _MiagUnread(f'HTTP {r.status_code} (refused)')
+            else:
+                last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = type(e).__name__
+        time.sleep(3 * (attempt + 1))
+    raise _MiagUnread(last or 'no answer')
+
+
+def _miag_session():
+    s = requests.Session()
+    s.headers['User-Agent'] = MIAG_UA
+    return s
+
+
+def _miag_search(county, page=None):
+    form = {'EstablishmentName': '', 'Street': '', 'City': '', 'Zip': '', 'CountyName': county,
+            'SubmitButton': 'Search', 'Ascending': 'True', 'SortBy': 'EstablishmentName', 'ViewType': '1'}
+    if page:
+        form['Page'] = str(page)
+    return form
+
+
+def _miag_counties(page):
+    m = re.search(r'<select[^>]*name="CountyName"[^>]*>(.*?)</select>', page, re.S)
+    return [html_lib.unescape(v).strip() for v in re.findall(r'<option[^>]*value="([^"]+)"', m.group(1))] if m else []
+
+
+def _miag_rows(page):
+    """[(establishment id, name, street, city, zip, county)] of one list page."""
+    out = []
+    for eid, body in MIAG_ROW_RE.findall(page):
+        cells = [' '.join(html_lib.unescape(c).split()) for c in re.findall(r'<td>\s*([^<]*)', body)]
+        if len(cells) < 6:
+            raise _MiagUnread('a list row the reader does not know')
+        out.append((eid, cells[1], cells[2], cells[3], cells[4], cells[5]))
+    return out
+
+
+def _miag_inspections(page):
+    """{establishment id: [(inspection id, type, YYYY-MM-DD)]} of a View
+    Inspections answer."""
+    out, cur = {}, None
+    for tr in re.findall(r'<tr[^>]*>(.*?)</tr>', page, re.S):
+        cells = [' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', c)).split())
+                 for c in re.findall(r'<t[dh][^>]*>(.*?)</t[dh]>', tr, re.S)]
+        link = re.search(r'DisplayReport/(\d+)', tr)
+        if link and cur is not None and len(cells) >= 3:
+            out[cur].append((link.group(1), cells[1], _vt_date(cells[2])))
+        elif not link and len(cells) >= 6 and cells[0].isdigit():
+            cur = cells[0]
+            out.setdefault(cur, [])
+    return out
+
+
+def _miag_report(pdf=None, lines=None):
+    """The report as {'id', 'day', 'licence', 'desc', 'type', 'clean',
+    'items': [{'code', 'tier', 'corrected', 'cited_on', 'repeats', 'obs',
+    'fix'}], 'comment', 'unread'}."""
+    if lines is None:
+        lines, _body = _hdn_lines(pdf, with_runs=True)
+    rep = {'id': '', 'day': '', 'licence': '', 'desc': '', 'type': '', 'clean': False, 'items': [],
+           'comment': [], 'unread': ''}
+    body = []
+    skip_next = False
+    for line in lines:
+        pg, y, x, size, text, runs = line
+        t = text.strip()
+        if pg and t.startswith('Inspection Number') and 'Inspection Date' in t:
+            skip_next = True                 # a continuation page's header: number and date
+            continue
+        if skip_next:
+            skip_next = False
+            if re.match(r'^\d+\s+\d{2}/\d{2}/\d{4}$', t):
+                continue
+        if size < 9 or re.search(r'\bPage \d+ of \d+$', t):
+            continue                         # the footer: the place's name and the page
+        if t.startswith('Report Provided To'):
+            break                            # who got the report, the inspector: never read
+        body.append((pg, y, x, t, runs))
+    head = [b for b in body if b[0] == 0][:12]
+    for _pg, _y, x, t, _r in head:
+        if not rep['id'] and x > 480 and re.fullmatch(r'\d{3,8}', t):
+            rep['id'] = t
+        if not rep['day'] and x > 480 and re.fullmatch(r'\d{2}/\d{2}/\d{4}', t):
+            rep['day'] = _vt_date(t)
+    section = ''
+    desc, block = [], None
+    for pg, y, x, t, runs in body:
+        hd = next((h for h in MIAG_HEADINGS if t == h or t.startswith(h + ' ') and h.isupper()), None)
+        if hd:
+            section = hd
+            continue
+        if section == 'ESTABLISHMENT INFORMATION':
+            m = re.search(r'License Number:\s*(\S+)', t)
+            if m:
+                rep['licence'] = m.group(1)
+            if t.startswith('Establishment Description:'):
+                desc = [t.split(':', 1)[1].strip()]
+            elif desc and not re.match(r'^(License Number|Variance In Place|Phone Number)', t):
+                desc.append(t)
+        elif section == 'EVALUATION INFORMATION':
+            m = MIAG_TYPE_RE.search(t)
+            if m:
+                rep['type'], rep['visit_day'] = m.group(1).strip(), _vt_date(m.group(2))
+        elif section == 'VIOLATIONS':
+            if t.startswith('No Violations Cited'):
+                rep['clean'] = True
+                continue
+            if t.startswith('Citation Requirement'):
+                block = {'code': [], 'tier': '', 'corrected': '', 'cited_on': '', 'status': '', 'repeats': 0,
+                         'obs': [], 'fix': [], 'part': 'cite'}
+                rep['items'].append(block)
+                continue
+            if t.startswith('A follow-up inspection will be conducted'):
+                block = None
+                continue
+            if block is None:
+                continue                    # the department's standard notice above the first citation
+            if t.startswith('Correct') and 'Criticality' in t:     # 'Corrected On Date' or 'Correct By Date'
+                block['part'] = 'status'
+                continue
+            if block['part'] == 'status':
+                m = MIAG_STATUS_RE.match(t)
+                if m:
+                    block['corrected'] = _vt_date(m.group(1)) if m.group(1) else ''
+                    block['cited_on'] = _vt_date(m.group(2))
+                    block['tier'] = MIAG_TIERS[m.group(3).lower()]
+                    block['status'] = m.group(4).title()
+                    block['part'] = 'after'
+                continue
+            if t.startswith('Observation:'):
+                block['part'] = 'obs'
+                rest = t.split(':', 1)[1].strip()
+                if rest:
+                    block['obs'].append(rest)
+                continue
+            if t.startswith('Correction Details:'):
+                block['part'] = 'fix'
+                rest = t.split(':', 1)[1].strip()
+                if rest:
+                    block['fix'].append(rest)
+                continue
+            if block['part'] == 'cite':
+                # the section in its own column (x < 120), the rule's text right of it, a repeat count far right
+                for x0, _x1, rt in runs:
+                    rt = rt.strip()
+                    if x0 < 120 and rt:
+                        block['code'].append(rt)
+                    elif x0 > 520 and re.fullmatch(r'\d{1,3}', rt):
+                        block['repeats'] = int(rt)
+            elif block['part'] in ('obs', 'fix'):
+                block[block['part']].append(t)
+        elif section == 'EVALUATION COMMENT':
+            rep['comment'].append(t)
+    rep['desc'] = ' '.join(' '.join(desc).split())
+    for it in rep['items']:
+        it['code'] = ' '.join(' '.join(it['code']).split())
+        it['obs'] = ' '.join(' '.join(it['obs']).split())
+        it['fix'] = ' '.join(' '.join(it['fix']).split())
+        if not it['tier']:
+            rep['unread'] = 'a violation with no criticality'
+        elif not it['code']:
+            rep['unread'] = 'a violation with no section'
+    if not rep['day'] or not rep['type']:
+        rep['unread'] = rep['unread'] or 'a report whose date or type does not read'
+    elif not rep['clean'] and not rep['items']:
+        rep['unread'] = 'a report with neither violations nor "No Violations Cited"'
+    return rep
+
+
+def _miag_scope(name, desc):
+    """'' when the place ships, else why not."""
+    if MIAG_EXCLUDED_NAME_RE.search(name) or institution_excluded(name) or _tp_institutional(name):
+        return 'a liquor store, pharmacy, warehouse or institution by name'
+    if not desc or MIAG_MIGRATED_RE.match(desc):
+        # an old record (migrated) or a blank description: the name decides
+        return '' if MIAG_GROCERY_NAME_RE.search(name) else 'a record that does not say what the place does'
+    if MIAG_NOPREP_RE.search(desc) and not re.search(r'\bretail\b.*\b(?:deli|bakery|hot|grill)', desc, re.I):
+        return 'a processor, warehouse or packaged-goods outlet'
+    if not MIAG_PREP_RE.search(desc):
+        return 'packaged goods only'
+    return ''
+
+
+def _miag_name(raw):
+    name = ' '.join((raw or '').split())
+    m = re.search(r'\bD\.?B\.?A\.?\b\s*(.+)$', name, re.I)
+    if m and len(m.group(1).strip()) >= 3:
+        name = m.group(1).strip()
+    name = re.sub(r'\s*\((?:A|AN)\s+[A-Z ]*CORPORATION\)', '', name, flags=re.I)
+    if ' & ' in name and re.search(r'\b(?:INC|LLC|CORP|CO)\b', name.split(' & ')[0], re.I):
+        name = name.split(' & ')[0]                 # '7-ELEVEN, INC. & <franchisee>, INC.'
+    name = ACHD_LEGAL_SUFFIX_RE.sub('', name).strip(' ,&-')
+    return _dvs_case(name) if not re.search(r'[a-z]', name) else name
+
+
+def _miag_words(text):
+    """An inspector's words as they ship: people as 'staff', a clause with a
+    phone number or an e-mail address cut (`_achd_words` without its
+    closing-up, which takes the spaces around a straight quote)."""
+    if not text:
+        return ''
+    t = ACHD_CONTACT_CLAUSE_RE.sub('', _cceh_words(_mdn_unname(_smc_unname(text))))
+    t = re.sub(r'\s*\[(?:phone|email)\]', '', t)
+    return ' '.join(re.sub(r'([.!?])(?:\s*\.)+', r'\1', t).split())
+
+
+def _miag_line(it, day):
+    # observations name products and brands ("Nemo's Carrot Cakes"), so the
+    # word-list cleaner would drop real findings: people are written as
+    # 'staff' and contacts cut instead (the comment notes keep _wda_clean)
+    words, fix = _miag_words(it['obs']), _miag_words(it['fix'])
+    law = 'Michigan Food Law' if it['code'].upper().startswith('MCL') else 'Food Code'
+    code = re.sub(r'^MCL\s*', '', it['code'], flags=re.I)
+    text = f'{law} {code}: {words}' if words else f'{law} {code}'
+    if fix and not re.search(r'\bcorrect', words, re.I):
+        text = f"{text.rstrip(' .')}. Corrective action: {fix}"
+    if it['status'] == 'Corrected' and it['corrected'] == day and 'Corrected on site' not in text:
+        text = f"{text.rstrip(' .')}. Corrected on site."
+    if it['repeats'] or (it['cited_on'] and it['cited_on'] < day):
+        text = f"{text.rstrip(' .')}. Repeat violation."
+    return text[:LINE_TEXT_MAX]
+
+
+def _miag_record(est, insp_id, typ, listed_day, rep, url):
+    """(record, '') or (None, why it ships nothing)."""
+    eid, raw_name, street, city, zip5, _county = est
+    name = _miag_name(raw_name)
+    why = _miag_scope(raw_name, rep['desc'])
+    if why:
+        return None, why
+    day = rep['day']
+    kind = rep['type'].lower()
+    if kind.startswith('follow'):
+        if rep['clean']:
+            rec_type, fu = 'Follow-up', 'violations_corrected'
+        else:
+            return None, 'a follow-up with items still open'
+    elif kind.startswith('routine'):
+        rec_type, fu = 'Routine', ''
+    else:
+        return None, f'visit type {rep["type"]}'
+    worst, lines = {}, []
+    for it in rep['items']:
+        text = _miag_line(it, day)
+        lines.append([classify_violation(text)[0], it['tier'], text])
+        key = re.sub(r'\s+', '', it['code']).upper()
+        if key not in worst or HNDR_TIER_RANK[it['tier']] > HNDR_TIER_RANK[worst[key]]:
+            worst[key] = it['tier']
+    tiers = list(worst.values())
+    pv, pf, cv = tiers.count('priority'), tiers.count('priority_foundation'), tiers.count('core')
+    notes = []
+    comment = ' '.join(rep['comment'])
+    if comment:
+        kept = [s for s in SMC_NOTE_SPLIT_RE.split(comment) if s.strip() and not MIAG_NOTE_DROP_RE.search(s)]
+        text, _ = _wda_clean(' '.join(kept), note=True)
+        notes = note_lines([text] if text else [], min_words=3)
+    rec = {
+        'name': name, 'address': _dvs_case(street) if not re.search(r'[a-z]', street) else street,
+        'city': _dvs_case(city) if not re.search(r'[a-z]', city) else city, 'state': 'MI',
+        'zip': (zip5 or '')[:5], 'latitude': None, 'longitude': None, 'inspection_date': day,
+        'original_score': None, 'risk_score': None if fu else max(0, 100 - 5 * pv - 2 * pf - cv),
+        'priority_violations': pv, 'priority_foundation_violations': pf, 'core_violations': cv,
+        'total_violations': len(lines), 'violations': [] if fu else lines + notes,
+        'inspection_type': rec_type, 'results': '', 'source': MIAG_SOURCE, 'source_url': url,
+        'source_id': f'miag_{insp_id}', 'metro': '',
+    }
+    if fu:
+        rec.update({'followup_status': fu, 'results': 'Violations corrected', 'source_url': MIAG_URL})
+    return rec, ''
+
+def _miag_list(county):
+    """Every establishment the county lists: [(id, name, street, city, zip,
+    county)], read page by page with no session; RAISES _MiagUnread when the
+    pages do not add up to the county's "Records found"."""
+    s = _miag_session()
+    first = _miag_get(s, MIAG_URL, params=_miag_search(county, 1))
+    m = MIAG_FOUND_RE.search(first)
+    if not m:
+        if 'name="CountyName"' in first and 'est-id-' not in first:
+            return []                        # a county with nothing listed
+        raise _MiagUnread('a list page with no count')
+    total = int(m.group(1).replace(',', ''))
+    rows = {r[0]: r for r in _miag_rows(first)}
+    pages = -(-total // 10)
+    for pn in range(2, pages + 1):
+        if _past_deadline():
+            raise _MiagUnread('the deadline came during the list')
+        rs = _miag_rows(_miag_get(s, MIAG_URL, params=_miag_search(county, pn)))
+        if not rs:
+            raise _MiagUnread(f'list page {pn} of {pages} came back empty')
+        rows.update((r[0], r) for r in rs)
+    if len(rows) != total:
+        raise _MiagUnread(f'{len(rows)} establishments read of {total}')
+    return list(rows.values())
+
+
+def _miag_batch(county, ids):
+    """{id: [(inspection id, type, day)]} of a batch, asked in a fresh session
+    (the site adds each post's selection to the session's last)."""
+    s = _miag_session()
+    _miag_get(s, MIAG_URL, data=_miag_search(county))
+    form = []
+    for k, eid in enumerate(ids):
+        form += [(f'EstablishmentResults[{k}].EstablishmentId', eid), (f'EstablishmentResults[{k}].Selected', 'true')]
+    form += [('CountyName', county), ('SubmitButton', 'View Inspections')]
+    got = _miag_inspections(_miag_get(s, MIAG_URL, data=form))
+    missing = [e for e in ids if e not in got]
+    if missing:
+        raise _MiagUnread(f'{len(missing)} of {len(ids)} establishments missing from the inspections list')
+    return got
+
+
+def _miag_job(county, start, until, limit_reports, state):
+    res = {'records': [], 'skipped': collections_Counter(), 'unread': collections_Counter(), 'listed': 0,
+           'reports': 0, 'failed': '', 'lost_days': [], 'cut': False}
+    try:
+        rows = _miag_list(county)
+    except _MiagUnread as e:
+        res['failed'] = f'{county}: {e}'
+        return res
+    res['listed'] = len(rows)
+    keep = [r for r in rows if not MIAG_EXCLUDED_NAME_RE.search(r[1])]
+    res['skipped']['a liquor store, pharmacy or warehouse by name (not asked)'] += len(rows) - len(keep)
+    byid = {r[0]: r for r in keep}
+    ids = list(byid)
+    visits = []
+    for k in range(0, len(ids), MIAG_BATCH):
+        if _past_deadline():
+            res['cut'] = True
+            return res
+        batch = ids[k:k + MIAG_BATCH]
+        try:
+            got = _miag_batch(county, batch)
+        except _MiagUnread as e:
+            res['failed'] = f'{county} inspections: {e}'
+            return res
+        for eid, insps in got.items():
+            for iid, typ, day in insps:
+                if day and start <= day <= until and re.match(r'(?i)routine|follow', typ):
+                    visits.append((day, iid, typ, byid.get(eid)))
+    visits.sort()
+    s = _miag_session()
+    for day, iid, typ, est in visits:
+        if est is None:
+            continue
+        if _past_deadline() or (limit_reports and state['reports'] >= limit_reports):
+            res['cut'] = True
+            return res
+        with state['lock']:
+            state['reports'] += 1
+        res['reports'] += 1
+        url = f'{MIAG_URL}/DisplayReport/{iid}'
+        try:
+            pdf = _miag_get(s, url, binary=True)
+        except _MiagUnread as e:
+            res['unread'][f'download: {e}'] += 1
+            res['lost_days'].append(day)
+            continue
+        try:
+            rep = _miag_report(pdf)
+        except Exception as e:              # noqa: BLE001 - a PDF the reader cannot parse
+            res['unread'][type(e).__name__] += 1
+            continue
+        if rep['unread']:
+            res['unread'][rep['unread']] += 1
+            continue
+        if rep['day'] != day or (rep['id'] and rep['id'] != iid):
+            res['unread']["a report of another visit"] += 1
+            continue
+        rec, why = _miag_record(est, iid, typ, day, rep, url)
+        if rec:
+            res['records'].append(rec)
+        else:
+            res['skipped'][why] += 1
+    return res
+
+
+def fetch_michigan_ag(since_date=None, limit=None, counties=None):
+    """
+    Fetch the Michigan Department of Agriculture and Rural Development's
+    inspections of grocery and convenience stores with food made or served
+    there (delis, bakeries, meat and seafood counters, hot cases, roller
+    grills, coffee bars), statewide, from its MiSafe report PDFs (see the
+    section notes). Every run lists every county's establishments and their
+    visits, and reads the reports of routine visits and follow-ups dated from
+    the window start (never later than MIAG_REREAD_DAYS ago).
+    """
+    fmt = '%Y-%m-%d'
+    today = datetime.now().strftime(fmt)
+    until = min(_backfill_until('MIAG') or today, today)
+    if limit:
+        start = (datetime.now() - timedelta(days=10)).strftime(fmt)
+    else:
+        reread = (datetime.now() - timedelta(days=MIAG_REREAD_DAYS)).strftime(fmt)
+        start = min(str(since_date)[:10] if since_date else reread, reread)
+        start = max(start, MIAG_HISTORY_START)
+    log.info(f"{MIAG_GROUP}: fetching (visits {start}..{until}, limit={limit})")
+    _wda_vocab()                          # the note cleaner's word list
+    try:
+        home = _miag_get(_miag_session(), MIAG_URL)
+    except _MiagUnread as e:
+        _set_group_status(MIAG_GROUP, 'error', f'the search page did not answer ({e})')
+        _hold_freshness(MIAG_SOURCE, start, counted=False)
+        return []
+    all_counties = _miag_counties(home)
+    if len(all_counties) < MIAG_MIN_COUNTIES:
+        raise RuntimeError(f'{MIAG_GROUP}: the search page lists {len(all_counties)} counties')
+    todo = list(counties) if counties else (list(MIAG_TEST_COUNTIES) if limit else all_counties)
+    state = {'reports': 0, 'lock': threading.Lock()}
+    with ThreadPoolExecutor(max_workers=MIAG_WORKERS) as pool:
+        answers = list(pool.map(lambda c: _miag_job(c, start, until, 25 if limit else 0, state), todo))
+    results, skipped, unread, failed, lost, cut = [], collections_Counter(), collections_Counter(), [], [], 0
+    listed = reports = 0
+    for res in answers:
+        results.extend(res['records'])
+        skipped.update(res['skipped'])
+        unread.update(res['unread'])
+        lost.extend(res['lost_days'])
+        listed += res['listed']
+        reports += res['reports']
+        cut += res['cut']
+        if res['failed']:
+            failed.append(res['failed'])
+    n_unread = sum(unread.values())
+    log.info(f"{MIAG_GROUP}: {len(todo)} counties, {listed} establishments listed, {reports} reports, "
+             f"{len(results)} shipped, {n_unread} unread, {len(failed)} counties failed, {cut} cut")
+    if skipped:
+        log.info(f"{MIAG_GROUP}: not shipped: " + '; '.join(f'{n} {why}' for why, n in skipped.most_common(10)))
+    if unread:
+        log.warning(f"{MIAG_GROUP}: unread reports: " + '; '.join(f'{n} {w}' for w, n in unread.most_common(6)))
+    for day in sorted(set(lost)):
+        _hold_freshness(MIAG_SOURCE, day)    # a report that did not download is read again next run
+    if failed:
+        log.warning(f"{MIAG_GROUP}: counties that did not read: " + '; '.join(failed[:5]))
+        _hold_freshness(MIAG_SOURCE, start, counted=False)
+        _set_group_status(MIAG_GROUP, 'error', f'{len(failed)} counties did not read ({failed[0]})')
+    elif not limit and not counties and listed < MIAG_MIN_ESTABLISHMENTS:
+        raise RuntimeError(f'{MIAG_GROUP}: only {listed} establishments listed statewide')
+    elif n_unread >= MIAG_UNREAD_ERROR_MIN and n_unread * 10 > reports:
+        _set_group_status(MIAG_GROUP, 'error', f'{n_unread} of {reports} reports did not read')
+    elif cut and not limit:
+        _hold_freshness(MIAG_SOURCE, start, counted=False)
+        _set_group_status(MIAG_GROUP, 'skipped', f'{cut} counties cut by the deadline')
+    log.info(f"{MIAG_GROUP}: {len(results)} inspections "
+             f"(newest {max((r['inspection_date'] for r in results), default='none')})")
+    return results
+
+
 # ─── FARMINGTON VALLEY HEALTH DISTRICT CT (ratings by town) ─────────────────
 # Connecticut's local health districts post little online (see the dead-ends
 # list): the Farmington Valley Health District (Avon, Barkhamsted, Canton,
@@ -75837,7 +76382,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
-                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE}) | YFS_PAGES | frozenset(
+                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE, MIAG_URL}) | YFS_PAGES | frozenset(
     f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail')) | frozenset(
     _oha_search_url(a) for a in OHA_AGENCIES)
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
@@ -77454,6 +77999,7 @@ def main():
             (('iowa', 'iowastate'), IA_GROUP, fetch_iowa),
             (('wyomingstate', 'wyag'), WDA_GROUP, fetch_wyoming_ag),
             (('alaska', 'alaskadec', 'fairbanks', 'juneau'), ADEC_GROUP, fetch_alaska_dec),
+            (('miag', 'mdard', 'michigangrocery'), MIAG_GROUP, fetch_michigan_ag),
             (('safher', 'iowasafher'), SFH_GROUP, fetch_iowa_safher),
             (('mohave', 'kingman', 'lakehavasu'), MOH_GROUP, fetch_mohave),
             (('yuma', 'yumacounty'), YUM_GROUP, fetch_yuma),

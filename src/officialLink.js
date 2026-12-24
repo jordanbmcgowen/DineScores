@@ -131,6 +131,8 @@ export const SEARCH_PAGES = new Set([
   'https://aca-prod.accela.com/NOBLECHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
   'https://aca-prod.accela.com/WARRENCNTYHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
   'https://aca-prod.accela.com/WASHINGTONCHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  // Michigan Agriculture (MiSafe): a corrected follow-up links the search page; graded visits link their report PDF
+  'https://www2.mda.state.mi.us/MiSafe/Default',
   // YourFoodSafety (Mahoning, Greene, Sandusky counties OH): one search page per county, no page per inspection
   'https://www.yourfoodsafety.com/mahoning',
   'https://www.yourfoodsafety.com/greene',
