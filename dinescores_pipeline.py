@@ -32201,9 +32201,9 @@ MHD_FORM_SCORERS['jhd-form'] = _jhd_form_score
 #     ('sac_<facility>_<date>', source 'Sacramento County Open Data') is
 #     replaced by the portal's, in D1 and in data.js, also where the
 #     portal's score for the day is the better one (the layer's score was
-#     made up from the result word). The layer's graded FOLLOW-UP and permit
-#     visit rows stored before were taken out by
-#     scripts/sacramento_followups.py (a seed of 2026-12-24).
+#     made up from the result word). The layer's graded FOLLOW-UP rows
+#     stored before stay as they are until the owner answers the sitewide
+#     question on re-inspections (CLAUDE.md, the Sacramento invariant).
 SACP_PLACES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 'data', 'sacramento_places.json')
 SACP_PAGE = 'https://inspections.myhealthdepartment.com/sacramento'

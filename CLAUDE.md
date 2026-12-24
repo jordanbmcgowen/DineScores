@@ -2800,26 +2800,28 @@ read yet. The ones worth building next:
   report that lists two core items (`superseded_clause` in `write_d1_sql`,
   `_sups` in `write_data_js`). Any source that moves to a feed with other
   scores needs both keys; Austin's scores are the same on both feeds and it
-  carries only the first. **The stored follow-ups** were taken out by
-  `scripts/sacramento_followups.py` on a history export
-  (`data/d1_seed_2026-12-24_sacramento_followups.sql.gz` and the same
-  change in data.js: 2,372 follow-up visits at 1,322 places, 360 written as
-  reopenings; letters of the 6,390 stored places A to B 254, A to C 142, A
-  to F 9, B to C 64, B to F 3, B to A 8, C to B 4): the layer's follow-up
-  that read PASS had been a 100 two days after the visit that earned it.
-  Stored permit visits and their follow-ups were left as they are (taking
-  them out would grade a food truck on a visit of two years ago), as were
-  two places whose only stored visit is a follow-up. The kept visits keep
-  the layer's made-up scores until their days are read again from the
-  portal: history chunks in the shared lane, newest months first (a chunk
-  reads known days again: `_drop_known` is off for a tenant with
-  `supersedes`), about 1,000 visits a month and 4,000 detail pages a run.
-  Run the script again on a fresh export if the layer's reader is ever run
+  carries only the first. **The layer's stored follow-ups are NOT taken
+  out yet**: 2,372 follow-up visits at 1,322 places sit in D1 as graded
+  100s (a follow-up that read PASS two days after a conditional pass), and
+  a place whose newest stored row is one still stands on it. Removing them
+  (a dry run on the export of 2026-12-24: 360 would become reopenings, 484
+  of 6,390 places would move a letter, 472 of them down) is deleting stored
+  data and waits on the owner's answer to the sitewide question "Stop
+  letting re-inspections lift a restaurant's grade?" (card of 2026-12-24,
+  thread "Compare our grading with Ecolab's method"), whose regrade covers
+  every source. Do not write a Sacramento-only cleanup ahead of that
+  answer. New follow-ups read from the portal are never graded (above).
+  The kept visits keep the layer's made-up scores until their days are read
+  again from the portal: history chunks in the shared lane, newest months
+  first (a chunk reads known days again: `_drop_known` is off for a tenant
+  with `supersedes`), about 1,000 visits a month and 4,000 detail pages a
+  run. Stored permit visits ('INITIAL/PERMIT (EH)') stay as they are too.
+  Never run the layer's reader again
   by hand. `src/detailsRequest.js` keeps its 'Sacramento County Open Data'
   entry until the stored places have been read again. Measured before the
   switch on 25 sampled routine visits that all read Pass / 100 / A: A 9, B
   11, C 5 (its inspectors cite about seven items a visit). Tests:
-  `tests/test_sacramento_portal.py`, `tests/test_sacramento_followups.py`.
+  `tests/test_sacramento_portal.py`.
 - **San Antonio since 2026-11-16 is read from the city's weekly
   spreadsheets and the report PDF each row links; the city's new search
   page hides the low scores and is not read.** Metro Health left its Tyler
