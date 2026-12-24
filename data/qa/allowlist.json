@@ -314,6 +314,12 @@
         "strip": "^\\s*\\(?(?:Pf?|C)\\)\\s+",
         "reason": "the county's tier mark, left at the front once the rule's sentence is set aside; it ships beside the section"
       }
+    ],
+    "instantinspector": [
+      {
+        "strip": "[^.!?]*\\[email[^\\]]{0,12}protected\\][^.!?]*[.!?]?",
+        "reason": "a sentence holding an e-mail address the site hides behind '[email protected]' (where to send a permit form or a service report): it never ships, the sentences beside it do (_insi_words, INSI_HIDDEN_CONTACT_RE)"
+      }
     ]
   },
   "notes": {

@@ -2216,6 +2216,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # up to 100 minus it; the form weight only labels a line: never
     # re-tiered or re-scored.
     'Gillespie County Health Division',
+    # InstantInspector (2026-12-24): the town's own 0-100 score and the Texas
+    # form heading each item sits under (INSI_CLIENTS in the pipeline)
+    'Town of Little Elm Health Inspections', 'City of Pilot Point Health Inspections',
+    'City of Sachse Health Inspections', 'City of Justin Health Inspections',
+    'Fannin County Health Inspections',
     # Huntsville TX (2026-12-12): the city's monthly lists print its own
     # 0-100 score beside the inspector's findings; a keyword tier only
     # labels a line: never re-tiered or re-scored.

@@ -352,6 +352,9 @@ and Uncas Health District CT (Norwich, Montville / Uncasville, Griswold,
 Lisbon, Lebanon), Bear River Health Department UT (Logan, Brigham City,
 Tremonton, Smithfield) and Joplin MO, each from its MyHealthDepartment
 pages, since 2026-12-24
+and Little Elm, Sachse, Pilot Point and Justin TX and Fannin County TX
+(Bonham, Honey Grove, Leonard, Trenton; each place's latest report on the
+towns' InstantInspector pages, since 2026-12-24)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -1822,8 +1825,9 @@ read yet. The ones worth building next:
   late; shipped 2026-12-11), **Brazos County** (shipped 2026-12-11),
   **Sugar Land** (shipped 2026-12-11), **New Braunfels / Seguin /
   Nacogdoches / Rowlett** (small score-only sources; shipped 2026-12-11),
-  **Little Elm / Sachse / Pilot Point / Justin** (InstantInspector HTML; its
-  robots.txt asks AI crawlers to stay out, an owner decision).
+  **Little Elm / Sachse / Pilot Point / Justin** (InstantInspector HTML;
+  shipped 2026-12-24 with Fannin County under the owner's standing rule on
+  sites that turn away only named AI crawlers: the next invariant list).
 - Hawaii statewide ('soh') and Platte County MO (Paragon,
   `mo/platteplattecity/inspect.nsf`) shipped 2026-11-27.
 - 39 Ohio health districts shipped 2026-11-30 (see the Ohio form
@@ -2737,6 +2741,76 @@ read yet. The ones worth building next:
   Data' entry until the stored places have been read again from the portal
   (history chunks in the shared lane, newest months first). Tests:
   `tests/test_austin_portal.py`.
+- **A site whose robots.txt lets ordinary crawlers in and turns away only
+  named AI crawlers may be read, as DineScores** (owner's standing rule,
+  card pick of 2026-12-24: "Read these and future ones"; no card per site).
+  The pattern is Cloudflare's managed robots.txt (`User-agent: *` /
+  `Content-Signal: search=yes,ai-train=no,use=reference` / `Allow: /`,
+  then `Disallow: /` for ClaudeBot, GPTBot, CCBot and the like), or a
+  hand-written list of the same bots. Read such a site with the honest
+  DineScores user agent, one request a second or slower, and stop at any
+  block: a 401 / 403, a challenge page or a sign-in is never retried
+  around. Nothing read there is used to train anything; lines go through
+  the same reader as every source. The rule does NOT cover a host whose
+  robots.txt disallows every robot (`User-agent: *` / `Disallow: /`):
+  Tulare County CA's result files sit on such a document host
+  (tc-web.acquiadam.com) and stay unread, like Ocean County NJ and Wylie
+  TX. Read a robots.txt by its groups before deciding (the Lincoln County
+  MO lesson). First use: the InstantInspector towns (next). Looked at
+  under the rule and not built (docs/coverage-dead-ends.md): Newark NJ
+  (the city's lookup link now opens another city program's intake form on
+  QuickBase, with no inspection table visible to the public: nothing more
+  was read there), Vineland NJ and Spokane County WA (leads, below in the
+  dead-ends list with what each publishes).
+- **Little Elm, Sachse, Pilot Point, Justin and Fannin County TX post each
+  place's LATEST report on their inspection vendor's site; the score is the
+  town's and must be 100 less the points of the items marked OUT.**
+  `fetch_instant_inspector` (`INSI_`, group 'InstantInspector TX', slugs
+  `instantinspector` / `littleelm` / `sachse` / `pilotpoint` / `justintx` /
+  `fannincounty` / `bonham`, Sundays, 2026-12-24) reads
+  www.instantinspector.com/app/pir.php (robots.txt: the pattern above).
+  `?a=list&c=<client>` is one table of every location of a client (name,
+  street, the score of its latest report, a link); five client ids are
+  public (`INSI_CLIENTS`: 6 Little Elm, 8 Pilot Point, 25 Sachse, 28
+  Justin, 33 Fannin County; the other ids redirect to the client's own
+  site, and a directory made private answers a redirect: that client ships
+  nothing and the group goes red). `?a=1&b=<location>&detail=1` is that
+  location's latest report and no other, so history builds from the runs:
+  name, score, street, 'Town, TX zip', 'Date of Inspection', 'Inspection
+  Type', then the Texas form's 47 items under 'Priority Items 3 points
+  each', 'Priority Foundation Items 2 points each' and 'Core Items 1 point
+  each', each IN, OUT, NA or NO (NA and NO carry no colour class) with the
+  inspector's words under it. A report is read only when its 47 items read
+  and the score is 100 less the OUT items' points (493 of 493 on the first
+  live read); else it is logged, never held (it reads the same next week).
+  The score ships as the town's (`SOURCE_TIER_SOURCES`), the heading is the
+  line's tier. A line is 'NN: <the inspector's words>' (`_acr_line`: with
+  no words the item's title, the pest item 34 and the sewage item 20 in
+  the registered wording). Words under an item not marked OUT ship as an
+  inspector's note unless they only say what was used or restate the
+  status ('Sani wipes', 'Digital. QAC', 'Not observed': `_insi_note`). The
+  site hides e-mail addresses behind Cloudflare's '[email protected]' link:
+  a sentence holding one never ships, and contacts and people's names are
+  taken out (`_insi_words`, `_mdl_clean`). An inspector who closes the
+  place caps it at 65 (`BUR_CLOSURE_RE`), unless it is a fire or building
+  closure. Routine visits ship; another type ships nothing and is counted
+  by its name in the log (only Routine was seen). A store's departments
+  ('Walmart (Bakery)', 'Homeland Meat Department') are the store with the
+  department in the visit type; a brand's counter keeps its name ('Snow
+  Fruits (Kroger)'). Dollar stores, pharmacies, trucks, trailers and stands
+  go by name; schools, child care, care homes and senior centres ship
+  tagged. The town is the report's (an Aubrey or Frisco address on Little
+  Elm's list stays Aubrey or Frisco; 'Little' or no town is the client's
+  own), title-cased. No point (geocoded); `metro` 'DFW' for the four towns,
+  '' for Fannin County. Every run reads every location (493 pages, one a
+  second, about eleven minutes) and ships the reports dated in the window,
+  never later than `INSI_REREAD_DAYS` (45) ago; nothing is held; a refusal
+  stops the run as 'blocked'; `INSI_OUTAGE_MIN` pages in a row not answered
+  stop it as an error. First live read (2026-12-24): 470 inspections at 466
+  places, by score A 349, B 102, C 18, F 1; 34 school and 16 child care
+  kitchens; newest 2026-12-16, oldest 2025-12-13. Tests:
+  `tests/test_instant_inspector.py` (pages built in the site's markup,
+  made-up places).
 - **Sacramento is graded on the findings in the county's own reports since
   2026-12-24 (the owner's card pick, thread "Close the hardest coverage
   gaps"); the open layer's reader is off the weekly list, and a visit is
