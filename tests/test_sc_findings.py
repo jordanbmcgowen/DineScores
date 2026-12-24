@@ -245,6 +245,10 @@ class _Resp:
 
 class _Session:
     down = set()
+    mounted = []
+
+    def mount(self, prefix, adapter):
+        type(self).mounted.append((prefix, adapter))
 
     def get(self, url, headers=None, timeout=None):
         gid = url.rsplit('/', 1)[1][:-4]
@@ -265,6 +269,25 @@ class DetailsTest(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         _Session.down = set()
+        _Session.mounted = []
+        if hasattr(dp._SC_LOCAL, 'session'):
+            del dp._SC_LOCAL.session
+
+    def test_the_report_site_gets_the_cipher_suite_it_needs_and_nothing_weaker(self):
+        # the site has only RSA key exchange suites, which Python's own list leaves out
+        import ssl
+        dp._sc_details(self.recs())
+        self.assertEqual({prefix for prefix, _ in _Session.mounted}, {'https://pubdoc.dhec.sc.gov/'})
+        self.assertTrue(all(isinstance(a, dp._ScTLSAdapter) for _, a in _Session.mounted))
+        self.assertTrue(dp.SC_REPORT_URL.startswith(dp.SC_REPORT_HOST))
+        ctx = dp._ScTLSAdapter._context()
+        names = {c['name'] for c in ctx.get_ciphers()}
+        self.assertIn('AES256-GCM-SHA384', names)
+        self.assertIn('ECDHE-RSA-AES256-GCM-SHA384', names)
+        self.assertFalse({n for n in names if 'RC4' in n or 'NULL' in n or n.endswith('-SHA') or 'DES' in n})
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)       # the certificate is still verified
+        self.assertTrue(ctx.check_hostname)
+        self.assertNotIn('SECLEVEL', dp._ScTLSAdapter.CIPHERS)
 
     def recs(self):
         return [_rec('2026-11-20', 'B', 'routine_b'), _rec(dp._sc_report(_pdf('routine_a_88.pdf'))['date'],

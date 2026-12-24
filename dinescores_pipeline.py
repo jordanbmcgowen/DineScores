@@ -701,6 +701,33 @@ def _mhd_or_county(name, default_city):
             'group': MHD_OREGON_GROUP}
 
 
+# Tenants whose date filter is ignored (2026-12-24). A plain date search
+# answers nothing, or the same rows for every day, which is why they were
+# logged as empty or unreadable; a search WITH a search string lists one row
+# per permit, the permit's latest inspection ('permit_list', see "Permit
+# listing" above _mhd_fetch_window). A weekly run keeps the rows dated in
+# its window, so a permit inspected twice between two runs keeps only its
+# later visit: the group runs on Sundays AND Thursdays to keep that rare.
+MHD_PERMIT_GROUP = 'MHD permit lists'
+# On some of them the search string matches the name but not every permit's
+# ZIP (Lake County OH: '440' listed 51 permits of the 104 that 'a' showed;
+# Geauga County's ZIPs matched none). Every name holds a letter or a digit,
+# so these 36 one-character searches list every permit of a tenant small
+# enough that none of them fills both ends of the cap (the rolling three
+# weeks Lake and Geauga counties publish).
+MHD_PERMIT_NAME_TERMS = tuple('abcdefghijklmnopqrstuvwxyz0123456789')
+# St. Clair County MI: the postal town of each ZIP (the county types the
+# township, or 'Port Huron City', where a reader would look for the town)
+MHD_ST_CLAIR_ZIP_TOWNS = {
+    '48001': 'Algonac', '48002': 'Allenton', '48006': 'Avoca', '48014': 'Capac', '48022': 'Emmett',
+    '48023': 'Fair Haven', '48027': 'Goodells', '48028': 'Harsens Island', '48032': 'Jeddo',
+    '48039': 'Marine City', '48040': 'Marysville', '48041': 'Memphis', '48049': 'North Street',
+    '48054': 'East China', '48059': 'Fort Gratiot', '48060': 'Port Huron', '48061': 'Port Huron',
+    '48062': 'Richmond', '48063': 'Columbus', '48064': 'Casco', '48074': 'Smiths Creek',
+    '48079': 'St. Clair', '48097': 'Yale',
+}
+
+
 MHD_METRO_JURISDICTIONS = {
     # Portland, OR metro: Multnomah + Washington + Clackamas counties (official
     # OR 0-100 scores) and Clark County WA across the river (pass/fail only).
@@ -1213,6 +1240,39 @@ MHD_METRO_JURISDICTIONS = {
     # Morgan County: McConnelsville (9 rows, every sampled report with lines).
     'jacksoncountyhd':      _mhd_oh_district('Jackson County OH', 'Jackson'),
     'morgancountyhd':       _mhd_oh_district('Morgan County OH', 'McConnelsville'),
+    # 2026-12-24, later the same day: a search of every "empty" tenant WITH
+    # a search string. Van Wert County (Van Wert, Convoy, Delphos' west
+    # side) simply started publishing in 2026: an ordinary district.
+    'oh_vanwert':           _mhd_oh_district('Van Wert County OH', 'Van Wert'),
+    # Cleveland's own department (the city proper; the suburbs are Cuyahoga
+    # County's, 'ccbh'). Logged as empty since November: a plain date search
+    # answers no row. With a search string the date filter works, one row a
+    # permit a day, so it is read in bucket mode: '441' (every Cleveland ZIP)
+    # and 'Cleveland' each answered every row any of six terms found on five
+    # sampled days (7 to 17 rows a day; the purpose filter is ignored, the
+    # same rows under every purpose). Reports are the state form's lines.
+    'oh_cleveland':         dict(_mhd_oh_district('Cleveland OH', 'Cleveland', 'Cleveland'),
+                                 search_terms=['441', 'Cleveland']),
+    # Toledo-Lucas County, Lake County and Geauga County ignore the date
+    # filter: read as permit lists (MHD_PERMIT_GROUP). Toledo was logged as
+    # unreadable ("observations hidden"): its reports show the state form's
+    # lines now. Its ZIP prefixes list every permit's latest inspection.
+    # Lake (Mentor, Willoughby, Painesville) and Geauga (Chardon,
+    # Chesterland, Middlefield) publish a rolling three weeks, and their
+    # search string does not match every ZIP: the name terms.
+    # (Toledo, 2026-12-24: 2,373 permits, 2,140 of them food, in 47 searches
+    # and under seven minutes; the tenant holds visits since about June 2026.
+    # Its event stands are a permit type of their own, 'Temporary FSO'.)
+    'oh_toledolucas':       dict(_mhd_oh_district('Toledo-Lucas County OH', 'Toledo', 'Toledo'),
+                                 permit_list=['434', '435', '436'], group=MHD_PERMIT_GROUP,
+                                 exclude={'permitType': MHD_OH_PERMIT_EXCLUDE_RE + r'|temporary',
+                                          'purpose': MHD_OH_PURPOSE_EXCLUDE_RE},
+                                 city_map=dict(MHD_OH_CITY_MAP, **{'Sylvania Township': 'Sylvania'})),
+    'oh_lake':              dict(_mhd_oh_district('Lake County OH', 'Painesville', 'Cleveland'),
+                                 permit_list=list(MHD_PERMIT_NAME_TERMS), group=MHD_PERMIT_GROUP,
+                                 city_map=dict(MHD_OH_CITY_MAP, **{'Concord Twp': 'Concord'})),
+    'oh_geauga':            dict(_mhd_oh_district('Geauga County OH', 'Chardon', 'Cleveland'),
+                                 permit_list=list(MHD_PERMIT_NAME_TERMS), group=MHD_PERMIT_GROUP),
     # West Virginia (see _mhd_wv_district)
     'wv:kanawhacharleston':  _mhd_wv_district('kanawhacharleston', 'Kanawha-Charleston WV', 'Charleston'),
     'wv:cabellhuntington':   _mhd_wv_district('cabellhuntington', 'Cabell-Huntington WV', 'Huntington'),
@@ -1242,6 +1302,8 @@ MHD_METRO_JURISDICTIONS = {
     'wv:nicholas':           _mhd_wv_district('nicholas', 'Nicholas County WV', 'Summersville'),
     'wv:boone':              _mhd_wv_district('boone', 'Boone County WV', 'Danville'),
     'wv:wv-grafton-taylor':  _mhd_wv_district('wv-grafton-taylor', 'Grafton-Taylor WV', 'Grafton'),
+    # 2026-12-24: publishing since mid-2026 (Moorefield, Wardensville)
+    'wv:wv-hardy':           _mhd_wv_district('wv-hardy', 'Hardy County WV', 'Moorefield'),
     # Wisconsin DATCP: the state's own retail food inspections, in the
     # counties and cities that are not its agents (Sturgeon Bay, Portage,
     # Shawano, Dodgeville ...). The FDA form with the Food Code section on
@@ -1664,6 +1726,40 @@ MHD_METRO_JURISDICTIONS = {
                'exclude': {'permitType': r'(?i)charitable|temporary|seasonal|\bmobile\b|vending|itinerant'},
                'city_map': {'Groton (City)': 'Groton', 'Groton (Town)': 'Groton'},
                'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # St. Clair County MI (Port Huron, Fort Gratiot, Marysville, Marine
+    # City, Algonac, St. Clair; 2026-12-24). Logged on 2026-11-30 as a tenant
+    # whose date filter is ignored: read as a permit list. '480' (every ZIP
+    # of the county) listed 738 permits in 13 searches, and none of the 449
+    # rows two broad name searches showed was missing from it. Lenawee's
+    # shape: 'NN: S-SSS.SS (paragraphs) <words> Corrective Actions: <the
+    # rule>' on the 2009 / 2013 FDA form's numbers, no score. Routine visits
+    # (a Pre-opening visit is the one before a licence). The county types a
+    # township or 'Port Huron City' as the city, so the town is the ZIP's
+    # postal town ('zip_towns'). Charitable licences (churches, halls), the
+    # special transitory units (STFU), mobile units, camps and vending go by
+    # permit type; school kitchens ('Schools') ship tagged.
+    'st-clair-county': {'display_name': 'St. Clair County MI', 'default_city': 'Port Huron', 'state': 'MI',
+                        'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                        'tiers': 'mo13-form', 'purpose_allow': ['Routine'],
+                        'exclude': {'permitType': r'(?i)charitable|\bSTFU\b|temporary|\bmobile\b|transitory|'
+                                                  r'vending|\bcamp\b|\bSPF\b'},
+                        'zip_towns': MHD_ST_CLAIR_ZIP_TOWNS,
+                        'city_map': {'Port Huron City': 'Port Huron', 'Saint Clair City': 'St. Clair',
+                                     'St Clair City': 'St. Clair', 'Saint Clair': 'St. Clair',
+                                     'St Clair': 'St. Clair', 'Fort Gratiot Twp': 'Fort Gratiot',
+                                     'Emmett Village': 'Emmett'},
+                        'permit_list': ['480'], 'clean_share_max': 0.9, 'group': MHD_PERMIT_GROUP},
+    # Kankakee County IL (Kankakee, Bourbonnais, Bradley, Manteno, Momence):
+    # on the portal since December 2026, where its Tyler site stops (see the
+    # KANKAKEE COUNTY section by _kkm_place: 'place_rewrite' keeps each
+    # place on its stored id). 60 food rows in 12 sampled days, 7 of 7
+    # reports with lines.
+    'il_kankakee': {'display_name': 'Kankakee County IL', 'default_city': 'Kankakee', 'state': 'IL',
+                    'score_scale': 'none', 'metro': '', 'programs': ['RETAIL FOOD'],
+                    'tiers': 'wv-form', 'purpose_allow': ['Original Inspection', 'Routine'],
+                    'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending'},
+                    'place_rewrite': 'kankakee',
+                    'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -1753,6 +1849,14 @@ MHD_METRO_SLUG_GROUPS = {
     'lenaweemi': ['lenawee-mi'],
     'southplainstx': ['tx_southplains'],
     'ledgelightct': ['llcthd'],
+    # 2026-12-24: the permit-list tenants (Sundays and Thursdays)
+    'mhdpermits': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_PERMIT_GROUP],
+    'toledo': ['oh_toledolucas'],
+    'lakecountyoh': ['oh_lake'],
+    'geauga': ['oh_geauga'],
+    'stclairmi': ['st-clair-county'],
+    'clevelandoh': ['oh_cleveland'],
+    'kankakeeportal': ['il_kankakee'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -8622,17 +8726,18 @@ SC_REPORT_URL = 'https://pubdoc.dhec.sc.gov/inspection/{gid}.pdf'
 SC_GRADE_RISK = {'A': 95, 'B': 85, 'C': 75}      # the letter alone (no report read)
 SC_GRADE_CAP = {'A': 100, 'B': 89, 'C': 79}
 SC_CLOSURE_RISK_CAP = 65                          # 8-404.11, ceasing operations
-# The report site drops a client that asks too fast. Measured 2026-12-24
-# from a GitHub runner (probe-sources.yml, `urls`): 26 requests in a few
-# seconds answered and every one after them timed out or lost its TLS
-# handshake, while 90 and then 200 requests one at a time on one kept-open
-# connection all answered. The pass used to run six workers, each on its own
-# connection, with no pause and a retry two seconds after a failure; from
-# 2026-12-14 on it read nothing at all (830, 1,797 and 3,269 reports on
-# three runs: three weeks with no new South Carolina inspection while the
-# layer read fine). So: one worker on one connection, SC_DETAIL_DELAY after
-# each report, the site's honest user agent, and a report that was not
-# answered is asked again SC_RETRY_PAUSE later, not at once.
+# From 2026-12-14 the pass read nothing at all (830, 1,797 and 3,269 reports
+# on three runs: three weeks with no new South Carolina inspection while the
+# layer read fine). The cause was the TLS handshake (_ScTLSAdapter, below):
+# the site has only RSA key exchange suites, which the refresh job's Python
+# does not offer. It was first taken for a rate limit (a probe in which the
+# runner's own Python answered and the tool cache's then failed), and the
+# pass was slowed from six workers to one worker on one connection with
+# SC_DETAIL_DELAY after each report, the site's honest user agent, and a
+# retry SC_RETRY_PAUSE later instead of at once. That was not the fix, and
+# it stays: a probe that opened two new connections every three seconds saw
+# handshakes time out after about thirty, so one kept-open connection is the
+# right shape for this host.
 SC_DETAIL_WORKERS = int(os.environ.get('SC_DETAIL_WORKERS', '1'))
 SC_DETAIL_DELAY = float(os.environ.get('SC_DETAIL_DELAY', '0.5'))
 SC_DETAIL_ATTEMPTS = 3
@@ -8933,6 +9038,49 @@ def _sc_check(rec, rep):
     return None
 
 
+class _ScTLSAdapter(requests.adapters.HTTPAdapter):
+    """The report site (pubdoc.dhec.sc.gov) completes a handshake only with
+    an RSA key exchange suite, TLS 1.2 AES256-GCM-SHA384: it has no ECDHE
+    suite at all. Python's own cipher list has none of the RSA suites, so
+    the refresh job's Python (setup-python's build) got "EOF occurred in
+    violation of protocol" on every request from 2026-12-14 on, while curl
+    and a distribution's Python, which use OpenSSL's list, were served
+    (measured 2026-12-24 with probe-sources.yml's `urls_tls`). This adapter
+    adds the two RSA AES-GCM suites to Python's list for this one host; the
+    certificate and host name are verified as on every other request."""
+
+    CIPHERS = ('ECDH+AESGCM:ECDH+CHACHA20:ECDH+AES:DHE+AES:AES256-GCM-SHA384:AES128-GCM-SHA256:'
+               '!aNULL:!eNULL:!aDSS:!SHA1:!AESCCM')
+
+    @classmethod
+    def _context(cls):
+        import ssl
+        ctx = ssl.create_default_context()
+        ctx.set_ciphers(cls.CIPHERS)
+        return ctx
+
+    def init_poolmanager(self, *args, **kwargs):
+        kwargs['ssl_context'] = self._context()
+        return super().init_poolmanager(*args, **kwargs)
+
+    def proxy_manager_for(self, proxy, **kwargs):
+        kwargs['ssl_context'] = self._context()
+        return super().proxy_manager_for(proxy, **kwargs)
+
+
+SC_REPORT_HOST = 'https://pubdoc.dhec.sc.gov/'
+_SC_LOCAL = threading.local()
+
+
+def _sc_session():
+    """This thread's session for the report site (see _ScTLSAdapter)."""
+    s = getattr(_SC_LOCAL, 'session', None)
+    if s is None:
+        s = _SC_LOCAL.session = requests.Session()
+        s.mount(SC_REPORT_HOST, _ScTLSAdapter())
+    return s
+
+
 def _sc_read(rec, session=None):
     """(report, None) for a record's PDF, or (None, why)."""
     gid = rec.get('_sc_gid')
@@ -8944,8 +9092,8 @@ def _sc_read(rec, session=None):
         if attempt:
             time.sleep(SC_RETRY_PAUSE * attempt)
         try:
-            r = (session or requests).get(url, headers={'User-Agent': SC_USER_AGENT},
-                                          timeout=(SC_CONNECT_TIMEOUT, 60))
+            r = (session or _sc_session()).get(url, headers={'User-Agent': SC_USER_AGENT},
+                                               timeout=(SC_CONNECT_TIMEOUT, 60))
         except requests.RequestException as e:
             why = f'report not answered ({type(e).__name__})'
             continue
@@ -9020,10 +9168,7 @@ def _sc_details(results):
             return rec, None, 'fetch deadline reached'
         if site['down']:
             return rec, None, SC_SITE_DOWN
-        s = getattr(local, 's', None)
-        if s is None:
-            s = local.s = requests.Session()
-        rep, why = _sc_read(rec, s)
+        rep, why = _sc_read(rec, _sc_session())
         time.sleep(SC_DETAIL_DELAY)
         with lock:
             if rep is not None:
@@ -11117,6 +11262,139 @@ def _mhd_fetch_bucket_window(session, path, start_day, end_day, search_terms,
     return list(by_id.values()), capped
 
 
+# ─── Permit listing: a tenant whose date filter is ignored ─────────────────
+# On some tenants a search WITH a searchStr ignores the date filter and
+# answers one row per PERMIT, the permit's latest inspection, for every
+# permit the string matches, up to MHD_QUERY_CAP rows (measured 2026-12-24 on
+# Orange County CA and Toledo-Lucas County OH; see the Orange County permit
+# sweep's notes). The searchStr is a SQL LIKE pattern over the address
+# ('street city zip': spaces read as '%', '_' as any one character), so a ZIP
+# or a ZIP prefix lists its permits, and a sort works with it: inspectionID
+# ascending and descending are the two ends of one ordering, so when the two
+# answers share a row they are together the whole set, and when they share
+# none the term holds 2 x MHD_QUERY_CAP or more and is split: a ZIP prefix by
+# its next digit, a ZIP by the next ZIP+4 digit where the rows carry one,
+# else by a digit of the street address ('3 43604': the addresses with a 3
+# before the ZIP; together the ten digits cover every numbered address).
+MHD_PERMIT_SORT_ASC = {'field': 'inspectionID', 'direction': 'asc'}
+MHD_PERMIT_SORT_DESC = {'field': 'inspectionID', 'direction': 'desc'}
+MHD_PERMIT_EXTRA_SORTS = tuple({'field': f, 'direction': d}
+                               for f in ('establishmentName', 'inspectionDate') for d in ('asc', 'desc'))
+MHD_PERMIT_PLUS4_DEPTH = 4              # 'ZIP-dddd' is one delivery point: no further split
+MHD_PERMIT_DIGIT_DEPTH = 3              # 'ddd ZIP': three digits of the address, then give up
+MHD_PERMIT_ZIP_RE = re.compile(r'^\d{5}$')
+MHD_PERMIT_PLUS4_RE = re.compile(r'^\d{5}-\d{1,4}$')
+MHD_PERMIT_DIGITS_RE = re.compile(r'^(\d{1,3}) (\d{5})$')
+
+
+class _MhdPermitUnread(Exception):
+    """A permit-listing search that could not be read: 'blocked', 'deadline'
+    or 'error'."""
+
+
+def _mhd_permit_query(session, path, term, sort):
+    """({inspectionID: row}, capped) of one permit-listing search."""
+    if _MHD_PORTAL_BLOCKED or _past_deadline():
+        raise _MhdPermitUnread('blocked' if _MHD_PORTAL_BLOCKED else 'deadline')
+    time.sleep(MHD_DELAY)
+    rows = _mhd_search_all_pages(session, path, '', search_str=term, sort=sort,
+                                 label=f'{path} permits {term!r}')
+    if rows is None:
+        raise _MhdPermitUnread('blocked' if _MHD_PORTAL_BLOCKED else 'error')
+    found = {}
+    for row in rows:
+        key = str(row.get('inspectionID') or '').strip()
+        if key:
+            found[key] = row
+    return found, len(rows) >= MHD_QUERY_CAP
+
+
+def _mhd_permit_children(term, found):
+    """The narrower terms that together cover `term`, or [] when it cannot
+    be split further."""
+    digits = '0123456789'
+    if term.isdigit() and len(term) < 5:
+        return [term + d for d in digits]                    # a ZIP prefix
+    if MHD_PERMIT_ZIP_RE.match(term):
+        plus4 = sum(1 for r in found.values() if '-' in str(r.get('zip') or ''))
+        if plus4 * 2 >= len(found):
+            return [f'{term}-{d}' for d in digits]           # most rows carry a ZIP+4
+        return [f'{d} {term}' for d in digits]               # else a digit of the street address
+    if MHD_PERMIT_PLUS4_RE.match(term):
+        return [term + d for d in digits] if len(term) - 6 < MHD_PERMIT_PLUS4_DEPTH else []
+    m = MHD_PERMIT_DIGITS_RE.match(term)
+    if m:
+        return [f'{m.group(1)}{d} {m.group(2)}' for d in digits] if len(m.group(1)) < MHD_PERMIT_DIGIT_DEPTH else []
+    return []
+
+
+def _mhd_permit_term_rows(session, path, term, stats):
+    """({inspectionID: row}, complete) of every permit a term matches.
+    complete is True (the two ends met, or every split read whole), None (a
+    ZIP split by ZIP+4: the rows with no +4 were looked for in two more
+    orderings and are probably all there) or False (a term that could not be
+    split further was still short)."""
+    stats['searches'] += 1
+    first, capped = _mhd_permit_query(session, path, term, MHD_PERMIT_SORT_ASC)
+    if not capped:
+        return first, True
+    stats['searches'] += 1
+    last, _ = _mhd_permit_query(session, path, term, MHD_PERMIT_SORT_DESC)
+    found = dict(first)
+    found.update(last)
+    if set(first) & set(last):
+        return found, True                   # the two ends overlap: everything is listed
+    children = _mhd_permit_children(term, found)
+    if not children:
+        return found, False
+    complete = True
+    for child in children:
+        sub, ok = _mhd_permit_term_rows(session, path, child, stats)
+        found.update(sub)
+        complete = complete and ok is not False
+    if MHD_PERMIT_ZIP_RE.match(term) and '-' in children[0]:
+        # rows with no ZIP+4 match none of the splits: look for them in the
+        # ends of two more orderings
+        before = len(found)
+        for sort in MHD_PERMIT_EXTRA_SORTS:
+            stats['searches'] += 1
+            try:
+                more, _ = _mhd_permit_query(session, path, term, sort)
+            except _MhdPermitUnread as e:
+                if str(e) != 'error':
+                    raise
+                more, complete = {}, False   # a sort the portal refuses: the ZIP is marked short
+            found.update(more)
+        plain = sum(1 for r in found.values() if '-' not in str(r.get('zip') or ''))
+        stats['split_zips'] += 1
+        log.info(f"  {path} permits {term}: split by ZIP+4, {len(found)} permits "
+                 f"({plain} with no +4, {len(found) - before} of them only in the other orderings)")
+        if complete:
+            complete = None
+    return found, complete
+
+
+def _mhd_permit_rows(session, path, terms, label=''):
+    """(rows, short) of every permit the terms list, each permit's latest
+    inspection; `short` names the terms that may be missing permits. None
+    when a search could not be read (the caller holds and reports)."""
+    stats = defaultdict(int)
+    by_id, short = {}, []
+    for term in terms:
+        try:
+            found, complete = _mhd_permit_term_rows(session, path, term, stats)
+        except _MhdPermitUnread as e:
+            log.warning(f"  {label or path}: the permit listing stopped at {term!r} ({e})")
+            return None
+        if complete is False:
+            short.append(term)
+        for key, row in found.items():
+            by_id.setdefault(key, row)
+    log.info(f"  {label or path}: {len(by_id)} permits listed in {stats['searches']} searches"
+             + (f"; may be short: {', '.join(short[:6])}" if short else ''))
+    return list(by_id.values()), short
+
+
 def _mhd_fetch_window(session, path, start_day, end_day, sort=None, label=''):
     """
     Fetch all inspection records for a date window (datetime, datetime),
@@ -12777,13 +13055,18 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     purpose_allow = {str(p).strip().lower() for p in (config.get('purpose_allow') or [])}
     city_map = {_mhd_norm_city(k): str(v) for k, v in (config.get('city_map') or {}).items()}
     exclude = _mhd_exclude_patterns(config)
-    bucket_mode = bool(search_terms)
+    # 'permit_list': the tenant ignores the date filter, so its permits are
+    # listed whole (each one's latest inspection, _mhd_permit_rows) and the
+    # rows dated in the window are kept. A permit inspected twice between two
+    # runs keeps only its later visit.
+    permit_terms = [str(t) for t in (config.get('permit_list') or []) if str(t).strip()]
+    bucket_mode = bool(search_terms) and not permit_terms
     # The plain date search sorts on inspectionID unless the config says
     # otherwise (MHD_DEFAULT_SORT; 'sort': None opts out). Bucket mode keeps
     # the portal's own order unless the config sets one: a searchStr query
     # answers one row per permit and its sorting is unverified.
     sort = config['sort'] if 'sort' in config else (None if bucket_mode else MHD_DEFAULT_SORT)
-    if window_days > 1:
+    if window_days > 1 and not permit_terms:
         # ANY multi-day window answers one row per permit — that permit's
         # latest inspection in the window (measured 2026-11-03 on Adams
         # County: a permit inspected on three consecutive days came back
@@ -12821,11 +13104,15 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
         window_end = min(current + timedelta(days=window_days - 1), range_end)
         windows.append((current, window_end))
         current = window_end + timedelta(days=1)
+    if permit_terms and range_start <= range_end:
+        windows = [(range_start, range_end)]         # one listing serves the whole range
 
     log.info(f"{display_name}: {len(windows)} windows of up to {window_days} days from "
              f"{range_start.strftime('%Y-%m-%d')} to {range_end.strftime('%Y-%m-%d')}"
              + (f" — bucket mode: {len(search_terms)} search terms x {len(purposes)} "
-                f"purposes per window" if bucket_mode else ''))
+                f"purposes per window" if bucket_mode else '')
+             + (f" — permit listing: {len(permit_terms)} search terms, each permit's latest "
+                f"inspection" if permit_terms else ''))
 
     all_records = []
     seen_ids = set()
@@ -12847,7 +13134,18 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             break
 
         capped = []
-        if bucket_mode:
+        if permit_terms:
+            listed = _mhd_permit_rows(session, path, permit_terms, label=display_name)
+            if listed is None:
+                raw_records = None
+                if _past_deadline():
+                    _MHD_DEADLINE_CUT.add(display_name)
+            else:
+                first_day, last_day = win_start.strftime('%Y-%m-%d'), win_end.strftime('%Y-%m-%d')
+                newest_seen = max([newest_seen] + [_mhd_row_date(r) for r in listed[0]])
+                raw_records = [r for r in listed[0] if first_day <= _mhd_row_date(r) <= last_day]
+                capped = [(term, '') for term in listed[1]]
+        elif bucket_mode:
             fetched = _mhd_fetch_bucket_window(session, path, win_start, win_end,
                                                search_terms, purposes, label=display_name,
                                                sort=sort)
@@ -12915,6 +13213,9 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
                     parsed['original_score'] = int(published) if published == int(published) else published
                 except (TypeError, ValueError):
                     pass
+            if parsed and config.get('place_rewrite'):
+                # the place's stored spelling (an unknown name raises)
+                parsed = MHD_PLACE_REWRITERS[config['place_rewrite']](parsed, rec)
             if parsed and config.get('placard_field'):
                 parsed['_placard'] = str(rec.get(config['placard_field']) or '')
             if parsed and config.get('verdict_field'):
@@ -12924,6 +13225,9 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
                 # city index is keyed on it ('Saint Louis' / 'St Louis' /
                 # 'St. Louis' would be three cities).
                 parsed['city'] = city_map.get(_mhd_norm_city(parsed['city']), parsed['city'])
+            if parsed and config.get('zip_towns'):
+                # the ZIP's postal town, where the tenant types a township
+                parsed['city'] = config['zip_towns'].get(str(parsed.get('zip') or '')[:5], parsed['city'])
             if parsed:
                 uid = parsed.get('source_id') or f"{parsed['name']}|{parsed['inspection_date']}"
                 if uid not in seen_ids:
@@ -14387,85 +14691,23 @@ OCS_POLL_FIRST_DAY = '2026-10-07'       # the site's oldest Orange County inspec
 OCS_MAX_AGE_DAYS = 365
 OCS_ZIP_RANGES = ((90620, 90633), (90680, 90680), (90720, 90721), (90740, 90743), (92602, 92899))
 OCS_TEST_ZIPS = ('92602',)
-OCS_SORT_ASC = {'field': 'inspectionID', 'direction': 'asc'}
-OCS_SORT_DESC = {'field': 'inspectionID', 'direction': 'desc'}
-OCS_EXTRA_SORTS = tuple({'field': f, 'direction': d}
-                        for f in ('establishmentName', 'inspectionDate') for d in ('asc', 'desc'))
-OCS_SPLIT_DEPTH = 4                     # 'ZIP-dddd' is a single delivery point: no further split
 OCS_PDF_RETRY_PASSES = 1
 OCS_BAN_COOLDOWNS = int(os.environ.get('OCS_BAN_COOLDOWNS', '8'))
 OCS_ZIP_READ_SHARE = 0.9                # a ZIP is done when this share of its printables read
-OCS_MIN_ZIPS = 60                       # a whole sweep that lists fewer ZIPs with permits raises
+OCS_MIN_ZIPS = 60                       # a whole sweep that lists fewer ZIPs with permits is an error
 
 
-class _OcsUnread(Exception):
-    """A sweep search that could not be read (blocked, failed or cut)."""
+_OcsUnread = _MhdPermitUnread
 
 
 def _ocs_zips():
     return [f'{z:05d}' for lo, hi in OCS_ZIP_RANGES for z in range(lo, hi + 1)]
 
 
-def _ocs_query(session, term, sort):
-    """{inspectionID: row} of one search (at most MHD_QUERY_CAP rows) and
-    whether it reached the cap. Raises _OcsUnread when it cannot be read."""
-    if _MHD_PORTAL_BLOCKED or _past_deadline():
-        raise _OcsUnread('blocked' if _MHD_PORTAL_BLOCKED else 'deadline')
-    time.sleep(MHD_DELAY)
-    rows = _mhd_search_all_pages(session, OC_SLUG, '', search_str=term, sort=sort,
-                                 label=f'{OC_SLUG} sweep {term!r}')
-    if rows is None:
-        raise _OcsUnread('blocked' if _MHD_PORTAL_BLOCKED else 'error')
-    found = {}
-    for row in rows:
-        key = str(row.get('inspectionID') or '').strip()
-        if key:
-            found[key] = row
-    return found, len(rows) >= MHD_QUERY_CAP
-
-
-def _ocs_term_rows(session, term, stats, depth=0):
-    """({inspectionID: row}, complete) of every permit a ZIP or ZIP+4 term
-    matches: the two ends of the inspectionID ordering, split by the next
-    ZIP+4 digit when the ends do not meet."""
-    stats['searches'] += 1
-    first, capped = _ocs_query(session, term, OCS_SORT_ASC)
-    if not capped:
-        return first, True
-    stats['searches'] += 1
-    last, _ = _ocs_query(session, term, OCS_SORT_DESC)
-    found = dict(first)
-    found.update(last)
-    if set(first) & set(last):
-        return found, True                   # the two ends overlap: under 450, all listed
-    if depth >= OCS_SPLIT_DEPTH:
-        return found, False
-    complete = True
-    joiner = '-' if depth == 0 else ''
-    for digit in '0123456789':
-        sub, ok = _ocs_term_rows(session, f'{term}{joiner}{digit}', stats, depth + 1)
-        found.update(sub)
-        complete = complete and ok
-    if depth == 0:
-        # rows with no ZIP+4 match none of the splits: look for them in the
-        # ends of two more orderings
-        before = len(found)
-        for sort in OCS_EXTRA_SORTS:
-            stats['searches'] += 1
-            try:
-                more, _ = _ocs_query(session, term, sort)
-            except _OcsUnread as e:
-                if str(e) != 'error':
-                    raise
-                more = {}                    # a sort the portal refuses: the ZIP is marked short below
-                complete = False
-            found.update(more)
-        plain = sum(1 for r in found.values() if '-' not in str(r.get('zip') or ''))
-        stats['split_zips'] += 1
-        log.info(f"  Orange County sweep {term}: split by ZIP+4, {len(found)} permits "
-                 f"({plain} with no +4, {len(found) - before} of them only in the other orderings)")
-        complete = False if not complete else None    # None: probably complete, not provable
-    return found, complete
+def _ocs_term_rows(session, term, stats):
+    """({inspectionID: row}, complete) of every permit an Orange County ZIP
+    lists (_mhd_permit_term_rows on the county's slug)."""
+    return _mhd_permit_term_rows(session, OC_SLUG, term, stats)
 
 
 def _ocs_state():
@@ -31504,6 +31746,75 @@ def fetch_kankakee(since_date=None, limit=None):
     return results
 
 
+# ─── KANKAKEE COUNTY, IL: on the MyHealthDepartment portal since December 2026 ─
+# The county's Tyler site (fetch_kankakee above) holds nothing dated after
+# 2026-11-25: from December the county posts on the portal (tenant
+# 'il_kankakee', found 2026-12-24 by searching every tenant logged as empty).
+# The portal tenant is an ordinary date-filtered one ('RETAIL FOOD' program,
+# 'Original Inspection' and 'Routine' visits as before, 'NN: [section]
+# <words>' on the 2017 FDA form's numbers with no printed tier, so each item
+# takes its usual tier: 'wv-form'). What needs care is the place: a
+# restaurant id hashes name, address and city, the old reader shipped
+# 'Brake Time' for '<company> DBA BRAKE TIME' and left out stores and
+# pantries by name, and the portal types some addresses another way ('739 S.
+# SANDBAR RD.' for '739 S SANDBAR RD', a suite left off). _kkm_place gives a
+# portal row the old reader's name, address and city, and where the row's
+# key (_kkm_key: the name's letters and digits, the house number, the town)
+# is a stored place's, that place's own spelling (data/kankakee_places.json,
+# scripts/kankakee_places.py). Without the table every place whose spelling
+# differs would be filed a second time, so a missing or short table stops
+# the tenant.
+KKM_PLACES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               'data', 'kankakee_places.json')
+KKM_PLACES_MIN = 400                   # 500-odd stored places on 2026-12-24
+_KKM_PLACES = None
+
+
+def _kkm_key(name, address, city):
+    """The key a stored place and a portal row of it share."""
+    house = re.match(r'\s*(\d+)', address or '')
+    town = re.sub(r'[^a-z]', '', re.sub(r'(?i)\bsaint\b', 'st', city or '').lower())
+    return f"{re.sub(r'[^a-z0-9]', '', (name or '').lower())}|{house.group(1) if house else ''}|{town}"
+
+
+def _kkm_places(path=None):
+    """{key: [name, address, city]} of the stored Kankakee County places.
+    Raises when the table is missing or short."""
+    global _KKM_PLACES
+    if _KKM_PLACES is None or path:
+        with open(path or KKM_PLACES_PATH, encoding='utf-8') as f:
+            places = json.load(f).get('places') or {}
+        if len(places) < KKM_PLACES_MIN:
+            raise RuntimeError(f"Kankakee County's place table holds {len(places)} places "
+                               f"(expected {KKM_PLACES_MIN}+): nothing fetched")
+        if path:
+            return places
+        _KKM_PLACES = places
+    return _KKM_PLACES
+
+
+def _kkm_place(parsed, rec):
+    """A portal row's record under the name, address and city its place is
+    stored with (see the section notes); None for a place the county's old
+    reader left out by name, and for the portal's test rows."""
+    name = _ok_name(KK_DBA_RE.sub('', ' '.join(str(rec.get('establishmentName') or '').split())))
+    address = _nc_title(' '.join(filter(None, [str(rec.get('addressLine1') or '').strip(),
+                                               str(rec.get('addressLine2') or '').strip()])))
+    city = _nc_title(str(rec.get('city') or '').strip()) or parsed.get('city') or ''
+    if not name or not _kk_ships(name) or re.fullmatch(r'(?i)test', city) or re.match(r'(?i)test\b', name):
+        return None
+    stored = _kkm_places().get(_kkm_key(name, address, city))
+    if stored:
+        name, address, city = stored
+    parsed.update(name=name, address=address, city=city)
+    return parsed
+
+
+# config 'place_rewrite' → (parsed record, raw row) -> the record under its
+# place's stored spelling, or None to leave the row out
+MHD_PLACE_REWRITERS = {'kankakee': _kkm_place}
+
+
 # ─── JEFFERSON COUNTY, AL (Birmingham; the county's own score pages) ────────
 # The Jefferson County Department of Health inspects every food service in
 # the county (Birmingham, Hoover, Bessemer, Homewood, Vestavia Hills ...);
@@ -40042,6 +40353,27 @@ def _wash_form(text):
     return d
 
 
+# An Accela attachment download answers a file over about 240 KB with a
+# <script> tag in front of it (the script hides the page's "downloading"
+# overlay), so the bytes do not start with '%PDF-'. Until 2026-12-24 every
+# Accela reader took such an answer for "not downloaded": 102 of Buncombe
+# County's 3,700 reports, the same 102 on two runs, each from 244 to 500 KB.
+ACCELA_SCRIPT_PREFIX_MAX = 4096
+
+
+def _accela_pdf(content):
+    """The PDF in an Accela attachment answer, without the script tag the
+    site puts in front of a large file; b'' when the answer is no PDF."""
+    content = content or b''
+    if content[:5] == b'%PDF-':
+        return content
+    at = content.find(b'%PDF-', 0, ACCELA_SCRIPT_PREFIX_MAX)
+    head = content[:max(at, 0)].strip().lower()
+    if at > 0 and head.startswith(b'<script') and head.endswith(b'</script>'):
+        return content[at:]
+    return b''
+
+
 class _WashSession:
     """One Accela session: the search form's state, then record by record."""
 
@@ -40113,7 +40445,7 @@ class _WashSession:
         d = _wash_form(page.text)
         d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
         r = self._post(WASH_ATTACH, d)
-        return r.content if r.status_code == 200 else b''
+        return (_accela_pdf(r.content) or r.content) if r.status_code == 200 else b''
 
 
 def fetch_washoe(since_date=None, limit=None):
@@ -41152,7 +41484,7 @@ class _DnvSession:
         d = _wash_form(page)
         d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
         r = self._post(DNV_ATTACH, d)
-        return r.content if r.status_code == 200 and r.content[:5] == b'%PDF-' else b''
+        return _accela_pdf(r.content) if r.status_code == 200 else b''
 
 
 def fetch_denver(since_date=None, limit=None):
@@ -60663,7 +60995,7 @@ class _AchdSession:
         d = _wash_form(page)
         d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
         r = self._post(self.attach_url, d)
-        return r.content if r.status_code == 200 and r.content[:5] == b'%PDF-' else b''
+        return _accela_pdf(r.content) if r.status_code == 200 else b''
 
 
 def _achd_report_files(files, start, last):
@@ -66967,7 +67299,7 @@ class _DvsSession:
         d = _pa_hidden(page)
         d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
         r = self._post(DVS_ATTACHMENTS, d, timeout=240)
-        return r.content if r.status_code == 200 and r.content[:5] == b'%PDF-' else b''
+        return _accela_pdf(r.content) if r.status_code == 200 else b''
 
     def next_page(self, page):
         """The result page after `page`, or None on the last one."""
@@ -81776,8 +82108,9 @@ def _bnc_download(session, page, target):
     d = _wash_form(page)
     d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
     r = session._post(session.attach_url, d)
-    if r.status_code == 200 and r.content[:5] == b'%PDF-':
-        return r.content, ''
+    pdf = _accela_pdf(r.content) if r.status_code == 200 else b''
+    if pdf:
+        return pdf, ''
     kind = r.headers.get('content-type', '').lower()
     if r.status_code == 200 and r.content and 'html' not in kind and r.content.lstrip()[:1] != b'<':
         return b'', 'other'

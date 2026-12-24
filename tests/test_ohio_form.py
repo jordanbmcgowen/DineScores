@@ -86,8 +86,9 @@ class OhioDistrictConfigTest(unittest.TestCase):
     their own Thursday run."""
 
     def test_every_district_has_the_same_shape(self):
-        # 39 of 2026-11-30; Madison, Henry and Highland counties (2026-12-02); Jackson and Morgan (2026-12-24)
-        self.assertEqual(len(OHIO), 44)
+        # 39 of 2026-11-30; Madison, Henry and Highland counties (2026-12-02); Jackson and Morgan,
+        # then Van Wert County and the city of Cleveland (2026-12-24)
+        self.assertEqual(len(OHIO), 46)
         self.assertEqual(dp.MHD_METRO_SLUG_GROUPS['ohio'], OHIO)
         for key in OHIO:
             cfg = dp.MHD_METRO_JURISDICTIONS[key]
@@ -96,9 +97,14 @@ class OhioDistrictConfigTest(unittest.TestCase):
             self.assertTrue(cfg['display_name'].endswith(' OH'), key)
             self.assertEqual(cfg['clean_share_max'], 0.9, key)
             self.assertIn(cfg['metro'], ('', 'Cleveland'), key)
-        # the portals whose date filter is ignored are not read
-        for key in ('oh_lake', 'oh_geauga'):
-            self.assertNotIn(key, dp.MHD_METRO_JURISDICTIONS)
+        # the portals whose date filter is ignored are read as permit lists, in a group of their own
+        for key in ('oh_lake', 'oh_geauga', 'oh_toledolucas'):
+            cfg = dp.MHD_METRO_JURISDICTIONS[key]
+            self.assertEqual((cfg['group'], cfg['tiers']), (dp.MHD_PERMIT_GROUP, 'ohio-form'), key)
+            self.assertTrue(cfg['permit_list'], key)
+            self.assertNotIn(key, OHIO)
+        # Cleveland's date filter works once a search string is sent: bucket mode
+        self.assertEqual(dp.MHD_METRO_JURISDICTIONS['oh_cleveland']['search_terms'], ['441', 'Cleveland'])
 
     def test_summit_county_is_scored_on_the_form_too(self):
         self.assertEqual(dp.MHD_METRO_JURISDICTIONS['scph']['tiers'], 'ohio-form')

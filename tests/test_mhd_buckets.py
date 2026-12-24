@@ -861,7 +861,7 @@ class GroupTests(unittest.TestCase):
                  for c in dp.MHD_METRO_JURISDICTIONS.values()}
         self.assertEqual(names, {'MHD metros', 'MHD metros (midweek)', 'MHD Ohio counties',
                                  'MHD West Virginia counties', 'MHD metros (Thursday)',
-                                 'MHD Oregon counties'})
+                                 'MHD Oregon counties', 'MHD permit lists'})
         self.assertEqual(dp.MHD_DEFAULT_GROUP, 'MHD metros')
 
     def test_existing_entries_stay_in_mhd_metros(self):

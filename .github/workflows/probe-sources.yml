@@ -71,6 +71,18 @@ on:
       mhd_find_sort:
         description: Sort of the mhd_find searches, 'field:asc' or 'field:desc' (empty = the portal's own order)
         default: ''
+      mhd_permit_list:
+        description: >-
+          ZIPs or ZIP prefixes (space separated) to list every permit of each
+          mhd_slugs tenant with, as the 'permit_list' config mode does
+          (tenants whose date filter is ignored). Counts only; ships nothing.
+        default: ''
+      mhd_permit_check:
+        description: >-
+          With mhd_permit_list: broad name searches (space separated, 'a e')
+          whose rows are looked for in the listing. '@names' in
+          mhd_permit_list stands for every letter and digit.
+        default: ''
       oc_sweep:
         description: >-
           Orange County ZIPs to try the permit sweep on (space separated; set
@@ -94,6 +106,12 @@ on:
       urls_gentle_pause:
         description: Seconds between the urls_gentle requests
         default: '1'
+      urls_tls:
+        description: >-
+          With urls: instead of the other tests, try each URL under a dozen
+          TLS client settings (scripts/tls_probe.py), with the tool cache's
+          Python first and then the runner's own. Any value turns it on.
+        default: ''
       relay_url:
         description: >-
           Relay to probe through instead of the live one (a branch preview's
@@ -126,6 +144,8 @@ jobs:
       FIND_FROM: ${{ inputs.mhd_find_from }}
       FIND_PURPOSE: ${{ inputs.mhd_find_purpose }}
       FIND_SORT: ${{ inputs.mhd_find_sort }}
+      PERMIT_LIST: ${{ inputs.mhd_permit_list }}
+      PERMIT_CHECK: ${{ inputs.mhd_permit_check }}
       OC_SWEEP: ${{ inputs.oc_sweep }}
       OC_SWEEP_PRINTABLES: ${{ inputs.oc_sweep_printables }}
     steps:
@@ -136,7 +156,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install requests
       - name: Sample the tenants
-        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --end-offset "${END_OFFSET:-4}" $( [ "$ROW_IDS" = true ] && echo --row-ids ) --find "${FIND:-}" --find-from "${FIND_FROM:-2024-01-01}" --find-purpose "${FIND_PURPOSE:-}" --find-sort "${FIND_SORT:-}" --oc-sweep "${OC_SWEEP:-}" --oc-sweep-printables "${OC_SWEEP_PRINTABLES:-6}" --out mhd_probe.json
+        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --end-offset "${END_OFFSET:-4}" $( [ "$ROW_IDS" = true ] && echo --row-ids ) --find "${FIND:-}" --find-from "${FIND_FROM:-2024-01-01}" --find-purpose "${FIND_PURPOSE:-}" --find-sort "${FIND_SORT:-}" --permit-list "${PERMIT_LIST:-}" --permit-check "${PERMIT_CHECK:-}" --oc-sweep "${OC_SWEEP:-}" --oc-sweep-printables "${OC_SWEEP_PRINTABLES:-6}" --out mhd_probe.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -178,7 +198,100 @@ jobs:
           URLS: ${{ inputs.urls }}
           GENTLE: ${{ inputs.urls_gentle }}
           GENTLE_PAUSE: ${{ inputs.urls_gentle_pause }}
+          TLS_VARIANTS: ${{ inputs.urls_tls }}
         run: |
+          if [ -n "$TLS_VARIANTS" ]; then
+            # (this job has no checkout: the script is written here)
+            cat > tls_probe.py <<'PY'
+          #!/usr/bin/env python3
+          """Which TLS client settings a host accepts, from whichever Python runs it.
+
+              python3 scripts/tls_probe.py https://host/path
+
+          A host can complete a handshake with one build of Python and drop another's
+          (South Carolina's report site, December 2026: the refresh job's Python got
+          "EOF occurred in violation of protocol" on every request while curl and the
+          runner's system Python were served). This asks the URL once per variant,
+          three seconds apart, and prints what each got: the negotiated protocol and
+          cipher, the HTTP status, or the error. Certificate verification is never
+          turned off."""
+          import socket
+          import ssl
+          import sys
+          import time
+          import urllib.parse
+          import urllib.request
+
+          UA = 'DineScores/1.0 (+https://dinescores.com)'
+
+
+          def tls12(c):
+              c.maximum_version = ssl.TLSVersion.TLSv1_2
+
+
+          def variants():
+              yield 'default', None
+              yield 'groups prime256v1', lambda c: c.set_ecdh_curve('prime256v1')
+              yield 'groups secp384r1', lambda c: c.set_ecdh_curve('secp384r1')
+              yield 'groups X25519', lambda c: c.set_ecdh_curve('X25519')
+              yield 'tls 1.2 at most', tls12
+              yield 'tls 1.2 + prime256v1', lambda c: (tls12(c), c.set_ecdh_curve('prime256v1'))
+              yield 'tls 1.2 + ECDHE-RSA-AES-GCM only', lambda c: (
+                  tls12(c), c.set_ciphers('ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-AES128-GCM-SHA256'))
+              yield 'tls 1.2 + AES-GCM only + prime256v1', lambda c: (
+                  tls12(c), c.set_ciphers('ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-AES128-GCM-SHA256'),
+                  c.set_ecdh_curve('prime256v1'))
+              yield 'security level 1', lambda c: c.set_ciphers('DEFAULT:@SECLEVEL=1')
+              yield "OpenSSL's DEFAULT list", lambda c: c.set_ciphers('DEFAULT')
+              yield 'RSA AES-GCM only', lambda c: c.set_ciphers('AES256-GCM-SHA384:AES128-GCM-SHA256')
+              yield "Python's list + RSA AES-GCM", lambda c: c.set_ciphers(
+                  'ECDH+AESGCM:ECDH+CHACHA20:ECDH+AES:DHE+AES:AES256-GCM-SHA384:AES128-GCM-SHA256:'
+                  '!aNULL:!eNULL:!aDSS:!SHA1:!AESCCM')
+              yield 'RSA AES-GCM only, level 1', lambda c: c.set_ciphers(
+                  'AES256-GCM-SHA384:AES128-GCM-SHA256:@SECLEVEL=1')
+              yield 'no session tickets', lambda c: setattr(c, 'options', c.options | ssl.OP_NO_TICKET)
+              yield 'alpn http/1.1', lambda c: c.set_alpn_protocols(['http/1.1'])
+              yield 'default again', None
+
+
+          def main(argv):
+              url = argv[1]
+              host = urllib.parse.urlparse(url).hostname
+              pause = float(argv[2]) if len(argv) > 2 else 3
+              print(f"   Python {sys.version.split()[0]}, {ssl.OPENSSL_VERSION}", flush=True)
+              for label, tweak in variants():
+                  try:
+                      c = ssl.create_default_context()
+                      if tweak:
+                          tweak(c)
+                      with socket.create_connection((host, 443), timeout=20) as sock:
+                          with c.wrap_socket(sock, server_hostname=host) as tls:
+                              shook = f"{tls.version()} {tls.cipher()[0]}"
+                      r = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}),
+                                                 timeout=40, context=c)
+                      print(f"   {label}: {shook}, HTTP {r.status}, {len(r.read())} bytes", flush=True)
+                  except Exception as e:
+                      print(f"   {label}: {type(e).__name__}: {str(e)[:120]}", flush=True)
+                  time.sleep(pause)
+              return 0
+
+
+          if __name__ == '__main__':
+              sys.exit(main(sys.argv))
+          PY
+            for u in $URLS; do
+              echo "== $u"
+              for py in /opt/hostedtoolcache/Python/3.11.*/x64/bin/python3 python3; do
+                [ -x "$(command -v "$py" 2>/dev/null || echo "$py")" ] || continue
+                echo "   -- $py"
+                "$py" tls_probe.py "$u" || true
+              done
+              echo "   -- curl"
+              curl -sv -o /dev/null --max-time 60 -A 'DineScores/1.0 (+https://dinescores.com)' "$u" 2>&1 \
+                | grep -E 'SSL connection|TLSv1|ALPN|HTTP/' | head -12 | sed 's/^/   /' || true
+            done
+            exit 0
+          fi
           for u in $URLS; do
             : > url_body.txt
             code=$(curl -s -o url_body.txt -w '%{http_code}' --max-time 60 \
