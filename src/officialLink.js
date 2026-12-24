@@ -93,6 +93,7 @@ export const SEARCH_PAGES = new Set([
   'https://col-eco-prod.envisionconnect.com/#/pa1/search',
   'https://col-eco-prod.envisionconnect.com/#/pa2/search',
   'https://www.healthspace.com/Clients/NewYork/Erie/Erie_Live_Web.nsf/Food-List-ByName?OpenView',
+  'https://central.phims.org/Mchenry/Result.aspx',
   'https://sonomacounty.gov/health-and-human-services/health-services/divisions/public-health/environmental-health/programs',
   'https://experience.arcgis.com/experience/6213702418e14bb18cd4a65659aded0b',
   'https://discovery.cor.gov/public/health/healthtrak.nsf/WebScoresByDay.html',

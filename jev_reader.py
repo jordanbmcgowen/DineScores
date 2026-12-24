@@ -1946,6 +1946,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Stone County Health Department (MO)',
     'Perry County Health Department (MO)',
     'Champaign-Urbana Public Health District',
+    'McHenry County Department of Health (IL)',
     'Grundy County Health Department (MO)',
     # Allegheny County PA (2026-12-22): the county rates each violation High,
     # Medium or Low risk on its report PDF; each category counts once per
@@ -2285,6 +2286,7 @@ SOURCE_TIER_SOURCES = frozenset({
     'Stone County Health Department (MO)',
     'Perry County Health Department (MO)',
     'Champaign-Urbana Public Health District',
+    'McHenry County Department of Health (IL)',
     'Grundy County Health Department (MO)',
     # Allegheny County PA (2026-12-22): the county rates each violation High,
     # Medium or Low risk on its report PDF; each category counts once per

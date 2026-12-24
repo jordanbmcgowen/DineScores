@@ -91,6 +91,20 @@
         "pattern": "stop operations immediately|DO NOT OPERATE and immediately notify this office|Vacuum sealing, sous vide cooking|While these techniques can be useful|If you have questions or want to learn more about how to meet the requirements|All complaints of possible food ?(?:borne )?illness|Permit renewal paperwork will be mailed|permit expires|any violation of the NYS Sanitary Code|All (?:violations|items) (?:must|are to|shall) be corrected|All violations are subject to enforcement action",
         "reason": "the county office's standard notices in inspection_comments (reminders, penalty warnings, permit paperwork): not the inspector's notes, removed before shipping (NYS_NOTE_BOILER_RE)"
       }
+    ],
+    "mchenry": [
+      {
+        "pattern": "^Section \\d+ \\((?:P|Pf|C)\\)|\\bReference \\d-\\d{3}\\.\\d",
+        "reason": "the department's standard sentence for the citation and the rule it restates; the inspector's own words ship, and the sentence itself ships only when the inspector wrote nothing (_phm_lines)"
+      },
+      {
+        "pattern": "^Item #?\\d+\\b",
+        "reason": "the form's item heading; the item number ships at the start of the line"
+      },
+      {
+        "pattern": "Illinois Food Service Sanitation Code|Smoke[- ]Free Illinois|McHenry County Public Health Ordinance|\\ba re-?inspection (?:fee|will be)",
+        "reason": "the department's administrative paragraphs (PHM_BOILER_RE), not an inspection finding"
+      }
     ]
   },
   "fields": {
@@ -189,6 +203,16 @@
       {
         "strip": "\\bItem\\s+[0-9]{1,2}[A-Za-z]?\\s*-\\s*|\\b(?:Not\\s+)?Critical\\s+Violation\\s*(?:\\[RED\\])?\\s*[-:]?",
         "reason": "the item number and its critical mark: the line ships as 'Item NN: <words>' with the mark as its tier (Serious / Minor), fetch_nys"
+      }
+    ],
+    "mchenry": [
+      {
+        "strip": "\\b(?:\\d(?:st|nd|rd|th)|first|second|third) repeat\\b\\.?",
+        "reason": "the inspector's repeat counter; it ships as 'Repeat violation.' (PHM_REPEAT_RE)"
+      },
+      {
+        "strip": "\\b(?:To be c|C)orrect(?:ed)? (?:by|within|at|before)[^.]{0,80}\\.?",
+        "reason": "the correction deadline typed after a finding; the finding ships without it (PHM_DEADLINE_RE)"
       }
     ]
   },

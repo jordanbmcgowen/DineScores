@@ -753,7 +753,19 @@ def pdf_text(body, dp):
                              -((f.get('rect') or (0, 0, 0, 0))[1]), (f.get('rect') or (0, 0, 0, 0))[0]))
     for f in form:
         out.extend(' '.join(line.split()) for line in str(f['value']).splitlines() if line.strip())
-    if pages is None and not form:
+    # A form flattened by iTextSharp keeps each entry as a small form XObject
+    # placed on the page (McHenry County IL's PHIMS reports): the page text is
+    # the blank form, and what was entered is read from the placed entries.
+    placed = []
+    if b'iTextSharp' in body and re.search(rb'/Xi\d+\s', body) and hasattr(dp, '_phm_placements'):
+        try:
+            for page in dp._phm_placements(body):
+                for _x, _y, _w, _h, texts in sorted(page, key=lambda i: (-i[1], i[0])):
+                    placed.extend(line for line in dp._phm_block_lines(texts) if line)
+        except Exception:
+            placed = []
+    out.extend(placed)
+    if pages is None and not form and not placed:
         return ''
     return '\n'.join(out)
 

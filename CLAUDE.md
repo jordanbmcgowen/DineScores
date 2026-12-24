@@ -268,6 +268,9 @@ CDP site, routine visits, since 2026-12-24)
 and Champaign-Urbana / Champaign County IL (Champaign, Urbana, Rantoul,
 Savoy, Mahomet; the Public Health District's Tyler self-service portal,
 routine visits with each report PDF, since 2026-12-22)
+and McHenry County IL (Crystal Lake, McHenry, Woodstock, Algonquin, Lake in
+the Hills, Huntley, Cary; the Department of Health's report PDFs, found
+through its name search, routine visits, since 2026-12-24)
 and Pittsburgh / Allegheny County PA (Pittsburgh, McKeesport, Monroeville,
 Bethel Park, Carnegie, McKees Rocks, Sewickley; the Health Department's
 report PDFs on Accela, visits since August 2025, since 2026-12-22)
@@ -7047,6 +7050,85 @@ read yet. The ones worth building next:
   1 unread; A 67, B 41, C 12, F 2; 3 Yellow placards. Tests:
   `tests/test_champaign_il.py` (rows in the PDF reader's shape, made-up
   places).
+- **McHenry County IL's site is a name search that answers 20 rows; a
+  window is read by splitting the search, and the report's entries are
+  form XObjects, not page text.** `fetch_mchenry` (`PHM_`, group 'McHenry
+  County IL', slugs `mchenry` / `mchenryil` / `crystallake`, Thursdays,
+  2026-12-24) reads the Department of Health's page on ABS's PHIMS
+  (central.phims.org/Mchenry/Result.aspx, no robots.txt; it was logged as
+  unreadable: "a name search capped at 40 rows, no date filter"). The one
+  box takes part of an establishment or site name (three characters or
+  more) and answers the newest 20 matching inspections: number (one
+  county-wide sequence), both names, street, visit type, date and a View
+  button whose postback answers the report PDF (the inspector column is
+  never read). The box is a SQL LIKE pattern, and '_' and character classes
+  work in it, as on Snohomish County's search. A pattern is done when it
+  answers under 20 rows or its 20th row is older than the window; a full
+  one is split at its first position that still holds several characters
+  (one pattern per character the listed names show there plus one for
+  every other character, when they show `PHM_SEEN_MAX` or fewer; else the
+  class is halved), and a full literal is lengthened on its RIGHT, up to
+  `PHM_MAX_LITERAL` (7). `PHM_ATOMS` and one negated class cover every
+  character, so the children match exactly what the parent did
+  (`_phm_split`, checked in the tests against a stand-in LIKE search).
+  Lengthening on the left as well was tried and is not done: a phrase 20
+  visits share ('ELEMENTARY SCHOOL' in December) then cost a search for
+  every stretch of it, and 400 searches found nothing new. A phrase still
+  full at seven characters is only logged: its visits are found through
+  their other words, and the check that matters is how many of the
+  inspection numbers in the window's span were listed (`PHM_MIN_DENSITY`
+  0.75; the sequence has numbers that are never listed, 8 to 13% in the
+  trials). Nine days (123 visits) took 572 searches, five minutes; a
+  longer window costs far more than its share (every common phrase fills),
+  so history is not loaded by a long window. Instead a place with a graded
+  visit in the window also ships its `PHM_PRIOR_VISITS` (2) graded visits
+  before it, back to `PHM_HISTORY_START`, found by one search of its own
+  name (`_phm_literal`; rows of the same name at another street are
+  another place). The report is the Illinois form filled in by iTextSharp:
+  each entry is a small form XObject placed on the page
+  (`_phm_placements` reads them with where they sit; the page's own text is
+  the blank form). Read by position: date, name, street, city, ZIP,
+  purpose, risk classification (`PHM_HEAD`), the IN / OUT / NO / NA of
+  items 1-29 (`PHM_GRID_Y`), the temperature box, the "OBSERVATIONS AND
+  CORRECTIVE ACTIONS" block of pages 3-5 and the comments from page 6. The
+  phone, the e-mail (the inspector's), the permit holder (often a person),
+  the certified manager, the person in charge and the inspector sit at
+  other positions and are never read. The observations are 'Item #N', one
+  line per citation ('Section N (P|Pf|C) <the department's standard
+  sentence> Reference <section>.', the reference sometimes wrapped to the
+  next line), then the inspector's words. **The header's count of risk
+  factor violations and the grid are not a check on them**: the count is
+  the software's own (1 on a visit that cites nothing) and inspectors cite
+  an item under a row left IN (a Priority citation under item 16 with every
+  row IN). The observations are the record; an item the grid marks OUT that
+  they do not cite ships under its form title at the item's usual tier. No
+  score is published: each item once at its most severe printed tier, 100 -
+  5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`). A line is 'NN: <the
+  inspector's words>'; with none, the standard sentence, never one that
+  names pests or sewage (then the item's title, 38 and 52 in the registered
+  wording). The deadline clause ('Correct by next routine inspection',
+  often run into the finding with no capital) is cut, a repeat counter
+  reads "Repeat violation.", the administrative paragraphs
+  (`PHM_BOILER_RE`) and any sentence that may name someone (`_wda_clean`)
+  never ship. Comments ship as inspector's notes, the temperatures as one
+  note that is never counted. 'Full' and '30 Days Full Operational' visits
+  ship graded; a Re-inspection reprints the routine visit's items with
+  dated notes, a Partial is a memo ("No items were evaluated"), and
+  Complaint, Training, Opening, Pre-Opening and Closure visits report on
+  one thing: none ships. The Indiana name rules apply (`_vbh_name_out`);
+  schools, care homes and hospitals ship tagged. The record link is the
+  search page (`PHM_URL`, in `SEARCH_PAGES`): a report opens only by a
+  postback. A report that does not download holds its day; one whose date
+  or name is not the row's is logged, never held. Every run re-reads
+  `PHM_REREAD_DAYS` (9). No point (geocoded), `metro` ''. Andrews County TX
+  is on the same software (tx.phims.org/Andrews) with the Texas form and is
+  not read. Live week (2026-12-15 to 12-23, run 2026-12-24): 572 searches,
+  123 visits listed, 70 graded visits at 70 places and 108 earlier visits
+  of theirs, none unread, nine minutes; the week's visits A 55, B 10, C 4,
+  F 1 (a visit with sixteen items), all 178 A 146, B 24, C 7, F 1; 63
+  school, child care, care home and hospital kitchens. Tests:
+  `tests/test_mchenry.py` (a stand-in LIKE search and report entries in the
+  reader's shape, made-up places).
 - **Allegheny County PA (Pittsburgh) files one report PDF per inspection on
   Accela; the county's High / Medium / Low risk marks are the tiers and its
   placard caps.** `fetch_allegheny` (`ACHD_`, group 'Allegheny County PA',
