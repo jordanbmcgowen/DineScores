@@ -2137,7 +2137,27 @@ read yet. The ones worth building next:
   caused pass `counted=False`: they hold but never count, so a backlog that
   drains over several runs is never given up. No age limit. A fetcher that
   re-reads a whole window rather than one day holds with
-  `_hold_window_start`, which keeps the hold date the same run to run. Omaha's two known per-record PDF crashes
+  `_hold_window_start`, which keeps the hold date the same run to run.
+  **It did not, once a hold was older than the lookback cap** (400 days
+  for open data, 90 for portals): the cap then moves the window's first day
+  every run, the same failure came back under a new date, counted 1 again
+  and was never given up. Found 2026-12-24 by listing every source's
+  recorded latest: Hendricks County IN and Burleson TX were re-reading 400
+  days of report PDFs every week for one or two places whose page does not
+  read, and four more sources were pinned at the start of their first load
+  (Champaign-Urbana two years and 2,600 reports a run, Tooele, Tippecanoe,
+  and Wyoming Agriculture by an uncounted hold on a search range that
+  answers HTTP 500 on every try). Since then a NAMED window-start failure
+  keeps its count under whatever date it comes back with (`prev_named` in
+  `_record_group`, `_FRESHNESS_WINDOW_HOLDS`), and once given up it is
+  remembered as `FRESHNESS_WINDOW_GIVEN_UP` + its name for as long as it
+  goes on failing; a run in which it does not fail forgets it. An unnamed
+  hold, a per-record hold and an uncounted hold work as before. The six
+  were reset with `scripts/backfill/trim_holds.py`, which is also what to
+  run after a first load made without an `until_date` (a first load with one
+  leaves no hold, but skips geocoding): `python3
+  scripts/backfill/trim_holds.py '<group>'`. Tests:
+  `tests/test_window_hold_names.py`. Omaha's two known per-record PDF crashes
   (`OMAHA_PERMANENT_500S`, matched on the 500's body) are not held; any
   other 500 is. An MHD jurisdiction the deadline cut is reported
   'skipped' (`_MHD_DEADLINE_CUT`). Fetchers that ship part of their window
