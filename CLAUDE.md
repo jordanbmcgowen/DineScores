@@ -2879,10 +2879,16 @@ read yet. The ones worth building next:
   shared rules (pharmacies, dollar, fuel, convenience and liquor stores,
   hotels, churches and lodges); a name with a kitchen word ('Cafe and
   Catering', 'Liquor Bar') is not left out for the catering or liquor in
-  it. A place the file lists under two spellings at one address ("Mac
-  Daddy's" and "MacDaddy's", a permit typed again; four in the file) ships
-  under the spelling with most visits (`_spk_fold`); the audit tells such a
-  row by its street (the allowlist's `rows` entry says `street`). **A
+  it. A place the file lists twice ships once: under two spellings at one
+  address ("Mac Daddy's" and "MacDaddy's", a permit typed again; four in
+  the file) it takes the spelling with most visits (`_spk_fold`), and typed
+  with and without its unit ('2020 N Monroe ST' and '... ST C'; three) the
+  address with most visits; two different units stay two places. The audit
+  tells a namesake's row by its street (the allowlist's `rows` entry says
+  `street`); its few remaining notes are two businesses at one address
+  whose names hold one another ('Safeway #1799' and 'AFC Sushi @ Safeway
+  #1799'). Item 1 ships as the form prints it ('PIC present ... to maintain
+  AMC', King County's wording too). **A
   weekly run downloads the file and ships it only when it is a new
   one** (its printed date, period and counts: `report` in the source's
   freshness entry), then every visit in it; a run with an until_date or a

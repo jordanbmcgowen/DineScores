@@ -83317,18 +83317,35 @@ def fetch_spokane(since_date=None, limit=None, until_date=None, pdf=None):
     skipped, stats, types = collections_Counter(), collections_Counter(), collections_Counter()
     unasked, asked = set(), set()
     records, seen_ids = [], collections_Counter()
-    # A place the file lists under two spellings at one address ("Mac Daddy's"
-    # and "MacDaddy's", a permit typed again) ships under the one with most
-    # visits, the first listed on a tie.
+    # A place the file lists twice ships once. Typed with and without its
+    # unit ('2020 N Monroe ST' and '2020 N Monroe ST C'): the address with
+    # most visits, the one with the unit on a tie; two different units stay
+    # two places. Under two spellings at one address ("Mac Daddy's" and
+    # "MacDaddy's", a permit typed again): the spelling with most visits, the
+    # first listed on a tie.
+    typed = defaultdict(dict)
+    for fac in facs:
+        key, shown = _spk_street(fac['address'])
+        seen = typed[(_spk_fold(_spk_name(fac['name'])), key.upper())].setdefault(shown.upper(), [shown, 0])
+        seen[1] += len(fac['visits'])
+    unit_of = {}
+    for (fold, key), forms in typed.items():
+        if len(forms) == 2 and key in forms:
+            keep = max(forms, key=lambda a: (forms[a][1], a != key))
+            for form in forms:
+                unit_of[(fold, form)] = forms[keep][0]
     spelled = {}
     for fac in facs:
         nm = _spk_name(fac['name'])
-        fold = (_spk_fold(nm), ' '.join(fac['address'].split()).upper())
+        shown = ' '.join(fac['address'].split())
+        shown = unit_of.get((_spk_fold(nm), shown.upper()), shown)
+        fold = (_spk_fold(nm), shown.upper())
         if fold not in spelled or len(fac['visits']) > spelled[fold][1]:
             spelled[fold] = (nm, len(fac['visits']))
     for fac in facs:
         key, shown = _spk_street(fac['address'])
         key = key.upper()
+        shown = unit_of.get((_spk_fold(_spk_name(fac['name'])), shown.upper()), shown)
         if not re.match(r'\d+[A-Za-z]?\s+\S', key):
             skipped['no street number'] += 1
             continue

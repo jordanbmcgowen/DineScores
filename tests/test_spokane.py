@@ -307,12 +307,28 @@ class FetchTest(unittest.TestCase):
                    ('fac', 'Twigs Bistro & Martini Bar', '401 E Farwell RD'),
                    ('visit', '03/03/2025', 'ROUTINE INSPECTION'),
                    ('fac', 'Twigs Bistro and Martini Bar', '401 E Farwell RD'),
-                   ('visit', '03/03/2025', 'ROUTINE INSPECTION'), ('item', '06', 'Adequate handwashing facilities')]]
+                   ('visit', '03/03/2025', 'ROUTINE INSPECTION'), ('item', '06', 'Adequate handwashing facilities'),
+                   # typed with and without its unit: one place, at the address with most visits
+                   ('fac', 'Uno Taco', '2020 N Monroe ST'),
+                   ('visit', '07/24/2025', 'ROUTINE INSPECTION'),
+                   ('fac', 'Uno Taco', '2020 N Monroe ST C'),
+                   ('visit', '03/13/2025', 'ROUTINE INSPECTION'),
+                   ('visit', '07/31/2025', 'ROUTINE INSPECTION'),
+                   # two different units are two places
+                   ('fac', 'Vista Coffee', '14700 E Indiana AVE 100'),
+                   ('visit', '04/01/2025', 'ROUTINE INSPECTION'),
+                   ('fac', 'Vista Coffee', '14700 E Indiana AVE 2040'),
+                   ('visit', '04/02/2025', 'ROUTINE INSPECTION')]]
         dp._SPK_PLACES['808 W MAIN ST'] = ('Spokane', '99201', 47.66, -117.42)
         dp._SPK_PLACES['401 E FARWELL RD'] = ('Spokane', '99218', 47.78, -117.4)
+        dp._SPK_PLACES['2020 N MONROE ST'] = ('Spokane', '99205', 47.67, -117.43)
+        dp._SPK_PLACES['14700 E INDIANA AVE'] = ('Spokane Valley', '99216', 47.67, -117.2)
         recs = dp.fetch_spokane(since_date='2024-12-31', pdf=_pdf(report))
-        self.assertEqual({r['name'] for r in recs}, {"MacDaddy's", 'Twigs Bistro & Martini Bar'})
-        self.assertEqual(len({dp.make_restaurant_id(r['name'], r['address'], r['city']) for r in recs}), 2)
+        self.assertEqual({r['name'] for r in recs}, {"MacDaddy's", 'Twigs Bistro & Martini Bar', 'Uno Taco',
+                                                     'Vista Coffee'})
+        self.assertEqual({r['address'] for r in recs if r['name'] == 'Uno Taco'}, {'2020 N Monroe St C'})
+        self.assertEqual(len({r['address'] for r in recs if r['name'] == 'Vista Coffee'}), 2)
+        self.assertEqual(len({dp.make_restaurant_id(r['name'], r['address'], r['city']) for r in recs}), 5)
         twigs = sorted((r['source_id'], r['risk_score']) for r in recs if r['name'].startswith('Twigs'))
         self.assertEqual([s for _, s in twigs], [100, 90])                # both reports of the day, ids apart
         self.assertTrue(twigs[1][0].endswith('_2'))
