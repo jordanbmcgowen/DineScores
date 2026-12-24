@@ -1793,12 +1793,12 @@
    "latest": "2026-12-15"
   },
   "South Carolina": {
-   "fail_streak": 3,
+   "fail_streak": 4,
    "last_run": {
     "alert": false,
     "at": "2026-12-24",
     "detail": "the report site was not answering: 3269 reports held, not counted; 3269 inspection report(s) not read, held",
-    "fail_streak": 3,
+    "fail_streak": 4,
     "latest": "",
     "records": 0,
     "status": "error"
@@ -2099,15 +2099,15 @@
     "at": "2026-12-24",
     "detail": "",
     "latest": "2026-12-04",
-    "records": 11,
+    "records": 401,
     "status": "ok"
    },
    "latest": "2026-12-04"
   }
  },
  "jev": {
-  "cache_file": null,
-  "counted_notes": 6,
+  "cache_file": "jev_20261224T134915Z_weekly.jsonl.gz",
+  "counted_notes": 14,
   "decide": [
    "hazard",
    "summary"
@@ -2118,51 +2118,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 8,
-    "regex": 54
+    "jev": 172,
+    "regex": 967
    },
    "summary": {
-    "jev": 57,
-    "regex": 5
+    "jev": 1046,
+    "regex": 93
    }
   },
-  "distinct_texts": 62,
-  "elapsed_s": 130.0,
+  "distinct_texts": 1007,
+  "elapsed_s": 81.4,
   "f_vs_regex": {
-   "agree": 31,
+   "agree": 336,
    "jev_only": 0,
-   "regex_only": 0
+   "regex_only": 2
   },
-  "lines": 62,
-  "lines_with_judgment": 62,
+  "lines": 1139,
+  "lines_with_judgment": 1139,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
-   "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 19549,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 725,
+   "hazard_verified_alone": 32,
+   "input_tokens": 1273265,
+   "latency_max": 0.6126363277435303,
+   "latency_total": 16.23945164680481,
+   "lines_asked": 907,
+   "lines_cached": 100,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 907,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 337837,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 182,
+    "summary": 907
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 108
   },
   "record_errors": 0,
-  "records": 31,
-  "records_with_violations": 31,
+  "records": 401,
+  "records_with_violations": 338,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8600,6 +8600,11 @@
    "latest": "2026-12-23"
   },
   "San Antonio Metro Health": {
+   "files": {
+    "2026-11-15": 140,
+    "2026-11-22": 107,
+    "2026-11-29": 162
+   },
    "group": "sanantonio",
    "latest": "2026-12-04"
   },
