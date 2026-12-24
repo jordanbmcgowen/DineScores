@@ -3,9 +3,11 @@
 
 refresh-data.yml runs in the `data-refresh` concurrency group, one job at a
 time, with the Orange County poll, the map pins jobs and the relay source QA
-runs. A history backfill may instead take lane a, b or c (the `lane` input,
-group `data-refresh-lane-<x>`), each of which runs one job at a time beside
-the shared lane. So at most four refresh runs write at once.
+runs. A history backfill may instead take lane a, b, c, d or e (the `lane`
+input, group `data-refresh-lane-<x>`), each of which runs one job at a time
+beside the shared lane. So at most six refresh runs write at once (d and e
+since 2026-12-24: b and c held a day of one thread's slices while another
+had a day of history chunks to run).
 
 A lane must never read a source whose limits are shared between runs:
 
@@ -27,7 +29,7 @@ is the shared lane and always passes.
 import os
 import sys
 
-LANES = ('a', 'b', 'c')
+LANES = ('a', 'b', 'c', 'd', 'e')
 
 # Run names of the workflow's own lists: the scheduled lists read the
 # shared portals.

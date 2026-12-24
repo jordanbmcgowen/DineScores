@@ -94,9 +94,9 @@ on:
         default: ''
       lane:
         description: >-
-          Optional a, b or c: run this history backfill (until_date set) in
-          a lane of its own beside the shared one, instead of waiting behind
-          every other refresh. Not for MyHealthDepartment, Las Vegas or
+          Optional a, b, c, d or e: run this history backfill (until_date
+          set) in a lane of its own beside the shared one, instead of
+          waiting behind every other refresh. Not for MyHealthDepartment, Las Vegas or
           Orange County sources (shared limits), and one lane per source.
         required: false
         default: ''
@@ -116,17 +116,18 @@ on:
 # the scheduled Thursday refresh of 2026-12-04 was lost (a storefront-pins
 # apply job queued behind a manual backfill and replaced it).
 #
-# A history backfill may run beside them instead, in lane a, b or c (the
-# `lane` input, 2026-12-22): every run used to wait for every other, and on
-# 2026-12-22 21 backfills from several threads stood in one queue, days of
-# runner time, with the scheduled refreshes behind them. D1 writes go in
+# A history backfill may run beside them instead, in lane a to e (the
+# `lane` input, 2026-12-22; d and e since 2026-12-24): every run used to
+# wait for every other, and on 2026-12-22 21 backfills from several
+# threads stood in one queue, days of runner time, with the scheduled
+# refreshes behind them. D1 writes go in
 # small requests since 2026-12-18 and push_refresh_commit.sh merges data.js
 # and the freshness file when main moved, so runs of different sources need
 # not wait for each other. scripts/refresh_lane.py keeps the sources with
 # limits shared between runs (MyHealthDepartment, Las Vegas, Orange County)
 # out of the lanes. Each lane runs one job at a time; one lane per source.
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON('["a","b","c"]'), inputs.lane) && format('data-refresh-lane-{0}', inputs.lane) || 'data-refresh' }}
+  group: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON('["a","b","c","d","e"]'), inputs.lane) && format('data-refresh-lane-{0}', inputs.lane) || 'data-refresh' }}
   cancel-in-progress: false
   queue: max
 
@@ -274,7 +275,7 @@ jobs:
           echo "This is the $RUN_LABEL run: --cities $CITIES"
 
       - name: Check the backfill lane
-        # A run in lane a, b or c goes beside the shared lane: only history
+        # A run in lane a to e goes beside the shared lane: only history
         # backfills of sources whose limits are not shared between runs
         # (scripts/refresh_lane.py). An empty lane is the shared lane.
         if: inputs.lane
