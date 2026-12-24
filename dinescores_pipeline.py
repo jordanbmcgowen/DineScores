@@ -1776,6 +1776,56 @@ MHD_METRO_JURISDICTIONS = {
             'purpose_allow': ['Routine', 'Follow-Up'],
             'tiers': 'aph-form', 'line_rewrite': 'aph', 'place_rewrite': 'austin',
             'supersedes': 'atx_'},
+    # Three tenants found on 2026-12-24 by asking every tenant not yet read
+    # for a search string, then sampled (thirty days, twelve reports each).
+    # Uncas Health District CT (Norwich, Montville / Uncasville, Griswold,
+    # Lisbon, Bozrah, Lebanon, Voluntown; about 100,000 people): the 2022 FDA
+    # form, no score, 'NN: <the inspector's words, or the portal's library
+    # sentence for the item>' with no section, so every line takes its form
+    # item's usual tier (Jackson County IL's shape). 11 of 12 reports cite
+    # something. Routine visits; mobile units (MFU) and seasonal classes go
+    # by permit type; salons and pools are other programs.
+    'uhd': {'display_name': 'Uncas Health District CT', 'default_city': 'Norwich', 'state': 'CT',
+            'score_scale': 'none', 'metro': '', 'programs': ['Retail Food'],
+            'tiers': 'wv-form', 'purpose_allow': ['Routine'],
+            'exclude': {'permitType': r'(?i)\bMFU\b|seasonal|temporary|\bmobile\b|vending|itinerant'},
+            'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Bear River Health Department UT (Logan, Brigham City, Tremonton,
+    # Smithfield; Cache, Box Elder and Rich counties, about 210,000 people).
+    # Sampled on 2026-11-30 and left out (17 of 25 routine reports showed no
+    # line); 6 of 12 show none now and the lines that are there carry the
+    # inspector's own words, so an empty report reads as a clean visit, with
+    # 'clean_share_max' watching the share. The portal prints each finding
+    # AFTER the label 'Corrective Actions:' ('38: 6-202.15 Corrective
+    # Actions: Outer openings are not protected ... back door propped
+    # open'): _brh_line drops the misplaced label, or finding_text() would
+    # read the finding as advice. No score; the Food Code's tier for the
+    # section, else the form item's. Routine visits.
+    'brhdut': {'display_name': 'Bear River UT', 'default_city': 'Logan', 'state': 'UT',
+               'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+               'tiers': 'wv-form', 'line_rewrite': 'brh', 'purpose_allow': ['Routine'],
+               'exclude': {'permitType': r'(?i)\bmobile\b|commissary|temporary|seasonal|vending'},
+               'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Joplin MO (the city's Health Department; sampled 2026-11-30 and left
+    # for a reader of its own, _jhd_line). A line is '<chapter>: <section>
+    # Type: <Corrected On Site,Repeat,Violation> Violation Code: <section> -
+    # <Priority|Core> - <the section's title> <the inspector's words>
+    # Comments: <the words again> Corrective Actions: <advice>': it ships as
+    # '<section> (P|Pf|C) <the words> [Corrected on site.] [Repeat
+    # violation.] Corrective Actions: <advice>'. No score: the city's own
+    # tier, each section once. Its Pass / Fail on the row goes to `results`
+    # and a Fail is a C at best, as in Taney County (a revisit is due).
+    # Routine visits (a 'Routine Re-Visit' is the follow-up); mobile units
+    # and concession stands by permit type; a vendor's Kansas address by
+    # state.
+    'jhd': {'display_name': 'Joplin MO', 'default_city': 'Joplin', 'state': 'MO',
+            'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+            'tiers': 'jhd-form', 'line_rewrite': 'jhd', 'purpose_allow': ['Routine'],
+            'verdict_field': 'InspectionOutcome',
+            'verdict_caps': ((r'(?i)clos', 'failed'), (r'(?i)^fail', 'conditional')),
+            'exclude': {'permitType': r'(?i)\bmobile\b|concession|temporary|seasonal|vending',
+                        'state': MHD_NOT_MISSOURI_RE},
+            'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -1874,6 +1924,9 @@ MHD_METRO_SLUG_GROUPS = {
     'clevelandoh': ['oh_cleveland'],
     'kankakeeportal': ['il_kankakee'],
     'austinportal': ['aph'],
+    'uncasct': ['uhd'],
+    'bearriverut': ['brhdut'],
+    'joplin': ['jhd'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -31952,6 +32005,99 @@ MHD_PLACE_REWRITERS['austin'] = _aph_place
 MHD_LINE_REWRITERS['aph'] = _aph_line
 MHD_TIER_READERS['aph-form'] = _aph_form_tier
 MHD_FORM_SCORERS['aph-form'] = _aph_form_score
+
+
+# ─── BEAR RIVER UT AND JOPLIN MO (portal tenants with a line shape of their own) ─
+def _brh_line(text):
+    """One Bear River observation as it ships. The portal prints the finding
+    after the label 'Corrective Actions:' with nothing but the citation
+    before it; the label goes, so the finding is read as one. A line with
+    words of its own before the label is left as printed."""
+    text = ' '.join((text or '').split())
+    m = ADVICE_LABEL_RE.search(text)
+    if not m or _has_own_words(text[:m.start()]):
+        return text
+    # '(A)(2) & (B)' as '(A)(2),(B)': the card reads a citation's paragraphs
+    # up to the first word, and '&' is one
+    cite = re.sub(r'\)\s*&\s*\(', '),(', text[:m.start()].rstrip())
+    return f'{cite} {text[m.end():].lstrip()}'.strip()
+
+
+JHD_LINE_RE = re.compile(
+    r'^\s*(?:\d+\s*-\s*\d+\s*:\s*)?(?:\d\s*-\s*\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,3}\))*\s*)?'
+    r'Type\s*:\s*(?P<marks>.*?)\s*Violation Code\s*:\s*'
+    r'(?P<code>\d\s*-\s*\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,3}\))*)\s*[\u2013\u2014-]\s*'
+    r'(?P<tier>Priority Foundation|Priority|Core)\s*[\u2013\u2014-]\s*(?P<rest>.*)$', re.I | re.S)
+JHD_TIER_MARKS = {'priority': 'P', 'priority foundation': 'Pf', 'core': 'C'}
+JHD_MARK_TIERS = {'p': 'priority', 'pf': 'priority_foundation', 'c': 'core'}
+JHD_COMMENTS_RE = re.compile(r'\s*\bComments\s*:\s*', re.I)
+JHD_SHIPPED_RE = re.compile(
+    r'^\s*(\d\s*-\s*\d{3}\.\d{1,3})((?:\s*\([A-Za-z0-9]{1,3}\))*)\s*\((P|Pf|C)\)(?=\s|$)')
+
+
+def _jhd_line(text):
+    """One Joplin observation as it ships (see the config's notes): the
+    section, the city's tier in brackets, the inspector's words, its marks
+    in words and the advice after its label. The section's title never
+    ships beside words ('Controlling Pests'); a citation with no words ships
+    the title, or 'Food Code <section>' when the title names pests or
+    sewage. A line in another shape is left as printed."""
+    text = ' '.join((text or '').split())
+    m = JHD_LINE_RE.match(text)
+    if not m:
+        return text
+    body, advice = (ADVICE_LABEL_RE.split(m.group('rest'), maxsplit=1) + [''])[:2]
+    head, comment = (JHD_COMMENTS_RE.split(body, maxsplit=1) + [''])[:2]
+    head, comment, advice = head.strip(), comment.strip(), advice.strip()
+    code = re.sub(r'\s*-\s*', '-', m.group('code'))
+    words = comment
+    if not words:
+        # no Comments box: the title and the words run together and ship so,
+        # unless a pest or sewage title would then read as a finding
+        words = head if head and not WV_ADVICE_PEST_RE.search(head) else f'Food Code {code}'
+    marks = m.group('marks').lower()
+    out = f"{code} ({JHD_TIER_MARKS[' '.join(m.group('tier').lower().split())]}) {words}"
+    if not out.endswith(('.', '!', '?')):
+        out += '.'
+    if 'corrected on site' in marks:
+        out += ' Corrected on site.'
+    if 'repeat' in marks:
+        out += ' Repeat violation.'
+    return f'{out} Corrective Actions: {advice}' if advice else out
+
+
+def _jhd_form_tier(text):
+    """The city's own tier, as _jhd_line writes it after the section."""
+    m = JHD_SHIPPED_RE.match(text or '')
+    return (JHD_MARK_TIERS[m.group(3).lower()], 'stated') if m else (None, None)
+
+
+def _jhd_form_score(texts):
+    """100 - 5P - 2PF - C with each section cited counted once, at its most
+    severe line (three rusted things are three lines under 4-501.11); a line
+    in another shape counts on its keyword tier. None with no lines."""
+    rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+    sections, loose = {}, []
+    for t in texts:
+        m = JHD_SHIPPED_RE.match(t or '')
+        if not m:
+            loose.append(classify_violation(t)[1])
+            continue
+        key = re.sub(r'\s+', '', m.group(1))
+        tier = JHD_MARK_TIERS[m.group(3).lower()]
+        if rank[tier] > rank.get(sections.get(key), 0):
+            sections[key] = tier
+    tiers = list(sections.values()) + loose
+    if not tiers:
+        return None
+    points = {'priority': 5, 'priority_foundation': 2, 'core': 1}
+    return max(0, 100 - sum(points.get(t, 1) for t in tiers))
+
+
+MHD_LINE_REWRITERS['brh'] = _brh_line
+MHD_LINE_REWRITERS['jhd'] = _jhd_line
+MHD_TIER_READERS['jhd-form'] = _jhd_form_tier
+MHD_FORM_SCORERS['jhd-form'] = _jhd_form_score
 
 
 # ─── JEFFERSON COUNTY, AL (Birmingham; the county's own score pages) ────────
