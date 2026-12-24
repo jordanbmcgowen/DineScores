@@ -83152,6 +83152,12 @@ def _spk_name(raw):
     return name
 
 
+def _spk_fold(name):
+    """A name's letters and digits, '&' read as 'and': what two spellings of
+    one place share ("Mac Daddy's" and "MacDaddy's")."""
+    return re.sub(r'[^a-z0-9]', '', name.lower().replace('&', ' and '))
+
+
 def _spk_name_out(raw, name):
     """Why a facility ships nothing by its name, or '': trucks, stands and
     venues, caterers that name no kitchen, then the shared rules (a name with
@@ -83307,6 +83313,15 @@ def fetch_spokane(since_date=None, limit=None, until_date=None, pdf=None):
     skipped, stats, types = collections_Counter(), collections_Counter(), collections_Counter()
     unasked, asked = set(), set()
     records, seen_ids = [], collections_Counter()
+    # A place the file lists under two spellings at one address ("Mac Daddy's"
+    # and "MacDaddy's", a permit typed again) ships under the one with most
+    # visits, the first listed on a tie.
+    spelled = {}
+    for fac in facs:
+        nm = _spk_name(fac['name'])
+        fold = (_spk_fold(nm), ' '.join(fac['address'].split()).upper())
+        if fold not in spelled or len(fac['visits']) > spelled[fold][1]:
+            spelled[fold] = (nm, len(fac['visits']))
     for fac in facs:
         key, shown = _spk_street(fac['address'])
         key = key.upper()
@@ -83317,6 +83332,7 @@ def fetch_spokane(since_date=None, limit=None, until_date=None, pdf=None):
             skipped['a commissary or fairgrounds address'] += 1
             continue
         name = _spk_name(fac['name'])
+        name = spelled.get((_spk_fold(name), shown.upper()), (name,))[0]
         why = _spk_name_out(fac['name'], name)
         if why:
             skipped[why] += 1

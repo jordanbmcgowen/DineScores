@@ -296,6 +296,25 @@ class FetchTest(unittest.TestCase):
         self.assertEqual(len({r['source_id'] for r in recs}), len(recs))
         self.assertNotIn(dp.SPK_GROUP, dp._GROUP_STATUS)
 
+    def test_one_place_typed_two_ways_ships_under_one_name(self):
+        report = [[('fac', "Mac Daddy's", '808 W Main ST 106'),
+                   ('visit', '01/11/2025', 'ROUTINE INSPECTION'),
+                   ('fac', "MacDaddy's", '808 W Main ST 106'),
+                   ('visit', '02/05/2025', 'ROUTINE INSPECTION'), ('item', '21', COLD),
+                   ('visit', '07/30/2025', 'ROUTINE INSPECTION'),
+                   ('fac', 'Twigs Bistro & Martini Bar', '401 E Farwell RD'),
+                   ('visit', '03/03/2025', 'ROUTINE INSPECTION'),
+                   ('fac', 'Twigs Bistro and Martini Bar', '401 E Farwell RD'),
+                   ('visit', '03/03/2025', 'ROUTINE INSPECTION'), ('item', '06', 'Adequate handwashing facilities')]]
+        dp._SPK_PLACES['808 W MAIN ST'] = ('Spokane', '99201', 47.66, -117.42)
+        dp._SPK_PLACES['401 E FARWELL RD'] = ('Spokane', '99218', 47.78, -117.4)
+        recs = dp.fetch_spokane(since_date='2024-12-31', pdf=_pdf(report))
+        self.assertEqual({r['name'] for r in recs}, {"MacDaddy's", 'Twigs Bistro & Martini Bar'})
+        self.assertEqual(len({dp.make_restaurant_id(r['name'], r['address'], r['city']) for r in recs}), 2)
+        twigs = sorted((r['source_id'], r['risk_score']) for r in recs if r['name'].startswith('Twigs'))
+        self.assertEqual([s for _, s in twigs], [100, 90])                # both reports of the day, ids apart
+        self.assertTrue(twigs[1][0].endswith('_2'))
+
     def test_the_window(self):
         recs = self.load(since_date='2025-08-01', until_date='2025-09-30')
         self.assertEqual(sorted((r['name'], r['inspection_date']) for r in recs),

@@ -2879,7 +2879,11 @@ read yet. The ones worth building next:
   shared rules (pharmacies, dollar, fuel, convenience and liquor stores,
   hotels, churches and lodges); a name with a kitchen word ('Cafe and
   Catering', 'Liquor Bar') is not left out for the catering or liquor in
-  it. **A weekly run downloads the file and ships it only when it is a new
+  it. A place the file lists under two spellings at one address ("Mac
+  Daddy's" and "MacDaddy's", a permit typed again; four in the file) ships
+  under the spelling with most visits (`_spk_fold`); the audit tells such a
+  row by its street (the allowlist's `rows` entry says `street`). **A
+  weekly run downloads the file and ships it only when it is a new
   one** (its printed date, period and counts: `report` in the source's
   freshness entry), then every visit in it; a run with an until_date or a
   since_date well before the recorded latest ships the visits in its
