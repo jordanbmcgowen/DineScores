@@ -5081,7 +5081,10 @@ read yet. The ones worth building next:
   ("Insects, rodents and vermin inadequately prevented from entering ...")
   does not trip the text rule; inspectors write the finding after it, and
   recorded droppings do (9 of 163 sampled, all real). Every run reads the
-  last `VT_REREAD_DAYS` (30). Sample (2026-11-03 on): 163 routine
+  last `VT_REREAD_DAYS` (30). A date range whose pages hold fewer rows than
+  its "N record(s) found" is read once more after `VT_REREAD_PAUSE` before
+  the fetch fails (2026-12-24: 168 of 179 for the range ending that day,
+  all 179 an hour later; the failure had cost the whole state's run). Sample (2026-11-03 on): 163 routine
   inspections, A 133, B 28, C 2 by score, 9 F's by recorded mice.
 - **Ventura County CA is an EnvisionConnect site whose name search is a
   substring match.** `EC_SITES['ventura']` (`eco.vcrma.org`, the 'Food

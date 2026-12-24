@@ -99,6 +99,33 @@ class VermontTest(unittest.TestCase):
         self.assertFalse(dp.VT_SCHOOL_LICENSE_RE.search('14002 - Caterer - Home License'))
         self.assertFalse(dp.VT_SHIP_LICENSE_RE.search('2494 - School License'))
 
+    def test_short_chunk_is_read_again(self):
+        page = _load('vermont', 'results_page1.html')
+        page = page.replace('Page$', 'NoPage$')       # one page of 15 rows
+        searches = []
+
+        def answers(counts):
+            def post(s, data, binary=False, url=None):
+                if data is None and url is None:
+                    return page
+                if data and data.get(dp.VT_FIELD_PREFIX + 'btnSearch'):
+                    n = counts[min(len(searches), len(counts) - 1)]
+                    searches.append(n)
+                    return page.replace('72 record(s) found', f'{n} record(s) found')
+                return ''
+            return post
+
+        with mock.patch.object(dp, '_vt_post', answers([16, 15])), \
+                mock.patch.object(dp, '_hold_freshness'), mock.patch.object(dp.time, 'sleep'):
+            dp.fetch_vermont(since_date='2099-01-01')
+        self.assertEqual(searches, [16, 15])
+        searches.clear()
+        with mock.patch.object(dp, '_vt_post', answers([16])), \
+                mock.patch.object(dp, '_hold_freshness'), mock.patch.object(dp.time, 'sleep'):
+            with self.assertRaisesRegex(RuntimeError, '15 rows read of 16'):
+                dp.fetch_vermont(since_date='2099-01-01')
+        self.assertEqual(searches, [16, 16])
+
     def test_result_rows_with_past_inspections(self):
         rows = dp._vt_rows(_load('vermont', 'results_page1.html'))
         self.assertEqual(len(rows), 15)

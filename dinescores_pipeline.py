@@ -35092,6 +35092,7 @@ VT_CHUNK_DAYS = 31
 VT_TIMEOUT = 120
 VT_RETRIES = 3
 VT_DELAY = 0.3
+VT_REREAD_PAUSE = 30                   # seconds before a chunk that read short is read again
 VT_FIELD_PREFIX = 'ctl00$MainContent$'
 VT_SHIP_LICENSE_RE = re.compile(r'\b(?:Restaurant|Caterer - Commercial|Bakery - (?:Small )?Commercial)', re.I)
 # A school's kitchen holds a 'School License' (29 of 274 reports sampled over
@@ -35287,12 +35288,14 @@ def fetch_vermont(since_date=None, limit=None):
     d0 = datetime.strptime(start, '%Y-%m-%d')
     total = seen = pages = 0
     cs = d0
+    reread = set()
     while cs <= today:
         ce = min(cs + timedelta(days=VT_CHUNK_DAYS - 1), today)
         if _past_deadline():
             stats['cut'] += 1
             _hold_freshness(VT_SOURCE, cs.strftime('%Y-%m-%d'), counted=False, key=f'chunk:{cs:%Y-%m-%d}')
             break
+        snap = (len(records), dict(stats), total, seen, pages)
         s = requests.Session()
         first = _vt_post(s, None)
         if not first or '__VIEWSTATE' not in first:
@@ -35400,6 +35403,19 @@ def fetch_vermont(since_date=None, limit=None):
         pages += pn
         seen += cseen
         if not stats['cut'] and cseen != ctotal:
+            if cs not in reread:
+                # A chunk that ends today can read short while the day's
+                # visits are being entered (168 of 179 on 2026-12-24; all 179
+                # read an hour later): read it once more before giving up.
+                reread.add(cs)
+                log.warning(f'Vermont: {cseen} rows read of {ctotal} found ({cs:%Y-%m-%d}..{ce:%Y-%m-%d}); '
+                            f'reading the range again')
+                del records[snap[0]:]
+                stats.clear()
+                stats.update(snap[1])
+                total, seen, pages = snap[2], snap[3], snap[4]
+                time.sleep(VT_REREAD_PAUSE)
+                continue
             raise RuntimeError(f'Vermont: {cseen} rows read of {ctotal} found ({cs:%Y-%m-%d}..{ce:%Y-%m-%d})')
         cs = ce + timedelta(days=1)
     if stats['cut']:
