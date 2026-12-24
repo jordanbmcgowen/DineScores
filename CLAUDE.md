@@ -4799,9 +4799,10 @@ read yet. The ones worth building next:
   'blocked'. Never add workers or route it through the relay to go faster.
   At that pace a weekly run is about two hours; a history load (about 9,000
   pages) is split with `refresh-data.yml`'s `facility_slice` input ('k/n',
-  `ERNY_SLICE`: every n-th facility from the k-th), the slices run one
-  after another in one lane. The outage note names the errors it met and
-  the pauses taken. Tests: `tests/test_erie_ny.py`.
+  `FACILITY_SLICE`, `_facility_slice`: every n-th facility from the k-th;
+  Tacoma-Pierce County's and Solano County's readers take it too), the
+  slices run one after another in one lane. The outage note names the
+  errors it met and the pauses taken. Tests: `tests/test_erie_ny.py`.
 - **Florida FDACS answers only the site's relay, and its search pages
   need a session the relay cannot carry: read county by county, day by
   day.** `fetch_fdacs` (`FDACS_`, group 'Florida FDACS', slugs `fdacs` /
@@ -7584,11 +7585,24 @@ read yet. The ones worth building next:
   every facility that ships (about 3,300). Like Denver, every session
   opens the site's home page first and a challenge or 401 / 403 stops the
   run as 'blocked', never retried around. **A facility page answers in
-  about a second by day and in ten to thirty around midnight Pacific**
-  (2026-12-24; the report handler stays fast), so the pass runs at
-  `TPC_WORKERS` (2), stops at `TPC_MAX_MINUTES` (170) and starts at another
-  facility each day; what a short run did not open is held NOT counted and
-  the next run reads it. `TPC_OUTAGE_MIN` (12) facilities in a row not
+  about a second at its best and in ten to thirty around midnight Pacific**
+  (2026-12-24; the report handler stays fast); the first history chunk
+  averaged ten seconds a facility and opened 1,980 of 3,270 in its 170
+  minutes. So the pass runs at `TPC_WORKERS` (2), stops at
+  `TPC_MAX_MINUTES` (170) and **the next run starts with the facilities it
+  did not reach** (`_round_order` / `_round_mark`: the source's freshness
+  entry keeps `round_at`, the first permit not reached). What the reader's
+  own clock leaves is a note on the report, never a hold or a failure (a
+  hold that never clears would widen the window, and the reports to
+  download with it, every week); the run's fetch deadline or an outage
+  still holds, not counted. Until 2026-12-24 a run started where the
+  calendar put it, so three history chunks dispatched on one day were cut
+  at the same 1,290 facilities. A history chunk (an until date) runs to
+  the run's own fetch deadline and is split with `facility_slice`: six
+  slices of the whole window (`since_date` 2025-01-01, `fetch_minutes`
+  280), one after another in one lane; a slice that still reports permits
+  not opened is run again another day (a chunk starts by the calendar).
+  `TPC_OUTAGE_MIN` (12) facilities in a row not
   answered stop the run as an outage. The report is Washington's Food
   Establishment Inspection Report (Crystal Reports, two layouts, one
   reader), read with `_oc_pdf_text_rows(simple_tounicode=True,
@@ -7647,7 +7661,7 @@ read yet. The ones worth building next:
   departments share the store's id, and notes typed there ('- SIP 2027',
   '- SEASONAL') are cut; '(THE)' moves to the front. The place is the
   permit list's name and address. History from `TPC_HISTORY_START`
-  (2025-01-01); every run re-reads `TPC_REREAD_DAYS` (21). No point
+  (2025-01-01); every run re-reads `TPC_REREAD_DAYS` (30). No point
   (geocoded), `metro` ''. Tests: `tests/test_tacoma_pierce.py` (rows in
   the PDF reader's shape and pages in the site's markup, made-up places).
 - **Lincoln County MO's reports are a flattened PDF form on InspectHub: the
@@ -7802,8 +7816,8 @@ read yet. The ones worth building next:
 - **Solano County CA publishes each visit's major violations on its Accela
   food facility page and nothing else; the roster with licence numbers is
   the licensee lookup's export.** `fetch_solano` (`SLN_`, group 'Solano
-  County CA', slugs `solano` / `solanocounty` / `vallejo`, Sundays,
-  2026-12-24). Logged as "Accela with no public inspections": a permit's
+  County CA', slugs `solano` / `solanocounty` / `vallejo`, Sundays and
+  Thursdays, 2026-12-24). Logged as "Accela with no public inspections": a permit's
   record page shows none, but aca-prod.accela.com/SOLANOCO (no robots.txt)
   has the built-in food facility page Tacoma-Pierce's reader uses
   (`FoodFacilityInspectionDetail.aspx?LicenseeNumber=<n>&LicenseeType=
@@ -7826,7 +7840,7 @@ read yet. The ones worth building next:
   with a 'Mobile Food Facility ...' visit ships nothing). Only Solano
   County towns ship (`SLN_TOWNS`: a vendor based in Sacramento or Concord
   does not; American Canyon is Napa County's). No date filter: every run
-  exports the roster and opens every food facility (about 1,900), ten
+  exports the roster and opens food facilities (about 1,900 in all), ten
   visits a page, and ships the 'Routine Inspection' visits in the window;
   follow-up and observational visits ship nothing. No score: 100 - 5 for
   each form item with a major violation, each item once
@@ -7834,11 +7848,30 @@ read yet. The ones worth building next:
   at 65. A visit row that reads neither violations nor "No major violations
   observed" leaves its page unread: a layout the reader does not know must
   never read as clean. Like the other Accela sources a session opens the
-  site's home page first, a challenge or 401 / 403 is 'blocked', pages slow
-  to a crawl around midnight Pacific (a second by day, 6 to 250 s then):
-  two sessions, `SLN_MAX_MINUTES` (150), a different first facility each
-  day, `SLN_OUTAGE_MIN`, and what a short run did not open is held not
-  counted. **The same page on other Accela sites**: empty on Monterey's, no
+  site's home page first and a challenge or 401 / 403 is 'blocked'. **The
+  facility page is slow by the facility, not by the hour, and no weekly
+  run can open every one**: the server builds every listed visit's
+  violations before it answers, so a new licence's page (92 KB) takes 1 to
+  7 s and an established restaurant's (200 KB, ten visits) two to four
+  minutes (87 pages at 08:30 UTC and 8 at 18:20 UTC on 2026-12-24: 120 to
+  262 s for the big ones). The first history run asked each page three
+  times with a 90 s timeout: 57 such pages took the whole run and it
+  opened 80 of 1,930. So a page is asked ONCE with `SLN_PAGE_TIMEOUT`
+  (330 s; a read timeout is never retried, any other failure is), three
+  sessions (`SLN_WORKERS`), and a full round of the list is about 36 hours
+  of waiting between them. Each run reads as far round the list as
+  `SLN_MAX_MINUTES` (200) allows, starting where the last run stopped
+  (`_round_order`, the freshness entry's `round_at`), on Sundays and
+  Thursdays: a facility is read about every two weeks, and the window
+  reaches back `SLN_REREAD_DAYS` (75) so a visit is still in it when its
+  facility's turn comes. What the reader's own clock leaves for the next
+  run is a note ("N of M facilities reached this run"), never a hold or a
+  failure; the run's fetch deadline or `SLN_OUTAGE_MIN` facilities in a
+  row not answered still holds, not counted. A history chunk runs to the
+  run's own fetch deadline and is split with `facility_slice` (five
+  slices from 2025-01-01, `fetch_minutes` 290). **Before blaming the hour
+  for a slow site, time the same few pages at two hours of the day and
+  compare them by size.** **The same page on other Accela sites**: empty on Monterey's, no
   food licence type on Butte's, Santa Barbara's, Humboldt's, Stanislaus's or
   Boise's; DuPage County IL's opens by permit number through the licensee
   lookup (type 'Food Facility') but every one of 554 sampled visits reads
