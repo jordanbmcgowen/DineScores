@@ -2067,7 +2067,11 @@ read yet. The ones worth building next:
   `ws` weighted, `vg` grade, `inf` infraction chips, `vs` violation
   summaries, `h` score history, `i` restaurant id, `ic` inspection count,
   `ro` / `fx` the date of an ungraded follow-up newer than `d` (a reopening
-  clearance / a follow-up that found every cited item corrected; tags), an
+  clearance / a follow-up that found every cited item corrected; `ro` is a
+  "Reopened" tag on the pin, list row and card, `fx` no tag since
+  2026-12-24, owner: a "Corrected" label beside the grade read like a clean
+  bill of health, so a corrected follow-up is only a "Findings corrected"
+  row of the card's and the restaurant page's visit history), an
   `h` entry `[date, score, 'r']` a counted reopening (see the reopenings
   invariant), `k` the kind of a kitchen that is not a restaurant
   (`school`, `childcare`, `hospital`, `care`, `senior`; absent for a
