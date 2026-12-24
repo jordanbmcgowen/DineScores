@@ -11117,6 +11117,139 @@ def _mhd_fetch_bucket_window(session, path, start_day, end_day, search_terms,
     return list(by_id.values()), capped
 
 
+# ─── Permit listing: a tenant whose date filter is ignored ─────────────────
+# On some tenants a search WITH a searchStr ignores the date filter and
+# answers one row per PERMIT, the permit's latest inspection, for every
+# permit the string matches, up to MHD_QUERY_CAP rows (measured 2026-12-24 on
+# Orange County CA and Toledo-Lucas County OH; see the Orange County permit
+# sweep's notes). The searchStr is a SQL LIKE pattern over the address
+# ('street city zip': spaces read as '%', '_' as any one character), so a ZIP
+# or a ZIP prefix lists its permits, and a sort works with it: inspectionID
+# ascending and descending are the two ends of one ordering, so when the two
+# answers share a row they are together the whole set, and when they share
+# none the term holds 2 x MHD_QUERY_CAP or more and is split: a ZIP prefix by
+# its next digit, a ZIP by the next ZIP+4 digit where the rows carry one,
+# else by a digit of the street address ('3 43604': the addresses with a 3
+# before the ZIP; together the ten digits cover every numbered address).
+MHD_PERMIT_SORT_ASC = {'field': 'inspectionID', 'direction': 'asc'}
+MHD_PERMIT_SORT_DESC = {'field': 'inspectionID', 'direction': 'desc'}
+MHD_PERMIT_EXTRA_SORTS = tuple({'field': f, 'direction': d}
+                               for f in ('establishmentName', 'inspectionDate') for d in ('asc', 'desc'))
+MHD_PERMIT_PLUS4_DEPTH = 4              # 'ZIP-dddd' is one delivery point: no further split
+MHD_PERMIT_DIGIT_DEPTH = 3              # 'ddd ZIP': three digits of the address, then give up
+MHD_PERMIT_ZIP_RE = re.compile(r'^\d{5}$')
+MHD_PERMIT_PLUS4_RE = re.compile(r'^\d{5}-\d{1,4}$')
+MHD_PERMIT_DIGITS_RE = re.compile(r'^(\d{1,3}) (\d{5})$')
+
+
+class _MhdPermitUnread(Exception):
+    """A permit-listing search that could not be read: 'blocked', 'deadline'
+    or 'error'."""
+
+
+def _mhd_permit_query(session, path, term, sort):
+    """({inspectionID: row}, capped) of one permit-listing search."""
+    if _MHD_PORTAL_BLOCKED or _past_deadline():
+        raise _MhdPermitUnread('blocked' if _MHD_PORTAL_BLOCKED else 'deadline')
+    time.sleep(MHD_DELAY)
+    rows = _mhd_search_all_pages(session, path, '', search_str=term, sort=sort,
+                                 label=f'{path} permits {term!r}')
+    if rows is None:
+        raise _MhdPermitUnread('blocked' if _MHD_PORTAL_BLOCKED else 'error')
+    found = {}
+    for row in rows:
+        key = str(row.get('inspectionID') or '').strip()
+        if key:
+            found[key] = row
+    return found, len(rows) >= MHD_QUERY_CAP
+
+
+def _mhd_permit_children(term, found):
+    """The narrower terms that together cover `term`, or [] when it cannot
+    be split further."""
+    digits = '0123456789'
+    if term.isdigit() and len(term) < 5:
+        return [term + d for d in digits]                    # a ZIP prefix
+    if MHD_PERMIT_ZIP_RE.match(term):
+        plus4 = sum(1 for r in found.values() if '-' in str(r.get('zip') or ''))
+        if plus4 * 2 >= len(found):
+            return [f'{term}-{d}' for d in digits]           # most rows carry a ZIP+4
+        return [f'{d} {term}' for d in digits]               # else a digit of the street address
+    if MHD_PERMIT_PLUS4_RE.match(term):
+        return [term + d for d in digits] if len(term) - 6 < MHD_PERMIT_PLUS4_DEPTH else []
+    m = MHD_PERMIT_DIGITS_RE.match(term)
+    if m:
+        return [f'{m.group(1)}{d} {m.group(2)}' for d in digits] if len(m.group(1)) < MHD_PERMIT_DIGIT_DEPTH else []
+    return []
+
+
+def _mhd_permit_term_rows(session, path, term, stats):
+    """({inspectionID: row}, complete) of every permit a term matches.
+    complete is True (the two ends met, or every split read whole), None (a
+    ZIP split by ZIP+4: the rows with no +4 were looked for in two more
+    orderings and are probably all there) or False (a term that could not be
+    split further was still short)."""
+    stats['searches'] += 1
+    first, capped = _mhd_permit_query(session, path, term, MHD_PERMIT_SORT_ASC)
+    if not capped:
+        return first, True
+    stats['searches'] += 1
+    last, _ = _mhd_permit_query(session, path, term, MHD_PERMIT_SORT_DESC)
+    found = dict(first)
+    found.update(last)
+    if set(first) & set(last):
+        return found, True                   # the two ends overlap: everything is listed
+    children = _mhd_permit_children(term, found)
+    if not children:
+        return found, False
+    complete = True
+    for child in children:
+        sub, ok = _mhd_permit_term_rows(session, path, child, stats)
+        found.update(sub)
+        complete = complete and ok is not False
+    if MHD_PERMIT_ZIP_RE.match(term) and '-' in children[0]:
+        # rows with no ZIP+4 match none of the splits: look for them in the
+        # ends of two more orderings
+        before = len(found)
+        for sort in MHD_PERMIT_EXTRA_SORTS:
+            stats['searches'] += 1
+            try:
+                more, _ = _mhd_permit_query(session, path, term, sort)
+            except _MhdPermitUnread as e:
+                if str(e) != 'error':
+                    raise
+                more, complete = {}, False   # a sort the portal refuses: the ZIP is marked short
+            found.update(more)
+        plain = sum(1 for r in found.values() if '-' not in str(r.get('zip') or ''))
+        stats['split_zips'] += 1
+        log.info(f"  {path} permits {term}: split by ZIP+4, {len(found)} permits "
+                 f"({plain} with no +4, {len(found) - before} of them only in the other orderings)")
+        if complete:
+            complete = None
+    return found, complete
+
+
+def _mhd_permit_rows(session, path, terms, label=''):
+    """(rows, short) of every permit the terms list, each permit's latest
+    inspection; `short` names the terms that may be missing permits. None
+    when a search could not be read (the caller holds and reports)."""
+    stats = defaultdict(int)
+    by_id, short = {}, []
+    for term in terms:
+        try:
+            found, complete = _mhd_permit_term_rows(session, path, term, stats)
+        except _MhdPermitUnread as e:
+            log.warning(f"  {label or path}: the permit listing stopped at {term!r} ({e})")
+            return None
+        if complete is False:
+            short.append(term)
+        for key, row in found.items():
+            by_id.setdefault(key, row)
+    log.info(f"  {label or path}: {len(by_id)} permits listed in {stats['searches']} searches"
+             + (f"; may be short: {', '.join(short[:6])}" if short else ''))
+    return list(by_id.values()), short
+
+
 def _mhd_fetch_window(session, path, start_day, end_day, sort=None, label=''):
     """
     Fetch all inspection records for a date window (datetime, datetime),
@@ -12777,13 +12910,18 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     purpose_allow = {str(p).strip().lower() for p in (config.get('purpose_allow') or [])}
     city_map = {_mhd_norm_city(k): str(v) for k, v in (config.get('city_map') or {}).items()}
     exclude = _mhd_exclude_patterns(config)
-    bucket_mode = bool(search_terms)
+    # 'permit_list': the tenant ignores the date filter, so its permits are
+    # listed whole (each one's latest inspection, _mhd_permit_rows) and the
+    # rows dated in the window are kept. A permit inspected twice between two
+    # runs keeps only its later visit.
+    permit_terms = [str(t) for t in (config.get('permit_list') or []) if str(t).strip()]
+    bucket_mode = bool(search_terms) and not permit_terms
     # The plain date search sorts on inspectionID unless the config says
     # otherwise (MHD_DEFAULT_SORT; 'sort': None opts out). Bucket mode keeps
     # the portal's own order unless the config sets one: a searchStr query
     # answers one row per permit and its sorting is unverified.
     sort = config['sort'] if 'sort' in config else (None if bucket_mode else MHD_DEFAULT_SORT)
-    if window_days > 1:
+    if window_days > 1 and not permit_terms:
         # ANY multi-day window answers one row per permit — that permit's
         # latest inspection in the window (measured 2026-11-03 on Adams
         # County: a permit inspected on three consecutive days came back
@@ -12821,11 +12959,15 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
         window_end = min(current + timedelta(days=window_days - 1), range_end)
         windows.append((current, window_end))
         current = window_end + timedelta(days=1)
+    if permit_terms and range_start <= range_end:
+        windows = [(range_start, range_end)]         # one listing serves the whole range
 
     log.info(f"{display_name}: {len(windows)} windows of up to {window_days} days from "
              f"{range_start.strftime('%Y-%m-%d')} to {range_end.strftime('%Y-%m-%d')}"
              + (f" — bucket mode: {len(search_terms)} search terms x {len(purposes)} "
-                f"purposes per window" if bucket_mode else ''))
+                f"purposes per window" if bucket_mode else '')
+             + (f" — permit listing: {len(permit_terms)} search terms, each permit's latest "
+                f"inspection" if permit_terms else ''))
 
     all_records = []
     seen_ids = set()
@@ -12847,7 +12989,18 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             break
 
         capped = []
-        if bucket_mode:
+        if permit_terms:
+            listed = _mhd_permit_rows(session, path, permit_terms, label=display_name)
+            if listed is None:
+                raw_records = None
+                if _past_deadline():
+                    _MHD_DEADLINE_CUT.add(display_name)
+            else:
+                first_day, last_day = win_start.strftime('%Y-%m-%d'), win_end.strftime('%Y-%m-%d')
+                newest_seen = max([newest_seen] + [_mhd_row_date(r) for r in listed[0]])
+                raw_records = [r for r in listed[0] if first_day <= _mhd_row_date(r) <= last_day]
+                capped = [(term, '') for term in listed[1]]
+        elif bucket_mode:
             fetched = _mhd_fetch_bucket_window(session, path, win_start, win_end,
                                                search_terms, purposes, label=display_name,
                                                sort=sort)
@@ -14387,85 +14540,23 @@ OCS_POLL_FIRST_DAY = '2026-10-07'       # the site's oldest Orange County inspec
 OCS_MAX_AGE_DAYS = 365
 OCS_ZIP_RANGES = ((90620, 90633), (90680, 90680), (90720, 90721), (90740, 90743), (92602, 92899))
 OCS_TEST_ZIPS = ('92602',)
-OCS_SORT_ASC = {'field': 'inspectionID', 'direction': 'asc'}
-OCS_SORT_DESC = {'field': 'inspectionID', 'direction': 'desc'}
-OCS_EXTRA_SORTS = tuple({'field': f, 'direction': d}
-                        for f in ('establishmentName', 'inspectionDate') for d in ('asc', 'desc'))
-OCS_SPLIT_DEPTH = 4                     # 'ZIP-dddd' is a single delivery point: no further split
 OCS_PDF_RETRY_PASSES = 1
 OCS_BAN_COOLDOWNS = int(os.environ.get('OCS_BAN_COOLDOWNS', '8'))
 OCS_ZIP_READ_SHARE = 0.9                # a ZIP is done when this share of its printables read
-OCS_MIN_ZIPS = 60                       # a whole sweep that lists fewer ZIPs with permits raises
+OCS_MIN_ZIPS = 60                       # a whole sweep that lists fewer ZIPs with permits is an error
 
 
-class _OcsUnread(Exception):
-    """A sweep search that could not be read (blocked, failed or cut)."""
+_OcsUnread = _MhdPermitUnread
 
 
 def _ocs_zips():
     return [f'{z:05d}' for lo, hi in OCS_ZIP_RANGES for z in range(lo, hi + 1)]
 
 
-def _ocs_query(session, term, sort):
-    """{inspectionID: row} of one search (at most MHD_QUERY_CAP rows) and
-    whether it reached the cap. Raises _OcsUnread when it cannot be read."""
-    if _MHD_PORTAL_BLOCKED or _past_deadline():
-        raise _OcsUnread('blocked' if _MHD_PORTAL_BLOCKED else 'deadline')
-    time.sleep(MHD_DELAY)
-    rows = _mhd_search_all_pages(session, OC_SLUG, '', search_str=term, sort=sort,
-                                 label=f'{OC_SLUG} sweep {term!r}')
-    if rows is None:
-        raise _OcsUnread('blocked' if _MHD_PORTAL_BLOCKED else 'error')
-    found = {}
-    for row in rows:
-        key = str(row.get('inspectionID') or '').strip()
-        if key:
-            found[key] = row
-    return found, len(rows) >= MHD_QUERY_CAP
-
-
-def _ocs_term_rows(session, term, stats, depth=0):
-    """({inspectionID: row}, complete) of every permit a ZIP or ZIP+4 term
-    matches: the two ends of the inspectionID ordering, split by the next
-    ZIP+4 digit when the ends do not meet."""
-    stats['searches'] += 1
-    first, capped = _ocs_query(session, term, OCS_SORT_ASC)
-    if not capped:
-        return first, True
-    stats['searches'] += 1
-    last, _ = _ocs_query(session, term, OCS_SORT_DESC)
-    found = dict(first)
-    found.update(last)
-    if set(first) & set(last):
-        return found, True                   # the two ends overlap: under 450, all listed
-    if depth >= OCS_SPLIT_DEPTH:
-        return found, False
-    complete = True
-    joiner = '-' if depth == 0 else ''
-    for digit in '0123456789':
-        sub, ok = _ocs_term_rows(session, f'{term}{joiner}{digit}', stats, depth + 1)
-        found.update(sub)
-        complete = complete and ok
-    if depth == 0:
-        # rows with no ZIP+4 match none of the splits: look for them in the
-        # ends of two more orderings
-        before = len(found)
-        for sort in OCS_EXTRA_SORTS:
-            stats['searches'] += 1
-            try:
-                more, _ = _ocs_query(session, term, sort)
-            except _OcsUnread as e:
-                if str(e) != 'error':
-                    raise
-                more = {}                    # a sort the portal refuses: the ZIP is marked short below
-                complete = False
-            found.update(more)
-        plain = sum(1 for r in found.values() if '-' not in str(r.get('zip') or ''))
-        stats['split_zips'] += 1
-        log.info(f"  Orange County sweep {term}: split by ZIP+4, {len(found)} permits "
-                 f"({plain} with no +4, {len(found) - before} of them only in the other orderings)")
-        complete = False if not complete else None    # None: probably complete, not provable
-    return found, complete
+def _ocs_term_rows(session, term, stats):
+    """({inspectionID: row}, complete) of every permit an Orange County ZIP
+    lists (_mhd_permit_term_rows on the county's slug)."""
+    return _mhd_permit_term_rows(session, OC_SLUG, term, stats)
 
 
 def _ocs_state():

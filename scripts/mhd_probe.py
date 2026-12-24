@@ -421,6 +421,40 @@ def probe_oc_sweep(session, zips, printables):
     return out
 
 
+def probe_permit_list(session, slug, terms):
+    """A permit-listing tenant's whole list (dp._mhd_permit_rows, the
+    'permit_list' config mode), shipping nothing: how many permits the terms
+    list, which terms may be short, and the rows counted by program, permit
+    type, purpose, town and the month of each permit's latest inspection.
+    Counts only: no business is named."""
+    started = time.time()
+    listed = dp._mhd_permit_rows(session, slug, terms, label=slug)
+    if listed is None:
+        print(f"permit-list {slug}: unread", flush=True)
+        return {'unread': True}
+    rows, short = listed
+    months = collections.Counter(dp._mhd_row_date(r)[:7] for r in rows)
+    food = [r for r in rows if 'food' in str(r.get('programName') or '').lower()]
+    out = {'permits': len(rows), 'short': short, 'seconds': round(time.time() - started),
+           'programs': top(collections.Counter(str(r.get('programName') or '') for r in rows)),
+           'food_permits': len(food),
+           'food_months': sorted(collections.Counter(dp._mhd_row_date(r)[:7] for r in food).items()),
+           'months': sorted(months.items()),
+           'permit_types': top(collections.Counter(str(r.get('permitType') or '') for r in food), 25),
+           'purposes': top(collections.Counter(str(r.get('purpose') or '') for r in food), 20),
+           'inspection_types': top(collections.Counter(str(r.get('inspectionType') or '') for r in food)),
+           'cities': top(collections.Counter(str(r.get('city') or '') for r in food), 30),
+           'no_zip': sum(1 for r in food if not re.search(r'\d{5}', str(r.get('zip') or ''))),
+           'plus4': sum(1 for r in food if '-' in str(r.get('zip') or '')),
+           'scores': top(collections.Counter(score_bucket(r.get('score')) for r in food))}
+    print(f"permit-list {slug}: {len(rows)} permits ({len(food)} food) in {out['seconds']}s; "
+          f"short terms {short or 'none'}", flush=True)
+    for key in ('programs', 'food_months', 'permit_types', 'purposes', 'inspection_types', 'cities', 'scores'):
+        print(f"    {key}: {out[key]}", flush=True)
+    print(f"    food rows with no ZIP {out['no_zip']}, with a ZIP+4 {out['plus4']}", flush=True)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--slugs', required=True, help='comma or space separated portal slugs')
@@ -449,10 +483,18 @@ def main(argv=None):
                     help="Orange County ZIPs to run the permit sweep's enumeration on (space separated)")
     ap.add_argument('--oc-sweep-printables', type=int, default=6,
                     help='printables to read per --oc-sweep ZIP, of permits the poll never saw')
+    ap.add_argument('--permit-list', default='',
+                    help="search terms (ZIPs or ZIP prefixes, space separated) to list every permit "
+                         "of each slug with, as the 'permit_list' config mode does; counts only")
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
     session = dp._mhd_session()
+    if args.permit_list.strip():
+        res = {slug: probe_permit_list(session, slug, args.permit_list.split()) for slug in slugs}
+        with open(args.out, 'w', encoding='utf-8') as f:
+            json.dump(res, f, indent=1)
+        return 0
     if args.oc_sweep.strip():
         res = probe_oc_sweep(session, args.oc_sweep.split(), args.oc_sweep_printables)
         with open(args.out, 'w', encoding='utf-8') as f:

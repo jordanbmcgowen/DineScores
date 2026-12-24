@@ -71,6 +71,12 @@ on:
       mhd_find_sort:
         description: Sort of the mhd_find searches, 'field:asc' or 'field:desc' (empty = the portal's own order)
         default: ''
+      mhd_permit_list:
+        description: >-
+          ZIPs or ZIP prefixes (space separated) to list every permit of each
+          mhd_slugs tenant with, as the 'permit_list' config mode does
+          (tenants whose date filter is ignored). Counts only; ships nothing.
+        default: ''
       oc_sweep:
         description: >-
           Orange County ZIPs to try the permit sweep on (space separated; set
@@ -126,6 +132,7 @@ jobs:
       FIND_FROM: ${{ inputs.mhd_find_from }}
       FIND_PURPOSE: ${{ inputs.mhd_find_purpose }}
       FIND_SORT: ${{ inputs.mhd_find_sort }}
+      PERMIT_LIST: ${{ inputs.mhd_permit_list }}
       OC_SWEEP: ${{ inputs.oc_sweep }}
       OC_SWEEP_PRINTABLES: ${{ inputs.oc_sweep_printables }}
     steps:
@@ -136,7 +143,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install requests
       - name: Sample the tenants
-        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --end-offset "${END_OFFSET:-4}" $( [ "$ROW_IDS" = true ] && echo --row-ids ) --find "${FIND:-}" --find-from "${FIND_FROM:-2024-01-01}" --find-purpose "${FIND_PURPOSE:-}" --find-sort "${FIND_SORT:-}" --oc-sweep "${OC_SWEEP:-}" --oc-sweep-printables "${OC_SWEEP_PRINTABLES:-6}" --out mhd_probe.json
+        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --end-offset "${END_OFFSET:-4}" $( [ "$ROW_IDS" = true ] && echo --row-ids ) --find "${FIND:-}" --find-from "${FIND_FROM:-2024-01-01}" --find-purpose "${FIND_PURPOSE:-}" --find-sort "${FIND_SORT:-}" --permit-list "${PERMIT_LIST:-}" --oc-sweep "${OC_SWEEP:-}" --oc-sweep-printables "${OC_SWEEP_PRINTABLES:-6}" --out mhd_probe.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
