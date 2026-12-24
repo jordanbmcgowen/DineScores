@@ -1786,17 +1786,17 @@
    "latest": "2026-12-15"
   },
   "South Carolina": {
-   "fail_streak": 2,
+   "fail_streak": 3,
    "last_run": {
-    "alert": true,
-    "at": "2026-12-20",
-    "detail": "the report site was not answering: 1797 reports held, not counted; 1797 inspection report(s) not read, held",
-    "fail_streak": 2,
+    "alert": false,
+    "at": "2026-12-24",
+    "detail": "the report site was not answering: 3269 reports held, not counted; 3269 inspection report(s) not read, held",
+    "fail_streak": 3,
     "latest": "",
     "records": 0,
     "status": "error"
    },
-   "latest": "2026-11-29"
+   "latest": "2026-11-15"
   },
   "South Dakota": {
    "last_run": {
@@ -2089,18 +2089,17 @@
   },
   "sanantonio": {
    "last_run": {
-    "at": "2026-12-20",
-    "detail": "source's own newest row is 2026-11-10 (40d old); nothing newer published; Metro Health moved to a new platform on 2026-11-16 and posts nothing newer on this portal",
-    "latest": "2026-11-10",
-    "records": 88,
+    "at": "2026-12-24",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 11,
     "status": "ok"
    },
-   "latest": "2026-11-10"
+   "latest": "2026-12-04"
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T123316Z_weekly.jsonl.gz",
-  "counted_notes": 77,
+  "cache_file": "jev_20261224T124350Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2111,51 +2110,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2232,
-    "regex": 18525
+    "jev": 13,
+    "regex": 50
    },
    "summary": {
-    "jev": 17936,
-    "regex": 2821
+    "jev": 62,
+    "regex": 1
    }
   },
-  "distinct_texts": 19549,
-  "elapsed_s": 228.4,
+  "distinct_texts": 63,
+  "elapsed_s": 71.4,
   "f_vs_regex": {
-   "agree": 2985,
-   "jev_only": 2,
-   "regex_only": 6
+   "agree": 10,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 20757,
-  "lines_with_judgment": 20757,
+  "lines": 63,
+  "lines_with_judgment": 63,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 5,
-   "hazard_not_asked": 16737,
-   "hazard_verified_alone": 253,
-   "input_tokens": 25444370,
-   "latency_max": 0.938981294631958,
-   "latency_total": 319.20420122146606,
-   "lines_asked": 19543,
-   "lines_cached": 6,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 42,
+   "hazard_verified_alone": 5,
+   "input_tokens": 97438,
+   "latency_max": 0.15875744819641113,
+   "latency_total": 0.9688689708709717,
+   "lines_asked": 60,
+   "lines_cached": 3,
    "lines_fallback": 0,
-   "lines_judged": 19543,
+   "lines_judged": 60,
    "mode": "decide",
-   "output_tokens": 7004867,
+   "output_tokens": 24123,
    "questions_asked": {
     "category": 0,
-    "hazard": 2806,
-    "summary": 19543
+    "hazard": 18,
+    "summary": 60
    },
    "request_failures": 0,
-   "requests": 1882
+   "requests": 10
   },
   "record_errors": 0,
-  "records": 2997,
-  "records_with_violations": 2993,
+  "records": 11,
+  "records_with_violations": 10,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -7829,7 +7828,7 @@
   "SC DPH Food Grades": {
    "group": "South Carolina",
    "hold": {
-    "date": "2026-11-30",
+    "date": "2026-11-16",
     "failures": {
      "2026-12-02|sc_02-206-02056_2026-12-02": 1,
      "2026-12-02|sc_02-206-03120_2026-12-02": 1,
@@ -8549,7 +8548,7 @@
      "2026-12-09|sc_46-206-02131_2026-12-09": 1
     }
    },
-   "latest": "2026-11-29"
+   "latest": "2026-11-15"
   },
   "Sacramento County Open Data": {
    "group": "Sacramento",
@@ -8594,7 +8593,7 @@
   },
   "San Antonio Metro Health": {
    "group": "sanantonio",
-   "latest": "2026-11-10"
+   "latest": "2026-12-04"
   },
   "San Bernardino County Environmental Health Services": {
    "group": "San Bernardino County",
