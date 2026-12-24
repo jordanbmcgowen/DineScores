@@ -1053,6 +1053,16 @@
    },
    "latest": "2026-12-23"
   },
+  "MHD permit lists": {
+   "last_run": {
+    "at": "2026-12-24",
+    "detail": "",
+    "latest": "2026-12-23",
+    "records": 2191,
+    "status": "ok"
+   },
+   "latest": "2026-12-23"
+  },
   "Macomb County MI": {
    "last_run": {
     "at": "2026-12-20",
@@ -2135,7 +2145,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T183848Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T201054Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2146,51 +2156,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1045,
-    "regex": 3951
+    "jev": 1526,
+    "regex": 4618
    },
    "summary": {
-    "jev": 4611,
-    "regex": 385
+    "jev": 5565,
+    "regex": 579
    }
   },
-  "distinct_texts": 4004,
-  "elapsed_s": 92.5,
+  "distinct_texts": 5682,
+  "elapsed_s": 124.3,
   "f_vs_regex": {
-   "agree": 918,
-   "jev_only": 2,
-   "regex_only": 6
+   "agree": 1387,
+   "jev_only": 1,
+   "regex_only": 10
   },
-  "lines": 4996,
-  "lines_with_judgment": 4996,
+  "lines": 6144,
+  "lines_with_judgment": 6144,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 2,
-   "hazard_not_asked": 3124,
-   "hazard_verified_alone": 89,
-   "input_tokens": 5433698,
-   "latency_max": 0.4934237003326416,
-   "latency_total": 78.85071039199829,
-   "lines_asked": 3928,
-   "lines_cached": 76,
+   "hazard_changed_on_verify": 4,
+   "hazard_not_asked": 4202,
+   "hazard_verified_alone": 160,
+   "input_tokens": 8083893,
+   "latency_max": 0.6982622146606445,
+   "latency_total": 71.08099722862244,
+   "lines_asked": 5622,
+   "lines_cached": 60,
    "lines_fallback": 0,
-   "lines_judged": 3928,
+   "lines_judged": 5622,
    "mode": "decide",
-   "output_tokens": 1443792,
+   "output_tokens": 2103898,
    "questions_asked": {
     "category": 0,
-    "hazard": 804,
-    "summary": 3928
+    "hazard": 1420,
+    "summary": 5622
    },
    "request_failures": 0,
-   "requests": 417
+   "requests": 629
   },
   "record_errors": 0,
-  "records": 1154,
-  "records_with_violations": 926,
+  "records": 2191,
+  "records_with_violations": 1398,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4848,6 +4858,10 @@
    "group": "Garland",
    "latest": "2026-12-17"
   },
+  "Geauga County OH Health Dept": {
+   "group": "MHD permit lists",
+   "latest": "2026-12-22"
+  },
   "Georgia DPH": {
    "given_up": [
     "2026-08-05|164556",
@@ -5215,6 +5229,10 @@
     }
    },
    "latest": "2026-12-09"
+  },
+  "Lake County OH Health Dept": {
+   "group": "MHD permit lists",
+   "latest": "2026-12-22"
   },
   "Lane County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -8099,6 +8117,10 @@
    "group": "Illinois counties (CDP)",
    "latest": "2026-12-22"
   },
+  "St. Clair County MI Health Dept": {
+   "group": "MHD permit lists",
+   "latest": "2026-12-18"
+  },
   "St. Croix County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-10"
@@ -8209,6 +8231,10 @@
    ],
    "group": "Tippecanoe County IN",
    "latest": "2026-12-10"
+  },
+  "Toledo-Lucas County OH Health Dept": {
+   "group": "MHD permit lists",
+   "latest": "2026-12-23"
   },
   "Tooele County Health Department (UT)": {
    "given_up": [
