@@ -1578,6 +1578,46 @@ middleware.
   the printables unreadable, or over 90% of the read ones showing no
   violations (both need `OC_PDF_MASS_FAILURE_MIN`=20); a printable phase
   the block breaker or the deadline cut short is 'blocked'/'skipped'.
+  **The poll only ever sees visits made since it began (2026-10-07); the
+  rest of the county comes from the permit sweep** (`fetch_orange_county_sweep`,
+  `OCS_`, slug `orangecountysweep`, run by hand in the shared lane, on no
+  weekly list; 2026-12-24). On that day the site held about 3,800 of the
+  county's roughly 15,000 permits (Irvine 396 of some 1,400): a place not
+  inspected since October was simply missing. Measured with
+  `probe-sources.yml` (`mhd_find`, `mhd_find_sort`, searches only): a search
+  WITH a searchStr ignores the date filter and answers one row per PERMIT,
+  the permit's latest inspection, for every permit that matches, up to the
+  225-row cap. The searchStr is a SQL LIKE pattern over the address
+  ('street city zip': spaces read as '%', '_' as any one character; the
+  name is a separate field), so '92602' lists that ZIP's 82 permits and
+  '92780-5' the permits whose ZIP+4 starts 92780-5. A sort works with a
+  searchStr (`inspectionID`, `establishmentName`, `inspectionDate`): the
+  ascending and descending inspectionID answers are the two ends of one
+  ordering, so when they share a row they are together the whole set
+  (92780: 325 permits, checked against two other orderings on 90620), and
+  when they share none the term holds 450 or more and is split by the next
+  ZIP+4 digit ('92626-1' ...). About one row in ten has no ZIP+4; in a ZIP
+  that had to be split those are looked for in the ends of the name and
+  date orderings too (92626: 584 permits, 48 with no +4, 12 of them found
+  only there), and the log says when a ZIP may be short. The sweep asks
+  every ZIP of `OCS_ZIP_RANGES`, keeps the permits whose latest inspection
+  falls in its window (to the day before `OCS_POLL_FIRST_DAY`, and no older
+  than `OCS_MAX_AGE_DAYS`, 365: a permit not inspected for longer is most
+  likely closed), reads each one's printable with the poll's reader (old
+  printables read the same: 24 of 24 in the dry run) and ships it as the
+  poll would. A ZIP whose printables were read (`OCS_ZIP_READ_SHARE`, 0.9)
+  is remembered in the source's freshness entry (`sweep`: since, until,
+  done), so the next run starts at the first ZIP not done; another window
+  starts the sweep again. A ban of the printable endpoint is waited out
+  (`MHD_BAN_COOLDOWN`, at most `OCS_BAN_COOLDOWNS` a run); a ban that
+  outlasts them or the deadline ends the run as 'blocked' / 'skipped' with
+  the finished ZIPs kept. It never touches the sidecar and is never run
+  together with the poll (both report as the 'Orange County' group). Try it
+  on a few ZIPs without shipping anything with `probe-sources.yml`'s
+  `oc_sweep` input. Run it again with a later window if the poll ever
+  misses days: every permit's latest inspection stays listed. Tests:
+  `tests/test_orange_county_sweep.py` (a stand-in search that answers as
+  the real one does).
 - `load-d1-seeds.yml` — on push to `main` touching `data/d1_seed*.sql.gz`
   (and manual with a glob): loads the seeds that push added or changed.
   Committing a seed IS loading it; the four 2026-09-15 catch-up seeds sat
