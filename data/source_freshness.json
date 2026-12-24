@@ -515,6 +515,16 @@
    },
    "latest": "2026-12-16"
   },
+  "Erie County PA": {
+   "last_run": {
+    "at": "2026-12-24",
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 123,
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
+  },
   "Fairfax County": {
    "last_run": {
     "at": "2026-12-20",
@@ -1015,13 +1025,13 @@
   },
   "MHD metros (Thursday)": {
    "last_run": {
-    "at": "2026-12-17",
+    "at": "2026-12-24",
     "detail": "",
-    "latest": "2026-12-17",
+    "latest": "2026-12-22",
     "records": 925,
     "status": "ok"
    },
-   "latest": "2026-12-17"
+   "latest": "2026-12-22"
   },
   "MHD metros (midweek)": {
    "last_run": {
@@ -2076,7 +2086,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T121721Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T122620Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2087,51 +2097,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 456,
-    "regex": 731
+    "jev": 414,
+    "regex": 2450
    },
    "summary": {
-    "jev": 1056,
-    "regex": 131
+    "jev": 2562,
+    "regex": 302
    }
   },
-  "distinct_texts": 1085,
-  "elapsed_s": 80.1,
+  "distinct_texts": 2746,
+  "elapsed_s": 87.1,
   "f_vs_regex": {
-   "agree": 557,
-   "jev_only": 12,
-   "regex_only": 5
+   "agree": 668,
+   "jev_only": 3,
+   "regex_only": 0
   },
-  "lines": 1187,
-  "lines_with_judgment": 1187,
+  "lines": 2864,
+  "lines_with_judgment": 2864,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 10,
-   "hazard_not_asked": 496,
-   "hazard_verified_alone": 71,
-   "input_tokens": 1457573,
-   "latency_max": 0.47890281677246094,
-   "latency_total": 21.704930067062378,
-   "lines_asked": 855,
-   "lines_cached": 230,
+   "hazard_changed_on_verify": 13,
+   "hazard_not_asked": 2255,
+   "hazard_verified_alone": 122,
+   "input_tokens": 3806238,
+   "latency_max": 1.1718144416809082,
+   "latency_total": 39.522703409194946,
+   "lines_asked": 2734,
+   "lines_cached": 12,
    "lines_fallback": 0,
-   "lines_judged": 855,
+   "lines_judged": 2734,
    "mode": "decide",
-   "output_tokens": 351635,
+   "output_tokens": 1024821,
    "questions_asked": {
     "category": 0,
-    "hazard": 359,
-    "summary": 855
+    "hazard": 479,
+    "summary": 2734
    },
    "request_failures": 0,
-   "requests": 143
+   "requests": 350
   },
   "record_errors": 0,
-  "records": 1961,
-  "records_with_violations": 569,
+  "records": 1048,
+  "records_with_violations": 671,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4564,6 +4574,10 @@
    "group": "Erie County NY",
    "latest": "2026-12-16"
   },
+  "Erie County Department of Health (PA)": {
+   "group": "Erie County PA",
+   "latest": "2026-12-22"
+  },
   "Erie County Health Department (OH)": {
    "group": "Ohio districts (Accela)",
    "latest": "2026-12-17"
@@ -5182,9 +5196,17 @@
    "group": "MHD Ohio counties",
    "latest": "2026-12-17"
   },
+  "Ledge Light Health District CT Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-16"
+  },
   "Lee County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
    "latest": "2026-12-21"
+  },
+  "Lenawee County MI Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-10"
   },
   "Lewis County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -8632,6 +8654,10 @@
    "group": "South Dakota",
    "latest": "2026-12-18"
   },
+  "South Plains TX Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-22"
+  },
   "Southeastern Idaho Public Health": {
    "given_up": [
     "2026-12-02|707BD629B275068286258EC10078C970"
@@ -8802,6 +8828,10 @@
   "Umatilla County OR Health Dept": {
    "group": "MHD Oregon counties",
    "latest": "2026-12-07"
+  },
+  "Union County NC Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-18"
   },
   "Union County OH Health Dept": {
    "group": "MHD Ohio counties",
