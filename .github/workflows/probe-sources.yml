@@ -242,6 +242,13 @@ jobs:
                   tls12(c), c.set_ciphers('ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-AES128-GCM-SHA256'),
                   c.set_ecdh_curve('prime256v1'))
               yield 'security level 1', lambda c: c.set_ciphers('DEFAULT:@SECLEVEL=1')
+              yield "OpenSSL's DEFAULT list", lambda c: c.set_ciphers('DEFAULT')
+              yield 'RSA AES-GCM only', lambda c: c.set_ciphers('AES256-GCM-SHA384:AES128-GCM-SHA256')
+              yield "Python's list + RSA AES-GCM", lambda c: c.set_ciphers(
+                  'ECDH+AESGCM:ECDH+CHACHA20:ECDH+AES:DHE+AES:AES256-GCM-SHA384:AES128-GCM-SHA256:'
+                  '!aNULL:!eNULL:!aDSS:!SHA1:!AESCCM')
+              yield 'RSA AES-GCM only, level 1', lambda c: c.set_ciphers(
+                  'AES256-GCM-SHA384:AES128-GCM-SHA256:@SECLEVEL=1')
               yield 'no session tickets', lambda c: setattr(c, 'options', c.options | ssl.OP_NO_TICKET)
               yield 'alpn http/1.1', lambda c: c.set_alpn_protocols(['http/1.1'])
               yield 'default again', None
