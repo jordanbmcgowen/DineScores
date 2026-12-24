@@ -155,6 +155,9 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Long Beach CA | Publishes closures only. | 2026-12-11 | 2027-06-11 |
 | Lake County CA (Clearlake, Lakeport) | The MHD tenant `ca-lakecounty` answers about four food rows a month, mostly retail tobacco permits, every score 0; the county's own page lists PDFs, no reports. | 2026-12-12 | 2027-03-12 |
 | Gloucester County NJ | Tyler EnerGov: inspections module answers nothing publicly. | 2026-12-03 | 2027-03-03 |
+| Bergen, Middlesex, Burlington and Atlantic counties NJ (Hackensack area, Piscataway, Mount Holly, Northfield; Atlantic City inspects itself) | Each county health department's pages describe its inspection program and post no results; reports go out on an OPRA request. Edison, Woodbridge and South Brunswick run their own departments, likewise with nothing online. | 2026-12-24 | 2027-06-24 |
+| Warren County NJ (Phillipsburg, Hackettstown) | "Inspection reports with ratings are available upon request"; the county's site also answers a cloud container with an Akamai Access Denied page. | 2026-12-24 | 2027-06-24 |
+| Hudson County NJ (Jersey City, Hoboken, Bayonne, Union City) | No inspection results found online for the city departments or the regional health commission. | 2026-12-24 | 2027-03-24 |
 | Ocean County NJ (Toms River, Lakewood, Brick) | The Health Department's search (`ochd.info`) sits under a robots.txt that disallows everything. | 2026-12-13 | 2027-03-13 |
 | Vineland NJ | The city's inspection results page (`health.vinelandcity.org`) has a robots.txt that names AI crawlers and asks them to stay out: an owner decision, not built. | 2026-12-13 | 2027-03-13 |
 | Newark NJ | The city's inspection app is a QuickBase database (`cityofnewark.quickbase.com`) whose robots.txt names ClaudeBot, GPTBot and the other AI crawlers and asks them to stay out: an owner decision, not built. Nothing was read past robots.txt. | 2026-12-14 | 2027-03-14 |

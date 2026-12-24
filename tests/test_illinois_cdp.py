@@ -160,5 +160,66 @@ class IllinoisCdpTest(unittest.TestCase):
         self.assertEqual(rec['total_violations'], 4)
 
 
+PA_TABLE = ('<table><tr><th><a id="ctl00_PageContent_INSP_TYPELabel">Inspection Type</a></th></tr>'
+            + _row('ctl00', '12/21/2026', 'FS-1', 'Example Hoagies', ['100 Example Ave', 'Glen Mils&nbsp;PA&nbsp;19342'],
+                   ['Routine', 'Take Out only Facility'], counts=('', '1', '0'))
+            + _row('ctl01', '12/20/2026', 'FS-2', 'Example Middle School', ['200 Example Rd', 'Media PA 19063'],
+                   ['Routine', 'School Food Facility with Private Vendor'])
+            + _row('ctl02', '12/19/2026', 'FS-3', 'Example Taco Truck', ['300 Example St', 'Chester PA 19013'],
+                   ['Routine', 'Mobile Food Facility'])
+            + _row('ctl03', '12/18/2026', 'FS-4', 'Example Fire Company', ['400 Example St', 'Folcroft PA 19032'],
+                   ['Routine', 'Tax Exempt Food Facility'])
+            + _row('ctl04', '12/17/2026', 'FS-5', 'Example Catering', ['500 Example St', 'Trainer PA 19061'],
+                   ['Routine', 'Commissary/Caterer'])
+            + _row('ctl05', '12/16/2026', 'FS-6', 'Example Diner', ['600 Example St', 'Wilmington DE 19801'],
+                   ['Routine', 'Food Facility < 50 Seats'])
+            + '</table>')
+
+PA_DETAILS = _details('EXAMPLE HOAGIES', '12/21/2026',
+                      'This facility does not sell shellfish. This facility has a basement. '
+                      'Closure Order: Due to imminent health hazards the establishment must discontinue operation. '
+                      'The establishment cannot operate until approved by the Department to resume operations.',
+                      [(38, 'Insects, rodents, and animals not present.',
+                        'Observed live roaches under the prep table. Corrective action: PIC called pest control.')])
+
+
+class DelawareCountyPaTest(unittest.TestCase):
+
+    def test_scope(self):
+        rows = {r['ctl']: r for r in P._ilc_rows(PA_TABLE)}
+        site = P.DCPA_SITE
+        self.assertEqual(P._ilc_scope(rows['ctl00'], site), ('Example Hoagies', ''))
+        self.assertEqual(P._ilc_scope(rows['ctl01'], site), ('Example Middle School', 'school'))
+        self.assertEqual(P._ilc_scope(rows['ctl02'], site), (None, 'establishment type Mobile Food Facility'))
+        self.assertEqual(P._ilc_scope(rows['ctl03'], site)[0], None)
+        self.assertEqual(P._ilc_scope(rows['ctl04'], site)[0], None)
+        self.assertEqual(P._ilc_scope(rows['ctl05'], site), (None, 'an address outside Pennsylvania'))
+        # Illinois keeps its own rules: a PA row is outside Illinois
+        self.assertEqual(P._ilc_scope(rows['ctl00']), (None, 'an address outside Illinois'))
+
+    def test_record(self):
+        row = {r['ctl']: r for r in P._ilc_rows(PA_TABLE)}['ctl00']
+        loc = ('/ILENVPBL/ESTABLISHMENT/ShowViolationTablePage.aspx?ESTABLISHMENT=2&ESTTST_CTY=np3R3XE8q8w%3d'
+               '&VIOLATION_INSPECTION=7&INSPECTION_NN=7')
+        rec = P._ilc_record(row, P.DCPA_SITE['dept'], 'Example Hoagies', '', loc, '7',
+                            P._ilc_report(PA_DETAILS), P.DCPA_SITE)
+        self.assertEqual(rec['source'], 'Delaware County Health Department (PA)')
+        self.assertEqual((rec['state'], rec['metro'], rec['city']), ('PA', 'Philadelphia', 'Glen Mills'))
+        self.assertEqual(rec['results'], 'Closed')       # the closure order caps the visit
+        self.assertEqual(rec['risk_score'], P.VERDICT_FAIL_RISK_CAP)
+        notes = ' '.join(v[2] for v in rec['violations'] if v[0] == P.NOTE_CATEGORY)
+        self.assertNotIn('shellfish', notes)
+        self.assertNotIn('basement', notes)
+        self.assertIn('discontinue operation', notes)
+
+    def test_closure_for_a_fire_does_not_cap(self):
+        row = {r['ctl']: r for r in P._ilc_rows(PA_TABLE)}['ctl00']
+        details = _details('EXAMPLE HOAGIES', '12/21/2026',
+                           'Closure Order: the establishment must discontinue operation due to fire damage.', [])
+        rec = P._ilc_record(row, P.DCPA_SITE['dept'], 'Example Hoagies', '', 'x', '8',
+                            P._ilc_report(details), P.DCPA_SITE)
+        self.assertEqual((rec['results'], rec['risk_score']), ('', 100))
+
+
 if __name__ == '__main__':
     unittest.main()

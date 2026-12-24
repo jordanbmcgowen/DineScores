@@ -262,6 +262,9 @@ Knox, Quincy / Adams, Morris / Grundy, Sterling / Whiteside, Dixon / Lee,
 Watseka / Iroquois, Lincoln / Logan, Taylorville / Christian, Carrollton /
 Greene, Petersburg / Menard, Mt. Sterling / Brown and the seven Southern
 Seven counties; routine visits, since 2026-12-22)
+and Delaware County PA (Upper Darby, Chester, Media, Havertown, Drexel Hill,
+Radnor and Wayne; the county Health Department's inspections on the same
+CDP site, routine visits, since 2026-12-24)
 and Champaign-Urbana / Champaign County IL (Champaign, Urbana, Rantoul,
 Savoy, Mahomet; the Public Health District's Tyler self-service portal,
 routine visits with each report PDF, since 2026-12-22)
@@ -6839,6 +6842,32 @@ read yet. The ones worth building next:
   unread; Sangamon A 94, B 25, C 8, F 1; Madison A 140, B 7, C 1; Whiteside
   (its inspectors cite many items) A 21, B 3, C 11, F 8. Tazewell, Iroquois
   and Champaign's Tyler sites are stale; Tazewell and Iroquois are read here.
+  **Delaware County PA is a department of the same site** (`fetch_delaware_pa`,
+  `DCPA_`, group 'Delaware County PA', slugs `delcopa` / `delawarecountypa` /
+  `upperdarby`, never `delaware`: that is the state; Thursdays beside
+  `ilcdp`, 2026-12-24), page token `DCPA_TOKEN`, found through the county's
+  "Restaurant Inspection Reports" page. The same reader with `DCPA_SITE`
+  (`_ilc_department(..., site=)`: state PA, its own source label 'Delaware
+  County Health Department (PA)', metro 'Philadelphia', its own type and
+  note rules); Illinois keeps `ILC_SITE`, unchanged. PA's types: food
+  facilities by seats or floor area, with a liquor licence, take-out only,
+  retail outlets and tasting rooms ship, school meal programs and school
+  facilities run by a vendor ship tagged school; mobile units, farmers
+  market vendors, commissaries and caterers and exempt retail outlets ship
+  nothing, a tax exempt facility (fire companies, churches, clubs) only when
+  its name names a kind. A closure order in the comments ("Closure Order:
+  Due to imminent health hazards the establishment must discontinue
+  operation") caps the visit at 65 ('Closed') unless it names only a fire or
+  building work (`CCEH_NOT_HEALTH_RE`). The county's standard sentences
+  (shellfish sold or not, basement and attic, licence renewal) never ship
+  as notes. Town slips are fixed before the id is made (`DCPA_TOWN_FIXES`:
+  'Glen Mils', 'East Landsdowne'). The PDA's statewide site carries only a
+  handful of places in the county (Tinicum and the like), so nothing
+  overlaps. Sample (2026-11-23 to 12-23): 450 visits listed, 245 routine
+  inspections read, none unread; A 216, B 23, C 5, F 1. A live run of the
+  same month read 227 (four closure orders among them; the rule reads only
+  the order itself, never "failure to comply will result in a closure
+  order" or "closed for winter season").
   Tests: `tests/test_illinois_cdp.py` (pages built in the site's markup,
   made-up places).
 - **Champaign-Urbana Public Health District is a Tyler EnerGov self-service

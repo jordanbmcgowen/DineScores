@@ -57530,6 +57530,36 @@ ILC_DEPTS = {
     'RC+d9B2JWzo=': 'Brown County Health Department',
 }
 ILC_SOURCES = frozenset(d + ILC_SOURCE_SUFFIX for d in ILC_DEPTS.values())
+# Delaware County PA (Upper Darby, Chester, Media, Havertown, Radnor) files
+# its inspections on the same CDP site under its own page token (found
+# 2026-12-24 through the county's "Restaurant Inspection Reports" page); its
+# own source label and fetch group, read by the same reader (`_ilc_department`
+# with DCPA_SITE). PA's establishment types: food facilities by seats or
+# floor area, with a liquor licence, take-out only, retail outlets, school
+# meal programs and school facilities run by a vendor (tagged school), brew
+# and wine tasting rooms ship; mobile units, farmers market vendors,
+# commissaries and caterers, exempt retail outlets ship nothing, and a tax
+# exempt facility (churches, fire companies, clubs) only when its name names
+# a school, hospital or care home. A closure order written in the comments
+# ("Closure Order: Due to imminent health hazards the establishment must
+# discontinue operation") caps the visit at 65 unless it names only a fire or
+# building work (`CCEH_NOT_HEALTH_RE`). The county's standard sentences
+# (shellfish, basement and attic, licence renewal) never ship as notes.
+DCPA_TOKEN = 'np3R3XE8q8w='
+DCPA_GROUP = 'Delaware County PA'
+DCPA_SOURCE = 'Delaware County Health Department (PA)'
+DCPA_SKIP_TYPE_RE = re.compile(r'mobile|farmer|commissary|cater|retail outlet\s*-\s*exempt', re.I)
+DCPA_KIND_ONLY_TYPE_RE = re.compile(r'tax exempt', re.I)
+# the order itself, never a warning ("failure to comply will result in a
+# closure order") or a seasonal closing ("closed for winter season")
+DCPA_CLOSURE_RE = re.compile(r'(?:^|[.!?]\s+)Closure Order\s*:|must (?:discontinue|cease) operat'
+                             r'|cannot (?:operate|resume)[^.]{0,40}until approved', re.I)
+DCPA_TOWN_FIXES = {'glen mils': 'Glen Mills', 'east landsdowne': 'East Lansdowne', 'landsdowne': 'Lansdowne'}
+DCPA_NOTE_BOILER_RE = re.compile(
+    r'This facility (?:does not |does |doesn.t )?(?:sells?|has|have)\b[^.]*(?:\.|$)'
+    r'|An application and fee for renewal[^.]*(?:\.|$)|Application, fee and supporting documents[^.]*(?:\.|$)'
+    r'|Licenses are not transferr?able[^.]*(?:\.|$)|EHS dropped off renewal[^.]*(?:\.|$)'
+    r'|(?<![A-Za-z0-9])\d{1,2}(?:\s*\.)?\s*$|^\s*(?:\d{1,2}\.\s+)+', re.I | re.M)
 ILC_TEST_DEPTS = ('DY+9na33l1Y=', 'RC+d9B2JWzo=')         # Menard, Brown: a few rows a month
 ILC_REREAD_DAYS = 30
 ILC_HISTORY_DAYS = 400
@@ -57583,6 +57613,12 @@ ILC_NOTE_BOILER_RE = re.compile(
     r'|This is a supplementary electronic copy of the paper report[^.]*\.|Permit posted in public view'
     r'|Documentation verifying a sufficient corrective action.*$', re.I | re.S)
 
+ILC_STATE_NAMES = {'IL': 'Illinois', 'PA': 'Pennsylvania'}
+ILC_SITE = {'state': 'IL', 'skip': ILC_SKIP_TYPE_RE, 'kind_only': ILC_KIND_ONLY_TYPE_RE, 'metro': '',
+            'notes': ILC_NOTE_BOILER_RE, 'closure': None, 'towns': {}, 'group': ILC_GROUP}
+DCPA_SITE = {'state': 'PA', 'skip': DCPA_SKIP_TYPE_RE, 'kind_only': DCPA_KIND_ONLY_TYPE_RE, 'metro': 'Philadelphia',
+             'notes': DCPA_NOTE_BOILER_RE, 'closure': DCPA_CLOSURE_RE, 'towns': DCPA_TOWN_FIXES,
+             'group': DCPA_GROUP, 'dept': 'Delaware County Health Department', 'source': DCPA_SOURCE}
 
 class _IlcUnread(Exception):
     pass
@@ -57823,8 +57859,8 @@ def _ilc_line(item, title, comment):
     return [cat, tier or kw_tier, text[:LINE_TEXT_MAX]]
 
 
-def _ilc_kind(name, etype):
-    kind = institution_kind(name, '', 'IL')
+def _ilc_kind(name, etype, state='IL'):
+    kind = institution_kind(name, '', state)
     if kind:
         return kind
     for rx, k in ILC_TYPE_KINDS:
@@ -57833,29 +57869,32 @@ def _ilc_kind(name, etype):
     return ''
 
 
-def _ilc_scope(row):
+def _ilc_scope(row, site=None):
     """(ship name, kind) of a listed row in scope, or (None, why)."""
+    site = site or ILC_SITE
+    state = site['state']
     etype = row.get('etype') or ''
     if row['itype'] and not ILC_ROUTINE_RE.match(row['itype']):
         return None, 'not a routine visit'
-    if ILC_SKIP_TYPE_RE.search(etype):
+    if site['skip'].search(etype):
         return None, f'establishment type {etype}'
-    if row['state'] != 'IL':
-        return None, 'an address outside Illinois'
+    if row['state'] != state:
+        return None, f"an address outside {ILC_STATE_NAMES.get(state, state)}"
     if not re.match(r'\s*\d', row['street'] or '') or re.match(r'\s*P\.?\s*O\.?\s*Box', row['street'] or '', re.I):
         return None, 'no street address'
     why = _vbh_name_out(row['name'])
     if why:
         return None, why
     name = _vbh_ship_name(row['name'])
-    kind = _ilc_kind(name, etype)
-    if ILC_KIND_ONLY_TYPE_RE.search(etype) and not institution_kind(name, '', 'IL'):
+    kind = _ilc_kind(name, etype, state)
+    if site['kind_only'].search(etype) and not institution_kind(name, '', state):
         return None, 'a church or not-for-profit that names no school, hospital or care home'
     return name, kind
 
 
-def _ilc_record(row, dept, name, kind, loc, insp_id, report):
-    source = dept + ILC_SOURCE_SUFFIX
+def _ilc_record(row, dept, name, kind, loc, insp_id, report, site=None):
+    site = site or ILC_SITE
+    source = site.get('source') or dept + ILC_SOURCE_SUFFIX
     lines = [_ilc_line(item, title, comment) for item, title, comment in report['rows']]
     rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
     items = {}
@@ -57866,13 +57905,19 @@ def _ilc_record(row, dept, name, kind, loc, insp_id, report):
     risk = max(0, 100 - sum(points.get(t, 1) for t in items.values()))
     notes = []
     if report['comments']:
-        text, _ = _wda_clean(ILC_NOTE_BOILER_RE.sub(' ', report['comments']), note=True)
+        text, _ = _wda_clean(site['notes'].sub(' ', report['comments']), note=True)
         notes = note_lines([text])
+    results = ''
+    if site['closure'] and site['closure'].search(report['comments'] or ''):
+        everything = ' '.join([report['comments']] + [line[2] for line in lines])
+        if not CCEH_NOT_HEALTH_RE.search(everything) or CCEH_HAZARD_RE.search(everything):
+            risk, results = min(risk, VERDICT_FAIL_RISK_CAP), 'Closed'
     violations = lines + notes
     street = _dvs_case(row['street']) if not re.search(r'[a-z]', row['street']) else row['street']
-    city = _dvs_case(row['city']) if not re.search(r'[a-z]', row['city']) else row['city']
+    city = _dvs_case(row['city']) if not re.search(r'[a-z]', row['city']) or re.search(r'[a-z][A-Z]', row['city']) else row['city']
+    city = site['towns'].get(city.lower(), city)
     rec = {
-        'name': name, 'address': street, 'city': city, 'state': 'IL', 'zip': row['zip'],
+        'name': name, 'address': street, 'city': city, 'state': site['state'], 'zip': row['zip'],
         'latitude': None, 'longitude': None,
         'inspection_date': row['date'],
         'original_score': None,
@@ -57883,11 +57928,11 @@ def _ilc_record(row, dept, name, kind, loc, insp_id, report):
         'total_violations': len(lines),
         'violations': violations,
         'inspection_type': 'Routine',
-        'results': '',
+        'results': results,
         'source': source,
         'source_url': ILC_HOST + loc,
         'source_id': f'ilc_{insp_id}',
-        'metro': '',
+        'metro': site['metro'],
         'facility_type': row.get('etype') or '',
     }
     if kind:
@@ -57895,7 +57940,7 @@ def _ilc_record(row, dept, name, kind, loc, insp_id, report):
     return rec
 
 
-def _ilc_read(table, row, dept, name, kind, viewer):
+def _ilc_read(table, row, dept, name, kind, viewer, site=None):
     """(record, None) or (None, why) for one listed routine visit."""
     why = 'not read'
     for attempt in range(ILC_TRIES):
@@ -57919,13 +57964,14 @@ def _ilc_read(table, row, dept, name, kind, viewer):
         if not _ilc_counts_match(report['rows'], row['counts']):
             return None, 'the cited items do not number the counts'
         insp_id = ILC_DETAIL_PATH_RE.match(loc).group(2)
-        return _ilc_record(row, dept, name, kind, loc, insp_id, report), None
+        return _ilc_record(row, dept, name, kind, loc, insp_id, report, site), None
     return None, why
 
 
-def _ilc_department(token, since, until, limit=None):
+def _ilc_department(token, since, until, limit=None, site=None):
     """One department: (records, skipped Counter, unread [(row, why)], problem)."""
-    dept = ILC_DEPTS[token]
+    dept = site['dept'] if site else ILC_DEPTS[token]
+    group = (site or ILC_SITE)['group']
     skipped, unread, records = collections_Counter(), [], []
     table = _IlcTable(token, since, until)
     viewer = requests.Session()
@@ -57947,7 +57993,7 @@ def _ilc_department(token, since, until, limit=None):
                     continue
                 if not (since <= row['date'] <= until):
                     continue
-                name, kind = _ilc_scope(row)
+                name, kind = _ilc_scope(row, site)
                 if name is None:
                     skipped[kind] += 1
                     continue
@@ -57960,7 +58006,7 @@ def _ilc_department(token, since, until, limit=None):
                 if limit and len(records) + len(jobs) >= limit:
                     break
             with ThreadPoolExecutor(max_workers=ILC_DETAIL_WORKERS) as pool:
-                futs = {pool.submit(_ilc_read, table, row, dept, name, kind, viewer): row
+                futs = {pool.submit(_ilc_read, table, row, dept, name, kind, viewer, site): row
                         for row, name, kind in jobs}
                 for fut in as_completed(futs):
                     rec, why = fut.result()
@@ -57978,7 +58024,7 @@ def _ilc_department(token, since, until, limit=None):
         return records, skipped, unread, f'{dept}: the table stopped at page {table.number} ({e})'
     if not limit and not _past_deadline() and listed < table.total:
         return records, skipped, unread, f'{dept}: {listed} rows read of {table.total}'
-    log.info(f"  {ILC_GROUP} {dept}: {table.total} listed, {len(records)} routine visits read, "
+    log.info(f"  {group} {dept}: {table.total} listed, {len(records)} routine visits read, "
              f"{len(unread)} unread")
     return records, skipped, unread, ''
 
@@ -58050,6 +58096,55 @@ def fetch_illinois_cdp(since_date=None, limit=None, until_date=None):
     elif records and not problems and until >= now.strftime(fmt):
         _note_source_lag(ILC_GROUP, max(r['inspection_date'] for r in records))
     log.info(f"{ILC_GROUP}: {len(records)} routine inspections")
+    return records
+
+
+def fetch_delaware_pa(since_date=None, limit=None, until_date=None):
+    """
+    Fetch Delaware County PA's routine food inspections from CDP's public
+    site (see DCPA_TOKEN). Window: since_date, never later than
+    ILC_REREAD_DAYS ago; test mode ILC_TEST_WINDOW_DAYS; no since and no
+    limit ILC_HISTORY_DAYS. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=ILC_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        since = (now - timedelta(days=ILC_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        since = (now - timedelta(days=ILC_HISTORY_DAYS)).strftime(fmt)
+    until = str(until_date or _backfill_until('DCPA') or now.strftime(fmt))[:10]
+    log.info(f"Fetching {DCPA_GROUP} data (since={since}, until={until}, limit={limit})")
+    try:
+        records, skipped, unread, problem = _ilc_department(DCPA_TOKEN, since, until, limit, site=DCPA_SITE)
+    except Exception as e:                      # noqa: BLE001 - reported as the group's error
+        records, skipped, unread, problem = [], collections_Counter(), [], f'{type(e).__name__}: {e}'
+    if skipped:
+        log.info(f"  {DCPA_GROUP}: skipped {dict(skipped.most_common(14))}")
+    if unread:
+        reasons = collections_Counter(why for _, why in unread)
+        log.warning(f"  {DCPA_GROUP}: {len(unread)} visits dropped, report not read: {dict(reasons)}")
+        for row, why in unread:
+            _hold_freshness(DCPA_SOURCE, row['date'], key=f"ilc:{row['number']}:{row['date']}")
+        if len(unread) >= ILC_UNREAD_ERROR_MIN and len(unread) * 10 > len(records):
+            _set_group_status(DCPA_GROUP, 'error', f'{len(unread)} reports did not read ({reasons.most_common(1)[0][0]})')
+    if problem:
+        log.warning(f"  {DCPA_GROUP}: {problem}")
+        _hold_window_start(DCPA_SOURCE, since, counted=not ('refused' in problem or _past_deadline()), key='table')
+        status = 'blocked' if 'refused' in problem else ('skipped' if _past_deadline() else 'error')
+        _set_group_status(DCPA_GROUP, status, problem[:200])
+    seen, unique = set(), []
+    for r in sorted(records, key=lambda r: (r['inspection_date'], r['source_id'])):
+        if r['source_id'] not in seen:
+            seen.add(r['source_id'])
+            unique.append(r)
+    records = unique
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif records and not problem and until >= now.strftime(fmt):
+        _note_source_lag(DCPA_GROUP, max(r['inspection_date'] for r in records))
+    log.info(f"{DCPA_GROUP}: {len(records)} routine inspections")
     return records
 
 
@@ -76120,6 +76215,7 @@ def main():
             (('perrymo', 'perryville'), PRY_GROUP, fetch_perry_mo),
             (('grundymo', 'trentonmo'), GRU_GROUP, fetch_grundy_mo),
             (('ilcdp', 'illinoiscounties', 'springfieldil', 'peoriail'), ILC_GROUP, fetch_illinois_cdp),
+            (('delcopa', 'delawarecountypa', 'upperdarby'), DCPA_GROUP, fetch_delaware_pa),
             (('champaignil', 'champaign', 'urbana'), CUPHD_GROUP, fetch_champaign_il),
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
             (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh'),
