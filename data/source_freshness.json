@@ -900,6 +900,16 @@
    },
    "latest": "2026-12-17"
   },
+  "Lincoln County MO": {
+   "last_run": {
+    "at": "2026-12-24",
+    "detail": "",
+    "latest": "2026-12-23",
+    "records": 276,
+    "status": "ok"
+   },
+   "latest": "2026-12-23"
+  },
   "Lincoln NE": {
    "last_run": {
     "at": "2026-12-20",
@@ -2020,8 +2030,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T093742Z_weekly.jsonl.gz",
-  "counted_notes": 5,
+  "cache_file": "jev_20261224T095632Z_weekly.jsonl.gz",
+  "counted_notes": 4,
   "decide": [
    "hazard",
    "summary"
@@ -2032,51 +2042,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1085,
-    "regex": 9640
+    "jev": 51,
+    "regex": 521
    },
    "summary": {
-    "jev": 10060,
-    "regex": 665
+    "jev": 533,
+    "regex": 39
    }
   },
-  "distinct_texts": 7554,
-  "elapsed_s": 119.5,
+  "distinct_texts": 545,
+  "elapsed_s": 72.8,
   "f_vs_regex": {
-   "agree": 3087,
-   "jev_only": 58,
-   "regex_only": 1
+   "agree": 157,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 10725,
-  "lines_with_judgment": 10725,
+  "lines": 572,
+  "lines_with_judgment": 572,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 6391,
-   "hazard_verified_alone": 397,
-   "input_tokens": 10098984,
-   "latency_max": 8.443304300308228,
-   "latency_total": 165.23683619499207,
-   "lines_asked": 7431,
-   "lines_cached": 123,
+   "hazard_not_asked": 490,
+   "hazard_verified_alone": 9,
+   "input_tokens": 671058,
+   "latency_max": 0.19486594200134277,
+   "latency_total": 5.6820337772369385,
+   "lines_asked": 543,
+   "lines_cached": 2,
    "lines_fallback": 0,
-   "lines_judged": 7431,
+   "lines_judged": 543,
    "mode": "decide",
-   "output_tokens": 2790831,
+   "output_tokens": 193622,
    "questions_asked": {
     "category": 0,
-    "hazard": 1040,
-    "summary": 7431
+    "hazard": 53,
+    "summary": 543
    },
    "request_failures": 0,
-   "requests": 1017
+   "requests": 55
   },
   "record_errors": 0,
-  "records": 4820,
-  "records_with_violations": 3146,
+  "records": 276,
+  "records_with_violations": 157,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -5138,6 +5148,10 @@
   "Licking County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-17"
+  },
+  "Lincoln County Health Department (MO)": {
+   "group": "Lincoln County MO",
+   "latest": "2026-12-23"
   },
   "Lincoln County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
