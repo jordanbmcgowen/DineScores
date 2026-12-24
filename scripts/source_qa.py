@@ -735,6 +735,19 @@ def pdf_text(body, dp):
         pages = dp._oc_pdf_text_rows(body)
     except Exception:
         pages = None
+    # Crystal Reports sets its subset fonts outside the text blocks that use
+    # them (Tacoma-Pierce County WA's reports): read the way the pipeline's
+    # reader does when that gives more words.
+    if b'Crystal Reports' in body:
+        try:
+            alt = dp._oc_pdf_text_rows(body, simple_tounicode=True, carry_font=True)
+        except Exception:
+            alt = None
+
+        def words(pp):
+            return sum(len(re.findall(r'[A-Za-z]{4,}', str(run[-1]))) for page in pp or [] for row in page for run in row)
+        if alt and words(alt) > words(pages):
+            pages = alt
     out = []
     for page in pages or []:
         for row in page:
@@ -757,7 +770,11 @@ def pdf_text(body, dp):
     # placed on the page (McHenry County IL's PHIMS reports): the page text is
     # the blank form, and what was entered is read from the placed entries.
     placed = []
-    if b'iTextSharp' in body and re.search(rb'/Xi\d+\s', body) and hasattr(dp, '_phm_placements'):
+    # Acrobat flattens a filled form the same way (Lincoln County MO's reports
+    # on InspectHub).
+    flattened = (b'iTextSharp' in body and re.search(rb'/Xi\d+\s', body)) or (
+        b'Adobe PDF Library' in body and body.count(b'/Subtype /Form') >= 20)
+    if flattened and hasattr(dp, '_phm_placements'):
         try:
             for page in dp._phm_placements(body):
                 for _x, _y, _w, _h, texts in sorted(page, key=lambda i: (-i[1], i[0])):
