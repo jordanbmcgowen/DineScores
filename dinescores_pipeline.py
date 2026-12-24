@@ -76510,6 +76510,1344 @@ def fetch_mchenry(since_date=None, limit=None):
     return records
 
 
+# ─── TACOMA-PIERCE COUNTY WA (the Health Department's food facility lookup) ──
+# The Tacoma-Pierce County Health Department (Tacoma, Puyallup, Lakewood, Gig
+# Harbor, Bonney Lake, Sumner, University Place; about 930,000 people) sends
+# the public to a page of its Accela Citizen Access site, "Search for a
+# Restaurant Inspection" (aca-prod.accela.com/TPCHD, GeneralProperty/
+# PropertyLookUp.aspx?isFoodFacility=Y; the host has no robots.txt). The
+# list of dead ends had the county as "no machine-readable source" and its
+# permit records as showing no inspection: the inspections are on this page,
+# not on the permit records. Built 2026-12-24. Three steps:
+#   the lookup    a search with every field empty lists every food permit
+#                 (4,513) and the grid's own "Download results" answers them
+#                 as CSV: name, program ('1021 - 26-74 Seats FE'), permit
+#                 number, 'street   City WA zip', city, ZIP. No date.
+#   a facility    FoodFacilityInspectionDetail.aspx?LicenseeNumber=<permit>
+#                 opens with no session: every visit back to about 2017,
+#                 ten a page (the next page is a postback of this one), each
+#                 with its date, type, result and an inspection id.
+#   a report      the page's own script turns the id into "Download Report",
+#                 GET_INSP_DOCHandler.ashx?AltId=<permit>&InspId=<id>: the
+#                 visit's report PDF, with no session; it is the official
+#                 record link. A visit with no report answers a page that
+#                 says so.
+# Like Denver's, every session opens the site's home page first, and a
+# challenge or a 401 / 403 anywhere stops the run as 'blocked', never
+# retried around. There is no date filter, so every run lists the permits
+# and opens every facility that ships (about 3,300), then downloads the
+# reports of the visits in its window. A facility page answers in about a
+# second by day and in ten to thirty around midnight Pacific time (measured
+# 2026-12-24, the report handler unaffected), so the pass is paced at
+# TPC_WORKERS sessions, stops at TPC_MAX_MINUTES and starts at another
+# facility each day: what a short run did not open is held, not counted, and
+# is read by the next.
+#
+# The report is Washington's Food Establishment Inspection Report (Crystal
+# Reports; two layouts, before and after the move to Accela in 2025, read by
+# one reader). Its fonts are subset TrueType with ToUnicode maps and the
+# font is often set outside the text block that uses it, so it is read with
+# _oc_pdf_text_rows(simple_tounicode=True, carry_font=True). Page 1: name
+# and address, the date, TOTAL POINTS, RED POINTS and REPEAT RED, then the
+# form's 50 items (1-27 red, high risk factors; 28-50 blue) with a CDI
+# (corrected during inspection) and an R (repeat) box each. IN and OUT are
+# drawn as rectangles, not text, so the items cited come from the next
+# pages, "OBSERVATIONS AND CORRECTIVE ACTIONS": an entry per cited item
+# (item number, '1900' or '19'; the item's title; its points) and under it
+# the inspector's paragraphs: what was seen, the rule, what was done. A
+# 'TEMP' entry lists the temperatures taken. Then "Inspection Comments"
+# (the department's standard purpose and follow-up sentences, then the
+# inspector's notes). A report is read only when its entries' points add up
+# to TOTAL POINTS and the red ones to RED POINTS (46 of 46 sampled routine
+# reports) and its date is the listed visit's; else it is logged by its
+# reason and never held (it reads the same next week). One that does not
+# download holds its day. Never read: the person in charge, the inspector
+# ("Regulatory Authority"), their phone and e-mail, and everything from the
+# "Compliance Schedule" page on (a copy of the open items, the inspector's
+# contact block, the department's notices).
+#
+# Score. The points are Washington's (red and blue), shipped like King,
+# Snohomish and Kitsap counties': risk = 100 - TOTAL POINTS, original_score
+# the points (src/officialScore.js); red is priority, blue core, labels
+# only (jev_reader SOURCE_TIER_SOURCES). The department's own rating sign
+# (Great / Okay / Needs to improve) sums red points over four routine
+# visits and is not shipped. 'A Reinspection is Required' (35 red points or
+# more) goes to results and caps nothing: 35 points is an F here already.
+# A result that says the place is closed ('FSE IS CLOSED UNTIL APPROVED TO
+# REOPEN BY TPCHD', 'FACILITY CLOSED') caps at 65 on whatever kind of visit
+# prints it, unless the report names a fire or building work and no pest or
+# sewage (CCEH_NOT_HEALTH_RE: a routine visit then ships uncapped, any other
+# nothing). Routine inspections ship graded. A reinspection whose report
+# cites nothing is the ungraded `violations_corrected` follow-up; the first
+# pre-opening visit that meets standards within CCEH_STILL_CLOSED_DAYS of a
+# closure is the `cleared_to_reopen` follow-up; other reinspections and
+# complaint, compliance, change of ownership, screening, training and
+# 'Other' visits ship nothing, nor does a visit still 'Scheduled'.
+#
+# A line is '<item>: <what was seen> Corrective action: <the rule and what
+# was done>' plus "Corrected on site." / "Repeat violation." from the boxes;
+# finding_text() then leaves the rule's sentences out of the chips and the
+# text rule. An entry with no words ships its item's title, the pest item
+# (32) in the registered wording and the sewage item (45) as 'Wastewater
+# properly disposed'. People become 'staff' and clauses giving a phone or
+# an e-mail go (_achd_words). The temperatures ship as one note that is
+# never counted, the inspector's notes as notes.
+#
+# Scope is the permit's program (TPC_SHIP_PROGRAMS: restaurants by seats,
+# low-risk and no-seat establishments, buffets, a restaurant's cocktail
+# lounge, bakeries, groceries, meat and fish markets; school kitchens ship
+# tagged school and the highly-susceptible-population kitchens by their
+# kind): mobile units and carts, caterers, commissaries, mealsites, food
+# banks, vending, kiosks, camps, bed and breakfasts and hotel breakfasts
+# ship nothing. Fuel, convenience and liquor stores, pharmacies, hotels,
+# concession stands and hall kitchens go by name (the Indiana rules,
+# _achd_name_out); "Stadium" is a Tacoma neighbourhood (Stadium Thriftway,
+# Stadium High School), so the word alone leaves nothing out. A store's
+# department typed after a dash ('- DELI', '- BAR', '- MEAT MARKET') is cut
+# into the visit type ('Routine (Deli)'), so the departments share the
+# store's id; notes typed there ('- SIP 2027', '- SEASONAL') are cut.
+# Names are typed in capitals (_dvs_case; '(THE)' moves to the front). The
+# place is the permit list's name and address, which every report of the
+# permit shares. No point (geocoded), metro ''.
+TPC_GROUP = 'Tacoma-Pierce County WA'
+TPC_SOURCE = 'Tacoma-Pierce County Health Department'
+TPC_BASE = 'https://aca-prod.accela.com/TPCHD/'
+TPC_HOME = TPC_BASE + 'Default.aspx'
+TPC_LOOKUP = TPC_BASE + 'GeneralProperty/PropertyLookUp.aspx?isFoodFacility=Y&TabName=APO'
+TPC_DETAIL = TPC_BASE + 'GeneralProperty/FoodFacilityInspectionDetail.aspx?LicenseeNumber={}&LicenseeType=Food+Facility'
+TPC_REPORT = TPC_BASE + 'GET_INSP_DOCHandler.ashx?AltId={}&InspId={}'
+TPC_FORM = 'ctl00$PlaceHolderMain$refFoodFacilitySearchForm$'
+TPC_SEARCH_TARGET = 'ctl00$PlaceHolderMain$btnNewSearch'
+TPC_EXPORT_RE = re.compile(r"__doPostBack\((?:&#39;|')(ctl00\$PlaceHolderMain\$refFoodFacilityList[^'&]*btnExport)")
+TPC_NEXT_RE = re.compile(
+    r"__doPostBack\((?:&#39;|')(ctl00\$PlaceHolderMain\$inspectionPreviousItemList\$gdvPreviousInspectionList"
+    r"\$ctl\d+\$ctl\d+)(?:&#39;|')[^>]*>\s*Next\b", re.I)
+TPC_ROW_RE = re.compile(
+    r'_lblInspectionDate">([^<]*)</span>.*?_lblInspectionTypeText">(?:<a[^>]*>)?([^<]*)'
+    r'.*?_lblInspectionResult">(?:<a[^>]*>)?([^<]*).*?_lblInspectionID">([^<]*)</span>', re.S)
+TPC_SHOWING_RE = re.compile(r'Showing\s+\d+-\d+\s+of\s+(\d+)')
+TPC_NO_REPORT_RE = re.compile(rb'No documents were found', re.I)
+TPC_HISTORY_START = '2025-01-01'
+TPC_REREAD_DAYS = 21              # reports are online a day after the visit; some are entered late
+TPC_TEST_WINDOW_DAYS = 14
+TPC_WORKERS = int(os.environ.get('TPC_WORKERS', '2'))
+TPC_DELAY = float(os.environ.get('TPC_DELAY', '0.5'))
+TPC_TIMEOUT = 90
+TPC_TRIES = 3
+TPC_MIN_PERMITS = 3000            # 4,513 on 2026-12-24
+TPC_MAX_PAGES = 8                 # of a facility's visit list, ten visits a page
+TPC_UNREAD_ERROR_MIN = 25
+TPC_OUTAGE_MIN = 12               # facilities in a row not answered: the site is down
+TPC_MAX_MINUTES = float(os.environ.get('TPC_MAX_MINUTES', '170'))   # this source's share of a run's clock
+TPC_DATE_SLACK_DAYS = 3           # a visit is listed up to a day or two off its report's own date
+TPC_PROGRAM_RE = re.compile(r'^\s*(\d{4})\b')
+# The programs that ship, with the visit type's label for a permit that is
+# part of another one's establishment.
+TPC_SHIP_PROGRAMS = {
+    '1000': '', '1003': '', '1004': '', '1005': '', '1016': '', '1020': '', '1021': '', '1022': '',
+    '1023': '', '1024': '', '1034': '', '1037': '', '1053': '', '1620': '', '1621': '', '1622': '',
+    '1624': '', '1027': 'Cocktail Lounge', '2001': '', '2003': '', '2006': '', '1071': '', '1072': '',
+}
+TPC_SCHOOL_PROGRAMS = frozenset({'2001', '2003', '2006'})
+TPC_CARE_PROGRAMS = frozenset({'1071', '1072'})
+# Notes the department types after a name, and a store's departments.
+TPC_NOTE_TAIL_RE = re.compile(
+    r'\s*[-\u2013]\s*(?:SIP(?:\s+PROGRAM|\s+\d{4})?|SEASONAL|HOURS\s*:.*|TPCHD\s*#?\s*\d+|LOW RISK|HIGH RISK)\s*$', re.I)
+TPC_DEPT_TAIL_RE = re.compile(
+    r'\s*[-\u2013]\s*(DELI|GROCERY(?:\s+\d\+)?|BAKERY|FE|BAR|MEAT MARKET|FISH\s*&\s*MEAT|MEATS?|SEAFOOD(?:\s+DEPT)?|'
+    r'FOOD PREPARATION|FOOD COURT|(?:COCKTAIL\s+)?LOUNGE|SUSHI|PIZZA|SCHOOL KITCHEN|KITCHEN)\s*$', re.I)
+TPC_MAIN_DEPTS = frozenset({'fe', 'grocery', 'school kitchen', 'kitchen'})
+# "Stadium" is a neighbourhood of Tacoma, not a stand, when the name is a
+# shop's, a school's or a restaurant's.
+TPC_STADIUM_PLACE_RE = re.compile(
+    r'\bstadium\b(?=.*\b(?:thriftway|high school|hs|district|market|bistro|pizza|caf[eé]|grill|deli|sushi|bakery)\b)|'
+    r'(?<=@)\s*stadium\b', re.I)
+TPC_ROUTINE_RE = re.compile(r'^\s*routine inspection\b', re.I)
+TPC_REINSPECTION_RE = re.compile(r'\bre-?inspection\b', re.I)
+TPC_PREOPENING_RE = re.compile(r'\bpre-?\s*opening\b', re.I)
+TPC_CLOSED_RESULT_RE = re.compile(r'\bclosed\b|\bclosure\b', re.I)
+TPC_MEETS_RESULT_RE = re.compile(r'\bmeets\b', re.I)
+TPC_SKIP_RESULT_RE = re.compile(r'^\s*(?:scheduled|pending|cancel+ed|rescheduled)?\s*$', re.I)
+TPC_DATE_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{4})$')
+TPC_ENTRY_RE = re.compile(r'^(?:(\d{2})(\d{2})?|TEMP)$')
+TPC_END_RE = re.compile(r'^\s*Compliance Schedule\s*$', re.I)
+TPC_FOOT_RE = re.compile(
+    r'^(?:Person in Charge|Regulatory\s+Authority|Phone:|Email:|Inspector\s*:|We have interpreters|us at \(|'
+    r'Food Safety Ratings|Contact your inspector|Online Food|Certified Food Protection Manager Course|'
+    r'New business, new owner|Online Portal)', re.I)
+TPC_HEAD_ROW_RE = re.compile(r'^(?:Item|Number|Points|Violations cited\b.*)$', re.I)
+TPC_NOTE_BOILER_RE = re.compile(
+    r'^\s*Purpose\s*:.*?(?:246-215\.?|$)|^\s*Notes?\s*:?\s*$|^-{3,}$|'
+    r'Due to 35 or more red points[^.]*\.|A fee of \$?\d+ will be assessed[^.]*\.|'
+    r'If repeated red item violations are observed[^.]*\.|'
+    r'As of March 1, 2023, all food establishments must have a Certified Food Protection Manager\.?|'
+    r'They need a certificate in food safety management from an accredited program\.?|'
+    r'They take an? active approach to train staff and prevent foodborne illness\.?|'
+    r'All facilities must have a written vomit and diarrhea clean-?up plan\.?|The plan tells how you will:?|'
+    r'Clean if someone gets sick in your facility\.?|Prevent the spread of contamination\.?|'
+    r'Protect employees, customers, food,? and surfaces\.?|Your plan must be available upon request\.?|'
+    r'Stop all food and beverage preparation immediately\.?|Failure to stop operating is a violation[^.]*\.(?:\s*\(\d\)\.?)?|'
+    r'If the facility is found operating without approval[^.]*\.|'
+    r'A pre-?opening inspection is required before reopening\.?|After resolving the reason for the closure[^.]*\.|'
+    r'The facility will be billed \$?[\d,]+ for the pre-?opening inspection\.?|^\s*Notes\b:?\s*|^_+$', re.I | re.M)
+TPC_PEST_ITEM, TPC_SEWAGE_ITEM = 32, 45
+
+
+class _TpcUnread(RuntimeError):
+    pass
+
+
+class _TpcSession:
+    """One session on the department's Accela site. It opens the home page
+    first (the vendor's Cloudflare rule: see Denver's notes)."""
+
+    def __init__(self):
+        self.s = requests.Session()
+        self.s.headers['User-Agent'] = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
+        self.opened = False
+
+    def _open(self):
+        if not self.opened:
+            time.sleep(TPC_DELAY)
+            _dnv_check(self.s.get(TPC_HOME, timeout=TPC_TIMEOUT))
+            self.opened = True
+
+    def get(self, url, referer=TPC_LOOKUP, timeout=TPC_TIMEOUT):
+        self._open()
+        time.sleep(TPC_DELAY)
+        return _dnv_check(self.s.get(url, headers={'Referer': referer}, timeout=timeout))
+
+    def post(self, url, data, timeout=TPC_TIMEOUT):
+        self._open()
+        time.sleep(TPC_DELAY)
+        return _dnv_check(self.s.post(url, data=data, headers={'Referer': url, 'Origin': DNV_ORIGIN},
+                                      timeout=timeout))
+
+    def permits(self):
+        """Every food permit, as the rows of the lookup grid's own CSV."""
+        r = self.get(TPC_LOOKUP, referer=TPC_HOME)
+        if r.status_code != 200 or 'refFoodFacilitySearchForm' not in r.text:
+            raise RuntimeError(f'lookup page HTTP {r.status_code}')
+        d = _wash_form(r.text)
+        for field in ('txtBusiName', 'txtAddress1', 'txtCity', 'txtZipCode'):
+            d[TPC_FORM + field] = ''
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = TPC_SEARCH_TARGET, ''
+        found = self.post(TPC_LOOKUP, d, timeout=300)
+        target = TPC_EXPORT_RE.search(found.text)
+        if found.status_code != 200 or not target:
+            raise RuntimeError(f'permit search HTTP {found.status_code}, no result grid')
+        d = _wash_form(found.text)
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = html_lib.unescape(target.group(1)), ''
+        p = self.post(TPC_LOOKUP, d, timeout=600)
+        if p.status_code != 200:
+            raise RuntimeError(f'export HTTP {p.status_code}')
+        c = self.get(TPC_BASE + 'Export2CSV.ashx?flag=' + datetime.now().strftime('%S%M'), timeout=600)
+        if c.status_code != 200 or 'csv' not in c.headers.get('content-type', '').lower():
+            raise RuntimeError(f"export file HTTP {c.status_code} {c.headers.get('content-type', '')[:40]}")
+        return list(csv.DictReader(io.StringIO(c.content.decode('utf-8-sig', 'replace'))))
+
+    def facility(self, permit, since):
+        """Every visit of one permit dated `since` or later (and the page of
+        older ones that ends the read): [(day, type, result, inspection id)]."""
+        url = TPC_DETAIL.format(quote(permit, safe=''))
+        r = self.get(url)
+        if r.status_code != 200 or 'Food Facility Details' not in r.text:
+            raise _TpcUnread(f'facility page HTTP {r.status_code}')
+        visits, total, nxt = _tpc_page(r.text)
+        pages = 1
+        while nxt and len(visits) < total and pages < TPC_MAX_PAGES and visits and min(v[0] for v in visits) >= since:
+            d = _wash_form(r.text)
+            d['__EVENTTARGET'], d['__EVENTARGUMENT'] = nxt, ''
+            r = self.post(url, d)
+            if r.status_code != 200:
+                raise _TpcUnread(f'facility page {pages + 1} HTTP {r.status_code}')
+            more, _total, nxt = _tpc_page(r.text)
+            known = {v[3] for v in visits}
+            fresh = [v for v in more if v[3] not in known]
+            if not fresh:
+                break
+            visits.extend(fresh)
+            pages += 1
+        return visits
+
+    def report(self, permit, insp_id):
+        """The visit's report PDF; b'' when the site has none, or holds a
+        picture in its place. An error page raises (it may be read later)."""
+        r = self.get(TPC_REPORT.format(quote(permit, safe=''), quote(str(insp_id), safe='')),
+                     referer=TPC_DETAIL.format(quote(permit, safe='')), timeout=180)
+        if r.status_code == 200 and r.content[:5] == b'%PDF-':
+            return r.content
+        kind = r.headers.get('content-type', '').lower()
+        if r.status_code == 200 and (TPC_NO_REPORT_RE.search(r.content[:600]) or (
+                'html' not in kind and r.content[:1] != b'<')):
+            return b''
+        raise _TpcUnread(f'report HTTP {r.status_code}')
+
+
+def _tpc_day(text):
+    m = TPC_DATE_RE.match((text or '').strip())
+    if not m:
+        return ''
+    try:
+        return datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _tpc_page(page):
+    """([(day, type, result, inspection id)], the visits the facility has,
+    the next page's postback target or None) of one facility page."""
+    visits = []
+    for day, kind, result, insp in TPC_ROW_RE.findall(page):
+        iso = _tpc_day(html_lib.unescape(day))
+        insp = insp.strip()
+        if iso and insp:
+            visits.append((iso, ' '.join(html_lib.unescape(kind).split()),
+                           ' '.join(html_lib.unescape(result).split()), insp))
+    showing = TPC_SHOWING_RE.search(page)
+    nxt = TPC_NEXT_RE.search(page)
+    return visits, int(showing.group(1)) if showing else len(visits), \
+        html_lib.unescape(nxt.group(1)) if nxt else None
+
+
+def _tpc_row_text(row, lo=0.0, hi=1e9):
+    return ' '.join(''.join(t for _y, x, _b, t in row if lo <= x < hi).split())
+
+
+def _tpc_report(pdf=None, pages=None):
+    """({'name', 'location', 'date', 'total', 'red', 'repeat', 'ticks': {item:
+    {'cdi', 'repeat'}}, 'entries': [{'item', 'title', 'points', 'paras'}],
+    'temps': [...], 'comments': [...]}, '') or (None, why). `pages` (the
+    reader's rows) stands in for the PDF in tests."""
+    if pages is None:
+        try:
+            pages = _oc_pdf_text_rows(pdf, simple_tounicode=True, carry_font=True)
+        except Exception as e:                      # noqa: BLE001 - any PDF fault is an unread report
+            return None, f'PDF {type(e).__name__}'
+    if not pages or not pages[0]:
+        return None, 'no text (a scan)'
+    first = pages[0]
+    if 'Food Establishment Inspection Report' not in ' '.join(_tpc_row_text(r) for r in first[:4]):
+        return None, 'not the food inspection form'
+    rep = {'name': '', 'location': '', 'date': '', 'total': None, 'red': None, 'repeat': None}
+    for i, row in enumerate(first[:-1]):
+        flat = _tpc_row_text(row).replace(' ', '').upper()
+        nxt = first[i + 1]
+        if 'LOCATION' in flat and 'NAMEOF' in flat and not rep['name']:
+            rep['name'] = _tpc_row_text(nxt, 0, 180)
+            rep['location'] = _tpc_row_text(nxt, 180, 405)
+        elif 'TOTALPOINTS' in flat and 'REDPOINTS' in flat and not rep['date']:
+            rep['date'] = _tpc_day(_tpc_row_text(nxt, 0, 70))
+            for key, lo, hi in (('total', 215, 280), ('red', 280, 345), ('repeat', 345, 430)):
+                v = _tpc_row_text(nxt, lo, hi)
+                rep[key] = int(v) if v.isdigit() else None
+    if not rep['date'] or rep['total'] is None or rep['red'] is None:
+        return None, 'no date or points in the header'
+    labels = {'L': [], 'R': []}
+    for row in first:
+        for y, x, _b, t in row:
+            s = t.strip()
+            if s.isdigit() and 1 <= int(s) <= 50:
+                if 18 <= x <= 25:
+                    labels['L'].append((y, int(s)))
+                elif 306 <= x <= 313:
+                    labels['R'].append((y, int(s)))
+    ticks = {}
+    for row in first:
+        for y, x, _b, t in row:
+            if '\xfe' not in t:
+                continue
+            side = 'L' if x < 300 else 'R'
+            lo = 245 if side == 'L' else 535
+            kind = 'cdi' if lo <= x <= lo + 17 else ('repeat' if lo + 18 <= x <= lo + 38 else None)
+            if kind and labels[side]:
+                near = min(labels[side], key=lambda lab: abs(lab[0] - y))
+                if abs(near[0] - y) <= 14:
+                    ticks.setdefault(near[1], set()).add(kind)
+    rep['ticks'] = ticks
+    entries, temps, comments = [], [], []
+    mode, cur, last_y, done = None, None, None, False
+    for pn, page in enumerate(pages):
+        if done:
+            break
+        last_y = None
+        if pn and mode == 'foot':
+            mode = None
+        for row in page:
+            cells = [(x, t.strip()) for _y, x, _b, t in row if t.strip()]
+            if not cells:
+                continue
+            line = ' '.join(''.join(t for _y, _x, _b, t in row).split())
+            y = row[0][0]
+            if TPC_END_RE.match(line):
+                done = True
+                break
+            if TPC_FOOT_RE.match(line):
+                mode, cur = 'foot', None
+                continue
+            if line.startswith('Inspection Comments'):
+                mode, cur, last_y = 'comments', None, None
+                continue
+            joined = line.replace(' ', '').upper()
+            if 'OBSERVATIONSANDCORRECTIVE' in joined or (pn == 0 and joined.startswith('VIOLATIONSCITEDINTHISREPORT')):
+                mode, cur = 'obs', None
+                continue
+            if mode == 'foot' or mode is None:
+                continue
+            code = ''.join(t for x, t in cells if x < 45)       # '2' + '110': one code drawn in two runs
+            body = [c for c in cells if c[0] >= 45]
+            m = TPC_ENTRY_RE.match(code) if cells[0][0] < 45 else None
+            bare = len(body) == 1 and body[0][0] > 540 and body[0][1].isdigit()    # a code and its points, no title
+            if m and body and (55 <= body[0][0] <= 80 or bare):
+                last = body[-1]
+                points = int(last[1]) if (bare or len(body) >= 2) and last[0] > 540 and last[1].isdigit() else None
+                title = ' '.join(''.join(
+                    t for _y, x, _b, t in row if 55 <= x and not (points is not None and x > 540)).split())
+                cur = {'item': int(m.group(1)) if m.group(1) else 0, 'title': title.strip(' .'),
+                       'points': points, 'paras': [[]], 'temp': code == 'TEMP'}
+                entries.append(cur)
+                mode, last_y = 'obs', y
+                continue
+            if mode == 'obs' and cur is not None:
+                if TPC_HEAD_ROW_RE.match(line):
+                    continue
+                if cur['paras'] == [[]] and not cur['temp'] and all(b for _y, _x, b, t in row if t.strip()) \
+                        and last_y is not None and abs(y - last_y) <= 14:
+                    cur['title'] = (cur['title'] + ' ' + line).strip(' .')      # a title wrapped to a second line
+                    last_y = y
+                    continue
+                if last_y is not None and abs(y - last_y) > 14 and cur['paras'][-1]:
+                    cur['paras'].append([])
+                cur['paras'][-1].append(line)
+                last_y = y
+            elif mode == 'comments':
+                if not comments or (last_y is not None and abs(y - last_y) > 14) or line.startswith('-'):
+                    comments.append([])
+                comments[-1].append(line)
+                last_y = y
+    rep['entries'] = []
+    for e in entries:
+        paras = [p for p in e['paras'] if p]
+        if e['temp']:
+            temps.extend(line for p in paras for line in p)
+        else:
+            rep['entries'].append({'item': e['item'], 'title': e['title'], 'points': e['points'] or 0,
+                                   'paras': [' '.join(p) for p in paras]})
+    rep['temps'] = temps
+    rep['comments'] = [' '.join(p) for p in comments if p]
+    total = sum(e['points'] for e in rep['entries'])
+    red = sum(e['points'] for e in rep['entries'] if e['item'] <= 27)
+    if total != rep['total'] or red != rep['red']:
+        return None, 'the cited points do not add up to the totals'
+    return rep, ''
+
+
+def _tpc_title(item, title):
+    if item == TPC_PEST_ITEM:
+        return 'Insects, rodents, and animals not present'
+    if item == TPC_SEWAGE_ITEM or re.search(r'sewage', title or '', re.I):
+        return 'Wastewater properly disposed'
+    return title or 'Item cited, no description given'
+
+
+def _tpc_lines(rep):
+    """([category, tier, text] per cited entry, the notes)."""
+    out = []
+    for e in rep['entries']:
+        tier = 'priority' if e['item'] <= 27 else 'core'
+        paras = [w for w in (_achd_words(p) for p in e['paras']) if w]
+        if paras:
+            text = paras[0]
+            if len(paras) > 1:
+                text += ' Corrective action: ' + ' '.join(paras[1:])
+        else:
+            text = _tpc_title(e['item'], e['title'])
+        marks = rep['ticks'].get(e['item'], ())
+        if 'cdi' in marks:
+            text += ' Corrected on site.'
+        if 'repeat' in marks:
+            text += ' Repeat violation.'
+        line = f"{e['item']}: {text}"
+        out.append([classify_violation(finding_text(text))[0], tier, line[:LINE_TEXT_MAX]])
+    notes = []
+    temps = [t.strip(' -') for t in rep['temps'] if re.search(r'\d', t)]
+    if temps:
+        notes += note_lines('Temperatures recorded: ' + '; '.join(_achd_words(t) for t in temps),
+                            tier=NOTE_TIER_ON_CITED)
+    pieces = []
+    for c in rep['comments']:
+        c = ' '.join(TPC_NOTE_BOILER_RE.sub(' ', c).split())
+        c = _achd_words(c).strip(' -')
+        if c:
+            pieces.append(c)
+    notes += note_lines(pieces, min_words=3)
+    return out, notes
+
+
+def _tpc_name(raw):
+    """(the name a permit ships under, its department's label or '')."""
+    name = ' '.join(html_lib.unescape(str(raw or '')).replace('\xa0', ' ').split())
+    dept = ''
+    for _ in range(4):
+        cut = TPC_NOTE_TAIL_RE.sub('', name)
+        m = TPC_DEPT_TAIL_RE.search(cut)
+        if m:
+            label = ' '.join(m.group(1).split())
+            if not dept and label.lower() not in TPC_MAIN_DEPTS and not re.match(r'grocery', label, re.I):
+                dept = _hh_title(label)
+            cut = cut[:m.start()]
+        if cut == name:
+            break
+        name = cut.strip(' -\u2013')
+    the = re.search(r'\s*\(\s*THE\s*\)\s*', name, re.I)
+    if the:
+        name = 'THE ' + (name[:the.start()] + ' ' + name[the.end():]).strip()
+    name = re.sub(r',?\s+\b(?:LLC|L\.L\.C\.|INC)\.?$', '', name, flags=re.I).strip(' ,-')
+    return _dvs_case(name) if name.upper() == name else name, dept
+
+
+def _tpc_place(row):
+    """({'permit', 'name', 'address', 'city', 'zip', 'kind', 'label'}, '') or
+    (None, why the permit ships nothing)."""
+    permit = (row.get('License Number') or '').strip()
+    m = TPC_PROGRAM_RE.match(row.get('Business Name 2') or '')
+    code = m.group(1) if m else ''
+    if not permit or code not in TPC_SHIP_PROGRAMS:
+        return None, 'not a restaurant (program)'
+    name, dept = _tpc_name(row.get('Business Name'))
+    if not name:
+        return None, 'no name'
+    street = re.split(r'\s{2,}', (row.get('Address') or '').strip())[0].strip(' ,')
+    if not re.match(r'\d', street) or re.match(r'p\.?\s*o\.?\s*box', street, re.I):
+        return None, 'no street address'
+    city = _hh_title(' '.join((row.get('City') or '').split()))
+    if not city:
+        return None, 'no town'
+    kind = None
+    if code in TPC_SCHOOL_PROGRAMS:
+        kind = 'school'
+    elif code in TPC_CARE_PROGRAMS:
+        kind = institution_kind(name, '', 'WA') or 'care'
+    else:
+        kind = institution_kind(name, '', 'WA')
+    if institution_excluded(name):
+        return None, 'a jail, pantry or stand by name'
+    if code not in TPC_SCHOOL_PROGRAMS:
+        why = _achd_name_out(TPC_STADIUM_PLACE_RE.sub(' ', name))
+        if why and not (kind and why == 'a hall or church kitchen by name'):
+            return None, why
+    elif re.search(r'concession|student store|\bstand\b', name, re.I):
+        return None, "a school's stand or store"
+    zip_code = re.sub(r'\D', '', row.get('Zip') or '')[:5]
+    label = TPC_SHIP_PROGRAMS[code] or dept
+    return {'permit': permit, 'name': name, 'address': _achd_street(street), 'city': city,
+            'zip': zip_code if len(zip_code) == 5 and zip_code[:2] in ('98', '99') else '', 'kind': kind, 'label': label}, ''
+
+
+def _tpc_result(text):
+    """A visit's result in the department's own words, typed one way."""
+    t = ' '.join((text or '').split())
+    if t.upper() == t:
+        t = t.capitalize().replace('tpchd', 'TPCHD').replace('Fse', 'FSE')
+    return t
+
+
+def _tpc_record(place, visit, rep, closed):
+    """One graded inspection record."""
+    day, kind, result, insp = visit
+    lines, notes = _tpc_lines(rep)
+    risk = max(0, 100 - rep['total'])
+    if closed:
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+    reds = sum(1 for v in lines if v[1] == 'priority')
+    label = 'Routine' if TPC_ROUTINE_RE.match(kind) else ' '.join(kind.split())
+    rec = {
+        'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'WA',
+        'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': rep['date'],
+        'original_score': rep['total'],
+        'risk_score': risk,
+        'priority_violations': reds,
+        'priority_foundation_violations': 0,
+        'core_violations': len(lines) - reds,
+        'total_violations': len(lines),
+        'violations': lines + notes,
+        'inspection_type': f"{label} ({place['label']})" if place['label'] else label,
+        'results': 'Closed' if closed else _tpc_result(result),
+        'source': TPC_SOURCE,
+        'source_url': TPC_REPORT.format(quote(place['permit'], safe=''), quote(str(insp), safe='')),
+        'source_id': f'tpc_{insp}',
+        'metro': '',
+    }
+    if place['kind']:
+        rec['facility_kind'] = place['kind']
+    return rec
+
+
+def _tpc_followup(place, visit, status):
+    day, _kind, _result, insp = visit
+    rec = {
+        'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'WA',
+        'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': day, 'followup_status': status,
+        'source': TPC_SOURCE,
+        # a follow-up is stored only under a page FOLLOWUP_DATASET_URLS names
+        'source_url': TPC_LOOKUP,
+        'source_id': f'tpc_{insp}', 'metro': '',
+    }
+    if place['kind']:
+        rec['facility_kind'] = place['kind']
+    return rec
+
+
+def _tpc_wanted(visits, start, until):
+    """The visits of a facility that need their report read: routine visits
+    and reinspections in the window, and any visit there that closed the
+    place. The reopening after a closure needs no report."""
+    out = []
+    for v in visits:
+        day, kind, result, _insp = v
+        if not (start <= day <= until) or TPC_SKIP_RESULT_RE.match(result):
+            continue
+        if TPC_CLOSED_RESULT_RE.search(result) or TPC_ROUTINE_RE.match(kind) or (
+                TPC_REINSPECTION_RE.search(kind) and not TPC_PREOPENING_RE.search(kind)):
+            out.append(v)
+    return out
+
+
+def _tpc_place_records(place, visits, reports, start, until, skipped):
+    """The records of one permit: `reports` maps an inspection id to its
+    read report."""
+    out = []
+    closures = []
+    for v in sorted(visits):
+        day, kind, result, insp = v
+        if TPC_CLOSED_RESULT_RE.search(result):
+            closures.append(day)
+    for v in sorted(visits):
+        day, kind, result, insp = v
+        if not (start <= day <= until) or TPC_SKIP_RESULT_RE.match(result):
+            continue
+        closed = bool(TPC_CLOSED_RESULT_RE.search(result))
+        routine = bool(TPC_ROUTINE_RE.match(kind))
+        if TPC_PREOPENING_RE.search(kind) and not closed:
+            near = [c for c in closures if c <= day and (
+                datetime.strptime(day, '%Y-%m-%d') - datetime.strptime(c, '%Y-%m-%d')).days <= CCEH_STILL_CLOSED_DAYS]
+            if near and TPC_MEETS_RESULT_RE.search(result):
+                out.append(_tpc_followup(place, v, 'cleared_to_reopen'))
+                closures = [c for c in closures if c > day]
+            else:
+                skipped['a pre-opening visit'] += 1
+            continue
+        rep = reports.get(insp)
+        if closed or routine:
+            if rep is None:
+                continue                                    # unread or not downloaded: counted by the caller
+            if closed:
+                words = ' '.join(p for e in rep['entries'] for p in e['paras']) + ' ' + ' '.join(rep['comments'])
+                if CCEH_NOT_HEALTH_RE.search(words) and not CCEH_HAZARD_RE.search(words):
+                    if not routine:
+                        skipped['a closure for a fire or building work'] += 1
+                        continue
+                    closed = False
+                elif not routine and not rep['entries']:
+                    skipped['a closure that cites nothing'] += 1
+                    continue
+            out.append(_tpc_record(place, v, rep, closed))
+        elif TPC_REINSPECTION_RE.search(kind):
+            if rep is None:
+                continue
+            if not rep['entries'] and rep['total'] == 0 and TPC_MEETS_RESULT_RE.search(result):
+                out.append(_tpc_followup(place, v, 'violations_corrected'))
+            else:
+                skipped['a reinspection with items still open'] += 1
+        else:
+            skipped[f"not graded: {re.sub(r'[^a-z -]', '', kind.lower())[:28].strip() or 'no type'}"] += 1
+    return out
+
+
+def fetch_tacoma_pierce(since_date=None, limit=None):
+    """
+    Fetch Tacoma-Pierce County's food inspections (see the section notes).
+    Window, by visit day: since_date, never later than TPC_REREAD_DAYS ago;
+    test mode TPC_TEST_WINDOW_DAYS; no since and no limit from
+    TPC_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=TPC_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=TPC_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = TPC_HISTORY_START
+    start = max(start, TPC_HISTORY_START)
+    until = min(_backfill_until('TPC') or '9999-12-31', now.strftime(fmt))
+    log.info(f"Fetching {TPC_GROUP} data (since={start}, until={until}, limit={limit})")
+    try:
+        rows = _TpcSession().permits()
+    except _DnvBlocked as e:
+        _hold_window_start(TPC_SOURCE, start, counted=False, key='list')
+        _set_group_status(TPC_GROUP, 'blocked', f'the site refused the permit list ({e})')
+        return []
+    if len(rows) < TPC_MIN_PERMITS or 'License Number' not in rows[0] or 'Business Name 2' not in rows[0]:
+        raise RuntimeError(f"{TPC_GROUP}: the permit list has {len(rows)} rows "
+                           f"(columns {sorted(k for k in (rows[0] if rows else {}) if k)[:8]})")
+    todo, listed = [], collections_Counter()
+    for row in rows:
+        place, why = _tpc_place(row)
+        if place is None:
+            listed[why] += 1
+        else:
+            todo.append(place)
+    todo.sort(key=lambda p: p['permit'])
+    if limit:
+        step = max(1, len(todo) // max(5, min(limit, 40)))
+        todo = todo[::step][:max(5, min(limit, 40))]
+    elif todo:
+        # a run the clock cuts short starts somewhere else next time, so no
+        # facility waits behind the same ones twice
+        k = (now.toordinal() * 997) % len(todo)
+        todo = todo[k:] + todo[:k]
+    stop_at = time.time() + TPC_MAX_MINUTES * 60
+
+    local, blocked, streak = threading.local(), [], [0]
+
+    def read_permit(place):
+        if blocked:
+            return place, None, 'blocked'
+        if _past_deadline() or time.time() > stop_at:
+            return place, None, 'deadline'
+        if streak[0] >= TPC_OUTAGE_MIN:
+            return place, None, 'outage'
+        visits, why = None, ''
+        for attempt in range(TPC_TRIES):
+            try:
+                if getattr(local, 's', None) is None:
+                    local.s = _TpcSession()
+                visits = local.s.facility(place['permit'], start)
+                break
+            except _DnvBlocked as e:
+                blocked.append(str(e))
+                return place, None, 'blocked'
+            except Exception as e:                          # noqa: BLE001 - a page that does not read is retried
+                local.s, why = None, type(e).__name__
+                time.sleep(2 + 3 * attempt)
+        if visits is None:
+            streak[0] += 1
+            return place, None, why
+        streak[0] = 0
+        reports, lost, bad = {}, [], collections_Counter()
+        for v in _tpc_wanted(visits, start, until):
+            day, _kind, _result, insp = v
+            data = None
+            for attempt in range(TPC_TRIES):
+                if blocked or _past_deadline():
+                    break
+                try:
+                    data = local.s.report(place['permit'], insp)
+                    break
+                except _DnvBlocked as e:
+                    blocked.append(str(e))
+                    break
+                except Exception:                           # noqa: BLE001
+                    local.s = _TpcSession()
+                    time.sleep(2 + 3 * attempt)
+            if data is None:
+                lost.append((day, insp))
+            elif not data:
+                bad['no report on the site (or a picture in its place)'] += 1
+            else:
+                rep, rwhy = _tpc_report(data)
+                if rep is None:
+                    bad[rwhy] += 1
+                elif abs((datetime.strptime(rep['date'], fmt) - datetime.strptime(day, fmt)).days) > TPC_DATE_SLACK_DAYS:
+                    bad["the report's date is not the visit's"] += 1
+                else:
+                    reports[insp] = rep
+        return place, (visits, reports, lost, bad), ''
+
+    with ThreadPoolExecutor(max_workers=TPC_WORKERS) as pool:
+        answers = list(pool.map(read_permit, todo))
+
+    results, failed, lost_all = [], [], []
+    skipped, n_reports = collections_Counter(), 0
+    for place, got, why in answers:
+        if got is None:
+            failed.append((place['permit'], why))
+            continue
+        visits, reports, lost, bad = got
+        lost_all.extend(lost)
+        n_reports += len(reports) + sum(bad.values())
+        for rwhy, n in bad.items():
+            skipped[f'unread: {rwhy}'] += n
+        results.extend(_tpc_place_records(place, visits, reports, start, until, skipped))
+    cut = sum(1 for _, w in failed if w in ('deadline', 'blocked', 'outage'))
+    if cut:
+        _hold_window_start(TPC_SOURCE, start, counted=False, key='cut')
+    for permit, why in failed:
+        if why not in ('deadline', 'blocked', 'outage'):
+            _hold_window_start(TPC_SOURCE, start, counted=True, key=f'permit:{permit}')
+    for day, insp in lost_all:
+        _hold_freshness(TPC_SOURCE, day, counted=not (blocked or _past_deadline()), key=f'report:{insp}')
+    unread = sum(n for k, n in skipped.items() if k.startswith('unread') and 'no report on the site' not in k)
+    log.info(f"  {TPC_GROUP}: {len(rows)} permits listed ({dict(listed.most_common(8))}), {len(todo)} opened, "
+             f"{n_reports} reports read; left out {dict(skipped.most_common(14))}")
+    if unread >= TPC_UNREAD_ERROR_MIN and unread * 2 > n_reports:
+        raise RuntimeError(f"{TPC_GROUP}: {unread} of {n_reports} reports unread; the report changed")
+    outage = sum(1 for _, w in failed if w == 'outage')
+    if blocked:
+        _set_group_status(TPC_GROUP, 'blocked', f"the site refused the session ({blocked[0]}); "
+                                                f"{len(failed)} permits not opened")
+    elif outage:
+        _set_group_status(TPC_GROUP, 'error', f"the site stopped answering; {len(failed)} permits not opened")
+    elif failed or lost_all:
+        _set_group_status(TPC_GROUP, 'skipped' if cut == len(failed) and not lost_all else 'error',
+                          f"{len(failed)} permits not opened, {len(lost_all)} reports not downloaded")
+    seen, unique = set(), []
+    for r in sorted(results, key=lambda r: (r['inspection_date'], r['source_id'])):
+        if r['source_id'] not in seen:
+            seen.add(r['source_id'])
+            unique.append(r)
+    results = unique
+    if limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not lost_all and not blocked and until >= now.strftime(fmt):
+        _note_source_lag(TPC_GROUP, newest_date)
+    log.info(f"{TPC_GROUP}: {len(results)} records (newest {newest_date or 'none'})")
+    return results
+
+
+# ─── LINCOLN COUNTY MO (the Health Department's InspectHub listing) ─────────
+# The Lincoln County Health Department (Troy, Moscow Mills, Elsberry,
+# Winfield, Old Monroe, Silex, Hawk Point; about 65,000 people) links its
+# "Permanent Food Establishments" page (www.lchdmo.org) to a listing on
+# InspectHub, the vendor Corpus Christi publishes on (app.inspecthub.com, no
+# robots.txt). The county was logged as closed to crawlers: its robots.txt is
+# Squarespace's standard file, ONE group that names the AI crawlers and `*`
+# together and disallows only /config, /search, /api and the like, so the
+# page is open to everyone. Built 2026-12-24.
+#   remote.cfm?token=<the county's link token>          every inspection since
+#        January 2026 (447 on 2026-12-24), a row each: 'NAME - STREET' and
+#        'Month YYYY' (no day), linking &i=<id>.
+#   remote.cfm?token=...&i=<id>                          the inspection's page:
+#        the name, the month and a viewer whose DEFAULT_URL is the report PDF
+#        (/uploads/91/generated_inspections/public_<hash>.pdf). The page opens
+#        with no session and is the official record link.
+# The report is the county's one-page form, a Word document filled in as a
+# PDF form and then flattened: the blank form is the page's text and every
+# entry is a form XObject placed on it, read where it sits (the reader
+# McHenry County's reports use, _phm_placements). Name, date, 'street, Town,
+# MO, zip', the establishment type and the purpose as radio buttons (a
+# ticked one draws a filled dot: _lcmo_ticks), a temperature table, eleven
+# rows of violations (Food Code section, the inspector's words, and COS,
+# NRI for "by the next routine inspection" or a date), a comments box, and
+# two more buttons: YOUR PERMIT IS HEREBY SUSPENDED / REINSTATED. The
+# phone, e-mail, person in charge, the name it was received by and the
+# inspector sit at other positions and are never read. A two-page variant
+# is the temporary-event form (fair stands) and is not read.
+#
+# No score and no tier are published: a row takes the Food Code's tier for
+# the section it cites (_pa_code_tier, then the tables Madison and Macomb
+# use for the sections it leaves open; a section typed wrong or a row with
+# none takes the keyword tier), each section once at its most severe row,
+# 100 - 5P - 2PF - C (jev_reader SOURCE_TIER_SCORE_SOURCES). Routine visits
+# ship graded, and a visit with no purpose ticked that lists violations or
+# says there were none (Jordan: keep a fully graded visit with no type). A
+# routine visit with no row ships at 100 when its comment says no
+# violations, or carries the comment as an inspector's note; with no row
+# and no comment it cannot be told from a form nobody filled in and ships
+# nothing, as does an attempted inspection. A routine visit that suspends
+# the permit is a closure, capped at 65, unless the comment names a permit
+# fee, a fire or building work and no pest or sewage. A reinspection that
+# reinstates the permit is the `cleared_to_reopen` follow-up; one that
+# lists nothing (or a visit whose comment starts "Violations corrected")
+# the `violations_corrected` follow-up; a reinspection with the permit
+# still suspended, complaint and emergency-response visits (boil orders,
+# fires, water outages), openings, permit renewals and fee closures ship
+# nothing. Follow-ups link the county's page (FOLLOWUP_DATASET_URLS).
+#
+# Types: Restaurant ships, School ships tagged school and Daycare childcare;
+# Mobile, Lodging and Seasonal ship nothing; Other goes by the type typed
+# beside it (a camp, a commissary) and then, like none ticked, by name. Fuel and convenience stores, dollar stores, pharmacies, the jail
+# and the like go by name (the Indiana rules, as on the other Missouri
+# sources). A school typed with its own name for a street ships with no
+# street. Every run reads the listing and the reports of the months its
+# window reaches, one request a second; a report's date must fall in or
+# next to its listed month. No point (geocoded), metro ''.
+LCMO_GROUP = 'Lincoln County MO'
+LCMO_SOURCE = 'Lincoln County Health Department (MO)'
+LCMO_PAGE = 'https://www.lchdmo.org/permanent-food-establishments'
+LCMO_HUB = 'https://app.inspecthub.com'
+LCMO_LISTING = LCMO_HUB + '/public/remote.cfm?token={}'
+# The link token on the county's page (read from the page each run; this
+# copy is used only when the page cannot be read).
+LCMO_TOKEN = 'dG9rZW46ZDlhNzcwYTcyNWU3Nzk1NjU1ZTlkNmE4YmU5N2VhZDF8YWN0aW9uOmMyaHZkMmx1YzNCbFkzUnBiMjV6ZkRFPQ'
+LCMO_TOKEN_RE = re.compile(r'app\.inspecthub\.com/public/remote\.cfm\?token=([A-Za-z0-9_=-]{40,})')
+LCMO_ROW_RE = re.compile(
+    r"window\.location='remote\.cfm\?token=[^'&]*&(?:amp;)?i=(\d+)'\"[^>]*>\s*<td>(.*?)</td>\s*<td>(.*?)</td>", re.S)
+LCMO_PDF_RE = re.compile(r"DEFAULT_URL\s*=\s*'(/uploads/[^']+\.pdf|/uploads/[^']+%2Epdf)'", re.I)
+LCMO_HISTORY_START = '2026-01-01'
+LCMO_REREAD_DAYS = 45
+LCMO_TEST_WINDOW_DAYS = 45
+LCMO_DELAY = float(os.environ.get('LCMO_DELAY', '1.0'))
+LCMO_TIMEOUT = 60
+LCMO_TRIES = 3
+LCMO_MIN_ROWS = 100               # 447 rows on 2026-12-24
+LCMO_MONTH_SLACK_DAYS = 45        # a report's date against the first day of its listed month
+LCMO_UNREAD_ERROR_MIN = 12
+LCMO_EST_Y = {787: 'restaurant', 773: 'mobile', 760: 'daycare', 747: 'lodging', 734: 'school',
+              721: 'seasonal', 707: 'other'}
+LCMO_PURPOSE_Y = {787: 'routine', 772: 'reinspection', 757: 'reinspection', 744: 'complaint',
+                  731: 'emergency', 717: 'other'}
+LCMO_ADDRESS_RE = re.compile(
+    r"^(.*?)\s*,\s*([A-Za-z][A-Za-z .'-]*?)\s*,\s*(?:MO|Missouri)\b\s*,?\s*(\d{5})?", re.I)
+# The county's towns and their ZIPs. A town is typed by hand ('Winfeld',
+# 'Troy rcvd fee') and the id hashes it; an address outside the county (a
+# vendor's base) ships nothing.
+LCMO_TOWNS = {'troy': '63379', 'moscow mills': '63362', 'elsberry': '63343', 'winfield': '63389',
+              'old monroe': '63369', 'silex': '63377', 'hawk point': '63349', 'foley': '63347',
+              'whiteside': '63387', 'truxton': '63381', 'olney': '63370', 'chain of rocks': '63369'}
+LCMO_TOWN_CUTOFF = 0.8
+# Sections the shared tables leave open, with the Food Code's designation for
+# the paragraph the county cites them for.
+LCMO_CODE_TIERS = {
+    '4-601.11': 'priority_foundation',   # food-contact surfaces clean to sight and touch
+    '7-202.12': 'priority',              # poisonous materials, conditions of use
+    '3-201.11': 'priority',              # food from an approved source
+    '3-502.12': 'priority_foundation',   # reduced oxygen packaging without a variance
+    '3-301.12': 'priority',              # tasting with a utensil used again
+    '5-202.11': 'priority',              # an approved plumbing system
+}
+LCMO_CODE_RE = re.compile(r'^\s*(\d)\s*[-=.]\s*(\d{3})\s*\.\s*(\d{2,3})\b')
+LCMO_OTHER_OUT_RE = re.compile(r'\bcamp|commissar|concession|cater|tempor|pantry|vend', re.I)
+LCMO_NO_VIOLATIONS_RE = re.compile(r'\bno\s+viol\w*', re.I)
+LCMO_ATTEMPTED_RE = re.compile(r'\battempted inspection\b', re.I)
+LCMO_CORRECTED_RE = re.compile(r'^\s*(?:all\s+)?violations?\s+(?:have been\s+|were\s+)?corrected\b', re.I)
+LCMO_REOPEN_RE = re.compile(r'\bre-?\s*open', re.I)
+LCMO_NOT_HEALTH_RE = re.compile(
+    r'\bpermit fee\b|\bfail(?:ed|ure) to pay\b|\bpermit renewal\b|\bpayment\b|\bnew owners?\b|\bnot in service\b|'
+    r'\bout of business\b', re.I)
+LCMO_NOTE_BOILER_RE = re.compile(
+    r"^\s*no\s+viol\w*(?:\s+(?:noted|observed))?(?:\s+at\s+(?:the\s+)?time\s+of\s+inspection)?\s*\.?\s*$|"
+    r"Please reach out with any questions\.?|"
+    r"Items marked with '?NRI'? must be corrected by the next routine inspection\.?", re.I)
+LCMO_MONTHS = {m: i for i, m in enumerate(
+    ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october',
+     'november', 'december'), start=1)}
+
+
+class _LcmoBlocked(RuntimeError):
+    pass
+
+
+def _lcmo_get(url, binary=False):
+    last = None
+    for attempt in range(LCMO_TRIES):
+        if attempt:
+            time.sleep(5 * attempt)
+        try:
+            r = requests.get(url, timeout=LCMO_TIMEOUT, headers={'User-Agent': NOMINATIM_USER_AGENT})
+        except requests.RequestException as e:
+            last = e
+            continue
+        if r.status_code in (401, 403):
+            raise _LcmoBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 200 and r.content:
+            if LCMO_DELAY:
+                time.sleep(LCMO_DELAY)
+            return r.content if binary else r.text
+        last = RuntimeError(f'HTTP {r.status_code}')
+    raise RuntimeError(f'{url.split("?")[0]}: {last}')
+
+
+def _lcmo_listing(page):
+    """[(inspection id, 'NAME - STREET', the first day of its month)] of the
+    listing page."""
+    out = []
+    for insp, label, month in LCMO_ROW_RE.findall(page):
+        label = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', label)).split())
+        m = re.match(r'\s*([A-Za-z]+)\s+(\d{4})\s*$', html_lib.unescape(re.sub(r'<[^>]+>', ' ', month)))
+        if m and m.group(1).lower() in LCMO_MONTHS:
+            out.append((insp, label, f'{m.group(2)}-{LCMO_MONTHS[m.group(1).lower()]:02d}-01'))
+    return out
+
+
+def _lcmo_ticks(pdf):
+    """[(x, y)] of the radio buttons a report has ticked: a button is a form
+    object with no text, and a ticked one draws a filled black dot."""
+    objs = _sgl_objects(pdf)
+    out = []
+    for pn in _pdf_page_order(objs)[:1]:
+        body = objs[pn]
+        xmap = {n: int(r) for n, r in _PDF_NAME_REF_RE.findall(
+            _pdf_dict(objs, _pdf_dict(objs, body, b'Resources'), b'XObject'))}
+        one = re.search(rb'/Contents\s+(\d+)\s+0\s+R', body)
+        arr = re.search(rb'/Contents\s*\[(.*?)\]', body, re.S)
+        refs = ([int(one.group(1))] if one else
+                [int(r) for r in _PDF_REF_RE.findall(arr.group(1))] if arr else [])
+        content = b'\n'.join(_pdf_stream(objs[r]) or b'' for r in refs if r in objs)
+        for m in re.finditer(rb'q\s+([-\d.]+(?:\s+[-\d.]+){5})\s+cm\s+/([^\s/]+)\s+Do\s+Q', content):
+            num = xmap.get(m.group(2))
+            if num not in objs:
+                continue
+            stream = _pdf_stream(objs[num]) or b''
+            if b'BMC' not in stream and re.search(rb'(?m)^0 g\s', stream):
+                nums = [float(v) for v in m.group(1).split()]
+                out.append((nums[4], nums[5]))
+    return out
+
+
+def _lcmo_near(table, y, tol=6.0):
+    key = min(table, key=lambda v: abs(v - y))
+    return table[key] if abs(key - y) <= tol else None
+
+
+def _lcmo_report(pdf=None, entries=None, ticks=None):
+    """({'name', 'date', 'address', 'est', 'purpose', 'other', 'permit',
+    'rows': [(code, words, by)], 'temps': [...], 'comments': [...]}, '') or
+    (None, why). `entries` (the first page's placements) and `ticks` stand in
+    for the PDF in tests."""
+    if entries is None:
+        try:
+            pages = _phm_placements(pdf)
+            ticks = _lcmo_ticks(pdf)
+        except Exception as e:                      # noqa: BLE001 - any PDF fault is an unread report
+            return None, f'PDF {type(e).__name__}'
+        if len(pages) != 1:
+            return None, 'not the one-page form (a temporary event)'
+        entries = pages[0]
+    rep = {'name': '', 'date': '', 'address': '', 'est': set(), 'purpose': set(), 'other': '', 'permit': '',
+           'rows': [], 'temps': [], 'comments': [], 'clean': False, 'est_other': ''}
+    rows, temps = {}, {}
+    for x, y, _w, _h, texts in entries:
+        if not texts:
+            continue
+        lines = _phm_block_lines(texts)
+        text = ' '.join(lines).strip()
+        if not text:
+            continue
+        if 908 <= y <= 922 and 130 <= x <= 150:
+            rep['name'] = text
+        elif 908 <= y <= 922 and 440 <= x <= 456:
+            rep['date'] = text
+        elif 835 <= y <= 850 and 78 <= x <= 92:
+            rep['address'] = text
+        elif 714 <= y <= 726 and 405 <= x <= 420:
+            rep['other'] = text
+        elif 698 <= y <= 712 and 132 <= x <= 150:
+            rep['est_other'] = text
+        elif 190 <= y <= 215 and x < 50:
+            rep['comments'] = [ln for ln in lines if ln.strip()]
+        elif 360 <= y <= 516:
+            col = 'code' if x < 50 else 'words' if 85 <= x <= 96 else 'by' if 520 <= x <= 536 else None
+            if col:
+                rows.setdefault(round(y), {})[col] = text
+        elif 566 <= y <= 640:
+            col = (0 if x < 140 else 1 if x < 170 else 2 if x < 300 else 3 if x < 420 else 4 if x < 445 else 5)
+            if col not in (None,):
+                temps.setdefault((round(y), col >= 3), {})[col % 3 if col < 3 else col - 3] = text
+        # everything else (the phone, e-mail, person in charge, received by, inspector) is never read
+    for x, y in ticks or []:
+        if 84 <= x <= 100 and 700 <= y <= 795:
+            rep['est'].add(_lcmo_near(LCMO_EST_Y, y))
+        elif 354 <= x <= 367 and 710 <= y <= 795:
+            rep['purpose'].add(_lcmo_near(LCMO_PURPOSE_Y, y))
+        elif 296 <= x <= 310 and 45 <= y <= 78:
+            rep['permit'] = 'suspended' if y > 61 else 'reinstated'
+    rep['est'].discard(None)
+    rep['purpose'].discard(None)
+    m = re.match(r'^\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*$', rep['date'])
+    if not rep['name'] or not m:
+        return None, 'no name or date on the form'
+    try:
+        rep['date'] = datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return None, 'no name or date on the form'
+    for y in sorted(rows, reverse=True):
+        row = rows[y]
+        code, words, by = row.get('code', '').strip(), row.get('words', '').strip(), row.get('by', '').strip()
+        if not code and (not words or LCMO_NO_VIOLATIONS_RE.search(words)):
+            rep['clean'] = rep['clean'] or bool(words)      # 'NO VIOLATIONS NOTED' typed into the table
+            continue
+        if not code and rep['rows'] and words:
+            last = rep['rows'][-1]                  # a finding wrapped onto the next row
+            rep['rows'][-1] = (last[0], (last[1] + ' ' + words).strip(), last[2] or by)
+        else:
+            rep['rows'].append((code, words, by))
+    for key in sorted(temps, key=lambda k: (-k[0], k[1])):
+        t = temps[key]
+        if t.get(0) and t.get(1):
+            rep['temps'].append(f"{t[0]} {t[1]}F" + (f" ({t[2]})" if t.get(2) else ''))
+    return rep, ''
+
+
+def _lcmo_town(typed):
+    """One of the county's towns for a typed one, or ''."""
+    t = ' '.join(re.sub(r"[^a-z ]", ' ', (typed or '').lower()).split())
+    if t in LCMO_TOWNS:
+        return t
+    for town in sorted(LCMO_TOWNS, key=len, reverse=True):
+        if t.startswith(town + ' '):
+            return town
+    near = difflib.get_close_matches(t, list(LCMO_TOWNS), n=1, cutoff=LCMO_TOWN_CUTOFF)
+    return near[0] if near else ''
+
+
+def _lcmo_address(raw):
+    """(street, town, zip) of 'street, Town, MO, zip'; None when the form
+    names no town, (street, '', zip) for a town outside the county."""
+    m = LCMO_ADDRESS_RE.match(' '.join((raw or '').split()))
+    if not m:
+        return None
+    town = _lcmo_town(m.group(2))
+    parts = [p.strip() for p in m.group(1).split(',')]
+    while len(parts) > 1 and (not parts[-1] or re.fullmatch(r'\d{5}|MO|Missouri', parts[-1], re.I)
+                              or _lcmo_town(parts[-1])):
+        parts.pop()                                 # 'street, Winfield,, 63389' typed before the town again
+    street = ', '.join(p for p in parts if p).strip(' ,')
+    if not town:
+        return street, '', m.group(3) or ''
+    # each town has one ZIP; the form's is typed by hand (a Winfield address under Troy's)
+    return street, ' '.join(w.capitalize() for w in town.split()), LCMO_TOWNS[town]
+
+
+def _lcmo_tier(code, words):
+    """(the section as typed right or '', its tier)."""
+    m = LCMO_CODE_RE.match(code or '')
+    if m:
+        sec = f'{m.group(1)}-{m.group(2)}.{m.group(3)}'
+        tier = (_pa_code_tier(sec) or LCMO_CODE_TIERS.get(sec) or MDN_CODE_TIERS.get(sec)
+                or MCMB_SECTION_TIERS.get(sec) or COMO_CODE_TIERS.get(sec))
+        if tier:
+            return sec, tier
+        return sec, classify_violation(words or '')[1]
+    return '', classify_violation(words or '')[1]
+
+
+def _lcmo_words(text):
+    return _mdn_unname(_tp_strip_contacts(' '.join((text or '').split()))).strip()
+
+
+def _lcmo_notes(rep):
+    notes = []
+    if rep['temps']:
+        notes += note_lines('Temperatures recorded: ' + '; '.join(rep['temps']), tier=NOTE_TIER_ON_CITED)
+    text = ' '.join(rep['comments'])
+    kept, _dropped = _wda_clean(' '.join(LCMO_NOTE_BOILER_RE.sub(' ', text).split()), note=True)
+    return notes + note_lines(kept, boiler=LCMO_NOTE_BOILER_RE, min_words=3)
+
+
+def _lcmo_scope(rep, name):
+    """(ships?, kind, why not)."""
+    est = rep['est']
+    if est & {'mobile', 'lodging', 'seasonal'}:
+        return False, None, 'a mobile, seasonal or lodging permit'
+    if LCMO_OTHER_OUT_RE.search(rep.get('est_other') or ''):
+        return False, None, 'a camp, commissary or stand (type Other)'
+    kind = 'school' if 'school' in est else 'childcare' if 'daycare' in est else institution_kind(name, '', 'MO')
+    if institution_excluded(name):
+        return False, None, 'a jail, pantry or stand by name'
+    if not kind:
+        why = _vbh_name_out(name)
+        if why:
+            return False, None, why
+    return True, kind or None, ''
+
+
+def _lcmo_plan(rep):
+    """What a report is: ('graded', closed?), ('followup', status) or
+    ('skip', why)."""
+    comment = ' '.join(rep['comments']).strip()
+    purpose, rows = rep['purpose'], rep['rows']
+    clean = rep.get('clean') or bool(LCMO_NO_VIOLATIONS_RE.search(comment))
+    if purpose & {'complaint', 'emergency'}:
+        return 'skip', 'a complaint or emergency visit'
+    if 'reinspection' in purpose or ('other' in purpose and LCMO_REOPEN_RE.search(rep['other'] or '')):
+        if rep['permit'] == 'reinstated':
+            if LCMO_NOT_HEALTH_RE.search(comment + ' ' + rep['other']):
+                return 'skip', 'a permit reinstated after a fee or a new owner'
+            return 'followup', 'cleared_to_reopen'
+        if rep['permit'] == 'suspended':
+            return 'skip', 'a visit that finds the place still closed'
+        if 'reinspection' in purpose and not rows:
+            return 'followup', 'violations_corrected'
+        return 'skip', 'a reinspection with items still open'
+    if 'other' in purpose:
+        return 'skip', 'an opening, renewal or other visit'
+    if LCMO_ATTEMPTED_RE.search(comment) and not rows:
+        return 'skip', 'an attempted inspection'
+    if not rows and LCMO_CORRECTED_RE.search(comment):
+        return 'followup', 'violations_corrected'
+    if 'routine' not in purpose and not rows and not clean:
+        return 'skip', 'no purpose marked and nothing recorded'
+    if not rows and not comment and not clean:
+        return 'skip', 'a routine form with nothing recorded'
+    closed = rep['permit'] == 'suspended'
+    if closed and (LCMO_NOT_HEALTH_RE.search(comment) or CCEH_NOT_HEALTH_RE.search(comment)) \
+            and not CCEH_HAZARD_RE.search(comment + ' ' + ' '.join(r[1] for r in rows)):
+        closed = False
+    if rep['permit'] == 'reinstated' and not rows:
+        return 'skip', 'a permit reinstated with nothing inspected'
+    return 'graded', closed
+
+
+def _lcmo_record(rep, insp, url):
+    """(record, None) or (None, why not shipped)."""
+    name = ' '.join(rep['name'].split())
+    name = re.sub(r',?\s+\b(?:LLC|L\.L\.C\.|Inc)\.?$', '', name, flags=re.I).strip(' ,')
+    ships, kind, why = _lcmo_scope(rep, name)
+    if not ships:
+        return None, why
+    where = _lcmo_address(rep['address'])
+    if not where:
+        return None, 'no town on the form'
+    street, town, zip_code = where
+    if not town:
+        return None, 'an address outside the county'
+    if not re.match(r'#?\s*\d', street):
+        street = ''                                    # a school typed with its own name for a street
+    what, detail = _lcmo_plan(rep)
+    if what == 'skip':
+        return None, detail
+    base = {
+        'name': name, 'address': _wm_address(street) if street else '', 'city': town, 'state': 'MO',
+        'zip': zip_code, 'latitude': None, 'longitude': None,
+        'inspection_date': rep['date'], 'source': LCMO_SOURCE, 'source_id': f'lcmo_{insp}', 'metro': '',
+    }
+    if kind:
+        base['facility_kind'] = kind
+    if what == 'followup':
+        return dict(base, followup_status=detail, source_url=LCMO_PAGE), None
+    worst, violations = {}, []
+    rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+    for code, words, by in rep['rows']:
+        sec, tier = _lcmo_tier(code, words)
+        text = _lcmo_words(words)
+        if not text:
+            text = f'Food Code {sec}' if sec else ''
+        if not text:
+            continue
+        line = f'{sec} {text}' if sec else text
+        if re.match(r'^\s*COS\b', by or '', re.I):
+            line += ' Corrected on site.'
+        violations.append([classify_violation(text)[0], tier, line[:LINE_TEXT_MAX]])
+        key = sec or f'_{len(worst)}'
+        if rank[tier] > rank.get(worst.get(key), 0):
+            worst[key] = tier
+    p = sum(1 for t in worst.values() if t == 'priority')
+    pf = sum(1 for t in worst.values() if t == 'priority_foundation')
+    c = sum(1 for t in worst.values() if t == 'core')
+    risk = max(0, 100 - 5 * p - 2 * pf - c)
+    if detail:
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+    return dict(base, **{
+        'original_score': None, 'risk_score': risk,
+        'priority_violations': p, 'priority_foundation_violations': pf, 'core_violations': c,
+        'total_violations': p + pf + c,
+        'violations': violations + _lcmo_notes(rep),
+        'inspection_type': 'Routine', 'results': 'Closed' if detail else '',
+        'source_url': url,
+    }), None
+
+
+def fetch_lincoln_mo(since_date=None, limit=None, until_date=None):
+    """Lincoln County MO: the Health Department's report PDFs on InspectHub,
+    one per visit (see the section comment)."""
+    now = datetime.now()
+    today = now.strftime('%Y-%m-%d')
+    requested = str(since_date)[:10] if since_date else None
+    floor = (now - timedelta(days=LCMO_REREAD_DAYS)).strftime('%Y-%m-%d')
+    since = min(requested, floor) if requested else (
+        (now - timedelta(days=LCMO_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d') if limit else LCMO_HISTORY_START)
+    since = max(since, LCMO_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {LCMO_GROUP} data (since={since}"
+             + (f", until={until}" if until != '9999-12-31' else '') + f", limit={limit})")
+    token = LCMO_TOKEN
+    try:
+        found = LCMO_TOKEN_RE.search(_lcmo_get(LCMO_PAGE))
+        if found:
+            token = found.group(1)
+    except Exception as e:                              # noqa: BLE001 - the stored token still opens the listing
+        log.warning(f"  {LCMO_GROUP}: the county's page did not read ({type(e).__name__}); using the stored link")
+    base = LCMO_LISTING.format(token)
+    try:
+        listed = _lcmo_listing(_lcmo_get(base))
+    except _LcmoBlocked as e:
+        _set_group_status(LCMO_GROUP, 'blocked', f'the listing was refused ({e})')
+        _hold_window_start(LCMO_SOURCE, since, counted=False, key='blocked')
+        return []
+    if len(listed) < LCMO_MIN_ROWS:
+        raise RuntimeError(f'{LCMO_GROUP}: only {len(listed)} inspections listed (under {LCMO_MIN_ROWS})')
+    first_month = since[:8] + '01'
+    jobs = [(insp, label, month) for insp, label, month in listed
+            if first_month <= month <= until]
+    jobs.sort(key=lambda j: (j[2], int(j[0])))
+    if limit:
+        jobs = jobs[-max(5, min(limit, 40)):]
+    records, seen = [], set()
+    skipped, unread, latest, blocked = collections_Counter(), collections_Counter(), '', ''
+    for insp, label, month in jobs:
+        if _past_deadline():
+            _hold_window_start(LCMO_SOURCE, since, counted=False, key='deadline')
+            _set_group_status(LCMO_GROUP, 'skipped', 'the run ended before every report was read')
+            break
+        url = f'{base}&i={insp}'
+        try:
+            page = _lcmo_get(url)
+            link = LCMO_PDF_RE.search(page)
+            if not link:
+                unread['a page with no report'] += 1
+                continue
+            pdf = _lcmo_get(LCMO_HUB + link.group(1), binary=True)
+        except _LcmoBlocked as e:
+            blocked = str(e)
+            break
+        except Exception as e:                          # noqa: BLE001 - one report that does not download
+            log.warning(f"  {LCMO_GROUP}: a report did not download ({str(e)[:100]})")
+            _hold_freshness(LCMO_SOURCE, max(month, since), key=f'report:{insp}')
+            unread['not downloaded'] += 1
+            continue
+        rep, why = _lcmo_report(pdf)
+        if rep is None:
+            unread[why] += 1
+            continue
+        gap = abs((datetime.strptime(rep['date'], '%Y-%m-%d') - datetime.strptime(month, '%Y-%m-%d')).days)
+        if rep['date'] > today or (gap > LCMO_MONTH_SLACK_DAYS and rep['date'][:7] != month[:7]):
+            unread["the form's date is not in the listed month"] += 1
+            continue
+        rec, why = _lcmo_record(rep, insp, url)
+        if why:
+            skipped[why] += 1
+            continue
+        if rec['source_id'] in seen:
+            continue
+        seen.add(rec['source_id'])
+        latest = max(latest, rec['inspection_date'])
+        if since <= rec['inspection_date'] <= until:
+            records.append(rec)
+    if blocked:
+        _set_group_status(LCMO_GROUP, 'blocked', f'the site refused a report ({blocked})')
+        _hold_window_start(LCMO_SOURCE, since, counted=False, key='blocked')
+        return []
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {LCMO_GROUP}: left out {dict(skipped.most_common(12))}")
+    if unread:
+        log.info(f"  {LCMO_GROUP}: unread reports {dict(unread)}")
+    hard = sum(n for k, n in unread.items() if 'temporary event' not in k)
+    if unread.get('not downloaded') or hard >= LCMO_UNREAD_ERROR_MIN:
+        _set_group_status(LCMO_GROUP, 'error', f'{hard} reports did not read')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif until == '9999-12-31' and not unread.get('not downloaded'):
+        _note_source_lag(LCMO_GROUP, latest)
+    log.info(f"{LCMO_GROUP}: {len(records)} records from {len(jobs)} listed visits (newest {latest or 'n/a'})")
+    return records
+
+
 # ─── REOPENINGS ──────────────────────────────────────────────────────────────
 # A reopening after a closure that the agency publishes with no score and no
 # findings ('Reopened by COA', an MHD follow-up whose only text is "OK to
@@ -77157,7 +78495,8 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
-                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE, MIAG_URL}) | YFS_PAGES | frozenset(
+                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE, MIAG_URL,
+                                   TPC_LOOKUP, LCMO_PAGE}) | YFS_PAGES | frozenset(
     f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail')) | frozenset(
     _oha_search_url(a) for a in OHA_AGENCIES)
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
@@ -78823,6 +80162,8 @@ def main():
             (('delcopa', 'delawarecountypa', 'upperdarby'), DCPA_GROUP, fetch_delaware_pa),
             (('champaignil', 'champaign', 'urbana'), CUPHD_GROUP, fetch_champaign_il),
             (('mchenry', 'mchenryil', 'crystallake'), PHM_GROUP, fetch_mchenry),
+            (('tacoma', 'tacomapierce', 'piercecounty'), TPC_GROUP, fetch_tacoma_pierce),
+            (('lincolnmo', 'troymo', 'lincolncountymo'), LCMO_GROUP, fetch_lincoln_mo),
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
             (('ohioaccela', 'franklincountyoh', 'warrencountyoh', 'springfieldoh'), OHA_GROUP,
              fetch_ohio_accela),
