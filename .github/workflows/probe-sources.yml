@@ -191,6 +191,25 @@ jobs:
                   print(f"   python ({ssl.OPENSSL_VERSION}, {label}): HTTP {r.status}, {len(r.read())} bytes")
               except Exception as e:
                   print(f"   python ({ssl.OPENSSL_VERSION}, {label}): {type(e).__name__}: {str(e)[:160]}")
+          # the same with the library the pipeline uses, under the honest user
+          # agent and under the browser-like one some older fetchers still
+          # send, one request at a time and six at once
+          try:
+              import requests, concurrent.futures as cf
+          except ImportError:
+              sys.exit(0)
+          chrome = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                    '(KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36')
+          def one(agent):
+              try:
+                  return requests.get(u, headers={'User-Agent': agent}, timeout=(20, 40)).status_code
+              except Exception as e:
+                  return type(e).__name__
+          print('   requests, honest agent x3:', [one(ua) for _ in range(3)])
+          print('   requests, browser-like agent x3:', [one(chrome) for _ in range(3)])
+          with cf.ThreadPoolExecutor(6) as ex:
+              print('   requests, honest agent, 6 at once x18:', list(ex.map(one, [ua] * 18)))
+          print('   requests, honest agent x2 after:', [one(ua) for _ in range(2)])
           PY
           done
       - name: Probe portals
