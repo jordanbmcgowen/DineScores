@@ -4890,6 +4890,7 @@ SAMH_TIMEOUT = 120
 SAMH_TRIES = 3
 SAMH_FILE_REACH_DAYS = 70             # the city posts a week's file two to three weeks later
 SAMH_TEST_REPORTS = 12
+SAMH_TEST_LIMIT_MAX = 1000              # a larger `limit` is the weekly record cap, not a test run
 SAMH_UNREAD_ERROR_MIN = 20
 SAMH_OUTAGE_MIN = 10                  # reports in a row not answered: the host is down
 # the form's two columns of items: where an item's number starts, and the
@@ -5461,17 +5462,22 @@ def fetch_san_antonio(since_date=None, until_date=None, limit=None, fetch_violat
     today = datetime.now().strftime('%Y-%m-%d')
     since = str(since_date)[:10] if since_date else f'{datetime.now().year}-01-01'
     until = min(today, str(until_date)[:10]) if until_date else today
+    # main() hands every run a limit: 25 on a test run, 50,000 on a weekly
+    # one. Only the small one is a test run for the weekly reports: read as
+    # one, the first catch-up after the move (2026-12-24) asked for 12 of 409
+    # reports and shipped 11.
+    test = limit if limit and limit <= SAMH_TEST_LIMIT_MAX else None
     results = []
-    if since < SA_PLATFORM_MOVED and not (limit and until >= SA_PLATFORM_MOVED):
+    if since < SA_PLATFORM_MOVED and not (test and until >= SA_PLATFORM_MOVED):
         last_old = (datetime.strptime(SA_PLATFORM_MOVED, '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d')
         results += _sa_fetch_portal(since_date=since, until_date=min(until, last_old), limit=limit,
                                     fetch_violations=fetch_violations)
     if until >= SA_PLATFORM_MOVED:
-        fresh, newest_file = _samh_fetch(since, until, limit=limit)
+        fresh, newest_file = _samh_fetch(since, until, limit=test)
         results += fresh
         newest = max([r['inspection_date'] for r in fresh] + [newest_file])
         _GROUP_NOTES.pop(SAMH_GROUP, None)
-        if not limit and newest:
+        if not test and newest:
             _note_source_lag(SAMH_GROUP, newest)
             if SAMH_GROUP in _GROUP_NOTES:
                 _GROUP_NOTES[SAMH_GROUP] += "; the city posts each week's spreadsheet two to three weeks later"

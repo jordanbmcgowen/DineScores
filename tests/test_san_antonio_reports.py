@@ -409,6 +409,28 @@ class DispatchTest(unittest.TestCase):
             new.assert_not_called()
             old.assert_called_once()
 
+    def test_the_weekly_record_cap_is_not_a_test_run(self):
+        # main() passes limit=50000 on every weekly run; read as "test run" it
+        # asked for 12 of the 409 reports on the first catch-up (2026-12-24)
+        with mock.patch.object(P, '_sa_fetch_portal', return_value=[]), \
+                mock.patch.object(P, '_samh_fetch', return_value=([], '2026-12-05')) as new, \
+                mock.patch.object(P, '_note_source_lag') as lag:
+            P.fetch_san_antonio(since_date='2026-11-16', limit=50000)
+            self.assertIsNone(new.call_args[1]['limit'])
+            lag.assert_called_once()
+            new.reset_mock(), lag.reset_mock()
+            P.fetch_san_antonio(since_date='2026-11-16', limit=25)
+            self.assertEqual(new.call_args[1]['limit'], 25)
+            lag.assert_not_called()
+
+    def test_a_weekly_run_that_starts_before_the_move_still_reads_both(self):
+        with mock.patch.object(P, '_sa_fetch_portal', return_value=[]) as old, \
+                mock.patch.object(P, '_samh_fetch', return_value=([], '2026-12-05')) as new, \
+                mock.patch.object(P, '_note_source_lag'):
+            P.fetch_san_antonio(since_date='2026-11-09', limit=50000)
+            old.assert_called_once()
+            new.assert_called_once()
+
     def test_the_reader_never_moves_the_citys_tiers(self):
         import jev_reader as jr
         self.assertEqual(jr.tier_policy(P.SAMH_SOURCE), 'fixed')
