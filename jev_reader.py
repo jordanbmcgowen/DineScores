@@ -2004,6 +2004,11 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Sonoma County Environmental Health',
     # Mendocino County, CA: the same rule on the Severity its reports print.
     'Mendocino County Environmental Health',
+    # San Joaquin County, CA (2026-12-24): the same rule on the Major /
+    # Minor line its reports print under each cited item; Solano County, CA:
+    # the county's page lists major violations only, 5 points an item.
+    'San Joaquin County Environmental Health Department',
+    'Solano County Environmental Health',
     # Columbia / Boone County, MO: the Food Code tier of the section cited.
     'Columbia/Boone County Public Health',
     # Pennsylvania (2026-11-29): no score anywhere. The Department of
@@ -2362,6 +2367,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # 24 critical items and the OUT marks of its good retail practices, each
     # item once, scored by the fetcher.
     'Santa Cruz County Environmental Health',
+    # San Joaquin County, CA (2026-12-24): the Major / Minor line under each
+    # cited item and the form item (1-23 risk factors) fix the tier, each
+    # item once; Solano County, CA: every line is a major violation.
+    'San Joaquin County Environmental Health Department',
+    'Solano County Environmental Health',
     # Columbia / Boone County, MO: the Food Code section cited fixes the tier.
     'Columbia/Boone County Public Health',
     # Pennsylvania: the Food Code provision cited (the state) or the FDA form

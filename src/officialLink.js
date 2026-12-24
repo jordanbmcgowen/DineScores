@@ -134,6 +134,8 @@ export const SEARCH_PAGES = new Set([
   'https://aca-prod.accela.com/WASHINGTONCHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
   'https://aca-prod.accela.com/TPCHD/GeneralProperty/PropertyLookUp.aspx?isFoodFacility=Y&TabName=APO',
   'https://www.lchdmo.org/permanent-food-establishments',
+  // San Joaquin County CA: a corrected re-inspection links the archive's search page; graded visits link their report
+  'https://lfweb.sjgov.org/EHD/CustomSearch.aspx?SearchName=FacilitySearch',
   // Michigan Agriculture (MiSafe): a corrected follow-up links the search page; graded visits link their report PDF
   'https://www2.mda.state.mi.us/MiSafe/Default',
   // YourFoodSafety (Mahoning, Greene, Sandusky counties OH): one search page per county, no page per inspection
