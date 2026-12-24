@@ -307,8 +307,12 @@
     ],
     "ucnc": [
       {
-        "strip": "^.*?\\b(?:shall|may not)\\b.*?(?:\\.\\s*//+\\s*|\\.\\s*$)",
-        "reason": "the Food Code's own sentence, which Union County prints before the inspector's words (often with '//' between them); only the inspector's words ship"
+        "strip": "^.*?\\b(?:shall|may not)\\b.*?(?:\\.\\s*//+\\s*|\\.\\s+(?=\\(?(?:Pf?|C)\\)\\s|[A-Z][a-z]+\\b)|\\.?\\s*$)",
+        "reason": "the Food Code's own sentence, which Union County prints before the inspector's words (some inspectors type '//' between them); only the inspector's words ship"
+      },
+      {
+        "strip": "^\\s*\\(?(?:Pf?|C)\\)\\s+",
+        "reason": "the county's tier mark, left at the front once the rule's sentence is set aside; it ships beside the section"
       }
     ]
   },
