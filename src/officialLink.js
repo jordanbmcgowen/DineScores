@@ -150,6 +150,8 @@ export const SEARCH_PAGES = new Set([
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',
   'https://www2.myfloridalicense.com/hotels-restaurants/public-records/inspection-records',
+  // Sacramento County CA: a reopening with no report of its own links the county's page
+  'https://inspections.myhealthdepartment.com/sacramento',
 ]);
 
 // Search pages whose query only narrows the search (Kentucky's per-county
