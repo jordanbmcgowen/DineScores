@@ -4533,9 +4533,10 @@ def _sa_build_records(fac, blocks, since_iso, until_iso):
     return out
 
 
-def fetch_san_antonio(since_date=None, until_date=None, limit=None, fetch_violations=True):
+def _sa_fetch_portal(since_date=None, until_date=None, limit=None, fetch_violations=True):
     """
-    Fetch San Antonio food inspections from Metro Health's Tyler portal
+    Fetch San Antonio food inspections dated before SA_PLATFORM_MOVED from
+    Metro Health's old Tyler portal
     (sanantonio-tx.healthinspections.us). The search lists the FACILITIES
     with an inspection in the window (one row per facility, linking that
     inspection's id), 10 per page and never more than 100 per query, so
@@ -4811,6 +4812,670 @@ def _sa_note_lag(newest):
         _GROUP_NOTES['sanantonio'] += (
             f"; Metro Health moved to a new platform on {SA_PLATFORM_MOVED} and "
             f"posts nothing newer on this portal")
+
+
+# ─── SAN ANTONIO since the platform move (weekly spreadsheets, a report PDF per visit) ──
+# Metro Health left its Tyler portal on 2026-11-16 (SA_PLATFORM_MOVED): that
+# portal lists nothing dated from then on, and for six weeks San Antonio
+# shipped nothing. The city now publishes two things. Its new search page
+# (webapp1.sanantonio.gov/FoodEstablishmentInspections) is NOT read: on
+# 2026-12-24 it showed no inspection at all for places whose newest visit
+# scored 76, 80 and 81 while showing the 94s and 100s (the low scores are the
+# ones a reader needs), and it printed each comment up to seven times. The
+# weekly "Restaurant Reports" on sa.gov are the record: one spreadsheet a
+# week (linked from the department's Food Establishment Inspections Reports
+# page; sa.gov's robots.txt allows the page and the files), a row per
+# inspection with the establishment, 'street[, unit] San Antonio, TX zip',
+# the inspection's date and time, the council district, the total score and
+# a link to that inspection's report, a PDF served with no session
+# (accelainterface.sanantonio.gov/wsEHMediaRpt/api/InspRpt/{id}; the host
+# has no robots.txt), which is the official record link. The city posts a
+# week's file two to three weeks later, so the source reads as late.
+# The report is the Texas 47-item form (read by position, _samh_report):
+# page 1's header (date, permit number, establishment type, the purpose's
+# box, TOTAL/SCORE, name, street, ZIP; the contact / owner, the phone and
+# the signatures are never read) and the grid, where every item carries an X
+# under OUT, IN, NO or NA (and under COS and R); from page 2 the temperature
+# table and "OBSERVATIONS AND CORRECTIVE ACTIONS": the inspector's remarks,
+# then a block per item written up: its number, the inspector's words and
+# the rule cited (never shipped). The grid's marks sit on the form's table
+# rows, which pair an item of the left column with one of the right: a mark
+# belongs to the item whose first line is the nearest at or above it. A
+# report is read only when every one of the 47 items carries exactly one
+# status and the items marked OUT, at the form's weights (1-20 three points,
+# 21-33 two, 34-47 one), add up to 100 less the score, which must be the
+# spreadsheet's (32 of 32 sampled). A report that downloads and does not
+# read that way ships the city's score with no line (the spreadsheet states
+# it), is counted in the log and turns the group red when such reports are
+# most of a run; one that does not download holds its day.
+# The score is the city's, never re-scored; an item's weight labels its line
+# (SOURCE_TIER_SOURCES). A line is 'NN: <the inspector's words>' with
+# "Corrected on site." / "Repeat violation." from the grid; the first
+# instruction among the words ("ENSURE ...") goes after 'Corrective action:'
+# so the chips and the text rule read what was seen; an item marked OUT with
+# no words ships its title (pest and sewage items in the registered
+# wording); words under an item not marked OUT, the remarks (without the
+# city's fee, placard, posting and contact sentences) and the temperatures
+# ship as inspector's notes. Remarks that say the place is closed by order
+# of Metro Health or its licence suspended cap the visit at 65 ('Closed'),
+# unless they name only a fire or building work (never a place found shut
+# for the day: "was closed to the general public at time of inspection").
+# Routine inspections ship; any other purpose ships nothing and is counted
+# by name. Warehouses, wholesalers, manufacturers, caterers and commissaries
+# ship nothing by establishment type, a church kitchen only when its name
+# names a kind; nursing home, hospital and school kitchens ship tagged.
+# The id must stay the old portal's: the name as before, the street WITHOUT
+# its unit (the old portal printed '12656 WEST AV' where the new one prints
+# '12656 WEST AV, #B': 53 of 57 sampled rows reproduce a stored id that way)
+# and the city 'San Antonio' whatever the postal town.
+# A run opens the page, every spreadsheet whose week ended within
+# SAMH_FILE_REACH_DAYS and the reports of the rows it has not shipped: rows
+# dated in its window, and every row of a spreadsheet it has not read before
+# or whose row count changed (the source's freshness entry remembers each
+# file's count under 'files').
+SAMH_SOURCE = 'San Antonio Metro Health'
+SAMH_GROUP = 'sanantonio'
+SAMH_PAGES = (
+    'https://www.sa.gov/Directory/Departments/SAMHD/Reports-Statistics/Food-Establishment-Inspections',
+    'https://www.sa.gov/Directory/Departments/SAMHD/Licenses-Food-Permits/Food-Establishment-Inspections',
+)
+SAMH_FILE_RE = re.compile(r'href="([^"]*?/fe/(\d{4})/(\d{2})(\d{2})-(\d{2})(\d{2})\.xlsx)"', re.I)
+SAMH_LINK_RE = re.compile(r'^https://accelainterface\.sanantonio\.gov/wsEHMediaRpt/api/InspRpt/(?:%7B|\{)'
+                          r'([0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})(?:%7D|\})$', re.I)
+SAMH_ADDRESS_RE = re.compile(r'^(.*?)\s+San\s+Antonio\s*,\s*TX\s+(\d{5})(?:-\d{4})?\s*$', re.I)
+SAMH_DELAY = 1.0
+SAMH_WORKERS = 2
+SAMH_TIMEOUT = 120
+SAMH_TRIES = 3
+SAMH_FILE_REACH_DAYS = 70             # the city posts a week's file two to three weeks later
+SAMH_TEST_REPORTS = 12
+SAMH_UNREAD_ERROR_MIN = 20
+SAMH_OUTAGE_MIN = 10                  # reports in a row not answered: the host is down
+# the form's two columns of items: where an item's number starts, and the
+# boxes of its row
+SAMH_LABEL_X = (101.0, 409.0)
+SAMH_MARK_X = (((15.0, 'out'), (33.0, 'in'), (51.0, 'no'), (69.0, 'na'), (87.0, 'cos'), (290.0, 'repeat')),
+               ((323.0, 'out'), (341.0, 'in'), (359.0, 'no'), (377.0, 'na'), (395.0, 'cos'), (593.0, 'repeat')))
+SAMH_X_TOL = 3.5
+SAMH_ROW_REACH = 32.0                 # a mark sits at most this far under its item's first line
+SAMH_MARGIN_X = 40.0                  # an item's number in the observations
+SAMH_WORDS_X = 70.0                   # ... and its words
+SAMH_WRAPPED_CHARS = 88               # a line this long ran on to the next
+SAMH_PAGE_HEAD_RE = re.compile(r'^(?:Food & Environmental Health Services|(?:Retail )?Food Establishment Inspection '
+                               r'Report|Page \d+ of \d+)$', re.I)
+SAMH_END_RE = re.compile(r'^(?:Received By:|Inspector:)')
+SAMH_OBS_HEAD_RE = re.compile(r'^(?:Item|Number)$|^AN INSPECTION OF YOUR ESTABLISHMENT HAS BEEN MADE|^NOTED BELOW\.?$', re.I)
+# a rule cited under the words: a Food Code section, a TFER section ('228.221(a)')
+SAMH_CITE_RE = re.compile(r'^(?:\d-)?\d{3}\.\d{2,3}(?:\.\d+)?(?=$|[\s(])')
+SAMH_SENTENCE_START_RE = re.compile(r'^(?:observed|ensure)\b', re.I)
+SAMH_IMPERATIVE_RE = re.compile(r'^(?:ensure|must|need(?:s|ed)? to|please|do not|provide|repair|replace|clean|remove|'
+                                r'maintain|keep|store|label|discard|correct|obtain|install|seal|post)\b', re.I)
+# the city's standard sentences in the remarks: posting and signing the
+# report, placards, fees and payments, contacts
+SAMH_REMARK_DROP_RE = re.compile(
+    r'\bpost(?:ed|ing)?\b[^.]*\b(?:report|placard|pages)\b|\bsign(?:ed)?\b[^.]*\b(?:report|copy)\b|\bprinted\b|'
+    r'\bplacards?\b|\bfees?\b|\bbilled\b|\bpayments?\b|\binvoice\b|\bquestions?\b|\bcontact\b|\bcall\b|'
+    r'\bfailure to (?:comply|pay)\b|\bnotice of violation\b|\b(?:e-?mail|emailed)\b|\[phone\]|\[email\]|'
+    r'\b\d{3}[-.\s]\d{3}[-.]\d{4}\b|\bS\.? Alamo\b|\bSanAntonio\.gov\b|^\W*\d\W*$', re.I)
+# the place is closed by the department, in the present tense: never "may
+# result in ... closure", nor "was closed to the general public at time of
+# inspection" (a place found shut for the day)
+SAMH_CLOSED_RE = re.compile(
+    r'\bclosed by order\b|\b(?:is|was|has been|is being|are|will remain|remains|must remain)\s+(?:hereby\s+|now\s+)?'
+    r'(?:being\s+)?(?:ordered\s+(?:to\s+be\s+|to\s+)?)?closed?\s+(?:due to|until|because)\b|'
+    r'\b(?:license|licence|permit)\s+(?:is|was|has been)\s+(?:hereby\s+|now\s+|being\s+)?suspended\b', re.I)
+# establishment types that are not places people eat at or buy prepared food from
+SAMH_SKIP_TYPE_RE = re.compile(r'\b(?:warehouse|wholesale|manufactur\w*|caterer|commissar\w*|day old bread|mobile|'
+                               r'temporary|vending)\b', re.I)
+SAMH_CHURCH_TYPE_RE = re.compile(r'\bchurch\b', re.I)
+SAMH_TYPE_KINDS = (('NURS', 'care'), ('HOSP', 'hospital'), ('SCHO', 'school'))
+# someone named in capitals beside a role or a verb of speech
+SAMH_ROLE_NAME_RE = re.compile(r"\b(MANAGER|OWNER|PIC|PERSON IN CHARGE|EMPLOYEE|COOK|CHEF|SUPERVISOR|OPERATOR|"
+                               r"MRS?|MS|MISS)\b([.,:]?\s+)((?:[A-Z][A-Z'’-]+\s+){0,1}[A-Z][A-Z'’-]+)\b")
+SAMH_TOLD_NAME_RE = re.compile(r"\b(SPOKE (?:WITH|TO)|TALKED (?:WITH|TO)|EDUCATED|INFORMED|TOLD|ADVISED|TRAINED|"
+                               r"INSTRUCTED)(\s+)((?:[A-Z][A-Z'’-]+\s+){0,1}[A-Z][A-Z'’-]+)\b")
+SAMH_NAME_SAID_RE = re.compile(r"\b((?:[A-Z][A-Z'’-]+\s+){0,1}[A-Z][A-Z'’-]+)(\s+)(STATED|SAID|INDICATED|EXPLAINED|"
+                               r"CLAIMED|MENTIONED)\b")
+
+
+class _SamhUnread(RuntimeError):
+    """A report that downloaded and does not read as the form."""
+
+
+class _SamhBlocked(RuntimeError):
+    """The city's host refused the request."""
+
+
+def _samh_weight(item):
+    return 3 if item <= 20 else 2 if item <= 33 else 1
+
+
+def _samh_get(session, url, binary=False):
+    """The body of one GET (text, or bytes with binary). RAISES."""
+    last = ''
+    for attempt in range(SAMH_TRIES):
+        if attempt:
+            time.sleep(4 * attempt)
+        try:
+            r = session.get(url, timeout=SAMH_TIMEOUT)
+        except requests.RequestException as e:
+            last = type(e).__name__
+            continue
+        if r.status_code in (401, 403):
+            raise _SamhBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 200 and r.content:
+            return r.content if binary else r.text
+        last = f'HTTP {r.status_code}'
+    raise RuntimeError(f'{url.rsplit("/", 1)[-1][:60]}: {last}')
+
+
+def _samh_session():
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    return s
+
+
+def _samh_files(page):
+    """[(first day, last day, url)] of the weekly spreadsheets a page links,
+    oldest first."""
+    out = {}
+    for href, year, m1, d1, m2, d2 in SAMH_FILE_RE.findall(page or ''):
+        try:
+            first = datetime(int(year), int(m1), int(d1))
+            last = datetime(int(year), int(m2), int(d2))
+        except ValueError:
+            continue
+        if last < first:                          # a week across New Year
+            last = datetime(int(year) + 1, int(m2), int(d2))
+        url = urljoin('https://www.sa.gov/', html_lib.unescape(href))
+        out[first.strftime('%Y-%m-%d')] = (first.strftime('%Y-%m-%d'), last.strftime('%Y-%m-%d'), url)
+    return [out[k] for k in sorted(out)]
+
+
+def _samh_sheet(content):
+    """[{'name', 'address', 'day', 'score', 'url', 'guid'}] of one weekly
+    spreadsheet and the number of rows that did not read. RAISES when the
+    sheet has no header row."""
+    ns = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
+    rel_id = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
+    sheet = (_xlsx_sheet_paths(content) or [('', 'xl/worksheets/sheet1.xml')])[0][1]
+    links = {}
+    with zipfile.ZipFile(io.BytesIO(content)) as book:
+        rels_path = sheet.replace('worksheets/', 'worksheets/_rels/') + '.rels'
+        targets = {}
+        if rels_path in book.namelist():
+            targets = {r.get('Id'): r.get('Target') or '' for r in ET.fromstring(book.read(rels_path))}
+        for el in ET.fromstring(book.read(sheet)).iter(ns + 'hyperlink'):
+            m = re.match(r'^[A-Z]+(\d+)$', el.get('ref') or '')
+            if m and targets.get(el.get(rel_id)):
+                links[int(m.group(1))] = targets[el.get(rel_id)]
+    cols, rows, unread = None, [], 0
+    for n, cells in enumerate(_xlsx_rows(content, sheet), start=1):
+        texts = [' '.join(str(c or '').split()) for c in cells]
+        if cols is None:
+            lowered = [t.lower() for t in texts]
+            if 'establishment name' in lowered:
+                def col(word):
+                    return next((i for i, t in enumerate(lowered) if word in t), None)
+                cols = {'name': col('establishment name'), 'address': col('address'),
+                        'day': col('inspection date'), 'score': col('score')}
+                if None in cols.values():
+                    raise RuntimeError(f'{SAMH_GROUP}: the weekly spreadsheet lost a column')
+            continue
+        if not any(texts):
+            continue
+
+        def cell(key):
+            return texts[cols[key]] if cols[key] < len(texts) else ''
+        days = _sheet_cell_dates(cell('day').split(' ')[0])
+        m = SAMH_LINK_RE.match(links.get(n, ''))
+        if not cell('name') or not days or not re.fullmatch(r'\d{1,3}', cell('score')) or not m:
+            unread += 1
+            continue
+        rows.append({'name': cell('name'), 'address': cell('address'), 'day': days[0], 'score': int(cell('score')),
+                     'url': links[n], 'guid': m.group(1).lower()})
+    if cols is None:
+        raise RuntimeError(f'{SAMH_GROUP}: the weekly spreadsheet has no header row')
+    return rows, unread
+
+
+def _samh_grid(tokens):
+    """{item: set of marks} of page 1: each X under a box column goes to the
+    item, of that half of the form, whose first line is the nearest at or
+    above it."""
+    labels = ([], [])
+    for y, x, t in tokens:
+        for side, lx in enumerate(SAMH_LABEL_X):
+            m = re.match(r'^(\d{1,2})(?:\.|$)', t)
+            if abs(x - lx) <= SAMH_X_TOL and m and 1 <= int(m.group(1)) <= 47:
+                labels[side].append((y, int(m.group(1))))
+    marks = {n: set() for _y, n in labels[0] + labels[1]}
+    for y, x, t in tokens:
+        if t not in ('X', 'x', '*') and not re.fullmatch(r'[123]', t):
+            continue
+        for side in (0, 1):
+            what = next((w for mx, w in SAMH_MARK_X[side] if abs(x - mx) <= SAMH_X_TOL), None)
+            if not what or (t not in ('X', 'x', '*') and what != 'out'):
+                continue
+            above = [(ly, n) for ly, n in labels[side] if -2.0 <= ly - y <= SAMH_ROW_REACH]
+            if above:
+                marks[min(above)[1]].add(what)
+    return marks
+
+
+def _samh_join(lines):
+    """The lines of a block as one text: a short line ends its sentence, and
+    so does a line before one that opens 'OBSERVED ...' or 'ENSURE ...'."""
+    lines = [' '.join(line.split()).lstrip('*-\u2022 ') for line in lines]
+    lines = [line for line in lines if line]
+    out = []
+    for k, line in enumerate(lines):
+        following = lines[k + 1] if k + 1 < len(lines) else ''
+        if following and line[-1] not in '.!?:;,' and (
+                len(line) < SAMH_WRAPPED_CHARS or SAMH_SENTENCE_START_RE.match(following)):
+            line += '.'
+        out.append(line)
+    return ' '.join(out)
+
+
+def _samh_unname(text):
+    """An inspector's words with the people they name in capitals taken out:
+    a word the reader does not know beside a role ('MANAGER <NAME>'), after
+    'SPOKE WITH' / 'EDUCATED' or before 'STATED'. Everyday words stay."""
+    vocab = _wda_vocab()
+
+    def unknown(word):
+        w = re.sub(r"['’]S?$", '', word)
+        return w not in WDA_ABBREV and w.lower() not in vocab
+
+    def after(m, keep_role):
+        words = m.group(3).split()
+        run = 0
+        while run < len(words) and unknown(words[run]):
+            run += 1
+        if not run:
+            return m.group(0)
+        rest = ' '.join(words[run:])
+        if re.fullmatch(r'MRS?|MS|MISS', m.group(1)):
+            return ('STAFF ' + rest).strip()
+        head = m.group(1) if keep_role else f'{m.group(1)} STAFF'
+        return (head + (m.group(2) if rest else '') + rest).rstrip()
+
+    def before(m):
+        words = m.group(1).split()
+        run = 0
+        while run < len(words) and unknown(words[-1 - run]):
+            run += 1
+        if not run:
+            return m.group(0)
+        return ' '.join(words[:len(words) - run] + ['STAFF']) + m.group(2) + m.group(3)
+    t = SAMH_ROLE_NAME_RE.sub(lambda m: after(m, True), text or '')
+    t = SAMH_TOLD_NAME_RE.sub(lambda m: after(m, False), t)
+    return SAMH_NAME_SAID_RE.sub(before, t)
+
+
+def _samh_words(lines):
+    """One item's words as they ship: contacts and names out, the first
+    instruction ('ENSURE ...') and what follows it after 'Corrective
+    action:', so the chips and the text rule read what was seen."""
+    text = _tp_strip_contacts(MDL_EMAIL_RE.sub(' ', _samh_join(lines))).replace('[phone]', ' ').replace('[email]', ' ')
+    text = _samh_unname(_mdn_unname(' '.join(text.split()))).strip(' ,;')
+    parts = re.split(r'(?<=[.!?])\s+', text)
+    for k, part in enumerate(parts):
+        if k and SAMH_IMPERATIVE_RE.match(part):
+            return (' '.join(parts[:k]) + ' Corrective action: ' + ' '.join(parts[k:])).strip()
+    return text.strip()
+
+
+def _samh_temps(rows):
+    """['EGGS/Refrigerator 37 F', ...] of the temperature table's rows."""
+    out = []
+    for _y, toks in rows:
+        for lo, mid, hi in ((0.0, 130.0, 205.0), (205.0, 330.0, 402.0), (402.0, 520.0, 9999.0)):
+            name = ' '.join(''.join(t for x, t in toks if lo <= x < mid).split())
+            temp = ' '.join(''.join(t for x, t in toks if mid <= x < hi).split())
+            if name and re.fullmatch(r'-?\d{1,3}(?:\.\d)?', temp):
+                out.append(f"{name.rstrip('/ ')} {temp} F")
+    return out
+
+
+def _samh_report(pdf=None, pages=None):
+    """One report as {'name', 'street', 'zip', 'permit', 'etype', 'purpose',
+    'date' ('' when its box is empty), 'score', 'reinspection', 'marks':
+    {item: set}, 'words': {item: [lines]}, 'remarks': [lines], 'temps'}.
+    RAISES _SamhUnread. `pages`: the PDF reader's rows (tests)."""
+    if pages is None:
+        try:
+            pages = _oc_pdf_text_rows(pdf)
+        except Exception:
+            pages = []
+    raw = [(y, x, str(t or '').replace('\xa0', ' ')) for row in (pages[0] if pages else []) for (y, x, _b, t) in row]
+    tokens = [(y, x, ' '.join(t.split())) for y, x, t in raw if t.strip()]
+    if not any(t == 'Food Establishment Inspection Report' for _y, _x, t in tokens):
+        raise _SamhUnread('not an inspection report')
+
+    def under(label, right, deep=14.0):
+        """What is printed just under a label: the form's values sit a row below."""
+        for y, x, t in tokens:
+            if t.startswith(label):
+                found = sorted((-ty, tx, tt) for ty, tx, tt in raw
+                               if 4.0 <= y - ty <= deep and -3.0 <= tx - x <= right and tt.strip())
+                lines = {}
+                for ny, tx, tt in found:
+                    lines.setdefault(round(ny), []).append(tt)
+                return ' '.join(' '.join(''.join(parts).split()) for _k, parts in sorted(lines.items()))
+        return ''
+    score = ''
+    for y, x, t in tokens:
+        if t.startswith('TOTAL/SCORE'):
+            near = [(y - ty, tt) for ty, tx, tt in tokens if 0 < y - ty <= 60 and abs(tx - x) <= 25
+                    and re.fullmatch(r'\d{1,3}', tt)]
+            score = min(near)[1] if near else ''
+    if not score:
+        raise _SamhUnread('no score on the form')
+    purpose = ''
+    for row in pages[0]:
+        line = sorted((x, ' '.join(str(t).split())) for (_y, x, _b, t) in row if str(t).strip())
+        if any(t.startswith('Purpose of Inspection') for _x, t in line):
+            ticked = [line[k + 1][1] for k, (_x, t) in enumerate(line[:-1]) if t in ('X', 'x')]
+            purpose = re.sub(r'^\d\s*-\s*', '', ticked[0]) if len(ticked) == 1 else ''
+    day = under('Date:', 40.0)
+    try:
+        date = datetime.strptime(day.split(' ')[0], '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        date = ''
+    marks = _samh_grid(tokens)
+    status = {n: sorted(m & {'out', 'in', 'no', 'na'}) for n, m in marks.items()}
+    if len(marks) != 47 or any(len(s) != 1 for s in status.values()):
+        raise _SamhUnread('the grid of items does not read')
+    out = sorted(n for n, s in status.items() if s == ['out'])
+    if sum(_samh_weight(n) for n in out) != 100 - int(score):
+        raise _SamhUnread('the items marked out do not add up to the score')
+    words, remarks, temp_rows, mode, current = {}, [], [], None, None
+    for pg in pages[1:]:
+        for row in pg:
+            toks = sorted((x, str(t or '').replace('\xa0', ' ')) for (_y, x, _b, t) in row if str(t or '').strip())
+            if not toks:
+                continue
+            full = ' '.join(''.join(t for _x, t in toks).split())
+            if SAMH_END_RE.match(full):
+                mode = 'end'
+            if mode == 'end' or SAMH_PAGE_HEAD_RE.match(full):
+                continue
+            if full.startswith('TEMPERATURE OBSERVATIONS'):
+                mode = 'temps'
+                continue
+            if full.startswith('OBSERVATIONS AND CORRECTIVE ACTIONS'):
+                mode = 'obs'
+                continue
+            if mode == 'temps':
+                if not full.startswith('Item/Location'):
+                    temp_rows.append((row[0][0], toks))
+            elif mode == 'obs':
+                margin = ' '.join(''.join(t for x, t in toks if x < SAMH_MARGIN_X).split())
+                text = ' '.join(''.join(t for x, t in toks if x >= SAMH_WORDS_X).split())
+                m = re.fullmatch(r'(\d{1,2})\.', margin)
+                if m:
+                    current = int(m.group(1))
+                    words.setdefault(current, [])
+                if not text or SAMH_OBS_HEAD_RE.match(text) or SAMH_OBS_HEAD_RE.match(margin):
+                    continue
+                (remarks if current is None else words[current]).append(text)
+        if mode == 'end':
+            break
+    if any(not 1 <= n <= 47 for n in words):
+        raise _SamhUnread('words under an item the form does not have')
+    said = {}
+    for n, lines in words.items():
+        cut = next((k for k, line in enumerate(lines) if SAMH_CITE_RE.match(line)), len(lines))
+        said[n] = lines[:cut]
+    return {'name': under('Establishment Name:', 150.0), 'street': under('Physical Address:', 150.0),
+            'zip': under('Zip Code:', 40.0), 'permit': under('License/Permit #', 60.0),
+            'etype': under('Est. Type:', 90.0, deep=22.0), 'purpose': purpose, 'date': date, 'score': int(score),
+            'reinspection': under('Reinspection:', 30.0).upper().startswith('Y'),
+            'marks': marks, 'out': out, 'words': said, 'remarks': remarks, 'temps': _samh_temps(temp_rows)}
+
+
+def _samh_place(row, rep=None):
+    """(name, street, ZIP) a row ships under: the old portal's spelling, so
+    a place keeps its id (the street without its unit)."""
+    address = ' '.join((row.get('address') or '').split())
+    m = SAMH_ADDRESS_RE.match(address)
+    street, zip5 = (m.group(1), m.group(2)) if m else ('', '')
+    if not street and rep:
+        street, zip5 = rep.get('street') or '', (re.match(r'\d{5}', rep.get('zip') or '') or [''])[0]
+    street = street.split(',')[0].strip()
+    return (_dfw_hole_title(' '.join((row.get('name') or '').split())),
+            re.sub(r"'S\b", "'s", street.title()), zip5)
+
+
+def _samh_record(row, rep):
+    """The record of one spreadsheet row: with its report's lines, or on the
+    city's score alone when the report did not read (rep None)."""
+    name, street, zip5 = _samh_place(row, rep)
+    lines, notes, results, risk = [], [], '', max(0, min(100, row['score']))
+    if rep:
+        for n in rep['out']:
+            text = _acr_line('tx47', n, ACR_TX47_TITLES.get(n, ''), _samh_words(rep['words'].get(n) or []))
+            extra = ' '.join(w for w, on in (('Corrected on site.', 'cos' in rep['marks'][n]),
+                                             ('Repeat violation.', 'repeat' in rep['marks'][n])) if on)
+            if extra:
+                text = f"{text.rstrip('. ')}. {extra}"
+            lines.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[_samh_weight(n)], text[:LINE_TEXT_MAX]])
+        for n in sorted(rep['words']):
+            said = _samh_words(rep['words'][n])
+            if n not in rep['out'] and said:
+                notes.append(f'{n}: {said}')
+        remark = re.sub(r'^\s*Remarks\s*:\s*', '', _samh_join(rep['remarks']), flags=re.I).replace('*', ' ')
+        closed = bool(SAMH_CLOSED_RE.search(remark))
+        kept = [s for s in re.split(r'(?<=[.!?])\s+', ' '.join(remark.split())) if s and not SAMH_REMARK_DROP_RE.search(s)]
+        if kept:
+            notes.append(_wda_clean(_tp_strip_contacts(' '.join(kept)), note=True)[0])
+        everything = ' '.join([remark] + [' '.join(v) for v in rep['words'].values()])
+        if closed and not (CCEH_NOT_HEALTH_RE.search(everything) and not re.search(
+                r'\b(?:roach|rodent|mice|mouse|rat|pest|sewage|waste\s?water)', everything, re.I)):
+            risk, results = min(risk, VERDICT_FAIL_RISK_CAP), 'Closed'
+        elif rep['reinspection']:
+            results = 'Reinspection required'
+    violations = lines + note_lines(notes)
+    if rep and rep['temps']:
+        violations += note_lines('Temperatures recorded: ' + '; '.join(rep['temps']), tier=NOTE_TIER_ON_CITED)
+    tiers = collections_Counter(l[1] for l in lines)
+    return {
+        'name': name, 'address': street, 'city': 'San Antonio', 'state': 'TX', 'zip': zip5,
+        'latitude': None, 'longitude': None,
+        'inspection_date': row['day'], 'original_score': row['score'], 'risk_score': risk,
+        'priority_violations': tiers.get('priority', 0),
+        'priority_foundation_violations': tiers.get('priority_foundation', 0),
+        'core_violations': tiers.get('core', 0), 'total_violations': len(lines),
+        'violations': violations, 'inspection_type': 'Routine', 'results': results,
+        'source': SAMH_SOURCE, 'source_url': row['url'], 'source_id': f"sa_{row['guid']}",
+        'metro': '', 'facility_type': (rep or {}).get('etype') or '',
+        'facility_kind': institution_kind(name, '', 'TX') or next(
+            (kind for code, kind in SAMH_TYPE_KINDS if ((rep or {}).get('etype') or '').upper().startswith(code)), ''),
+    }
+
+
+def _samh_fetch(since_iso, until_iso, limit=None):
+    """San Antonio's inspections dated from SA_PLATFORM_MOVED on (see the
+    section notes): the weekly spreadsheets, then a report PDF per row."""
+    floor = max(since_iso, SA_PLATFORM_MOVED)
+    session = _samh_session()
+    files, why = [], ''
+    try:
+        for page in SAMH_PAGES:
+            try:
+                files = _samh_files(_samh_get(session, page))
+            except _SamhBlocked:
+                raise
+            except RuntimeError as e:
+                why = str(e)
+            if files:
+                break
+            time.sleep(SAMH_DELAY)
+    except _SamhBlocked as e:
+        _hold_window_start(SAMH_SOURCE, floor, counted=False, key='list')
+        _set_group_status(SAMH_GROUP, 'blocked', f'the city refused the reports page ({e})')
+        return []
+    if not files:
+        raise RuntimeError(f"{SAMH_GROUP}: the reports page links no weekly spreadsheet ({why or 'no link'})")
+    reach = (datetime.now() - timedelta(days=SAMH_FILE_REACH_DAYS)).strftime('%Y-%m-%d')
+    files = [f for f in files if f[1] >= SA_PLATFORM_MOVED and f[0] <= until_iso and f[1] >= min(floor, reach)]
+    state = ((_FRESHNESS or {}).get('sources', {}).get(SAMH_SOURCE) or {}).get('files') or {}
+    todo, counts, unread_rows, sheet_failed = [], {}, 0, []
+    for first, last, url in (files[-1:] if limit else files):
+        time.sleep(SAMH_DELAY)
+        try:
+            rows, bad = _samh_sheet(_samh_get(session, url, binary=True))
+        except _SamhBlocked as e:
+            sheet_failed.append((first, f'refused ({e})'))
+            continue
+        except (RuntimeError, zipfile.BadZipFile, ET.ParseError, KeyError, ValueError) as e:
+            sheet_failed.append((first, str(e)[:80]))
+            continue
+        unread_rows += bad
+        counts[first] = len(rows)
+        fresh = state.get(first) != len(rows)        # a spreadsheet not read before, or one that grew
+        for row in rows:
+            if SA_PLATFORM_MOVED <= row['day'] <= until_iso and (row['day'] >= floor or fresh):
+                todo.append(row)
+    seen, rows = set(), []
+    for row in sorted(todo, key=lambda r: (r['day'], r['guid'])):
+        if row['guid'] not in seen:
+            seen.add(row['guid'])
+            rows.append(row)
+    if limit:
+        rows = rows[-max(3, min(limit, SAMH_TEST_REPORTS)):]
+
+    local, blocked, streak = threading.local(), [], [0]
+
+    def read(row):
+        if blocked:
+            return row, None, 'blocked'
+        if _past_deadline():
+            return row, None, 'deadline'
+        if streak[0] >= SAMH_OUTAGE_MIN:
+            return row, None, 'outage'
+        if getattr(local, 's', None) is None:
+            local.s = _samh_session()
+        time.sleep(SAMH_DELAY)
+        try:
+            pdf = _samh_get(local.s, row['url'], binary=True)
+        except _SamhBlocked as e:
+            blocked.append(str(e))
+            return row, None, 'blocked'
+        except RuntimeError:
+            local.s = None
+            streak[0] += 1
+            return row, None, 'not downloaded'
+        streak[0] = 0
+        rep, why = None, ''
+        for attempt in range(2):                     # a copy cut short in transit reads as a broken form
+            if attempt:
+                time.sleep(SAMH_DELAY)
+                try:
+                    pdf = _samh_get(local.s, row['url'], binary=True)
+                except (RuntimeError, _SamhBlocked):
+                    break
+            if pdf[:5] != b'%PDF-':
+                why = 'unread: not a PDF'
+                continue
+            try:
+                rep, why = _samh_report(pdf), ''
+                break
+            except _SamhUnread as e:
+                why = f'unread: {e}'
+        if rep is None:
+            return row, None, why
+        if rep['score'] != row['score']:
+            return row, None, 'unread: the report scores another number than the spreadsheet'
+        if rep['date'] and rep['date'] != row['day']:
+            return row, None, 'unread: the report is dated another day than the spreadsheet'
+        return row, rep, ''
+
+    with ThreadPoolExecutor(max_workers=SAMH_WORKERS) as pool:
+        answers = list(pool.map(read, rows))
+    results, skipped, lost, cut = [], collections_Counter(), [], 0
+    for row, rep, why in answers:
+        if why in ('blocked', 'deadline', 'outage'):
+            cut += 1
+            lost.append((row, False))
+            continue
+        if why == 'not downloaded':
+            lost.append((row, True))
+            continue
+        if rep and not re.match(r'^routine$', rep['purpose'] or '', re.I):
+            skipped[f"not graded ({rep['purpose'] or 'no purpose ticked'})"] += 1
+            continue
+        if rep and SAMH_SKIP_TYPE_RE.search(rep['etype'] or ''):
+            skipped['a warehouse, wholesaler, caterer or mobile unit by type'] += 1
+            continue
+        if rep and SAMH_CHURCH_TYPE_RE.search(rep['etype'] or '') and not institution_kind(row['name'], '', 'TX'):
+            skipped['a church kitchen that names no school or care kitchen'] += 1
+            continue
+        if why:
+            skipped[why] += 1
+        rec = _samh_record(row, rep)
+        if not rec['address'] or not rec['name']:
+            skipped['no name or street'] += 1
+            continue
+        if _kinds_only() and not rec['facility_kind']:
+            continue
+        results.append(rec)
+    for row, counted in lost:
+        _hold_freshness(SAMH_SOURCE, row['day'], counted=counted, key=f"report:{row['guid']}")
+    unread = sum(n for k, n in skipped.items() if k.startswith('unread'))
+    log.info(f"  San Antonio (weekly reports): {len(files)} spreadsheets, {len(rows)} reports asked for, "
+             f"{len(results)} inspections; left out {dict(skipped.most_common(10))}; "
+             f"{unread_rows} spreadsheet rows unread, {len(lost)} reports not downloaded")
+    if unread >= SAMH_UNREAD_ERROR_MIN and unread * 2 > len(rows):
+        raise RuntimeError(f"{SAMH_GROUP}: {unread} of {len(rows)} reports unread; the form changed")
+    complete = not lost and not sheet_failed and not limit and not _backfill_until()
+    if complete and _FRESHNESS is not None:
+        entry = _FRESHNESS['sources'].setdefault(SAMH_SOURCE, {'group': SAMH_GROUP})
+        kept = {k: v for k, v in (entry.get('files') or {}).items() if k >= reach}
+        kept.update(counts)
+        entry['files'] = dict(sorted(kept.items()))
+    if blocked:
+        _set_group_status(SAMH_GROUP, 'blocked', f"the city refused a report ({blocked[0]}); {len(lost)} not read")
+    elif sheet_failed:
+        _hold_window_start(SAMH_SOURCE, floor, counted=True, key='sheet')
+        _set_group_status(SAMH_GROUP, 'error', f"{len(sheet_failed)} weekly spreadsheets did not read "
+                                               f"({sheet_failed[0][1]})")
+    elif streak[0] >= SAMH_OUTAGE_MIN:
+        _set_group_status(SAMH_GROUP, 'error', f"the city's report host stopped answering; {len(lost)} not read")
+    elif lost:
+        _set_group_status(SAMH_GROUP, 'skipped' if cut == len(lost) else 'error',
+                          f"{len(lost)} reports not downloaded")
+    return results, (files[-1][1] if files else '')
+
+
+def fetch_san_antonio(since_date=None, until_date=None, limit=None, fetch_violations=True):
+    """
+    Fetch San Antonio's food inspections: visits before SA_PLATFORM_MOVED
+    from Metro Health's old Tyler portal (_sa_fetch_portal), visits from that
+    day on from the city's weekly spreadsheets and their report PDFs
+    (_samh_fetch).
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    since = str(since_date)[:10] if since_date else f'{datetime.now().year}-01-01'
+    until = min(today, str(until_date)[:10]) if until_date else today
+    results = []
+    if since < SA_PLATFORM_MOVED and not (limit and until >= SA_PLATFORM_MOVED):
+        last_old = (datetime.strptime(SA_PLATFORM_MOVED, '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d')
+        results += _sa_fetch_portal(since_date=since, until_date=min(until, last_old), limit=limit,
+                                    fetch_violations=fetch_violations)
+    if until >= SA_PLATFORM_MOVED:
+        fresh, newest_file = _samh_fetch(since, until, limit=limit)
+        results += fresh
+        newest = max([r['inspection_date'] for r in fresh] + [newest_file])
+        _GROUP_NOTES.pop(SAMH_GROUP, None)
+        if not limit and newest:
+            _note_source_lag(SAMH_GROUP, newest)
+            if SAMH_GROUP in _GROUP_NOTES:
+                _GROUP_NOTES[SAMH_GROUP] += "; the city posts each week's spreadsheet two to three weeks later"
+        log.info(f"San Antonio: {len(results)} inspections (newest {newest or 'none'})")
+    return results
 
 
 # ─── WASHINGTON DC (Tyler healthinspections.us portal) ──────────────────────

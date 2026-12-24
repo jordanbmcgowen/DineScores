@@ -2201,6 +2201,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # the score, with the inspector's words by item: never re-tiered or
     # re-scored.
     'Midland Health Department',
+    # San Antonio since Metro Health's platform move (2026-12-24): the city's
+    # score, and the Texas form's item weights as each line's tier (lines
+    # read before then, from the old portal, keep the tiers they have).
+    'San Antonio Metro Health',
     # Burleson TX (2026-12-12): the city's report prints its own score and
     # the inspector's words under each item written about; the item's form
     # weight only labels a line: never re-tiered or re-scored.
