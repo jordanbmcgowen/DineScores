@@ -1397,14 +1397,14 @@
    "latest": "2026-12-18"
   },
   "Ohio districts (Accela)": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
+    "alert": true,
     "at": "2026-12-24",
-    "detail": "209 licences not opened, 0 reports not downloaded",
-    "fail_streak": 1,
-    "latest": "2026-12-23",
-    "records": 5479,
+    "detail": "2267 licences not opened, 0 reports not downloaded",
+    "fail_streak": 2,
+    "latest": "2025-12-31",
+    "records": 58,
     "status": "error"
    },
    "latest": "2026-12-23"
@@ -2053,7 +2053,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T103014Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T104859Z_weekly.jsonl.gz",
   "counted_notes": 193,
   "decide": [
    "hazard",
@@ -2065,51 +2065,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 373,
-    "regex": 2563
+    "jev": 56,
+    "regex": 281
    },
    "summary": {
-    "jev": 2742,
-    "regex": 194
+    "jev": 303,
+    "regex": 34
    }
   },
-  "distinct_texts": 2824,
-  "elapsed_s": 107.6,
+  "distinct_texts": 316,
+  "elapsed_s": 78.4,
   "f_vs_regex": {
-   "agree": 1368,
-   "jev_only": 1,
+   "agree": 58,
+   "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 2936,
-  "lines_with_judgment": 2936,
+  "lines": 337,
+  "lines_with_judgment": 337,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 2388,
-   "hazard_verified_alone": 46,
-   "input_tokens": 3850710,
-   "latency_max": 0.41603684425354004,
-   "latency_total": 34.38145303726196,
-   "lines_asked": 2824,
-   "lines_cached": 0,
+   "hazard_not_asked": 210,
+   "hazard_verified_alone": 8,
+   "input_tokens": 405151,
+   "latency_max": 0.19024395942687988,
+   "latency_total": 3.362351179122925,
+   "lines_asked": 278,
+   "lines_cached": 38,
    "lines_fallback": 0,
-   "lines_judged": 2824,
+   "lines_judged": 278,
    "mode": "decide",
-   "output_tokens": 1018352,
+   "output_tokens": 103795,
    "questions_asked": {
     "category": 0,
-    "hazard": 436,
-    "summary": 2824
+    "hazard": 68,
+    "summary": 278
    },
    "request_failures": 0,
-   "requests": 282
+   "requests": 32
   },
   "record_errors": 0,
-  "records": 1373,
-  "records_with_violations": 1370,
+  "records": 58,
+  "records_with_violations": 58,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
