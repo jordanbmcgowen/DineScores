@@ -421,7 +421,7 @@ def probe_oc_sweep(session, zips, printables):
     return out
 
 
-def probe_permit_list(session, slug, terms):
+def probe_permit_list(session, slug, terms, check_terms=()):
     """A permit-listing tenant's whole list (dp._mhd_permit_rows, the
     'permit_list' config mode), shipping nothing: how many permits the terms
     list, which terms may be short, and the rows counted by program, permit
@@ -452,6 +452,28 @@ def probe_permit_list(session, slug, terms):
     for key in ('programs', 'food_months', 'permit_types', 'purposes', 'inspection_types', 'cities', 'scores'):
         print(f"    {key}: {out[key]}", flush=True)
     print(f"    food rows with no ZIP {out['no_zip']}, with a ZIP+4 {out['plus4']}", flush=True)
+    # Cross-check: the two ends of a few broad name searches. Every row they
+    # show whose ZIP one of the listing's ZIP terms covers must be in the
+    # listing, or the tenant's search does not match the ZIP of every permit.
+    listed_ids = {str(r.get('inspectionID') or '') for r in rows}
+    zip_terms = [t for t in terms if t.isdigit()]
+    for term in check_terms:
+        seen = {}
+        try:
+            for sort in (dp.MHD_PERMIT_SORT_ASC, dp.MHD_PERMIT_SORT_DESC):
+                seen.update(dp._mhd_permit_query(session, slug, term, sort)[0])
+        except dp._MhdPermitUnread as e:
+            print(f"    check {term!r}: unread ({e})", flush=True)
+            continue
+        scope = {k: r for k, r in seen.items()
+                 if not zip_terms or any(str(r.get('zip') or '').strip().startswith(t) for t in zip_terms)}
+        missing = [r for k, r in scope.items() if k not in listed_ids]
+        out.setdefault('checks', {})[term] = {
+            'rows': len(seen), 'in_scope': len(scope), 'missing': len(missing),
+            'missing_zips': top(collections.Counter(str(r.get('zip') or '')[:5] for r in missing)),
+            'missing_months': sorted(collections.Counter(dp._mhd_row_date(r)[:7] for r in missing).items())[-6:]}
+        print(f"    check {term!r}: {len(seen)} rows at its two ends, {len(scope)} in the listing's ZIPs, "
+              f"{len(missing)} of them NOT in the listing {out['checks'][term]['missing_zips'][:8]}", flush=True)
     return out
 
 
@@ -486,12 +508,18 @@ def main(argv=None):
     ap.add_argument('--permit-list', default='',
                     help="search terms (ZIPs or ZIP prefixes, space separated) to list every permit "
                          "of each slug with, as the 'permit_list' config mode does; counts only")
+    ap.add_argument('--permit-check', default='',
+                    help='with --permit-list: broad name searches (space separated, e.g. "a e") whose '
+                         'rows are looked for in the listing')
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
     session = dp._mhd_session()
     if args.permit_list.strip():
-        res = {slug: probe_permit_list(session, slug, args.permit_list.split()) for slug in slugs}
+        terms = []
+        for t in args.permit_list.split():
+            terms.extend(dp.MHD_PERMIT_NAME_TERMS if t == '@names' else [t])
+        res = {slug: probe_permit_list(session, slug, terms, args.permit_check.split()) for slug in slugs}
         with open(args.out, 'w', encoding='utf-8') as f:
             json.dump(res, f, indent=1)
         return 0

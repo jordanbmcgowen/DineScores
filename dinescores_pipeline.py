@@ -11140,6 +11140,13 @@ MHD_PERMIT_DIGIT_DEPTH = 3              # 'ddd ZIP': three digits of the address
 MHD_PERMIT_ZIP_RE = re.compile(r'^\d{5}$')
 MHD_PERMIT_PLUS4_RE = re.compile(r'^\d{5}-\d{1,4}$')
 MHD_PERMIT_DIGITS_RE = re.compile(r'^(\d{1,3}) (\d{5})$')
+# On some tenants the search string matches the name but not every permit's
+# ZIP (Lake County OH: '440' listed 51 permits of the 104 that 'a' showed;
+# Geauga County's ZIPs matched none). Every name holds a letter or a digit, so
+# these 36 one-character searches list every permit of a tenant small enough
+# that none of them fills both ends of the cap (the rolling three weeks that
+# Lake and Geauga counties publish).
+MHD_PERMIT_NAME_TERMS = tuple('abcdefghijklmnopqrstuvwxyz0123456789')
 
 
 class _MhdPermitUnread(Exception):
