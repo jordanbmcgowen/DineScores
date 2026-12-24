@@ -2147,6 +2147,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Tacoma-Pierce County WA (2026-12-24): Washington's points from each
     # report, each line red (priority) or blue (core) by its form item.
     'Tacoma-Pierce County Health Department',
+    # Thurston County WA: the county's own red and blue points; a line is red
+    # (priority) or blue (core) by its form item.
+    'Thurston County Public Health & Social Services',
     # Sioux Falls: the city's own 0-100 score and a critical flag per line.
     'Sioux Falls Health Department',
     # Jefferson County AL (Birmingham, 2026-12-06): the county's own 0-100

@@ -164,6 +164,14 @@ class DaySliceTest(unittest.TestCase):
         self.assertIn('Cold holding', text)
 
 
+class ShortYearCellTest(unittest.TestCase):
+    def test_a_cell_that_is_a_two_digit_year_date(self):
+        text = 'Taco Place\n|\n12/22/26\n|\nMilk at 45.\nLast service was on 10/22/26.\nTaco Place\n|\n9/2/26\n|\nClean.\n'
+        self.assertEqual([d for _, d in q._dates_in(text)], ['2026-12-22', '2026-09-02'])
+        self.assertIn('Milk at 45', q.day_slice(text, '2026-12-22'))
+        self.assertNotIn('Clean', q.day_slice(text, '2026-12-22'))
+
+
 class LinkTest(unittest.TestCase):
     def test_own_url_beats_name_and_date(self):
         own = doc('Taco Place 11/03/2026 Cold holding at 50F observed', url='https://a.example/insp?id=9')
