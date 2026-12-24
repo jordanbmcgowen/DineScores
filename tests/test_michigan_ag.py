@@ -146,6 +146,22 @@ class MichiganAgTest(unittest.TestCase):
         bad = dp._miag_report(lines=_report((('3-501.16(A)', 'Hot holding', 'garbled', 'x', ''),)))
         self.assertIn('criticality', bad['unread'])
 
+    def test_visit_day(self):
+        rep = {'id': '268507', 'day': '2026-05-07'}
+        # the list dates a visit after its report: the report's day wins
+        self.assertEqual(dp._miag_visit_day('2026-05-08', '268507', rep), '2026-05-07')
+        self.assertEqual(dp._miag_visit_day('2026-05-07', '268507', rep), '2026-05-07')
+        far = dict(rep, day='2026-02-01')
+        self.assertEqual(dp._miag_visit_day('2026-05-08', '268507', far), '')
+        # another inspection's report, or a report dated after the listing
+        self.assertEqual(dp._miag_visit_day('2026-05-08', '268508', rep), '')
+        self.assertEqual(dp._miag_visit_day('2026-05-06', '268507', rep), '')
+        # no number printed: the dates must agree
+        bare = {'id': '', 'day': '2026-05-07'}
+        self.assertEqual(dp._miag_visit_day('2026-05-07', '268507', bare), '2026-05-07')
+        self.assertEqual(dp._miag_visit_day('2026-05-08', '268507', bare), '')
+        self.assertEqual(dp._miag_visit_day('2026-05-08', '268507', {'id': '268507', 'day': ''}), '')
+
 
 if __name__ == '__main__':
     unittest.main()
