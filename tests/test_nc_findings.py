@@ -114,6 +114,47 @@ class ReadReportTest(unittest.TestCase):
         self.assertEqual(why, 'demerits do not add up to the score')
 
 
+def _full_weights(text, keep=None):
+    """The fixture with each cited row's demerits replaced by its item's whole
+    weight on the state form (Nash County's 2024-2025 reports), keeping only
+    the rows whose item is in keep when given."""
+    import re
+    span = re.compile(r'(<span style="white-space:nowrap;">\s*)([^<]*)(</span>)')
+    out, pos = [], 0
+    for m in dp.NC_VIOL_ROW_RE.finditer(text):
+        row = m.group(0)
+        spans = list(span.finditer(row))
+        item = int(spans[0].group(2))
+        out.append(text[pos:m.start()])
+        if keep is None or item in keep:
+            d = spans[1]
+            out.append(row[:d.start(2)] + str(dp.BNC_POINTS[item]) + row[d.end(2):])
+        pos = m.end()
+    out.append(text[pos:])
+    return ''.join(out)
+
+
+class FullWeightsTest(unittest.TestCase):
+    rec = ReadReportTest.rec
+
+    def test_item_weights_instead_of_points_are_read(self):
+        text = _full_weights(_read('report_pizza_hut_788343.html'))
+        page = dp._nc_violation_page(text)
+        self.assertEqual([d for _, d, _, _ in page['rows']], [2, 3, 2, 1, 1, 1, 2, 1])
+        got, why = dp._nc_read_report(_FakeTable(), 'ctl00', self.rec(), _FakeViewer(text))
+        self.assertIsNone(why)
+        self.assertEqual(len(got[1]['rows']), 8)
+
+    def test_weights_short_of_the_points_lost_are_not_read(self):
+        # items 3 and 16 weigh 5 together, less than the 6 points a 94 lost
+        text = _full_weights(_read('report_pizza_hut_788343.html'), keep={3, 16})
+        page = dp._nc_violation_page(text)
+        self.assertEqual([r[0] for r in page['rows']], [3, 16])
+        got, why = dp._nc_read_report(_FakeTable(), 'ctl00', self.rec(), _FakeViewer(text))
+        self.assertIsNone(got)
+        self.assertEqual(why, 'demerits do not add up to the score')
+
+
 class CommentTest(unittest.TestCase):
     def text(self, item, comment, title='Some item'):
         return dp._nc_line(item, title, comment)[2]

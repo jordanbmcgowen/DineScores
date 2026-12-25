@@ -4217,7 +4217,24 @@ read yet. The ones worth building next:
   Food Stand and 30 Meat Market ship; Wake County is skipped (`fetch_wake`).
   An unread report drops and holds its inspection; given up, it ships the
   score alone. Every run re-reads `NC_REREAD_DAYS` (35); an unreadable
-  county makes the group 'error'. Tests: `tests/test_nc_findings.py`.
+  county makes the group 'error'. **Nash County's reports of late 2023 to
+  2025 print each cited item's whole weight on the form, not the points it
+  took** (an 89 over items worth 18): 1,092 of them were dropped as unread
+  in three history chunks (2026-12-25). Such a report is read when every
+  row carries its item's weight (`BNC_POINTS`) and the weights cover the
+  points lost (`_nc_full_weights`); the score is the state's and the
+  demerits are never shipped. The same reports open each comment with the
+  status in capitals ('NOT IN COMPLIANCE; CORRECTED DURING INSPECTION',
+  '; VERIFICATION REQUIRED': cut, a correction ships as the CDI note,
+  `NC_STATUS_RE`), cut a comment at 255 characters mid-word (the unfinished
+  last sentence goes, `NC_COMMENT_CUT`) and start sentences in lower case
+  (split after a word of five letters or more, `_nc_sentences`). Its 2026
+  reports add up. `refresh-data.yml`'s `nc_counties` input (env
+  `NC_COUNTIES`) reads only the counties named, for a history chunk that
+  re-reads one county. Some counties came to the site late, so nothing
+  older is there: on 2026-12-25 Cherokee County had rows only from 2026,
+  Greene, McDowell, Rutherford and Edgecombe only from 2025. Tests:
+  `tests/test_nc_findings.py`.
 - **Florida's and South Carolina's cited lines (2026-12-07).** Florida
   (`_fl_details`): each inspection with a violation has its own page,
   `inspectionDetail.asp?InspVisitID=<visit>&id=<licence>` (both ids are in

@@ -100,6 +100,13 @@ on:
           Orange County sources (shared limits), and one lane per source.
         required: false
         default: ''
+      nc_counties:
+        description: >-
+          Optional, North Carolina only: a comma-separated list of counties
+          to read ('Nash' or 'Nash,Cherokee'), for a history chunk that
+          re-reads one county instead of all hundred.
+        required: false
+        default: ''
       facility_slice:
         description: >-
           Optional 'k/n' (0 <= k < n): a source whose history load opens
@@ -330,6 +337,7 @@ jobs:
           BACKFILL_KINDS_ONLY: ${{ inputs.kinds_only }}
           TP_HISTORY: ${{ inputs.tp_history }}
           FACILITY_SLICE: ${{ inputs.facility_slice }}
+          NC_COUNTIES: ${{ inputs.nc_counties }}
           FETCH_MINUTES: ${{ inputs.fetch_minutes || '300' }}
           JEV_MINUTES: ${{ inputs.jev_minutes || '20' }}
           # Louisiana's notice budget (minutes); a manual catch-up may raise it.
@@ -346,6 +354,9 @@ jobs:
           fi
           if [ -n "$FACILITY_SLICE" ]; then
             [[ "$FACILITY_SLICE" =~ ^[0-9]+/[0-9]+$ ]] || { echo "facility_slice must be k/n"; exit 1; }
+          fi
+          if [ -n "$NC_COUNTIES" ]; then
+            [[ "$NC_COUNTIES" =~ ^[A-Za-z][A-Za-z\ ,]*$ ]] || { echo "nc_counties is county names and commas"; exit 1; }
           fi
           if [ -n "$MHD_ONLY_PURPOSES" ]; then
             [[ "$MHD_ONLY_PURPOSES" =~ ^[A-Za-z][A-Za-z\ ,-]*$ ]] || { echo "mhd_purposes is words, commas and hyphens"; exit 1; }
