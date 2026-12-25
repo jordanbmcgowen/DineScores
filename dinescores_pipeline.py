@@ -32066,12 +32066,13 @@ MHD_PLACE_REWRITERS = {'kankakee': _kkm_place}
 #     or after it> Corrective Actions: [CORRECTIVE ACTION] <the standard
 #     correction, or what was done>'. It ships whole but for the bracketed
 #     tag (_aph_line): finding_text() already keeps advice after the label
-#     out of the chips and the text rule. Four of the department's standard
-#     sentences name sewage or list every pest and report neither: they are
+#     out of the chips and the text rule. Six of the department's standard
+#     wordings name sewage or list every pest and report neither: they are
 #     worded on waste water, drains and 'pests', so only what an inspector
 #     wrote can read as sewage or a rodent (APH_REWORDS; "Observed sewage
-#     that was not conveyed to the point of disposal ..." is printed under a
-#     leaking hand sink).
+#     that was not conveyed to the point of disposal ..." and "Observed
+#     sewage that was not disposed through an approved facility" are printed
+#     under a leaking hand sink).
 #   * The score is the department's (100 minus the points it takes); the
 #     tier only labels a line: the Food Code's for the section, else the
 #     2017 form item's usual one ('1a' is the form's permit item).
@@ -32085,6 +32086,14 @@ APH_REWORDS = (
     (re.compile(r'\bsewage that was not conveyed to the point of disposal and sewage system was not '
                 r'constructed,\s*maintained,?\s*and operated according to law', re.I),
      'waste water that was not conveyed to the point of disposal as the law requires'),
+    # the same sentence cut short by the inspector, and the section's other
+    # one ("... not disposed through an approved facility", printed under a
+    # leaking sink trap): Jev read both as sewage seen, eleven F's in Austin
+    # alone by 2026-12-25
+    (re.compile(r'\bsewage that was not conveyed to the point of disposal\b', re.I),
+     'waste water that was not conveyed to the point of disposal'),
+    (re.compile(r'\bsewage that was not disposed through an approved facility\b', re.I),
+     'waste water that was not disposed through an approved facility'),
     (re.compile(r'\ba direct connection between the sewage system and a drain\b', re.I),
      'a direct connection between the drain system and a drain'),
     (re.compile(r'\bto dispose of sewage properly', re.I), 'so that it drains properly'),
@@ -32128,7 +32137,7 @@ def _aph_place(parsed, rec):
 
 def _aph_line(text):
     """One Austin observation as it ships: whole, without the bracketed
-    '[CORRECTIVE ACTION]' tag, the department's four standard sewage and
+    '[CORRECTIVE ACTION]' tag, the department's standard sewage and
     pest-list wordings reworded (APH_REWORDS)."""
     text = ' '.join(APH_TAG_RE.sub(' ', text or '').split())
     for pattern, wording in APH_REWORDS:

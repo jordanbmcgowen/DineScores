@@ -101,6 +101,32 @@ class LineTests(unittest.TestCase):
         self.assertNotIn('sewage', out.lower())
         self.assertIn('faucet lacking a backflow device', out)
 
+    def test_the_sections_other_standard_sentence_and_the_short_form_read_as_waste_water(self):
+        # 2026-12-25: Jev read both as sewage seen, eleven F's in Austin
+        # (a leak under a three-compartment sink, a hand sink's drain pipe)
+        out = dp._aph_line('52: 5-402.13 Observed sewage that was not disposed through an approved facility, '
+                           'leak at 3-compartment sink plumbing Corrective Actions: [CORRECTIVE ACTION] Repair '
+                           'affected plumbing fixture so that it drains properly.')
+        self.assertEqual(out, '52: 5-402.13 Observed waste water that was not disposed through an approved '
+                              'facility, leak at 3-compartment sink plumbing Corrective Actions: Repair affected '
+                              'plumbing fixture so that it drains properly.')
+        out = dp._aph_line('52: 5-402.13 Observed sewage that was not conveyed to the point of disposal; '
+                           'observed pipe of hand sink half outside the drain. Corrective Actions: Repair '
+                           'affected plumbing fixture so that it drains properly.')
+        self.assertTrue(out.startswith('52: 5-402.13 Observed waste water that was not conveyed to the point '
+                                       'of disposal; observed pipe of hand sink'))
+        self.assertNotIn('sewage', out.lower())
+        # the long form keeps the wording it has shipped with since 2026-12-24
+        self.assertIn('as the law requires', dp._aph_line(
+            '52: 5-402.13 Observed sewage that was not conveyed to the point of disposal and sewage system '
+            'was not constructed, maintained, and operated according to law.'))
+        # the inspector's own sewage after the standard sentence still reads
+        kept = dp._aph_line('52: 5-402.13 Observed sewage that was not disposed through an approved facility. '
+                            'Sewage backing up from the floor drain onto the kitchen floor. Corrective Actions: '
+                            'Repair affected plumbing fixture so that it drains properly.')
+        self.assertIn('Sewage backing up from the floor drain', kept)
+        self.assertTrue(dp.has_active_pest_or_sewage(dp.finding_text(kept)))
+
     def test_what_an_inspector_wrote_about_sewage_or_pests_stays(self):
         sewage = dp._aph_line('52: 5-402.13 Observed sewage backing up from the floor drain in the kitchen. '
                               'Corrective Actions: [CORRECTIVE ACTION] Repair affected plumbing fixture to '
