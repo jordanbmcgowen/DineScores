@@ -35081,8 +35081,14 @@ def fetch_maine(since_date=None, limit=None):
         start = min(str(since_date)[:10], floor)
     else:
         start = (datetime.now() - timedelta(days=ME_REREAD_DAYS)).strftime('%Y-%m-%d')
-    start = max(start, ME_HISTORY_START) if since_date else start
-    log.info(f"Fetching {ME_GROUP} data (since={start}, limit={limit})")
+    # A history chunk (refresh-data.yml `until_date`) may read before the
+    # first load's floor, and lists only up to its until date.
+    until = _backfill_until('ME') or None
+    start = max(start, ME_HISTORY_START) if since_date and not until else start
+    if until:
+        today = min(today, until)
+    log.info(f"Fetching {ME_GROUP} data (since={start}, limit={limit})"
+             + (f", until {until}" if until else ''))
     started = time.time()
     # 1. The listing, chunk by chunk (any unreadable chunk raises: ships nothing).
     wanted, newest, skipped = {}, '', defaultdict(int)
@@ -35423,8 +35429,13 @@ def fetch_vermont(since_date=None, limit=None):
     today = datetime.now()
     floor = (today - timedelta(days=VT_REREAD_DAYS)).strftime('%Y-%m-%d')
     start = min(str(since_date)[:10], floor) if since_date else floor
-    start = max(start, VT_HISTORY_START)
-    log.info(f"Fetching {VT_GROUP} data (since={start}, limit={limit})")
+    # A history chunk (refresh-data.yml `until_date`) may read before the
+    # first load's floor and ships only the visits up to its until date.
+    until = _backfill_until('VT') or None
+    if not until:
+        start = max(start, VT_HISTORY_START)
+    log.info(f"Fetching {VT_GROUP} data (since={start}, limit={limit})"
+             + (f", visits until {until}" if until else ''))
     started = time.time()
     records, stats = [], defaultdict(int)
     newest = ''
@@ -35463,7 +35474,7 @@ def fetch_vermont(since_date=None, limit=None):
             fields = _vt_fields(page)
             for name, addr, visits in rows:
                 for date, typ, grid_score, btn in visits:
-                    if not date or date < start:
+                    if not date or date < start or (until and date > until):
                         continue
                     newest = max(newest, date)
                     if typ.lower() != 'routine':
@@ -63851,7 +63862,10 @@ def fetch_michigan_ag(since_date=None, limit=None, counties=None):
     else:
         reread = (datetime.now() - timedelta(days=MIAG_REREAD_DAYS)).strftime(fmt)
         start = min(str(since_date)[:10] if since_date else reread, reread)
-        start = max(start, MIAG_HISTORY_START)
+        # A history chunk (an until date) may read before the first load's
+        # floor: the site holds visits from April 2022 on.
+        if not _backfill_until('MIAG'):
+            start = max(start, MIAG_HISTORY_START)
     log.info(f"{MIAG_GROUP}: fetching (visits {start}..{until}, limit={limit})")
     _wda_vocab()                          # the note cleaner's word list
     try:
