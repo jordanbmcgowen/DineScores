@@ -1462,10 +1462,10 @@
     "alert": false,
     "at": "2026-12-25",
     "backfill": true,
-    "detail": "25 report(s) not read; held for the next run",
-    "latest": "2023-10-31",
-    "records": 27070,
-    "run": "51790968481",
+    "detail": "20 report(s) not read; held for the next run",
+    "latest": "2023-04-30",
+    "records": 24926,
+    "run": "51809823856",
     "status": "ok"
    },
    "latest": "2026-12-19"
@@ -2226,7 +2226,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T163442Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261225T165351Z_weekly.jsonl.gz",
   "counted_notes": 98,
   "decide": [
    "hazard",
@@ -2238,51 +2238,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2108,
-    "regex": 20051
+    "jev": 17050,
+    "regex": 105683
    },
    "summary": {
-    "jev": 20220,
-    "regex": 1939
+    "jev": 105670,
+    "regex": 17063
    }
   },
-  "distinct_texts": 20024,
-  "elapsed_s": 167.4,
+  "distinct_texts": 110128,
+  "elapsed_s": 743.8,
   "f_vs_regex": {
-   "agree": 3711,
-   "jev_only": 27,
-   "regex_only": 2
+   "agree": 22885,
+   "jev_only": 102,
+   "regex_only": 24
   },
-  "lines": 22159,
-  "lines_with_judgment": 22159,
+  "lines": 122733,
+  "lines_with_judgment": 122733,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 8,
-   "hazard_not_asked": 17082,
-   "hazard_verified_alone": 409,
-   "input_tokens": 24595264,
-   "latency_max": 0.45440030097961426,
-   "latency_total": 226.56356358528137,
-   "lines_asked": 19334,
-   "lines_cached": 690,
+   "hazard_changed_on_verify": 46,
+   "hazard_not_asked": 80837,
+   "hazard_verified_alone": 2398,
+   "input_tokens": 136011258,
+   "latency_max": 0.9222738742828369,
+   "latency_total": 1679.7274401187897,
+   "lines_asked": 100562,
+   "lines_cached": 9566,
    "lines_fallback": 0,
-   "lines_judged": 19334,
+   "lines_judged": 100562,
    "mode": "decide",
-   "output_tokens": 6953687,
+   "output_tokens": 36953684,
    "questions_asked": {
     "category": 0,
-    "hazard": 2252,
-    "summary": 19334
+    "hazard": 19725,
+    "summary": 100562
    },
    "request_failures": 0,
-   "requests": 2021
+   "requests": 10779
   },
   "record_errors": 0,
-  "records": 3871,
-  "records_with_violations": 3740,
+  "records": 24926,
+  "records_with_violations": 23011,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
