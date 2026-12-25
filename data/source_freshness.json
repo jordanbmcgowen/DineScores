@@ -1129,11 +1129,11 @@
     "alert": false,
     "at": "2026-12-25",
     "backfill": true,
-    "detail": "635 of 6277 inspection pages unread (held); source's own newest row is 2024-11-27 (758d old); nothing newer published",
+    "detail": "source's own newest row is 2024-11-27 (758d old); nothing newer published",
     "latest": "2024-11-27",
-    "records": 4786,
-    "run": "51721496260",
-    "status": "error"
+    "records": 5325,
+    "run": "51790931930",
+    "status": "ok"
    },
    "latest": "2026-10-23"
   },
@@ -2226,8 +2226,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T192905Z_weekly.jsonl.gz",
-  "counted_notes": 82,
+  "cache_file": "jev_20261225T201638Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2238,51 +2237,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 20772,
-    "regex": 7808
+    "jev": 18555,
+    "regex": 934
    },
    "summary": {
-    "jev": 25466,
-    "regex": 3114
+    "jev": 15975,
+    "regex": 3514
    }
   },
-  "distinct_texts": 475,
-  "elapsed_s": 146.7,
+  "distinct_texts": 319,
+  "elapsed_s": 115.7,
   "f_vs_regex": {
-   "agree": 5582,
-   "jev_only": 25,
-   "regex_only": 6
+   "agree": 4313,
+   "jev_only": 0,
+   "regex_only": 17
   },
-  "lines": 28580,
-  "lines_with_judgment": 28580,
+  "lines": 19489,
+  "lines_with_judgment": 19489,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 2,
-   "hazard_not_asked": 5,
-   "hazard_verified_alone": 56,
-   "input_tokens": 9827,
-   "latency_max": 0.22138357162475586,
-   "latency_total": 0.22138357162475586,
-   "lines_asked": 7,
-   "lines_cached": 468,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 4,
+   "hazard_verified_alone": 0,
+   "input_tokens": 4610,
+   "latency_max": 0.10542058944702148,
+   "latency_total": 0.10542058944702148,
+   "lines_asked": 4,
+   "lines_cached": 315,
    "lines_fallback": 0,
-   "lines_judged": 7,
+   "lines_judged": 4,
    "mode": "decide",
-   "output_tokens": 2545,
+   "output_tokens": 1363,
    "questions_asked": {
     "category": 0,
-    "hazard": 2,
-    "summary": 7
+    "hazard": 0,
+    "summary": 4
    },
    "request_failures": 0,
-   "requests": 374
+   "requests": 1
   },
   "record_errors": 0,
-  "records": 10164,
-  "records_with_violations": 5588,
+  "records": 5325,
+  "records_with_violations": 4330,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
