@@ -6,6 +6,7 @@
  */
 import { SITE } from './seo.js';
 import { API_VERSION, LIMITS } from './public_api.js';
+import { API_REASON_CODES } from './grade_reason.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
 
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
@@ -24,7 +25,7 @@ const restaurant = {
     facility_type: str("'restaurant', or the institutional kitchen it is (inspected and graded the same way): 'school', 'childcare', 'hospital', 'care' (a care home) or 'senior' (a senior meal site)", { enum: ['restaurant', 'school', 'childcare', 'hospital', 'care', 'senior'] }),
     latitude: { type: ['number', 'null'] },
     longitude: { type: ['number', 'null'] },
-    grade: { type: ['string', 'null'], enum: ['A', 'B', 'C', 'F', null], description: 'DineScores grade: A 90-100, B 80-89, C 70-79, F below 70 or live pests/sewage/closure; dead or trapped pests cap it at C' },
+    grade: { type: ['string', 'null'], enum: ['A', 'B', 'C', 'F', null], description: 'DineScores grade: A 90-100, B 80-89, C 70-79, F below 70. Live pests, sewage, a closure, a failed inspection or a latest inspection under 70 make it an F at any score; dead or trapped pests cap it at C' },
     grade_label: { type: ['string', 'null'], enum: [...Object.values(GRADE_LABELS), null], description: `The grade's word, as the site shows it beside the letter: ${Object.entries(GRADE_LABELS).map(([g, w]) => `${g} ${w}`).join(', ')}` },
     grade_meaning: str('Plain-English meaning of the grade'),
     score: { type: ['integer', 'null'], description: '0-100, blend of the last three inspections (60/30/10)' },
@@ -33,6 +34,7 @@ const restaurant = {
     latest_inspection_score: { type: ['integer', 'null'] },
     official_score: { type: ['number', 'null'], description: "The health department's own number, where it publishes one; official_score_kind says what it counts" },
     official_score_kind: str("'score' for a 0-100 score (higher is better); otherwise the points the department counts against the place, lower is better: 'demerits', 'violation points' (shown on the site as penalty points), or 'points deducted' (published as a negative number)", { enum: ['score', 'demerits', 'violation points', 'points deducted'] }),
+    official_score_text: { type: ['string', 'null'], description: 'official_score in words with its unit, e.g. "Official score 93", "15 demerits", "12 penalty points"; null where the department publishes none' },
     inspections_on_file: { type: 'integer' },
     issue_types: { type: 'array', items: { type: 'string' } },
     inspected_by: str('Health department that inspected'),
@@ -42,6 +44,14 @@ const restaurant = {
     dinescores_url: str('Page on dinescores.com to cite'),
     map_url: str('The restaurant on the DineScores map'),
     grade_note: str('Why an F or a C was given despite a higher score'),
+    grade_reason: {
+      type: ['object', 'null'],
+      description: 'Why the grade is a C or an F, from the latest inspection on record; null for an A or a B, or when the record does not say. On the lowest-scores and single-restaurant answers only. An F is DineScores\' own grade: only failed_inspection means the health department failed the visit.',
+      properties: {
+        code: str('What decided it', { enum: Object.values(API_REASON_CODES) }),
+        text: str('The reason in plain words'),
+      },
+    },
     distance_miles: { type: 'number' },
     violations: {
       type: 'array',
@@ -141,10 +151,11 @@ export function openApiSpec() {
       '/api/v1/restaurants/lowest': {
         get: {
           operationId: 'lowestScoresInCity',
-          summary: 'The lowest recent grades (C and F) in a city',
+          summary: 'The lowest recent grades (C and F) in a city or one of its ZIP codes, each with its reason',
           parameters: [
             q('city', str('City'), true),
             q('state', str('State name or two-letter code')),
+            q('zip', str('Only this ZIP code of the city, five digits, e.g. "75230"')),
             q('limit', int(`Max results (default ${LIMITS.lowest.def}, max ${LIMITS.lowest.max})`)),
           ],
           responses: { 200: { description: 'F grades first, then lowest score; inspections in the last 18 months', ...json(list) }, ...errors },

@@ -339,10 +339,12 @@ await test('the reason beside an F at 70 or more, most serious first', () => {
   assert.equal(verdictOf(['Fail without Closure']), 'failed');
   assert.equal(verdictOf(['Pass w/ Conditions']), null);
   assert.equal(verdictOf(['Conditionally Satisfactory']), null);
-  assert.equal(verdictOf(['Unsatisfactory']), 'failed');
+  // only the word itself: King County calls 28% of its visits Unsatisfactory
+  for (const word of ['Unsatisfactory', 'Rating Unacceptable', 'Not Pass']) assert.equal(verdictOf([word]), null, word);
+  assert.deepEqual(F({ latestScore: 62, results: ['Unsatisfactory'] }), { code: 'low', text: 'Latest inspection scored 62' });
   assert.equal(verdictOf(['Establishment re-opened by DOHMH']), null);
   assert.equal(verdictOf(['Cleared to reopen']), null);
-  assert.equal(verdictOf(['Not Pass']), 'failed');
+  assert.equal(verdictOf(['12 demerits (Failed)']), 'failed');
   assert.equal(hazardOfLines([['note', 'note', 'Previous mouse activity has been cleaned up and no longer shows evidence of mice.']]), null);
   assert.equal(needsReason({ vetted_grade: 'F', weighted_score: 70 }), true);
   assert.equal(needsReason({ vetted_grade: 'F', weighted_score: 69 }), false);

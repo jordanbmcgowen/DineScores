@@ -19,7 +19,9 @@
  * Pure apart from readReasonFacts, which reads the restaurants' summaries and
  * their latest day's inspections by primary key and index (never a scan).
  * Shared by the city pages (functions/_lib/city_page.js, the static fallback
- * in scripts/seo/build_seo.mjs). Tests: node tests/test_city_page.mjs.
+ * in scripts/seo/build_seo.mjs) and the public API and MCP server
+ * (functions/_lib/public_api.js, `apiReason`). Tests: node
+ * tests/test_city_page.mjs, node tests/test_public_api.mjs.
  */
 import { hasActivePestOrSewage, pestFindingIsMinor, noteHazardText, findingsOnly } from '../../src/grading.js';
 import { officialScoreKind, officialScoreText } from '../../src/officialScore.js';
@@ -51,10 +53,12 @@ const SEWAGE_PHRASES = new Set(['Sewage backup/issue']);
 // clearance.
 const CLOSURE_RE = /\bclos(?:ed|ure)\b|\bsuspen(?:ded|sion)\b|\bimminent\b|\bordered\s+to\s+close\b|\bcease\b|^\s*red\b|\bred\s+placard\b/i;
 const NOT_CLOSURE_RE = /\bwithout\s+closure\b|\bre-?open|\breinstat|\bcleared\b|\bnot\s+closed\b|\bout\s+of\s+business\b/i;
-// A failed result: "Fail", "Failed", "FAILED", "Unsatisfactory",
-// "Unacceptable", "Not Pass". Not "Pass w/ Conditions" or "Conditionally
-// Satisfactory".
-const FAILED_RE = /\bfail(?:ed|s|ure)?\b|\bunsatisfactory\b|\bunacceptable\b|\bnot\s+pass(?:ed)?\b/i;
+// A failed result: the department's own word is "Fail" or "Failed", nothing
+// softer. "Unsatisfactory" is not one: King County gives it to 28% of routine
+// inspections (4,379 of 15,446 in 2026), and for a few hours on 2026-12-25
+// Seattle's page called those failed inspections. Nor are "Unacceptable" (a
+// rating) or "Not Pass" (a re-inspection is due).
+const FAILED_RE = /\bfail(?:ed|s|ure)?\b/i;
 const SEWAGE_WORD_RE = /sewage|sewer|septic/i;
 
 const num = x => (x === null || x === undefined || x === '' ? NaN : Number(x));
@@ -140,6 +144,38 @@ export function gradeReason({ grade, score, latestScore, summaries, results, lin
   // under 70 the score itself says this much
   const latest = num(latestScore);
   if (owed && Number.isFinite(latest) && latest < REASON_SCORE_MIN) return { code: 'low', text: lowText(Math.round(latest)) };
+  return null;
+}
+
+// The codes /api/v1 and the MCP tools give a reason (`grade_reason.code`):
+// API values, so they stay as they are.
+export const API_REASON_CODES = {
+  closure: 'closure',
+  pests: 'live_pests',
+  sewage: 'sewage',
+  failed: 'failed_inspection',
+  low: 'low_latest_inspection',
+  score: 'score',
+};
+
+/**
+ * `grade_reason` for the public API: { code, text } for a C or an F, null for
+ * any other grade. The reason a page shows beside an F, else the plain one,
+ * its score; null when the record says neither (an F at 70 or more with
+ * nothing on file, a C capped below its score: `grade_note` covers those).
+ */
+export function apiReason(row, facts) {
+  const grade = row && (row.vetted_grade ?? row.vg);
+  const score = shownScore(row);
+  const reason = rowReason(row, facts);
+  if (reason) return { code: API_REASON_CODES[reason.code], text: reason.text };
+  if (!Number.isFinite(score)) return null;
+  if (grade === 'F' && score < REASON_SCORE_MIN) {
+    return { code: API_REASON_CODES.score, text: `Its score of ${score} is under 70` };
+  }
+  if (grade === 'C' && score >= REASON_SCORE_MIN && score < 80) {
+    return { code: API_REASON_CODES.score, text: `Its score of ${score} is between 70 and 79` };
+  }
   return null;
 }
 

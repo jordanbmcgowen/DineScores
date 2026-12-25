@@ -2,7 +2,7 @@
 // No network. D1 is stood in for by node:sqlite with the pipeline's schema.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { onRequestGet as apiGet, route } from '../functions/api/v1/[[path]].js';
+import { onRequestGet as apiGet, route, CACHE_PARAMS } from '../functions/api/v1/[[path]].js';
 import { onRequestPost as mcpPost, onRequestGet as mcpGet, TOOLS, parseFreeText, SUPPORTED_PROTOCOL_VERSIONS, MAX_BATCH_TOOL_CALLS } from '../functions/mcp.js';
 import {
   cityVariants, CITY_VARIANTS_MAX, nameTokens, normalizeState, distanceMiles, publicRestaurant,
@@ -26,7 +26,8 @@ CREATE INDEX idx_restaurants_geo ON restaurants(lat, lng);
 CREATE INDEX idx_restaurants_name_nocase ON restaurants(name COLLATE NOCASE);
 CREATE TABLE inspections (id TEXT PRIMARY KEY, restaurant_id TEXT NOT NULL, inspection_date TEXT,
   risk_score INTEGER, original_score INTEGER, inspection_type TEXT, results TEXT, violations TEXT,
-  source_id TEXT, source_url TEXT);`;
+  source_id TEXT, source_url TEXT);
+CREATE INDEX idx_inspections_restaurant ON inspections(restaurant_id, inspection_date DESC);`;
 
 const recent = monthsAgo(1);
 const old = '2020-01-01';
@@ -57,6 +58,7 @@ function makeDb(rows = ROWS) {
   const queries = [];
   return {
     queries,
+    exec: sql => sqlite.exec(sql),
     // D1's batch: every statement's result, in order
     async batch(list) { return Promise.all(list.map(st => st.all())); },
     prepare(sql) {
@@ -232,7 +234,7 @@ await test('restaurant: violations in plain words, history, grade note', async (
   assert.equal(status, 200);
   const r = body.restaurant;
   assert.equal(r.grade, 'F');
-  assert.match(r.grade_note, /pests, sewage/);
+  assert.match(r.grade_note, /live pests, droppings or sewage/);
   assert.equal(r.violations[0].severity, 'Moderate');
   assert.equal(r.violations[0].finding, 'Food in contact with an unclean surface');
   assert.equal(r.inspection_history.length, 1);
@@ -262,11 +264,94 @@ await test('lowest: recent C and F only, F first', async () => {
   assert.equal((await getJson('/api/v1/restaurants/lowest')).body.error, 'missing_city');
 });
 
+// Dallas places whose grades have different reasons, in two ZIPs
+const future = `${new Date().getUTCFullYear() + 1}-12-01`;
+const LOW = [
+  R('bbbbbbbbbbbbbbb1', 'Roach Corner', 'Dallas', 'TX', 32.78, -96.8, 'F', 91, recent, { zip: '75230-2459', original_score: 93, summaries: '[{"text":"Roaches found","severity":"CRITICAL"}]' }),
+  R('bbbbbbbbbbbbbbb2', 'Failed Grill', 'Dallas', 'TX', 32.78, -96.8, 'F', 66, recent, { zip: '75230', original_score: 15, summaries: '[]', source: 'Waco-McLennan County Public Health District' }),
+  R('bbbbbbbbbbbbbbb3', 'Low Visit', 'Dallas', 'TX', 32.78, -96.8, 'F', 74, recent, { zip: '75230', risk_score: 62, original_score: 62, summaries: '[]' }),
+  R('bbbbbbbbbbbbbbb4', 'Plain F', 'Dallas', 'TX', 32.78, -96.8, 'F', 52, recent, { zip: '75201', summaries: '[]' }),
+  R('bbbbbbbbbbbbbbb5', 'Plain C', 'Dallas', 'TX', 32.78, -96.8, 'C', 74, recent, { zip: '75230', summaries: '[]' }),
+  R('bbbbbbbbbbbbbbb6', 'Capped C', 'Dallas', 'TX', 32.78, -96.8, 'C', 91, recent, { zip: '75230', summaries: '[]' }),
+  R('bbbbbbbbbbbbbbb7', 'Mystery F', 'Dallas', 'TX', 32.78, -96.8, 'F', 88, recent, { zip: '75230', summaries: '[]' }),
+  R('bbbbbbbbbbbbbbb8', 'Typed A Year Ahead', 'Dallas', 'TX', 32.78, -96.8, 'F', 40, future, { zip: '75230', summaries: '[]' }),
+  R('bbbbbbbbbbbbbbb9', 'No Zip', 'Dallas', 'TX', 32.78, -96.8, 'F', 60, recent, { zip: null, summaries: '[]' }),
+];
+const lowDb = () => {
+  const db = makeDb(LOW);
+  db.exec(`INSERT INTO inspections (id, restaurant_id, inspection_date, risk_score, results, violations)
+    VALUES ('v2','bbbbbbbbbbbbbbb2','${recent}',65,'FAILED','[]')`);
+  return db;
+};
+const lowest = async (query, env = { DB: lowDb() }) => (await apiGet(ctx(`/api/v1/restaurants/lowest?${query}`, { env }))).json();
+
+await test('lowest: one ZIP code of the city', async () => {
+  const all = await lowest('city=Dallas&state=TX');
+  assert.equal(all.query.zip, undefined, 'an answer with no zip reads as before');
+  assert.equal(all.count, 8, 'every C and F but the future-dated one');
+  assert.ok(!all.results.some(r => r.name === 'Typed A Year Ahead'), 'a date after today is no recent inspection');
+  for (const zip of ['75230', '75230-2459', '%2075230%20']) {
+    const body = await lowest(`city=Dallas&state=TX&zip=${zip}`);
+    assert.equal(body.query.zip, '75230');
+    assert.deepEqual(body.results.map(r => r.name), ['Failed Grill', 'Low Visit', 'Mystery F', 'Roach Corner', 'Plain C', 'Capped C']);
+  }
+  const none = await lowest('city=Dallas&zip=75999');
+  assert.equal(none.count, 0);
+  assert.match(none.note, /75999/);
+  for (const zip of ['7523', '75230x', 'dallas', '752301']) {
+    const res = await apiGet(ctx(`/api/v1/restaurants/lowest?city=Dallas&zip=${zip}`, { env: { DB: lowDb() } }));
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'invalid_zip');
+  }
+  assert.ok(CACHE_PARAMS.includes('zip'), 'a ZIP is part of the cache key, or one ZIP would answer for another');
+});
+
+await test('lowest: the reason for each grade and the department\'s own number', async () => {
+  const by = Object.fromEntries((await lowest('city=Dallas')).results.map(r => [r.name, r]));
+  assert.deepEqual(by['Roach Corner'].grade_reason, { code: 'live_pests', text: 'Live pests or droppings recorded' });
+  assert.equal(by['Roach Corner'].official_score, 93);
+  assert.equal(by['Roach Corner'].official_score_text, 'Official score 93');
+  assert.equal(by['Failed Grill'].grade_reason.code, 'failed_inspection');
+  assert.equal(by['Failed Grill'].official_score_text, '15 demerits');
+  assert.deepEqual(by['Low Visit'].grade_reason, { code: 'low_latest_inspection', text: 'Latest inspection scored 62' });
+  assert.deepEqual(by['Plain F'].grade_reason, { code: 'score', text: 'Its score of 52 is under 70' });
+  assert.equal(by['Plain F'].official_score_text, null);
+  assert.deepEqual(by['Plain C'].grade_reason, { code: 'score', text: 'Its score of 74 is between 70 and 79' });
+  assert.equal(by['Capped C'].grade_reason, null, 'grade_note says why a C sits over its score');
+  assert.match(by['Capped C'].grade_note, /dead or trapped pests/);
+  assert.equal(by['Mystery F'].grade_reason, null, 'nothing on record: never a guess');
+  for (const r of Object.values(by)) {
+    if (r.name !== 'Failed Grill') assert.ok(!/failed/i.test((r.grade_reason || {}).text || ''), `${r.name} was not failed`);
+  }
+});
+
+await test('lowest: a reason that cannot be read never costs the answer', async () => {
+  const db = lowDb();
+  db.batch = async () => { throw new Error('D1 is overloaded'); };
+  const body = await lowest('city=Dallas&zip=75230', { DB: db });
+  assert.equal(body.count, 6);
+  assert.equal(body.results.find(r => r.name === 'Roach Corner').grade_reason, null);
+  assert.equal(body.results.find(r => r.name === 'Low Visit').grade_reason.code, 'low_latest_inspection');
+});
+
+await test('one restaurant carries its reason; a search or nearby list is as before', async () => {
+  const env = { DB: lowDb() };
+  const one = await (await apiGet(ctx('/api/v1/restaurants/bbbbbbbbbbbbbbb2', { env }))).json();
+  assert.equal(one.restaurant.grade_reason.code, 'failed_inspection');
+  const a = await getJson('/api/v1/restaurants/aaaaaaaaaaaaaaa1');
+  assert.equal(a.body.restaurant.grade_reason, null, 'an A needs none');
+  const list = await (await apiGet(ctx('/api/v1/restaurants/search?name=grill&city=Dallas', { env }))).json();
+  assert.ok(list.results.length && !('grade_reason' in list.results[0]));
+});
+
 await test('queries stay on indexes or are capped', async () => {
   const env = { DB: makeDb() };
   await apiGet(ctx('/api/v1/restaurants/near?lat=32.78&lng=-96.8', { env }));
   await apiGet(ctx('/api/v1/restaurants/lowest?city=Dallas', { env }));
-  for (const sql of env.DB.queries) assert.match(sql, /LIMIT/);
+  await apiGet(ctx('/api/v1/restaurants/lowest?city=Dallas&zip=75201', { env }));
+  await apiGet(ctx('/api/v1/restaurants/aaaaaaaaaaaaaaa2', { env }));
+  // the grade reasons read at most one answer's rows, by primary key and index
+  for (const sql of env.DB.queries) assert.match(sql, /LIMIT|WHERE id (?:=|IN \()|INDEXED BY idx_inspections_restaurant/);
 });
 
 await test('coverage: from the cities index, filtered by state', () => {
@@ -368,6 +453,13 @@ await test('openapi: every documented path answers', async () => {
     const res = await route(ctx(path));
     assert.equal(res.status, 200, path);
   }
+  const low = spec.paths['/api/v1/restaurants/lowest'].get.parameters;
+  assert.deepEqual(low.map(p => [p.name, p.required]), [['city', true], ['state', false], ['zip', false], ['limit', false]]);
+  // every field an answer carries is documented
+  const documented = Object.keys(spec.components.schemas.Restaurant.properties);
+  for (const r of (await lowest('city=Dallas')).results) {
+    for (const key of Object.keys(r)) assert.ok(documented.includes(key), `${key} is in the OpenAPI description`);
+  }
   const served = await getJson('/api/v1/openapi.json');
   assert.equal(served.body.info.title, 'DineScores public API');
 });
@@ -440,6 +532,19 @@ await test('mcp: near and lowest', async () => {
   assert.deepEqual(n.result.structuredContent.results.map(r => r.id), ['aaaaaaaaaaaaaaa2', 'aaaaaaaaaaaaaaa3']);
   const l = await call('lowest_scores_in_city', { city: 'dallas' });
   assert.equal(l.result.structuredContent.results[0].grade, 'F');
+  // the ZIP reaches the API, and is optional
+  const z = await call('lowest_scores_in_city', { city: 'Dallas', state: 'TX', zip: '75230', limit: 2 }, { DB: lowDb() });
+  assert.deepEqual(z.result.structuredContent.results.map(r => r.name), ['Failed Grill', 'Low Visit']);
+  assert.equal(z.result.structuredContent.results[0].grade_reason.code, 'failed_inspection');
+  const badZip = await call('lowest_scores_in_city', { city: 'Dallas', zip: '12' }, { DB: lowDb() });
+  assert.equal(badZip.result.isError, true);
+  assert.match(badZip.result.content[0].text, /five-digit/);
+  const tool = TOOLS.find(t => t.name === 'lowest_scores_in_city');
+  assert.deepEqual(tool.inputSchema.required, ['city']);
+  assert.deepEqual(Object.keys(tool.inputSchema.properties), ['city', 'state', 'zip', 'limit']);
+  const doc = JSON.parse((await call('fetch', { id: 'bbbbbbbbbbbbbbb2' }, { DB: lowDb() })).result.content[0].text);
+  assert.match(doc.text, /Why: Failed inspection \(the health department's own result\)\./);
+  assert.match(doc.text, /own number for that inspection: 15 demerits\./);
 });
 
 await test('mcp: free-text search and fetch (ChatGPT shape)', async () => {

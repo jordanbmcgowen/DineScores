@@ -891,8 +891,17 @@ Cloudflare Pages builds on deploy, serves public/
   `functions/_lib/public_api.js`, OpenAPI at `/api/v1/openapi.json`) and a
   stateless Streamable HTTP MCP server at `/mcp` (`functions/mcp.js`; no
   auth, every tool read-only and titled, as the connector directories
-  require). Each MCP tool is a GET through `handleApi`, so both share the
-  edge cache. Answers carry an `attribution` block; `/developers/` (docs and
+  require). **The lowest scores take a ZIP and say why** (Jordan,
+  2026-12-24): `/api/v1/restaurants/lowest?city=&zip=` and the MCP tool
+  `lowest_scores_in_city` filter one ZIP of the city (`normalizeZip`; still
+  one read through the city's index, `zip` in `CACHE_PARAMS`), and that
+  answer and one restaurant's record carry `grade_reason` { code, text } for
+  a C or an F (`apiReason` in `functions/_lib/grade_reason.js`, the city
+  pages' own rule; null when the record does not say, never a guess; only
+  the code `failed_inspection` means the department failed the visit).
+  Every record carries `official_score_text`, the department's number with
+  its unit. A search or a nearby list has no `grade_reason`. Each MCP tool is
+  a GET through `handleApi`, so both share the edge cache. Answers carry an `attribution` block; `/developers/` (docs and
   terms) and `/privacy/` are built by `build_seo.mjs`. Per-address rate limits
   (the contact form alone keys an IPv6 sender on its /64, `clientKey(...,
   { network: true })`: ChatGPT's and Claude's connectors call from a few
@@ -995,7 +1004,10 @@ Cloudflare Pages builds on deploy, serves public/
   called a failed inspection unless the department's result says so. An F
   under 70 names a closure, a failed result, pests or sewage too (Waco fails
   a visit at 15 demerits, and "F 66" beside "15 demerits" read as a
-  contradiction), never "scored under 70", which its score already says. A
+  contradiction), never "scored under 70", which its score already says.
+  "Failed" is only the department's own word Fail or Failed: "Unsatisfactory"
+  is King County's result on 28% of routine visits, and Seattle's page called
+  those failed inspections for a few hours on 2026-12-25 (`FAILED_RE`). A
   date after today is never the city's newest (`validDay`).
   `functions/restaurant/[slug].js` renders `/restaurant/<name>-<id>` from D1
   (a stale name or bare id 301s to the canonical URL; Restaurant JSON-LD,
