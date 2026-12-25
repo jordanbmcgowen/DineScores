@@ -358,6 +358,25 @@ def _type_names_other_hosts(text):
 # Each entry maps a MyHealthDepartment portal slug to its display name and defaults.
 # URL pattern: https://inspections.myhealthdepartment.com/{slug}
 
+# Temporary-event booths are not restaurants (every other source leaves them
+# out). Plano files each event vendor's booth inspection under permitType
+# 'Temporary Event' (or 'Temporary Event - Additional Booth'), purpose
+# 'Temporary Event', a name ending '(Temp)' and the VENDOR's home address,
+# so until 2026-12-25 they shipped as restaurants in Houston, Austin, Fort
+# Worth, Little Elm, even Ohio and Ireland: 55 of Plano's 453 rows in the 30
+# days to 2026-12-21, and 463 stored places (696 visits). A permanent
+# restaurant's own booth at an event carries its usual permit type and the
+# purpose 'Temporary Event' (one in 2026), so the purpose goes too. The name
+# rule is the backstop for a booth typed under another permit. Searched
+# 2026-12-25 (probe runs 51745090036, 51745104391): Dallas, Fort Worth,
+# Frisco and Tarrant have no such rows; the rule is on every DFW entry so a
+# tenant that starts filing booths never ships them.
+DFW_EVENT_EXCLUDE = {
+    'permitType': r'(?i)\btemporary\b',
+    'purpose': r'(?i)\btemporary event\b',
+    'establishmentName': r'(?i)\(\s*temp\b',
+}
+
 DFW_JURISDICTIONS = {
     # Confirmed working on myhealthdepartment.com (re-verified 2026-09-15).
     # Reachable from ordinary cloud/datacenter egress, but NOT from GitHub
@@ -366,8 +385,10 @@ DFW_JURISDICTIONS = {
     # score_scale: '100' = 0-100 where higher is better (Dallas, Plano);
     #              'tx-demerit' = the Texas form's demerit total, shipped as
     #              100 - demerits (Frisco, Fort Worth).
-    'dallas':       {'display_name': 'Dallas',        'default_city': 'Dallas',        'state': 'TX'},
-    'plano':        {'display_name': 'Plano',         'default_city': 'Plano',         'state': 'TX'},
+    'dallas':       {'display_name': 'Dallas',        'default_city': 'Dallas',        'state': 'TX',
+                     'exclude': DFW_EVENT_EXCLUDE},
+    'plano':        {'display_name': 'Plano',         'default_city': 'Plano',         'state': 'TX',
+                     'exclude': DFW_EVENT_EXCLUDE},
     # Frisco and Fort Worth publish the Texas (TFER) form's demerit total
     # (0 = perfect, 30+ = re-inspection): three points for each distinct
     # item 1-20 cited, two for 21-33, one for 34-47 (checked 2026-11-27 on
@@ -379,13 +400,14 @@ DFW_JURISDICTIONS = {
     # score, 100 - demerits, as Dallas, Plano, Richardson, McKinney and Smith
     # County do; 'tiers': 'tx-form' gives each line its item's tier.
     'frisco':       {'display_name': 'Frisco',        'default_city': 'Frisco',        'state': 'TX',
-                     'score_scale': 'tx-demerit', 'tiers': 'tx-form'},
+                     'score_scale': 'tx-demerit', 'tiers': 'tx-form', 'exclude': DFW_EVENT_EXCLUDE},
     'fort-worth-texas': {'display_name': 'Fort Worth', 'default_city': 'Fort Worth',   'state': 'TX',
-                     'score_scale': 'tx-demerit', 'tiers': 'tx-form'},
+                     'score_scale': 'tx-demerit', 'tiers': 'tx-form', 'exclude': DFW_EVENT_EXCLUDE},
     # Tarrant County Public Health covers ~20 mid-cities between Dallas and
     # Fort Worth (Bedford, Hurst, Southlake, Grapevine, Keller, Colleyville,
     # DFW Airport, ...). Record city fields carry the actual city.
-    'tarrant':      {'display_name': 'Tarrant County', 'default_city': 'Tarrant County', 'state': 'TX'},
+    'tarrant':      {'display_name': 'Tarrant County', 'default_city': 'Tarrant County', 'state': 'TX',
+                     'exclude': DFW_EVENT_EXCLUDE},
     # Confirmed NOT on myhealthdepartment.com (checked 2026-07-05 — API returns
     # an error dict instead of records): irving, mckinney, denton, garland,
     # grandprairie, mesquite, carrollton, richardson, allen, lewisville,
@@ -30692,7 +30714,8 @@ def _ok_county(county, part, parts, since, state):
 def fetch_oklahoma(since_date=None, limit=None):
     """
     Fetch Oklahoma food service inspections from the state portal (see the
-    section notes). Window: since_date, never later than OK_REREAD_DAYS ago;
+    section notes). Window: since_date, never later than OK_REREAD_DAYS ago
+    (to the backfill chunk's until date when one is set);
     test mode two small counties over OK_TEST_WINDOW_DAYS; no since and no
     limit OK_HISTORY_DAYS.
     """
@@ -30748,6 +30771,13 @@ def fetch_oklahoma(since_date=None, limit=None):
     if cited >= 50 and sum(unknown.values()) > cited * OK_UNKNOWN_TITLE_MAX_SHARE:
         raise RuntimeError(f"Oklahoma: {sum(unknown.values())} of {cited} cited lines carry a title the form table "
                            f"does not know; the form changed")
+    until = _backfill_until('OK')
+    if until:
+        # a history chunk reads every establishment's whole history like any
+        # run; only the visits up to its last day ship
+        later = sum(1 for r in results if r['inspection_date'] > until)
+        results = [r for r in results if r['inspection_date'] <= until]
+        log.info(f"  Oklahoma: {later} inspections after the chunk's last day {until} left out")
     results.sort(key=lambda r: r['inspection_date'])
     if limit:
         results = results[-limit:]
@@ -75502,7 +75532,7 @@ def _ia_chunks(start, until):
     return out
 
 
-def _ia_job(job, visit_from, limit_reports, state):
+def _ia_job(job, visit_from, limit_reports, state, visit_to=IA_LAST_DAY):
     """Read one chunk: its search (split while it fills IA_SEARCH_CAP), every
     result page and the reports of its routine visits from visit_from."""
     cls, d0, d1 = job
@@ -75546,7 +75576,7 @@ def _ia_job(job, visit_from, limit_reports, state):
                     res['skipped']['an institution that names no school, hospital or care home'] += 1
                     continue
                 for day, typ, btn in row['visits']:
-                    if not day or day < visit_from or day > IA_LAST_DAY:
+                    if not day or day < visit_from or day > min(visit_to, IA_LAST_DAY):
                         continue
                     if typ.lower() != 'routine':
                         res['skipped']['not a routine visit'] += 1
@@ -75612,6 +75642,13 @@ def fetch_iowa(since_date=None, limit=None):
     establishment's latest routine inspection; every listed establishment's
     routine visits from IA_HISTORY_START ship. The site stopped at
     IA_LAST_DAY: a window that starts after it reads nothing.
+
+    A history chunk with the refresh's `tp_history` input (FROM..BEFORE,
+    `_tp_history_window`) ships instead each listed establishment's routine
+    visits from FROM to the day before BEFORE: the older visits behind the
+    ones earlier runs stored, read from the same listing (the site lists an
+    establishment by its LATEST visit, so an older window would list only
+    places not inspected since).
     """
     fmt = '%Y-%m-%d'
     until = min(_backfill_until('IA') or IA_LAST_DAY, IA_LAST_DAY)
@@ -75619,7 +75656,13 @@ def fetch_iowa(since_date=None, limit=None):
         start = (datetime.strptime(IA_LAST_DAY, fmt) - timedelta(days=IA_TEST_DAYS)).strftime(fmt)
     else:
         start = max(str(since_date)[:10] if since_date else IA_HISTORY_START, IA_HISTORY_START)
-    log.info(f"Fetching {IA_GROUP} data (latest routine visit {start}..{until}, limit={limit})")
+    visit_from, visit_to = IA_HISTORY_START, IA_LAST_DAY
+    hist = None if limit else _tp_history_window()
+    if hist:
+        visit_from = hist[0]
+        visit_to = (datetime.strptime(hist[1], fmt) - timedelta(days=1)).strftime(fmt)
+    log.info(f"Fetching {IA_GROUP} data (latest routine visit {start}..{until}, limit={limit})"
+             + (f", shipping visits {visit_from}..{visit_to}" if hist else ''))
     if start > until:
         log.info(f"{IA_GROUP}: the old statewide site stopped at {IA_LAST_DAY}; nothing to read")
         return []
@@ -75628,7 +75671,8 @@ def fetch_iowa(since_date=None, limit=None):
         jobs = [j for j in jobs if j[0] == IA_CLASSES[0]]
     state = {'reports': 0, 'lock': threading.Lock()}
     with ThreadPoolExecutor(max_workers=IA_WORKERS) as pool:
-        answers = list(pool.map(lambda j: _ia_job(j, IA_HISTORY_START, IA_TEST_REPORTS if limit else 0, state), jobs))
+        answers = list(pool.map(lambda j: _ia_job(j, visit_from, IA_TEST_REPORTS if limit else 0, state,
+                                                  visit_to), jobs))
     results, skipped, unread, failed, cut = [], collections_Counter(), collections_Counter(), [], 0
     listed = reports = dropped = 0
     for job, res in zip(jobs, answers):

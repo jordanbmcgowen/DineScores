@@ -97,5 +97,26 @@ class HistoryFloorTests(unittest.TestCase):
         self.assertEqual(dates, ['2026-03-02'])
 
 
+class OklahomaUntilTests(unittest.TestCase):
+    def _run(self, until=None):
+        def county(c, part, parts, since, state):
+            if c != 1:
+                return
+            with state['lock']:
+                for day in ('2022-03-01', '2023-10-31', '2023-11-01', '2026-12-01'):
+                    if day >= since:
+                        state['results'].append({'inspection_date': day, 'violations': []})
+                state['listed'] = state['read'] = dp.OK_MIN_ESTABLISHMENTS
+        with _env(until), mock.patch.dict(os.environ, {'OK_COUNTIES': '1'}), \
+                mock.patch.object(dp, '_ok_county', county):
+            return [r['inspection_date'] for r in dp.fetch_oklahoma(since_date='2021-11-01')]
+
+    def test_history_chunk_ships_only_up_to_its_last_day(self):
+        self.assertEqual(self._run('2023-10-31'), ['2022-03-01', '2023-10-31'])
+
+    def test_weekly_ships_to_today(self):
+        self.assertEqual(self._run(), ['2022-03-01', '2023-10-31', '2023-11-01', '2026-12-01'])
+
+
 if __name__ == '__main__':
     unittest.main()
