@@ -2821,7 +2821,10 @@ read yet. The ones worth building next:
   holds a phone number, an e-mail address (the portal hides them behind a
   protection link, read as `MHD_EMAIL_TOKEN`) or a link, may name someone
   (Wyoming's word-list filter `_wda_named`; `APH_NOTE_ABBREV` are the
-  department's own abbreviations: CFM, TPHC, SIPPO), or is the department's
+  department's own abbreviations: CFM, TPHC, SIPPO; the city, the county
+  and the department by name are not people, `APH_NOTE_PLACE_RE`: "City of
+  Austin", "Austin Public Health", "Travis County", while a bare 'Austin'
+  is still read as a possible first name), or is the department's
   standard sentence about fees, payment, a certificate's number or expiry,
   the closure sign, a signature or whom to ask (`APH_NOTE_DROP_RE`). What
   the place is told to do ("Eliminate presence of pests (German roaches)",
@@ -3041,7 +3044,12 @@ read yet. The ones worth building next:
   **Grading** (`'tiers': 'sac-form'`, like Contra Costa, Sonoma and San
   Mateo): a line marked MAJOR VIOLATION is priority, any other citation on
   items 1-23 priority foundation, the rest core, each item once ('14a' and
-  '14b' are two), 100 - 5P - 2PF - C. `_sacp_post` (the config's `'post'`,
+  '14b' are two), 100 - 5P - 2PF - C. A repeat mark typed in angle brackets
+  ('Correct in 7 days. <REPEAT VIOLATION>': until 2026-12-25 the detail
+  parser took it for a tag and lost it) ships as "Repeat violation." at the
+  line's end (`SACP_REPEAT_TAG_RE`; typed as plain words it stays as typed;
+  visits loaded before that date lack the mark until they are read again).
+  `_sacp_post` (the config's `'post'`,
   `MHD_POST_STEPS`: a last step over a tenant's finished records) applies
   the layer's type and result: routine and complaint visits are graded,
   CONDITIONAL PASS a C at best (79), CLOSED or a suspended permit an F (65)
