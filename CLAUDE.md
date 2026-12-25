@@ -2112,9 +2112,11 @@ read yet. The ones worth building next:
   inspector's notes"; the restaurant page lists them too. Measure a change
   with `jev-probe.yml`'s `notes_cities` input (`scripts/notes_probe.py`:
   notes per source, counted, points lost, letters moved). Tests:
-  `tests/test_inspector_notes.py`. Still to add: Orange County's general
-  comments, Florida's fire-safety rows, Sonoma's and Fresno's General
-  Comments.
+  `tests/test_inspector_notes.py`. Austin's portal comments ship since
+  2026-12-25 (its invariant). Still to add: the other MyHealthDepartment
+  tenants' "Additional Comments" (each needs a note reader of its own:
+  `MHD_NOTE_READERS`), Orange County's general comments, Florida's
+  fire-safety rows, Sonoma's and Fresno's General Comments.
 - **D1 rows read/written are metered; scope every statement.** The
   inspection_count recount at the end of each SQL file is limited to the
   restaurants in that file (`D1_RECOUNT_IDS` per statement). Its old
@@ -2145,6 +2147,24 @@ read yet. The ones worth building next:
 - **Never record a blocked detail fetch as clean.** MHD portals
   intermittently 403; a fetch failure must yield "drop the inspection", not
   "no violations". Fetchers retry failures once, then drop the record.
+- **A '<' an inspector typed is text, not a tag** (2026-12-25). The
+  MyHealthDepartment portal prints inspectors' words unescaped, and the
+  detail parser stripped tags with `<[^>]+>`: Austin's stock sentence for a
+  holding temperature is "Observed improper hot hold of TCS foods, < 4
+  hours. Observed rice at 115 degrees F<br />Corrective Actions: ...", and
+  everything from that '<' to the next tag's '>' went as one tag, so the
+  food and the temperature never shipped (56 of 1,999 Austin lines in four
+  weeks, every one a holding-temperature finding; any tenant's "<41F" the
+  same way). `_mhd_untag` (`_MHD_TAG_RE`) takes out only '<' plus an HTML
+  element's name and its attributes, with no other '<' inside; anything
+  else is text. Found by the source audit, whose REVIEW flags on the
+  tenant's first audit were waved through as reworded sentences: **read a
+  new source's `source_text_not_shown` flags one by one before merging it;
+  a REVIEW verdict passes the gate and still hides lost words.** Stored
+  lines heal as their inspections are read again (Austin's loaded months
+  were read again). Any reader that strips tags from text an inspector
+  typed has the same risk: prefer `_mhd_untag` to a bare `<[^>]+>` there.
+  Tests: `tests/test_mhd_untag.py`.
 - **An MHD item marked OUT with no comment is still a finding.** The
   observations block prints it as a bare 'NN:' (Tennessee follow-ups do
   this for every item still open); until 2026-12-09 the parser dropped it,
@@ -2792,7 +2812,39 @@ read yet. The ones worth building next:
   `scripts/aph_sewage_heal.py` on a history export of the source
   (`data/d1_seed_2026-12-25_aph_sewage_sentences.sql.gz`: 26 inspections
   reworded, 20 rows lose the "Sewage backup/issue" summary, 12 grades F to A
-  or B; guarded on id, date and `updated_at`). Tiers only label a line
+  or B; guarded on id, date and `updated_at`). **The page's "Additional
+  Comments" ship as inspector's notes** (2026-12-25, the owner's rule of
+  2026-12-09; `'notes': 'aph'`, `_aph_notes`, `MHD_NOTE_READERS`): the
+  inspector's own account of the visit, one note a paragraph. The raw
+  comments name the certified food manager, the legal coordinator and the
+  inspector with their phone numbers, so a sentence never ships when it
+  holds a phone number, an e-mail address (the portal hides them behind a
+  protection link, read as `MHD_EMAIL_TOKEN`) or a link, may name someone
+  (Wyoming's word-list filter `_wda_named`; `APH_NOTE_ABBREV` are the
+  department's own abbreviations: CFM, TPHC, SIPPO), or is the department's
+  standard sentence about fees, payment, a certificate's number or expiry,
+  the closure sign, a signature or whom to ask (`APH_NOTE_DROP_RE`). What
+  the place is told to do ("Eliminate presence of pests (German roaches)",
+  "Please ensure the cooler holds 41F") goes after 'Corrective action:', so
+  the text rule and the chips read what was seen and the instruction still
+  shows; a sentence is never split before a bare number ('by Dec. 16').
+  Notes are kept on the record as `_mhd_notes` and join its lines at the
+  end of `_fetch_mhd_jurisdiction_api`, after every filter that reads cited
+  lines: a visit the department left unscored that cites nothing is still
+  left out, note or not, and the counts exclude notes. **A permit suspended
+  in the comments is the department's closure** (`'comment_closure':
+  'aph'`, `_aph_closed`, `MHD_COMMENT_CLOSURES`; the settled closure rule):
+  "Permit suspended for 3rd failure (score below 70) within 36 months.
+  Cease all operations ..." is written nowhere else, so a visit whose raw
+  comments say, in the present, that the permit is suspended or operations
+  must stop is capped at 65 with `results` 'Closed' (`APH_CLOSED_RE`); a
+  warning of what may happen, a condition ("if", "failure to") or a lifted
+  suspension is not one (`APH_NOT_CLOSED_RE`), nor a closure for a fire or
+  building work with no pest or sewage in the comments. Only a tenant with
+  a reader ships its comments (Austin alone so far): every other
+  MyHealthDepartment tenant's "Additional Comments" are still read for the
+  reopening verdict only. To add a tenant, sample its comments first (the
+  audit's packets carry them) and write its own drop list. Tiers only label a line
   (`'tiers': 'aph-form'`: West Virginia's reader, the form's lettered item
   '1a' read as item 1). `src/detailsRequest.js` keeps its 'Austin Open
   Data' entry until the stored places have been read again from the portal

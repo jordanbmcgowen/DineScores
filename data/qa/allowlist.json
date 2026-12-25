@@ -177,6 +177,20 @@
         "pattern": "^no (?:violations?|items?) (?:observed|cited|noted|at)\\b|^Permit Type$|^Inspection (?:Date|Notes)$|^(?:Red|Blue|Total) Points$|^Deficiencies$|^Food Service Establishment\\b|^(?:Grocery|Deli|Bakery|Coffee Shop)\\b[^.]{0,40}$",
         "reason": "the table's column headings, its permit type cell and the cell that says nothing was cited"
       }
+    ],
+    "aph": [
+      {
+        "pattern": "\\bfees?\\b|\\bpayments?\\b|\\bclosure sign\\b|\\blegal (?:charges|action)\\b|\\bcomplete (?:all|the following) tasks\\b|\\bcompliance meeting\\b.*\\b(?:contact|attend|schedule)\\b|\\b(?:contact|attend|schedule)\\b.*\\bcompliance meeting\\b|^\\W*correct all violations documented\\b|^\\W*thank(?:s| you)\\b|^\\W*no (?:additional )?comments?\\W*$|\\bsignatures?\\b|\\b(?:any|have|for) questions\\b|\\bvia e-?mail\\b|^\\W*e-?mail(?:ed)?\\b|\\be-?mail sent\\b|\\bpermit\\s*(?:#|no\\.?|number)?\\s*\\d{5,}|^\\W*pay\\b",
+        "reason": "the department's standard sentences in the Additional Comments (re-inspection fees and where to pay, the closure sign and legal warnings, the tasks before a compliance meeting, signatures, what was e-mailed, a permit's number, whom to ask): never shipped (APH_NOTE_DROP_RE)"
+      },
+      {
+        "pattern": "\\bcert(?:ificat(?:e|ion))?\\.?\\s*(?:no\\b|number|#)|\\b(?:CFM|food (?:protection )?manager|certificat\\w+)\\b.*\\bexp(?:\\.|ires?|iration|iring)?(?![a-z])|\\bexp(?:\\.|ires?|iration|iring)?\\s*:?\\s*(?:date\\s*)?(?:of\\s*)?\\d{1,2}/\\d{1,2}/\\d{2,4}|\\(\\d{3}\\)\\s*\\d{3}|\\b\\d{3}[-.\\s]\\d{3}[-.\\s]\\d{4}\\b|\\[email|\\bplease (?:call|contact|e-?mail|text)\\b",
+        "reason": "the certified food manager's name, certificate number and expiry, and contact sentences with a phone number or an e-mail address: never shipped (APH_NOTE_DROP_RE, APH_NOTE_CONTACT_RE)"
+      },
+      {
+        "pattern": "^\\[CORR\\w*\\s+ACTIONS?\\]\\s*Repair affected plumbing fixture to dispose of sewage properly",
+        "reason": "the department's standard correction for 5-402.13: it ships worded 'so that it drains properly' (APH_REWORDS), since it names sewage and reports none"
+      }
     ]
   },
   "fields": {
@@ -334,6 +348,12 @@
         "strip": ";\\s*entrance controlled\\b",
         "reason": "the form's pest item ('Insects, rodents, animals not present; entrance controlled') ships in the registered pest wording, without its second clause (SPK_PEST_ITEM)"
       }
+    ],
+    "aph": [
+      {
+        "strip": "\\bObserved sewage that was not conveyed to the point of disposal(?: and sewage system was not constructed, maintained,? and operated according to law)?|\\bObserved sewage that was not disposed through an approved facility|\\bObserved a direct connection between the sewage system and a drain originating from equipment in which food, portable equipment, or utensils are placed|\\bdead or trapped birds, insects, rodents,? (?:or|and) other pests",
+        "reason": "four of the department's standard sentences name sewage or list every pest and report neither: they ship worded on waste water, drains and 'pests' (APH_REWORDS); the inspector's own words after them ship as written"
+      }
     ]
   },
   "notes": {
@@ -372,6 +392,15 @@
       {
         "field": "^sFoodOffNoticeComment$",
         "reason": "the inspector's comments on the visit: they ship as note lines, less the department's standard sentences, what a complaint alleged, contact sentences and any sentence that may name a person or a product (the name filter is strict on purpose)"
+      }
+    ],
+    "aph": [
+      {
+        "section": {
+          "start": "^Additional Comments$",
+          "end": "^(?:Return to top of page|Copyright\\b)"
+        },
+        "reason": "the inspector's comments on the visit: they ship as note lines, less the department's standard sentences, contact sentences and any sentence that may name a person (the certified food manager, the legal coordinator, the inspector; the name filter is strict on purpose)"
       }
     ]
   },

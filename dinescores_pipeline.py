@@ -1807,7 +1807,7 @@ MHD_METRO_JURISDICTIONS = {
             'inspection_types': ['2017 FDA Food Inspection'],
             'purpose_allow': ['Routine', 'Follow-Up'],
             'tiers': 'aph-form', 'line_rewrite': 'aph', 'place_rewrite': 'austin',
-            'supersedes': 'atx_'},
+            'notes': 'aph', 'comment_closure': 'aph', 'supersedes': 'atx_'},
     # Sacramento County CA (Environmental Management; 2026-12-24, the owner's
     # card pick "Grade on the findings"): see the SACRAMENTO ON THE PORTAL
     # section. The county's own reports with every cited item, joined to its
@@ -11585,6 +11585,27 @@ def _mhd_citation_only(rest):
 # ('IN', 'OUT', 'NO', 'NA', 'Yes', 'No') then 'NN <title>' (Tennessee,
 # 2026-12-09). Read tag by tag, so the markup around them does not matter.
 _MHD_GRID_ITEM_RE = re.compile(r'^(\d{1,3})\s*[.:]?\s+(\S.*)$')
+# A tag in an observation block, as opposed to a '<' an inspector typed. The
+# portal prints inspectors' words unescaped: Austin's stock sentence is
+# "Observed improper hot hold of TCS foods, < 4 hours. Observed rice at 115
+# degrees F<br />Corrective Actions: ...", and the old '<[^>]+>' took
+# everything from that '<' to the '>' of the next tag for one tag, so the
+# food and the temperature never shipped (56 of 1,999 Austin lines in four
+# weeks; any tenant's "<41F" the same way; found by the source audit,
+# 2026-12-25). A tag is '<', an HTML element's name and its attributes, with
+# no other '<' inside; anything else is the inspector's text.
+_MHD_TAG_RE = re.compile(
+    r'<!--.*?-->|</?(?:a|abbr|b|big|blockquote|br|button|center|code|dd|del|div|dl|dt|em|font|form|'
+    r'h[1-6]|hr|i|img|input|ins|label|li|mark|ol|option|p|pre|s|script|select|small|span|strike|strong|'
+    r'style|sub|sup|table|tbody|td|textarea|tfoot|th|thead|tr|tt|u|ul|wbr|[a-z][a-z0-9]*:[a-z][\w-]*)'
+    r'(?=[\s/>])[^<>]*>', re.I | re.S)
+
+
+def _mhd_untag(fragment):
+    """An observation fragment's text: its tags out, entities decoded, runs
+    of white space closed up. A '<' that starts no tag stays (see
+    _MHD_TAG_RE)."""
+    return re.sub(r'\s+', ' ', html_lib.unescape(_MHD_TAG_RE.sub(' ', fragment or ''))).strip()
 _MHD_GRID_SKIP_RE = re.compile(r'<(script|style)\b.*?</\1\s*>', re.I | re.S)
 # A form title that names pests or sewage never ships as written: cited
 # without a word, the item is a finding of unnamed kind, so it ships in the
@@ -11669,9 +11690,7 @@ def _mhd_parse_detail_html(html):
         parts = re.split(r'(?:<br\s*/?>\s*){2,}', block)
         out_titles = None
         for part in parts:
-            text = re.sub(r'<[^>]+>', ' ', part)
-            text = html_lib.unescape(text)
-            text = re.sub(r'\s+', ' ', text).strip()
+            text = _mhd_untag(part)
             cited = _MHD_ITEM_LINE_RE.match(text)
             if cited and _mhd_citation_only(cited.group(2)):
                 if out_titles is None:
@@ -11702,9 +11721,7 @@ def _mhd_parse_detail_html(html):
     # inline JS: var itemNum = "30"; var comments = `...html...`;
     for item_num, comments in re.findall(
             r'itemNum\s*=\s*"(\d+)"\s*;\s*var\s+comments\s*=\s*`([^`]*)`', html):
-        text = re.sub(r'<[^>]+>', ' ', comments)
-        text = html_lib.unescape(text)
-        text = re.sub(r'\s+', ' ', text).strip()
+        text = _mhd_untag(comments)
         if len(text) > 5:
             observations.append(f"{item_num}: {text}"[:LINE_TEXT_MAX])
     return observations
@@ -11727,9 +11744,13 @@ _MHD_INSPECTION_PAGE_RE = re.compile(
 
 
 class _MHDObservations(list):
-    """Retain only the public verdict, never the raw comments (which can contain PII)."""
+    """A page's observation lines, the public verdict of its comments and the
+    comments themselves. The raw comments can name people: they never leave
+    the detail pass except through a config's note reader, which takes
+    names and contacts out (MHD_NOTE_READERS)."""
     reopening = False
     followup = False
+    comments = ()
 
 
 _MHD_FOLLOWUP_RE = re.compile(r'\b(?:follow[ -]?up|re[ -]?inspection)\b', re.I)
@@ -11739,10 +11760,31 @@ _MHD_REOPENING_RE = re.compile(
     r'to (?:re[ -]?open(?: and resume operations)?|resume operations)$', re.I)
 
 
+_MHD_COMMENTS_RE = re.compile(r'<h[1-6]\b[^>]*>\s*Additional\s+Comments\s*</h[1-6]>\s*'
+                              r'<p\b[^>]*>(.*?)</p>', re.I | re.S)
+# an e-mail address behind Cloudflare's protection link, with the sentence
+# around it marked so a note reader drops it whole
+_MHD_PROTECTED_EMAIL_RE = re.compile(r'<a\b[^>]*email-protection[^>]*>.*?</a>', re.I | re.S)
+MHD_EMAIL_TOKEN = '[email]'
+
+
+def _mhd_comment_paragraphs(html):
+    """The page's "Additional Comments" (the inspector's general notes) as
+    paragraphs of text, in the page's order; [] when it has none. Raw: they
+    name people and give phone numbers, so they are kept in memory only and
+    ship through a config's note reader (MHD_NOTE_READERS) or not at all."""
+    m = _MHD_COMMENTS_RE.search(html or '')
+    if not m:
+        return []
+    block = re.sub(r'<(?:script|style)\b[^>]*>.*?</(?:script|style)>', '', m[1], flags=re.I | re.S)
+    block = _MHD_PROTECTED_EMAIL_RE.sub(MHD_EMAIL_TOKEN, block)
+    paragraphs = [_mhd_untag(part) for part in re.split(r'(?:<br\s*/?>\s*)+', block)]
+    return [t for t in paragraphs if t]
+
+
 def _mhd_reopening_verdict(html):
     """Only an explicit, standalone affirmative sentence in inspector comments."""
-    m = re.search(r'<h[1-6]\b[^>]*>\s*Additional\s+Comments\s*</h[1-6]>\s*'
-                  r'<p\b[^>]*>(.*?)</p>', html, re.I | re.S)
+    m = _MHD_COMMENTS_RE.search(html)
     if not m:
         return False
     block = re.sub(r'<(?:script|style)\b[^>]*>.*?</(?:script|style)>', '', m[1], flags=re.I | re.S)
@@ -11815,6 +11857,7 @@ def _mhd_fetch_inspection_detail(session, path, inspection_id, retry_count=0):
                 _MHD_PAGE_PLACARDS[str(inspection_id)] = placard.group(1).lower()
         texts = _MHDObservations(_mhd_parse_detail_html(r.text))
         texts.reopening = _mhd_reopening_verdict(r.text)
+        texts.comments = _mhd_comment_paragraphs(r.text)
         texts.followup = any(_MHD_FOLLOWUP_RE.search(html_lib.unescape(heading))
                              for heading in re.findall(r'<h1\b[^>]*>(.*?)</h1>', r.text, re.I | re.S))
         return texts
@@ -12684,11 +12727,20 @@ MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_l
 # department says about each visit (Sacramento's open layer: the visit's
 # type and result).
 MHD_POST_STEPS = {}
+# 'notes' in a config -> the page's "Additional Comments" paragraphs to the
+# inspector's note lines that ship ([NOTE_CATEGORY, tier, text], names and
+# contacts out). Only a tenant with a reader ships its comments.
+MHD_NOTE_READERS = {}
+# 'comment_closure' in a config -> the comments' paragraphs to True when
+# they say the department closed the place at this visit (a permit
+# suspended, operations ordered to stop). Such a visit is capped at
+# MHD_CLOSED_RISK_CAP, an F, like every closure.
+MHD_COMMENT_CLOSURES = {}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,
                             drop_lines=None, tier_of=None, form_score_of=None,
-                            rewrite_line=None):
+                            rewrite_line=None, notes_of=None, closure_of=None):
     """
     Fetch violation details for many inspections with a small worker pool.
     Each record with details gets its violations/risk fields updated in place.
@@ -12710,6 +12762,15 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
     trust_official_score: True for 0-100 jurisdictions whose official score
     already IS a risk score; False for demerit jurisdictions, where the risk
     score is recomputed from the scraped violations instead.
+    notes_of: from a config's 'notes' (MHD_NOTE_READERS): the page's
+    "Additional Comments" paragraphs -> the inspector's note lines that ship.
+    They are kept on the record as '_mhd_notes' and joined to its lines by
+    the caller once every row filter has run, so a note is never taken for a
+    cited item (the counts, the clean-share check and the unscored-visit
+    rule read cited lines only).
+    closure_of: from a config's 'comment_closure' (MHD_COMMENT_CLOSURES): the
+    same paragraphs -> True when they say the place was closed at this
+    visit; the record is marked '_mhd_comment_closed' for the caller's cap.
 
     The portal bans detail pages after a few hundred per window. When the
     ban trips mid-jurisdiction the remaining inspections are retried after
@@ -12742,6 +12803,10 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
         if getattr(texts, 'reopening', False) and (
                 getattr(texts, 'followup', False) or rec.get('_mhd_followup')):
             rec['_mhd_reopening'] = True
+        if notes_of is not None:
+            rec['_mhd_notes'] = notes_of(list(getattr(texts, 'comments', ()) or ()))
+        if closure_of is not None and closure_of(list(getattr(texts, 'comments', ()) or ())):
+            rec['_mhd_comment_closed'] = True
         if rewrite_line is not None:
             texts = [t if isinstance(t, _MHDTitleLine) else rewrite_line(t) for t in texts]
         if drop_lines is not None:
@@ -13473,6 +13538,13 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
                 line_filter['form_score_of'] = MHD_FORM_SCORERS[config['tiers']]
         if config.get('line_rewrite'):
             line_filter['rewrite_line'] = MHD_LINE_REWRITERS[config['line_rewrite']]
+        if config.get('notes'):
+            # an unknown name raises, and so does a missing word list: the
+            # comments name people, and must never ship unfiltered
+            line_filter['notes_of'] = MHD_NOTE_READERS[config['notes']]
+            _wda_vocab()
+        if config.get('comment_closure'):
+            line_filter['closure_of'] = MHD_COMMENT_CLOSURES[config['comment_closure']]
         fetched_violations, unreadable = _mhd_fetch_details_bulk(
             path, inspections_with_id,
             trust_official_score=score_scale in MHD_TRUSTED_SCORE_SCALES, label=display_name,
@@ -13558,6 +13630,22 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             log.info(f"{display_name}: {len(closed)} inspections with the verdict Closed; "
                      f"{len(capped)} capped at {MHD_CLOSED_RISK_CAP}")
 
+    if config.get('comment_closure'):
+        # A closure the department writes only into its comments (Austin's
+        # suspended permits): an F, like 'closed_is_f'. A cap only lowers.
+        closed = [r for r in all_records if r.pop('_mhd_comment_closed', False)]
+        capped = 0
+        for r in closed:
+            if r.get('followup_status') or r.get('risk_score') is None:
+                continue
+            r['results'] = 'Closed'
+            if r['risk_score'] > MHD_CLOSED_RISK_CAP:
+                r['risk_score'] = MHD_CLOSED_RISK_CAP
+                capped += 1
+        if closed:
+            log.info(f"{display_name}: {len(closed)} inspections whose comments say the place was closed; "
+                     f"{capped} capped at {MHD_CLOSED_RISK_CAP}")
+
     if config.get('placard_caps'):
         _mhd_apply_placards(all_records, display_name)
         if config.get('placard_followups'):
@@ -13569,6 +13657,19 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     if config.get('post'):
         # an unknown name raises: a visit's type and result must never be skipped silently
         all_records = MHD_POST_STEPS[config['post']](all_records, display_name)
+
+    if config.get('notes'):
+        # The inspector's notes join the lines last, after every filter that
+        # reads cited lines. An ungraded follow-up carries no line at all.
+        noted = lines = 0
+        for r in all_records:
+            notes = r.pop('_mhd_notes', None)
+            if notes and not r.get('followup_status') and r.get('risk_score') is not None:
+                r['violations'] = [list(v) for v in (r.get('violations') or [])] + [list(n) for n in notes]
+                noted += 1
+                lines += len(notes)
+        log.info(f"{display_name}: inspector's notes on {noted} of {len(all_records)} inspections "
+                 f"({lines} note lines)")
 
     if stopped_early:
         log.warning(f"{display_name}: scrape stopped early — run again to get remaining data")
@@ -32159,8 +32260,116 @@ def _aph_form_score(texts):
                                  _wv_form_tier)
 
 
+# The page's "Additional Comments": the inspector's own account of the
+# visit (what was seen and corrected, why a re-inspection is due, a permit
+# suspended), with the certified food manager's name and certificate, who
+# to call and where to pay the re-inspection fee. Since 2026-12-25 they ship
+# as inspector's notes (the owner's rule of 2026-12-09: notes ship and are
+# graded), one note per paragraph, less every sentence that
+#   - gives a phone number, an e-mail address or a link (the portal hides
+#     addresses behind a protection link: MHD_EMAIL_TOKEN),
+#   - may name someone (Wyoming's word-list filter, _wda_named: a
+#     capitalised word the list does not know; APH_NOTE_ABBREV are the
+#     department's own abbreviations, which are not names),
+#   - is the department's standard sentence about fees, payment, the
+#     closure sign or the tasks before a compliance meeting
+#     (APH_NOTE_DROP_RE).
+# What the inspector tells the place to do ("Eliminate presence of pests
+# ...", "Please ensure the cooler holds 41F") is put after 'Corrective
+# action:', so the text rule and the chips read what was seen
+# (finding_text) and the instruction still shows.
+APH_NOTE_ABBREV = frozenset({'CFM', 'TPHC', 'SIPPO', 'CR', 'APH', 'EHSD', 'TFER', 'TAC', 'EXP',
+                             'JAN', 'FEB', 'MAR', 'APR', 'JUN', 'JUL', 'AUG', 'SEP', 'SEPT', 'OCT', 'NOV', 'DEC'})
+APH_NOTE_CONTACT_RE = re.compile(
+    r'\(\d{3}\)\s*\d{3}|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b|\b\d{3}[-.]\d{4}\b|\S@\S|\[email\]'
+    r'|\bhttps?://|\bwww\.|\bplease (?:call|contact|e-?mail|text)\b', re.I)
+APH_NOTE_DROP_RE = re.compile(
+    r'\bfees?\b|\bpayments?\b|\bpa(?:y|id) (?:in person|by|within|online)\b'
+    r'|\bclosure sign\b|\blegal (?:charges|action)\b|\bcomplete (?:all|the following) tasks\b'
+    r'|^\W*(?:contact|attend|schedule)\b.*\bcompliance meeting\b'
+    r'|^\W*correct all violations documented\b|^\W*thank(?:s| you)\b|^\W*no (?:additional )?comments?\W*$'
+    r'|\bsignatures?\b|\b(?:any|have|for) questions\b|\bvia e-?mail\b|^\W*e-?mail(?:ed)?\b|\be-?mail sent\b'
+    r'|\bpermit\s*(?:#|no\.?|number)?\s*\d{5,}|^\W*pay\b'
+    r'|\bcert(?:ificat(?:e|ion))?\.?\s*(?:no\b|number|#)'
+    r'|\b(?:CFM|food (?:protection )?manager|certificat\w+)\b.*\bexp(?:\.|ires?|iration|iring)?(?![a-z])'
+    r'|\bexp(?:\.|ires?|iration|iring)?\s*:?\s*(?:date\s*)?(?:of\s*)?\d{1,2}/\d{1,2}/\d{2,4}', re.I)
+# A sentence ends at '.', '!' or '?' before a capital, a bracket, a quote, a
+# list dash or a numbered point, never before a bare number ('by Dec. 16').
+APH_NOTE_SENTENCE_RE = re.compile(r'(?<=[.!?])\s+(?=[-*A-Z"(]|\d{1,2}\))')
+APH_NOTE_INSTRUCTION_RE = re.compile(
+    r'^\W*(?:please|you must|operator (?:must|shall)|establishment (?:must|shall) (?!remain closed))\b', re.I)
+# a heading with nothing under it ('Reinspection Items:')
+APH_NOTE_HEADING_RE = re.compile(r'^[^.!?]{0,40}:$')
+
+
+# The department closes a place by suspending its permit, and says so only
+# in the comments ("Permit suspended for 3rd failure (score below 70) within
+# 36 months. Cease all operations ..."): a visit whose comments say the
+# permit is suspended, or order operations to stop, now, is capped at an F
+# like every closure ('comment_closure' in the config, MHD_COMMENT_CLOSURES).
+# Read on the raw comments, a sentence at a time; a warning of what may
+# happen ("failure to comply may result in permit suspension", "will be
+# suspended if") is not a closure, nor is one that names only a fire or
+# building work (CCEH_NOT_HEALTH_RE).
+APH_CLOSED_RE = re.compile(
+    r"\bpermit(?:'s)? (?:is |has been |was |is being |is hereby |hereby )?(?:temporarily |immediately )?suspended\b"
+    r'|\bsuspension of (?:the |your )?(?:food )?permit\b'
+    r'|\bcease all (?:food )?(?:operations|service)\b|\bcease operations?\b'
+    r'|\b(?:establishment|facility|restaurant|business) (?:must|shall|is to|will|is ordered to) (?:remain closed|close\b|cease)'
+    r'|\b(?:establishment|facility|restaurant|business) (?:is|was|has been) (?:hereby |immediately |voluntarily )?closed '
+    r'(?:by|due to|for|until|because)', re.I)
+APH_NOT_CLOSED_RE = re.compile(
+    r'\b(?:may|might|could|can|would|will) (?:result in|lead to|be subject to|be|cause)\b'
+    r'|\b(?:subject to|risk of|grounds for|result in|lead to|avoid|prevent) (?:a |the |possible |further )?'
+    r'(?:permit )?(?:suspension|closure)\b'
+    r'|\bif\b|\bunless\b|\bfailure to\b|\bno longer (?:suspended|closed)\b|\b(?:lifted|reinstated|rescinded)\b'
+    r'|\bpreviously\b|\bwas (?:suspended|closed) on\b', re.I)
+
+
+def _aph_closed(paragraphs):
+    """True when the comments say the department closed the place at this
+    visit (see APH_CLOSED_RE)."""
+    text = ' '.join(' '.join(str(p or '').split()) for p in paragraphs or ())
+    said = False
+    for sent in APH_NOTE_SENTENCE_RE.split(text):
+        if APH_CLOSED_RE.search(sent) and not APH_NOT_CLOSED_RE.search(sent):
+            said = True
+    return said and not (CCEH_NOT_HEALTH_RE.search(text) and not CCEH_HAZARD_RE.search(text))
+
+
+def _aph_note_named(sentence):
+    """True when a note sentence may name someone (see the notes above)."""
+    words = ' '.join(w for w in sentence.split() if w.strip('.,:;()*-').upper() not in APH_NOTE_ABBREV)
+    return _wda_named(words)
+
+
+def _aph_notes(paragraphs):
+    """Austin's "Additional Comments" paragraphs as the inspector's note
+    lines that ship (see the notes above)."""
+    pieces = []
+    for para in paragraphs or ():
+        para = ' '.join(APH_TAG_RE.sub(' ', str(para or '')).split()).strip('*-/ ')
+        kept, advice_at = [], None
+        for sent in APH_NOTE_SENTENCE_RE.split(para):
+            sent = sent.strip().strip('*/').strip()
+            if (not sent or APH_NOTE_CONTACT_RE.search(sent) or APH_NOTE_DROP_RE.search(sent)
+                    or _aph_note_named(sent)):
+                continue
+            if advice_at is None and (ADVICE_IMPERATIVE_RE.match(sent) or APH_NOTE_INSTRUCTION_RE.match(sent)):
+                advice_at = len(kept)
+            kept.append(sent)
+        if not kept or (len(kept) == 1 and APH_NOTE_HEADING_RE.match(kept[0])):
+            continue
+        if advice_at is not None:
+            kept.insert(advice_at, 'Corrective action:')
+        pieces.append(' '.join(kept))
+    return note_lines(pieces)
+
+
 MHD_PLACE_REWRITERS['austin'] = _aph_place
 MHD_LINE_REWRITERS['aph'] = _aph_line
+MHD_NOTE_READERS['aph'] = _aph_notes
+MHD_COMMENT_CLOSURES['aph'] = _aph_closed
 MHD_TIER_READERS['aph-form'] = _aph_form_tier
 MHD_FORM_SCORERS['aph-form'] = _aph_form_score
 
