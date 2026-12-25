@@ -801,14 +801,15 @@
    "fail_streak": 1,
    "last_run": {
     "alert": false,
-    "at": "2026-12-15",
-    "detail": "6 searches did not read (Institutional Food Service 2025-09-07..2025-10-07 page 12: HTTP 503)",
-    "fail_streak": 1,
-    "latest": "2026-10-14",
-    "records": 11760,
-    "status": "error"
+    "at": "2026-12-25",
+    "backfill": true,
+    "detail": "source's own newest row is 2024-09-30 (816d old); nothing newer published",
+    "latest": "2024-09-30",
+    "records": 3915,
+    "run": "51746344492",
+    "status": "ok"
    },
-   "latest": "2026-10-14"
+   "latest": "2026-12-13"
   },
   "Iowa SAFHER": {
    "last_run": {
@@ -2225,7 +2226,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T130855Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261225T132050Z_weekly.jsonl.gz",
+  "counted_notes": 73,
   "decide": [
    "hazard",
    "summary"
@@ -2236,51 +2238,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 123133,
-    "regex": 83380
+    "jev": 1589,
+    "regex": 19392
    },
    "summary": {
-    "jev": 182939,
-    "regex": 23574
+    "jev": 19161,
+    "regex": 1820
    }
   },
-  "distinct_texts": 116604,
-  "elapsed_s": 675.4,
+  "distinct_texts": 18865,
+  "elapsed_s": 148.9,
   "f_vs_regex": {
-   "agree": 68652,
-   "jev_only": 603,
-   "regex_only": 377
+   "agree": 3613,
+   "jev_only": 17,
+   "regex_only": 7
   },
-  "lines": 206513,
-  "lines_with_judgment": 206513,
+  "lines": 20981,
+  "lines_with_judgment": 20981,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 159,
-   "hazard_not_asked": 32130,
-   "hazard_verified_alone": 2109,
-   "input_tokens": 58933075,
-   "latency_max": 1.1473524570465088,
-   "latency_total": 598.8527536392212,
-   "lines_asked": 41176,
-   "lines_cached": 75428,
+   "hazard_changed_on_verify": 8,
+   "hazard_not_asked": 16345,
+   "hazard_verified_alone": 353,
+   "input_tokens": 22604317,
+   "latency_max": 1.1632027626037598,
+   "latency_total": 180.2181794643402,
+   "lines_asked": 18105,
+   "lines_cached": 760,
    "lines_fallback": 0,
-   "lines_judged": 41176,
+   "lines_judged": 18105,
    "mode": "decide",
-   "output_tokens": 15687654,
+   "output_tokens": 6470543,
    "questions_asked": {
     "category": 0,
-    "hazard": 9046,
-    "summary": 41176
+    "hazard": 1760,
+    "summary": 18105
    },
    "request_failures": 0,
-   "requests": 5541
+   "requests": 1862
   },
   "record_errors": 0,
-  "records": 159962,
-  "records_with_violations": 69632,
+  "records": 3915,
+  "records_with_violations": 3637,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -5108,7 +5110,7 @@
    "latest": "2026-12-22"
   },
   "Iowa Department of Inspections, Appeals, and Licensing": {
-   "group": "Iowa SAFHER",
+   "group": "Iowa",
    "latest": "2026-12-13"
   },
   "Iron County Health Department (WI)": {
