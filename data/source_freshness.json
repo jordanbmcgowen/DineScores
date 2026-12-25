@@ -1045,10 +1045,13 @@
   },
   "MHD metros": {
    "last_run": {
-    "at": "2026-12-24",
+    "alert": false,
+    "at": "2026-12-25",
+    "backfill": true,
     "detail": "",
-    "latest": "2026-11-19",
-    "records": 1406,
+    "latest": "2026-12-18",
+    "records": 3117,
+    "run": "51693748523",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -2209,7 +2212,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T094622Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261225T095013Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2220,51 +2223,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 4464,
-    "regex": 7372
+    "jev": 2895,
+    "regex": 12456
    },
    "summary": {
-    "jev": 11479,
-    "regex": 357
+    "jev": 13653,
+    "regex": 1698
    }
   },
-  "distinct_texts": 9876,
-  "elapsed_s": 173.2,
+  "distinct_texts": 14252,
+  "elapsed_s": 189.4,
   "f_vs_regex": {
-   "agree": 5699,
-   "jev_only": 0,
-   "regex_only": 4
+   "agree": 2761,
+   "jev_only": 21,
+   "regex_only": 7
   },
-  "lines": 11836,
-  "lines_with_judgment": 11836,
+  "lines": 15351,
+  "lines_with_judgment": 15351,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 3,
-   "hazard_not_asked": 6625,
-   "hazard_verified_alone": 252,
-   "input_tokens": 13123863,
-   "latency_max": 0.4650280475616455,
-   "latency_total": 124.88197183609009,
-   "lines_asked": 8975,
-   "lines_cached": 901,
+   "hazard_changed_on_verify": 7,
+   "hazard_not_asked": 10738,
+   "hazard_verified_alone": 547,
+   "input_tokens": 20496880,
+   "latency_max": 0.4644808769226074,
+   "latency_total": 175.6554660797119,
+   "lines_asked": 14252,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 8975,
+   "lines_judged": 14252,
    "mode": "decide",
-   "output_tokens": 3362824,
+   "output_tokens": 5386500,
    "questions_asked": {
     "category": 0,
-    "hazard": 2350,
-    "summary": 8975
+    "hazard": 3514,
+    "summary": 14252
    },
    "request_failures": 0,
-   "requests": 1000
+   "requests": 1735
   },
   "record_errors": 0,
-  "records": 10410,
-  "records_with_violations": 5703,
+  "records": 3117,
+  "records_with_violations": 2789,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8041,6 +8044,10 @@
     }
    },
    "latest": "2026-11-19"
+  },
+  "Sacramento County Health Dept": {
+   "group": "MHD metros",
+   "latest": "2026-12-18"
   },
   "Sacramento County Open Data": {
    "group": "Sacramento",
