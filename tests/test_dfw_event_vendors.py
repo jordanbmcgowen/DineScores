@@ -34,8 +34,10 @@ def _why(row, slug='plano'):
 class EventBoothTests(unittest.TestCase):
 
     def test_every_dfw_tenant_carries_the_rule(self):
+        # a tenant may add patterns of its own ({**DFW_EVENT_EXCLUDE, ...}), never drop these
         for slug, cfg in dp.DFW_JURISDICTIONS.items():
-            self.assertIs(cfg.get('exclude'), dp.DFW_EVENT_EXCLUDE, slug)
+            for field, rx in dp.DFW_EVENT_EXCLUDE.items():
+                self.assertEqual((cfg.get('exclude') or {}).get(field), rx, f'{slug} {field}')
 
     def test_a_temporary_event_booth_ships_nothing(self):
         # the shape every one of Plano's booths had in the 2024-2026 search
