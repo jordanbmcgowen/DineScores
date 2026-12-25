@@ -371,6 +371,68 @@ def clean_data_js(records, p):
     return out, stats
 
 
+def load_affected(path):
+    """(header, rows, total): the export streamed, keeping only the rows with
+    an inspection to remove (an export of every scored tenant is ~73k rows
+    with their whole history; the rest change nothing)."""
+    rows, total = [], 0
+    with gzip.open(path, 'rt', encoding='utf-8') as f:
+        header = json.loads(f.readline())
+        if not header.get('history'):
+            raise SystemExit('this needs the per-source history export (export-d1.yml with `sources`)')
+        for line in f:
+            if not line.strip():
+                continue
+            total += 1
+            row = json.loads(line)
+            src = row.get('source') or ''
+            if src in SOURCES and any(verdict(src, i) for i in row.get('inspections') or []):
+                rows.append(row)
+    return header, rows, total
+
+
+def load_judgments(rows, cache_dir):
+    """Jev's cached judgments of the affected rows' lines only: the whole cache
+    (hundreds of MB gzipped) does not fit in memory beside the export. Files
+    are read in name order and a later file wins, as JudgmentCache.load does."""
+    wanted = {}
+    for row in rows:
+        for i in row.get('inspections') or []:
+            for v in _lines(i):
+                nt = jr.normalize_text(str(v[2]))
+                if nt:
+                    wanted[jr.judgment_key(nt)] = nt
+    found = {}
+    if os.path.isdir(cache_dir):
+        for name in sorted(os.listdir(cache_dir)):
+            if not name.endswith('.jsonl.gz'):
+                continue
+            try:
+                with gzip.open(os.path.join(cache_dir, name), 'rt', encoding='utf-8') as f:
+                    for line in f:
+                        k = None
+                        for head in ('{"k":"', '{"k": "'):
+                            if line.startswith(head):
+                                k = line[len(head):len(head) + 80].split('"', 1)[0]
+                                break
+                        if k is not None and k not in wanted:
+                            continue
+                        try:
+                            rec = json.loads(line)
+                        except ValueError:
+                            continue
+                        if rec.get('k') in wanted and isinstance(rec.get('a'), dict):
+                            found[rec['k']] = rec
+            except (OSError, EOFError):
+                continue
+    judgments = {}
+    for k, rec in found.items():
+        j = jr.judgment_from_record(rec)
+        if j:
+            judgments[wanted[k]] = j
+    return judgments
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--export', required=True)
@@ -381,20 +443,11 @@ def main(argv=None):
     ap.add_argument('--write-data-js', action='store_true')
     args = ap.parse_args(argv)
 
-    header, rows = cn.load_export(args.export)
-    cache = jr.JudgmentCache(args.cache_dir).load()
-    judgments = {}
-    for row in rows:
-        for i in row.get('inspections') or []:
-            for v in _lines(i):
-                nt = jr.normalize_text(str(v[2]))
-                if nt and nt not in judgments:
-                    rec = cache.get(jr.judgment_key(nt))
-                    j = jr.judgment_from_record(rec) if rec else None
-                    if j:
-                        judgments[nt] = j
+    header, rows, total = load_affected(args.export)
+    judgments = load_judgments(rows, args.cache_dir)
     p = plan(rows, judgments)
-    print(f"{len(rows):,} restaurants in the export taken {header.get('exported_at')}")
+    print(f"{total:,} restaurants in the export taken {header.get('exported_at')}, "
+          f"{len(rows):,} with something to remove")
     for k, v in sorted(p['stats'].items()):
         print(f'  {k}: {v:,}')
     now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
