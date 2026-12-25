@@ -132,7 +132,8 @@ def find_links(places, merges):
     """[(a, b, a's first day, b's first day)] of the renamed pairs, once the
     merges are made."""
     into = {old: new for new, olds in merges for old in olds}
-    by_id = {r['id']: r for r in places if r['id'] in into or r['id'] in {m[0] for m in merges}} if into else {}
+    involved = set(into) | set(into.values())
+    by_id = {r['id']: r for r in places if r['id'] in involved}
     joined = {}
     for old, new in into.items():
         k = joined.setdefault(new, dict(by_id[new], days=list(by_id[new]['days'])))
@@ -225,7 +226,6 @@ def plan_group(keep_id, old_ids, recs):
     'rename': [(id, new id)], 'followups': [...], 'cap', 'date'}."""
     keep = recs[keep_id]
     members = [keep] + [recs[i] for i in old_ids if i in recs]
-    best = max((m['row'] for m in members), key=_rank)
     drop, rename = [], []
     seen, same_text, day_ids, texts, written = {}, {}, set(), {}, {}
     for m in members:
@@ -261,8 +261,25 @@ def plan_group(keep_id, old_ids, recs):
                                                 'followup_status': x['status']})
             if row:
                 follow.append((x['id'], row))
+    # a row that shows a reading not kept must not be the one the place shows
+    owner = {x['id']: (m['row'], x) for m in members for x in m['inspections']}
+    gone, stale = {a for a, _ in drop}, []
+    for a, b in drop:
+        row, x = owner[a]
+        shown = (row.get('inspection_date'), row.get('risk_score'))
+        if (x.get('inspection_date'), x.get('risk_score')) == shown and x.get('risk_score') != owner[b][1].get('risk_score') \
+                and not any(i['id'] not in gone and (i.get('inspection_date'), i.get('risk_score')) == shown
+                            for i in owner_visits(members, row['id'])):
+            stale.append((row['id'], *shown, owner[b][0]['id']))
+    hidden = {s[0] for s in stale}
+    best = max((m['row'] for m in members if m['row']['id'] not in hidden), key=_rank, default=max(
+        (m['row'] for m in members), key=_rank))
     return {'keep': keep_id, 'old': [i for i in old_ids if i in recs], 'best': best['id'],
-            'date': best.get('inspection_date'), 'drop': drop, 'rename': rename, 'followups': follow}
+            'date': best.get('inspection_date'), 'drop': drop, 'rename': rename, 'followups': follow, 'stale': stale}
+
+
+def owner_visits(members, rid):
+    return next(m['inspections'] for m in members if m['row']['id'] == rid)
 
 
 def text_caps(groups, recs, judgments_dir=None):
@@ -324,6 +341,13 @@ def merge_sql(groups, caps, now_iso):
     for c in _chunks(olds):                       # an earlier merge into a record folded now
         out.append("UPDATE restaurant_redirects SET new_id = (SELECT x.new_id FROM restaurant_redirects x "
                    f"WHERE x.old_id = restaurant_redirects.new_id) WHERE new_id IN ({OLD.format(ids=_ids(c))});\n")
+    # a row showing a reading that is not kept steps back (once: the other
+    # record is gone after the first load)
+    for c in _chunks([s for g in groups for s in g['stale']]):
+        out.append("UPDATE restaurants SET inspection_date = '' FROM (VALUES\n" + _values(c)
+                   + "\n) AS v WHERE restaurants.id = v.column1 AND restaurants.inspection_date = v.column2 "
+                   "AND restaurants.risk_score = v.column3 "
+                   "AND EXISTS (SELECT 1 FROM restaurants o WHERE o.id = v.column4 AND o.inspection_date = v.column2);\n")
     # a report stored under both spellings, once
     for c in _chunks([d for g in groups for d in g['drop']]):
         out.append("DELETE FROM inspections WHERE id IN (SELECT v.column1 FROM (VALUES\n" + _values(c)

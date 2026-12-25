@@ -144,6 +144,20 @@ class Merge(unittest.TestCase):
             ids = lambda d: [tuple(r) for r in d.execute('SELECT id, restaurant_id, risk_score FROM inspections ORDER BY 1')]   # noqa: E731
             self.assertEqual(ids(db), ids(self.b.db()))
 
+    def test_the_place_shows_the_reading_that_was_kept(self):
+        low = self.b.add('Two Readings', '7 W Main St', [('2026-04-23', 71, {'source_id': 'h1', 'lines': FLOOR})], 'C')
+        high = self.b.add('Two  Readings', '7 W Main St', [('2026-04-23', 86, {'source_id': 'h1'})], 'B')
+        for later, score in ((low, 71), (high, 86)):
+            for rid in (low, high):
+                self.b.recs[rid]['row']['updated_at'] = '2026-12-25T01:00:00+00:00' if rid == later else '2026-07-08T00:00:00+00:00'
+            plan = self.b.plan()
+            changes, problems = mp.rehearse(plan['groups'], self.b.recs, statements(plan)[:-2])
+            self.assertEqual((problems, changes[0]['note'], changes[0]['now'][1]), ([], '', score))
+            db = self.b.db()
+            run(db, plan)
+            keep = plan['groups'][0]['keep']
+            self.assertEqual((visits(db, keep), row(db, keep)['risk_score']), ([('2026-04-23', score)], score))
+
     def test_two_different_reports_of_one_day_both_stay_and_the_worse_one_shows(self):
         a = self.b.add('Handi Stop #103', '1201 W Main St', [('2026-04-23', 67, {'source_id': 'h1', 'day_only': True})], 'F')
         b = self.b.add('Handi  Stop #103', '1201 W Main St', [('2026-04-23', 100, {'source_id': 'h2', 'day_only': True})], 'A')
