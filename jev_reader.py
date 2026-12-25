@@ -1146,7 +1146,9 @@ class JudgmentCache:
         self._lock = threading.Lock()
         self.loaded_files = 0
 
-    def load(self):
+    def load(self, only=None):
+        """Every record, or with `only` (a set of keys) those alone: all
+        three million held at once take about 10 GB."""
         if not os.path.isdir(self.directory):
             return self
         for name in sorted(os.listdir(self.directory)):
@@ -1159,12 +1161,14 @@ class JudgmentCache:
                         line = line.strip()
                         if not line:
                             continue
+                        if only is not None and line.startswith('{"k":"') and line[6:line.find('"', 6)] not in only:
+                            continue
                         try:
                             rec = json.loads(line)
                         except ValueError:
                             continue
                         k = rec.get('k')
-                        if k and isinstance(rec.get('a'), dict):
+                        if k and isinstance(rec.get('a'), dict) and (only is None or k in only):
                             self._mem[k] = rec
                 self.loaded_files += 1
             except (OSError, EOFError) as e:
