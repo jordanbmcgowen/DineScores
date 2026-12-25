@@ -358,6 +358,25 @@ def _type_names_other_hosts(text):
 # Each entry maps a MyHealthDepartment portal slug to its display name and defaults.
 # URL pattern: https://inspections.myhealthdepartment.com/{slug}
 
+# Temporary-event booths are not restaurants (every other source leaves them
+# out). Plano files each event vendor's booth inspection under permitType
+# 'Temporary Event' (or 'Temporary Event - Additional Booth'), purpose
+# 'Temporary Event', a name ending '(Temp)' and the VENDOR's home address,
+# so until 2026-12-25 they shipped as restaurants in Houston, Austin, Fort
+# Worth, Little Elm, even Ohio and Ireland: 55 of Plano's 453 rows in the 30
+# days to 2026-12-21, and 463 stored places (696 visits). A permanent
+# restaurant's own booth at an event carries its usual permit type and the
+# purpose 'Temporary Event' (one in 2026), so the purpose goes too. The name
+# rule is the backstop for a booth typed under another permit. Searched
+# 2026-12-25 (probe runs 51745090036, 51745104391): Dallas, Fort Worth,
+# Frisco and Tarrant have no such rows; the rule is on every DFW entry so a
+# tenant that starts filing booths never ships them.
+DFW_EVENT_EXCLUDE = {
+    'permitType': r'(?i)\btemporary\b',
+    'purpose': r'(?i)\btemporary event\b',
+    'establishmentName': r'(?i)\(\s*temp\b',
+}
+
 DFW_JURISDICTIONS = {
     # Confirmed working on myhealthdepartment.com (re-verified 2026-09-15).
     # Reachable from ordinary cloud/datacenter egress, but NOT from GitHub
@@ -366,8 +385,10 @@ DFW_JURISDICTIONS = {
     # score_scale: '100' = 0-100 where higher is better (Dallas, Plano);
     #              'tx-demerit' = the Texas form's demerit total, shipped as
     #              100 - demerits (Frisco, Fort Worth).
-    'dallas':       {'display_name': 'Dallas',        'default_city': 'Dallas',        'state': 'TX'},
-    'plano':        {'display_name': 'Plano',         'default_city': 'Plano',         'state': 'TX'},
+    'dallas':       {'display_name': 'Dallas',        'default_city': 'Dallas',        'state': 'TX',
+                     'exclude': DFW_EVENT_EXCLUDE},
+    'plano':        {'display_name': 'Plano',         'default_city': 'Plano',         'state': 'TX',
+                     'exclude': DFW_EVENT_EXCLUDE},
     # Frisco and Fort Worth publish the Texas (TFER) form's demerit total
     # (0 = perfect, 30+ = re-inspection): three points for each distinct
     # item 1-20 cited, two for 21-33, one for 34-47 (checked 2026-11-27 on
@@ -379,13 +400,14 @@ DFW_JURISDICTIONS = {
     # score, 100 - demerits, as Dallas, Plano, Richardson, McKinney and Smith
     # County do; 'tiers': 'tx-form' gives each line its item's tier.
     'frisco':       {'display_name': 'Frisco',        'default_city': 'Frisco',        'state': 'TX',
-                     'score_scale': 'tx-demerit', 'tiers': 'tx-form'},
+                     'score_scale': 'tx-demerit', 'tiers': 'tx-form', 'exclude': DFW_EVENT_EXCLUDE},
     'fort-worth-texas': {'display_name': 'Fort Worth', 'default_city': 'Fort Worth',   'state': 'TX',
-                     'score_scale': 'tx-demerit', 'tiers': 'tx-form'},
+                     'score_scale': 'tx-demerit', 'tiers': 'tx-form', 'exclude': DFW_EVENT_EXCLUDE},
     # Tarrant County Public Health covers ~20 mid-cities between Dallas and
     # Fort Worth (Bedford, Hurst, Southlake, Grapevine, Keller, Colleyville,
     # DFW Airport, ...). Record city fields carry the actual city.
-    'tarrant':      {'display_name': 'Tarrant County', 'default_city': 'Tarrant County', 'state': 'TX'},
+    'tarrant':      {'display_name': 'Tarrant County', 'default_city': 'Tarrant County', 'state': 'TX',
+                     'exclude': DFW_EVENT_EXCLUDE},
     # Confirmed NOT on myhealthdepartment.com (checked 2026-07-05 — API returns
     # an error dict instead of records): irving, mckinney, denton, garland,
     # grandprairie, mesquite, carrollton, richardson, allen, lewisville,

@@ -3836,6 +3836,21 @@ read yet. The ones worth building next:
   about 110 report pages inside half an hour is cut by the portal's ban
   (the 13:33 UTC run got 43 pages after runs of 114 and 70): split
   samples into runs of 50 to 60 pages, 15 minutes apart.
+- **Plano files temporary-event booths as inspections; every DFW portal
+  tenant leaves them out** (2026-12-25, `DFW_EVENT_EXCLUDE` on each
+  `DFW_JURISDICTIONS` entry, which until then carried no row filter at
+  all). A booth is permitType 'Temporary Event' (or '... - Additional
+  Booth'), purpose 'Temporary Event', a name ending '(Temp)' and the
+  VENDOR's home address, so they shipped as restaurants in Houston, Austin,
+  Fort Worth, Little Elm, Ohio and Ireland (55 of Plano's 453 rows in 30
+  days; 463 stored places, 696 visits, 99 embedded). Any one of the three
+  marks is enough: a permanent restaurant's own booth carries its usual
+  permit type and the purpose. Dallas, Fort Worth, Frisco and Tarrant had
+  no such rows (probe runs 51745090036, 51745104391). The stored booths are
+  removed by `scripts/dfw_event_booths.py` from a history export of 'Plano
+  Health Dept' (`--seed`, guarded on source and name; `--data-js`): run it
+  only on the owner's go, it deletes stored places. Tests:
+  `tests/test_dfw_event_vendors.py`.
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
   water and farmers-market forms share the food program on other scales and
