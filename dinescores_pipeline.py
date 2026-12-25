@@ -87000,8 +87000,11 @@ def main():
     # Fetch the Socrata-backed cities concurrently (each is a distinct API host)
     socrata_jobs = {}
     if 'chicago' in args.cities:
+        # A history load (since_date) reads its whole window: the feed is read
+        # newest first, so the weekly cap kept 2023 on and cut a 2021-22 load.
         socrata_jobs['Chicago'] = lambda: fetch_chicago(
-            since_date=api_since('Chicago'), limit=record_limit or 100000)
+            since_date=api_since('Chicago'),
+            limit=1_000_000 if args.since_date and args.mode != 'test' else (record_limit or 100000))
     if 'nyc' in args.cities:
         socrata_jobs['NYC'] = lambda: fetch_nyc(
             since_date=api_since('NYC'), limit=(record_limit or 1) * 20 if record_limit else None)
@@ -87066,8 +87069,11 @@ def main():
         socrata_jobs['Minneapolis'] = lambda: fetch_minneapolis(
             since_date=api_since('Minneapolis'), limit=record_limit)
     if 'sandiego' in args.cities:
+        # A history load reads every facility: the weekly cap stopped the
+        # 2023-on load at 9,000 of 16,099 facilities (2026-12-25).
         socrata_jobs['San Diego County'] = lambda: fetch_san_diego(
-            since_date=api_since('San Diego County'), limit=record_limit)
+            since_date=api_since('San Diego County'),
+            limit=None if args.since_date and args.mode != 'test' else record_limit)
     if 'cincinnati' in args.cities:
         socrata_jobs['Cincinnati'] = lambda: fetch_cincinnati(
             since_date=api_since('Cincinnati'), limit=record_limit)
