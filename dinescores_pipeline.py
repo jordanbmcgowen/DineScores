@@ -32337,9 +32337,25 @@ def _aph_closed(paragraphs):
     return said and not (CCEH_NOT_HEALTH_RE.search(text) and not CCEH_HAZARD_RE.search(text))
 
 
+# The city, the county and the department by name are not people: "advised
+# CFM to establish one with the City Of Austin" was held back as naming
+# someone (the final audit of PR 406). Only these phrases are let through; a
+# bare 'Austin' is still read as a possible first name.
+APH_NOTE_PLACE_RE = re.compile(
+    r'\bCity [Oo]f (?:Austin|' + '|'.join(sorted({re.escape(t) for t in AUSTIN_AREA_CITIES}, key=len, reverse=True))
+    + r')\b'
+    r'|\bAustin (?:Public Health|Energy|Water|Fire(?: Department)?|[Cc]ity [Cc]ode|Code|Resource Recovery)\b'
+    r'|\bAustin\s*[-/]\s*Travis County\b|\b(?:Travis|Williamson|Hays|Bastrop) County\b')
+# sentence openers the word list does not hold
+APH_NOTE_OPENERS = frozenset({'LASTLY', 'FIRSTLY', 'SECONDLY', 'THIRDLY', 'FURTHERMORE', 'MOREOVER', 'OVERALL'})
+
+
 def _aph_note_named(sentence):
     """True when a note sentence may name someone (see the notes above)."""
-    words = ' '.join(w for w in sentence.split() if w.strip('.,:;()*-').upper() not in APH_NOTE_ABBREV)
+    sentence = APH_NOTE_PLACE_RE.sub(' ', sentence)
+    words = ' '.join(w for w in sentence.split()
+                     if w.strip('.,:;()*-').upper() not in APH_NOTE_ABBREV
+                     and w.strip('.,:;()*-').upper() not in APH_NOTE_OPENERS)
     return _wda_named(words)
 
 
@@ -32725,20 +32741,39 @@ def _sacp_title(item):
     return _SACP_TITLES.get(item, '')
 
 
+# Some inspectors type the repeat mark in angle brackets ('Correct in 7 days.
+# <REPEAT VIOLATION>'). Until 2026-12-25 the detail parser took it for an
+# HTML tag and the mark was lost; it ships as the site's own "Repeat
+# violation." (a repeat typed as plain words stays as typed).
+SACP_REPEAT_TAG_RE = re.compile(r'\s*<\s*REPEAT(?:ED)?(?:\s+VIOLATIONS?)?\s*>\s*', re.I)
+
+
 def _sacp_line(text):
     """One Sacramento observation as it ships: 'NN[a]: <the inspector's
     words>' without the CalCode section list; a line with no words gets its
-    form item's title (the vermin item in the registered pest wording)."""
-    line = _ca_line(' '.join((text or '').split()))
+    form item's title (the vermin item in the registered pest wording); a
+    bracketed repeat mark ships as "Repeat violation." at the line's end."""
+    line, repeat = SACP_REPEAT_TAG_RE.subn(' ', ' '.join((text or '').split()))
+    line = _ca_line(' '.join(line.split()))
+
+    def marked(out):
+        if not repeat:
+            return out
+        out = out.rstrip()
+        return (out if out.endswith(('.', '!', '?', ':')) else out + '.') + ' Repeat violation.'
+
     m = SACP_ITEM_RE.match(line)
     if not m:
-        return line
+        return marked(line)
     words = line[m.end():].strip()
     if words and not re.fullmatch(r'CalCode \S+', words):
-        return line
+        return marked(line)
     item = int(m.group(1))
-    title = MHD_PEST_ITEM_TITLE if item == 23 else _sacp_title(item)
-    return f'{m.group(1)}{m.group(2)}: {title}' if title else line
+    if item == 23:
+        # the registered pest wording matches whole lines only: no mark on it
+        return f'{m.group(1)}{m.group(2)}: {MHD_PEST_ITEM_TITLE}'
+    title = _sacp_title(item)
+    return marked(f'{m.group(1)}{m.group(2)}: {title}' if title else line)
 
 
 def _sacp_form_tier(text):

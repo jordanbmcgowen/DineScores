@@ -171,6 +171,28 @@ class LineTests(unittest.TestCase):
         self.assertEqual(pest, f'23: {dp.MHD_PEST_ITEM_TITLE}')
         self.assertFalse(dp.has_active_pest_or_sewage(pest))
 
+    def test_a_bracketed_repeat_mark_ships_as_the_sites_own_words(self):
+        # the detail parser no longer takes '<REPEAT VIOLATION>' for a tag (tests/test_mhd_untag.py)
+        page = ('<h3 class="observations-header">Observations &amp; Corrective Actions</h3>'
+                '<p class="observations-text">30b: 114089 Bulk food containers lack labeling. Correct in 7 days. '
+                '<REPEAT VIOLATION><br /><br />1b: 113947 Facility lacks a valid food manager certificate. '
+                '<REPEAT VIOLATION> Obtain in 30 days.</p>')
+        self.assertEqual([dp._sacp_line(t) for t in dp._mhd_parse_detail_html(page)],
+                         ['30b: Bulk food containers lack labeling. Correct in 7 days. Repeat violation.',
+                          '1b: Facility lacks a valid food manager certificate. Obtain in 30 days. '
+                          'Repeat violation.'])
+        self.assertEqual(dp._sacp_line('39: Reach in cooler lacks a visible thermometer <repeat violation>'),
+                         '39: Reach in cooler lacks a visible thermometer. Repeat violation.')
+        # typed as plain words it stays as typed, and the mark never moves a tier
+        typed = '41: Sink drain line is leaky. REPEAT VIOLATION. Correct within 7 days.'
+        self.assertEqual(dp._sacp_line(typed), typed)
+        self.assertEqual(dp._sacp_form_tier(dp._sacp_line('7: MAJOR VIOLATION: Tomato at 52F. <REPEAT VIOLATION>')),
+                         ('priority', 'stated'))
+        # a line with only the mark: its item's title; the registered pest wording stays whole
+        self.assertEqual(dp._sacp_line('22: 114197 <REPEAT VIOLATION>'),
+                         '22: Wastewater properly disposed. Repeat violation.')
+        self.assertEqual(dp._sacp_line('23: 114259 <REPEAT VIOLATION>'), f'23: {dp.MHD_PEST_ITEM_TITLE}')
+
     def test_what_an_inspector_saw_reaches_the_text_rule(self):
         line = dp._sacp_line('23: 114259, 114259.1 MAJOR VIOLATION: Live cockroaches observed behind the cook line.')
         self.assertTrue(dp.has_active_pest_or_sewage(line))

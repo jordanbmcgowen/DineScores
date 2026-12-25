@@ -314,6 +314,18 @@ class NotesTests(unittest.TestCase):
                          ['No CFM observed at the time of inspection. Not SIPPO compliant at time of inspection. '
                           'An unused TPHC container seal was observed on the prep table.'])
 
+    def test_the_city_and_the_county_by_name_are_not_people(self):
+        for kept in ('Observed no variance on file and advised CFM to establish one with the City Of Austin.',
+                     'Must have 2 restrooms available when there are 20 or more seats, per Austin city code 10-3-122.',
+                     'Per Travis County requirements, post the permit.',
+                     'City of Pflugerville building permit observed.',
+                     'Lastly, the inspector conducted a walkthrough of the store.'):
+            self.assertEqual(self.notes([kept]), [kept], kept)
+        # a bare 'Austin' can be a first name, and a name after the phrase still drops the sentence
+        for gone in ('Spoke with Austin about cooling.', 'CFM: Jane Austin Placeholder, EXP: 9/22/26',
+                     'City of Austin Placeholder said so.'):
+            self.assertEqual(self.notes([gone]), [], gone)
+
     def test_a_suspended_permit_is_said(self):
         (note,) = self.notes(['***Permit suspended for 3rd failure (score below 70) within 36 months. Cease all '
                               'operations, no further operations permitted until approval is received from '
