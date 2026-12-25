@@ -8,6 +8,9 @@ DineScores answers AI assistants and apps directly instead of being scraped:
   `find_restaurants_near`, `lowest_scores_in_city`, `get_coverage`, plus
   `search` / `fetch` in the shape ChatGPT deep research expects. Every tool
   is annotated read-only with a title (a directory requirement).
+  `lowest_scores_in_city` takes an optional `zip` (2026-12-25) and answers
+  with why each grade is a C or an F (`grade_reason`) and the health
+  department's own number with its unit (`official_score_text`).
 - **JSON API**: `https://dinescores.com/api/v1` (`functions/api/v1/[[path]].js`,
   logic in `functions/_lib/public_api.js`, OpenAPI in `functions/_lib/openapi.js`
   served at `/api/v1/openapi.json`).
@@ -83,6 +86,7 @@ report. Read-only, no sign-in.
 3. Which restaurants near 1500 Marilla St, Dallas TX have low health scores?
 4. What are the lowest-graded restaurants in Austin, Texas right now?
 5. Does DineScores cover restaurants in Montana?
+6. What are the lowest restaurant health scores near 75230 in Dallas?
 
 **Test prompts (negative, the connector should not be used or should say
 it does not cover it)**:
