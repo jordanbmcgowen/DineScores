@@ -29,6 +29,13 @@ class WeeklyLimitTests(unittest.TestCase):
             call = src[src.index(f'data = {name}('):]
             call = call[:call.index(')\n')]
             self.assertIn("None if args.since_date and args.mode != 'test' else record_limit", call, name)
+        # pool jobs: San Diego stopped at 9,000 of 16,099 facilities, Chicago
+        # reads newest first and would have cut a 2021-22 load
+        call = src[src.index('lambda: fetch_san_diego('):]
+        self.assertIn("None if args.since_date and args.mode != 'test' else record_limit",
+                      call[:call.index(')\n')])
+        call = src[src.index('lambda: fetch_chicago('):]
+        self.assertIn("1_000_000 if args.since_date and args.mode != 'test'", call[:call.index('))\n')])
 
 
 if __name__ == '__main__':
