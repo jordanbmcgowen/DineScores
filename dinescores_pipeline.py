@@ -28996,6 +28996,16 @@ NC_POINTS_RE = re.compile(
     r'|\bpoints? (?:held|taken) at half credit\.?|\bonly half points taken today\.?', re.I)
 NC_REPEAT_RE = re.compile(r'[\[(]?\bREPEAT(?: VIOLATION)?\b[\])]?[.:,]?-?|\bRepeat violation\.?', re.I)
 # Mecklenburg's training-video links, e-mail and web addresses
+# Nash County's reports of 2024-2025 open each comment with the item's
+# status in capitals ('NOT IN COMPLIANCE; CORRECTED DURING INSPECTION ...',
+# '... ; VERIFICATION REQUIRED'): the status is not a finding, and a
+# correction made during the visit ships as the note the CDI mark makes.
+NC_STATUS_RE = re.compile(r'\b(?:NOT IN COMPLIANCE|VERIFICATION REQUIRED)\b\s*[;:,.]?')
+NC_CDI_WORDS_RE = re.compile(r'\bCORRECTED DURING INSPECTION\b\s*[;:,.]?')
+# The same reports cut a comment at 255 characters, mid-word ('... thorough
+# drying. Food e'): a comment that long that ends without a full stop loses
+# its unfinished last sentence.
+NC_COMMENT_CUT = (250, 255)
 NC_INFO_RE = re.compile(r'\bFor more information\b.*$|\bhttps?://\S+|\bwww\.\S+|\S+@\S+\.\w+', re.I | re.S)
 NC_DOTS_RE = re.compile(r'(?:\s*\.\s*){3,}')
 NC_CDI_RE = re.compile(r'\bCDI\b\s*(?:-+|:|\.|by\b)?\s*', re.I)
@@ -29046,7 +29056,11 @@ def _nc_title_skip(rest):
 
 
 def _nc_sentences(s):
-    parts = re.split(r'(?<=[.!?])\s+(?=[A-Z0-9*"(\[\-])|(?<=\.)-\s*|\s+-\s*(?=[A-Z])', s)
+    # a sentence that starts in lower case ('... certification. the person in
+    # charge shall ...', Nash County) is split after a word of five letters
+    # or more, so a rule sentence after a finding is cut on its own
+    parts = re.split(r'(?<=[.!?])\s+(?=[A-Z0-9*"(\[\-])|(?<=[a-z]{5}\.)\s+(?=[a-z]{2,}\s)'
+                     r'|(?<=\.)-\s*|\s+-\s*(?=[A-Z])', s)
     return [p.strip(' -–*') for p in parts if p.strip(' .;:-–*')]
 
 
@@ -29058,12 +29072,19 @@ def _nc_comment(comment):
     citation, the section's title, the tier mark, the points note, 'REPEAT'
     and the rule's text are cut."""
     s = ' '.join((comment or '').replace('\xa0', ' ').replace('*', ' ').split())
+    s = re.sub(r'(?<=[A-Za-z])\u00bf(?=[a-z])', "'", s)     # didn\u00bft: an apostrophe the site lost
+    if NC_COMMENT_CUT[0] <= len(s) <= NC_COMMENT_CUT[1] and not s.endswith(('.', '!', '?', ')')):
+        end = s.rfind('. ')
+        if end > 0:
+            s = s[:end + 1]
     s = _tp_strip_contacts(NC_INFO_RE.sub('', s))
     s = NC_DOTS_RE.sub('. ', s)
     s = re.sub(r'\b(Observed)\s*[-–:]\s*', r'\1 ', s, flags=re.I)
     sections = [m.group(0).strip() for m in NC_SECTION_RE.finditer(s)]
     s = NC_POINTS_RE.sub(' ', s)
     s = NC_REPEAT_RE.sub(' ', s)
+    cdi = bool(NC_CDI_WORDS_RE.search(s))
+    s = NC_STATUS_RE.sub(' . ', NC_CDI_WORDS_RE.sub(' . ', s))
     out, pos = [], 0
     for m in NC_CITATION_RE.finditer(s):
         if m.start() < pos:
@@ -29100,6 +29121,8 @@ def _nc_comment(comment):
             continue
         plain = plain[:1].upper() + plain[1:]
         (imperatives if NC_IMPERATIVE_RE.match(plain) and not observed else seen).append(plain)
+    if cdi and not notes:
+        notes.append('Corrected during inspection')
     return seen, imperatives, notes, tiers, sections
 
 
@@ -29277,10 +29300,25 @@ def _nc_read_report(table, ctl, rec, viewer):
                 or page['name'] != ' '.join(rec['_nc_name'].split()).upper()):
             why = 'the report is another inspection'
             continue
-        if abs(100 - sum(d for _, d, _, _ in page['rows']) - page['score']) > 0.01:
+        if (abs(100 - sum(d for _, d, _, _ in page['rows']) - page['score']) > 0.01
+                and not _nc_full_weights(page)):
             return None, 'demerits do not add up to the score'
         return (url, page), None
     return None, why
+
+
+def _nc_full_weights(page):
+    """True when every cited row carries its item's whole weight on the
+    state form (BNC_POINTS) and those weights cover the points the score
+    lost. Nash County's reports of late 2023 to 2025 print each item's weight
+    in the demerits column, not the points it took (an 89 over items worth 18,
+    a 99 over items worth 4: 1,092 of its reports in three history chunks
+    were dropped as unread); the findings are the inspector's and the score
+    is the state's, so such a report is read. A report whose rows fall short
+    of the points lost is still missing lines."""
+    rows = page['rows']
+    return (bool(rows) and all(BNC_POINTS.get(item) == d for item, d, _, _ in rows)
+            and sum(d for _, d, _, _ in rows) >= 100 - page['score'] - 0.01)
 
 
 def _nc_fill(rec, url, page):
