@@ -1461,10 +1461,13 @@
   },
   "Oklahoma": {
    "last_run": {
-    "at": "2026-12-23",
+    "alert": false,
+    "at": "2026-12-25",
+    "backfill": true,
     "detail": "",
     "latest": "2026-12-23",
-    "records": 1400,
+    "records": 99410,
+    "run": "51676869209",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -2165,23 +2168,23 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 0,
-    "regex": 0
+    "jev": 209302,
+    "regex": 48203
    },
    "summary": {
-    "jev": 0,
-    "regex": 0
+    "jev": 172879,
+    "regex": 84626
    }
   },
-  "distinct_texts": 0,
-  "elapsed_s": 0.2,
+  "distinct_texts": 58,
+  "elapsed_s": 266.5,
   "f_vs_regex": {
-   "agree": 0,
+   "agree": 63681,
    "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 0,
-  "lines_with_judgment": 0,
+  "lines": 257505,
+  "lines_with_judgment": 257505,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
@@ -2194,7 +2197,7 @@
    "latency_max": 0.0,
    "latency_total": 0.0,
    "lines_asked": 0,
-   "lines_cached": 0,
+   "lines_cached": 58,
    "lines_fallback": 0,
    "lines_judged": 0,
    "mode": "decide",
@@ -2208,8 +2211,8 @@
    "requests": 0
   },
   "record_errors": 0,
-  "records": 0,
-  "records_with_violations": 0,
+  "records": 99410,
+  "records_with_violations": 63681,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
