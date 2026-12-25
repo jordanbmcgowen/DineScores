@@ -255,6 +255,108 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(len(fetch('2026-11-10')), 1)    # a history chunk replaces its score-only copy
 
 
+COMMENTS = [
+    'CFM: Jane Placeholder, EXP: 9/22/26',
+    'Observed the establishment operating with an expired food manager certificate. Please make sure to obtain '
+    'a valid certificate within 10 business days (by Dec. 15, 2026). Also, observed the reach in cooler at 56F. '
+    'The establishment has until 12/15/26 to pay the reinspection fees. Payment can be made in person at 1520 '
+    'Sample Ln. For questions, contact (512) 555-0100.',
+    '**A REINSPECTION FEE IS REQUIRED TO BE PAID BY THE OPERATOR**. Two reinspection items were observed.',
+    'Reinspection Items:',
+    'Submit proof of a valid CFM certificate to [email] or text (737) 555-0199.',
+    'At the time of the inspection, the inspector met with the CFM, Dan, and walked the kitchen.',
+    'Thank you.',
+]
+
+
+class NotesTests(unittest.TestCase):
+    """The page's "Additional Comments" ship as the inspector's notes."""
+
+    def notes(self, paragraphs):
+        return [n[2] for n in dp._aph_notes(paragraphs)]
+
+    def test_names_contacts_and_fee_sentences_never_ship(self):
+        out = dp._aph_notes(COMMENTS)
+        self.assertTrue(all(n[0] == dp.NOTE_CATEGORY and n[1] == dp.NOTE_TIER for n in out))
+        text = ' | '.join(n[2] for n in out)
+        for gone in ('Placeholder', 'Dan', '555', '[email]', 'fee', 'FEE', 'Payment', 'Sample Ln', 'Thank',
+                     'Reinspection Items'):
+            self.assertNotIn(gone, text, gone)
+        self.assertIn('Observed the establishment operating with an expired food manager certificate.', text)
+        self.assertIn('Also, observed the reach in cooler at 56F.', text)
+        self.assertIn('Two reinspection items were observed.', text)
+
+    def test_a_date_like_dec_15_does_not_break_a_sentence(self):
+        (note,) = self.notes([COMMENTS[1]])
+        self.assertIn('within 10 business days (by Dec. 15, 2026).', note)
+        self.assertNotIn(' 15, 2026). The', note.replace('(by Dec. 15, 2026).', ''))
+
+    def test_what_the_place_is_told_to_do_sits_after_the_advice_label(self):
+        (note,) = self.notes([COMMENTS[1]])
+        head, _, tail = note.partition(' Corrective action: ')
+        self.assertEqual(head, 'Observed the establishment operating with an expired food manager certificate.')
+        self.assertTrue(tail.startswith('Please make sure to obtain a valid certificate'))
+        # what was seen after the instruction is still read as a finding
+        self.assertIn('observed the reach in cooler at 56F', dp.finding_text(note))
+        self.assertNotIn('Please make sure', dp.finding_text(note))
+
+    def test_an_instruction_that_names_pests_forces_nothing_and_a_sighting_does(self):
+        (task,) = dp._aph_notes(['- Eliminate presence of pests (German roaches) - increase pest control visits, '
+                                 'remove all evidence of pests.'])
+        self.assertTrue(task[2].startswith('Corrective action: Eliminate presence of pests'))
+        self.assertIsNone(dp._text_cap(dp.build_violation_text([tuple(task)])))
+        (seen,) = dp._aph_notes(['Observed live roaches under the prep sink and on the wall by the fryer.'])
+        self.assertEqual(dp._text_cap(dp.build_violation_text([tuple(seen)])), 'F')
+
+    def test_the_departments_own_abbreviations_are_not_names(self):
+        self.assertEqual(self.notes(['No CFM observed at the time of inspection. Not SIPPO compliant at time of '
+                                     'inspection. An unused TPHC container seal was observed on the prep table.']),
+                         ['No CFM observed at the time of inspection. Not SIPPO compliant at time of inspection. '
+                          'An unused TPHC container seal was observed on the prep table.'])
+
+    def test_a_suspended_permit_is_said(self):
+        (note,) = self.notes(['***Permit suspended for 3rd failure (score below 70) within 36 months. Cease all '
+                              'operations, no further operations permitted until approval is received from '
+                              'Environmental Health Services Division. Do not remove closure sign, do not cover '
+                              'closure sign or legal charges may be filed.'])
+        self.assertEqual(note, 'Permit suspended for 3rd failure (score below 70) within 36 months. Cease all '
+                               'operations, no further operations permitted until approval is received from '
+                               'Environmental Health Services Division.')
+
+    def fetch(self, rows, pages):
+        def detail(session, path, inspection_id, retry_count=0):
+            lines, comments = pages[inspection_id]
+            texts = dp._MHDObservations(lines)
+            texts.comments = list(comments)
+            return texts
+        with mock.patch.object(dp, '_aph_places', return_value=STORED), \
+                mock.patch.object(dp, '_mhd_fetch_window', return_value=rows), \
+                mock.patch.object(dp, '_mhd_fetch_inspection_detail', side_effect=detail), \
+                mock.patch.object(dp, '_mhd_session', return_value=object()), \
+                mock.patch.object(dp.time, 'sleep'), \
+                mock.patch.object(dp, 'SKIP_KNOWN_INSPECTIONS', False):
+            return dp._fetch_mhd_jurisdiction_api(object(), 'aph', CFG, since_date='2026-11-10',
+                                                  until_date='2026-11-10', fetch_violations=True)
+
+    def test_the_notes_join_a_visits_lines_and_are_not_counted_as_cited_items(self):
+        self.assertIs(dp.MHD_NOTE_READERS[CFG['notes']], dp._aph_notes)
+        a, b = 'A1B2C3D4-0000-0000-0000-00000000000A', 'A1B2C3D4-0000-0000-0000-00000000000C'
+        rows = [_row('SAMPLE GRILL, THE', '3808 S. CONGRESS AVE.', inspectionID=a, score=96),
+                _row('PF - Sample Donuts', '2700 W Pecan St', 'Pflugerville', inspectionID=b, score=None)]
+        cited = ('22: 3-501.16(A)(2) Observed improper cold hold of TCS foods, < 4 hours. Observed milk at 45 F. '
+                 'Corrective Actions: [CORRECTIVE ACTION] Immediately chill to 41°F or less.')
+        out = self.fetch(rows, {a: ([cited], COMMENTS[:2]), b: ([], ['Observed cut tomatoes on the prep table.'])})
+        # the visit the department did not score cites nothing: a note does not make it a graded visit
+        self.assertEqual([r['name'] for r in out], ['Sample Grill, The'])
+        (rec,) = out
+        self.assertEqual((rec['risk_score'], rec['original_score'], rec['total_violations']), (96, 96, 1))
+        self.assertNotIn('_mhd_notes', rec)
+        self.assertEqual([v[0] == dp.NOTE_CATEGORY for v in rec['violations']], [False, True])
+        self.assertIn('< 4 hours. Observed milk at 45 F.', rec['violations'][0][2])
+        self.assertTrue(rec['violations'][1][2].startswith('Observed the establishment operating with an expired'))
+        self.assertNotIn('Placeholder', json.dumps(rec))
+
+
 def _insp(day, score, source_id, lines=(), **extra):
     rec = {'name': 'Sample Grill, The', 'address': '3808 S Congress Ave', 'city': 'Austin', 'state': 'TX',
            'zip': '78704', 'latitude': 30.23, 'longitude': -97.76, 'inspection_date': day,
