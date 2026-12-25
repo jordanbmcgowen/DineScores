@@ -780,6 +780,17 @@
    },
    "latest": "2026-12-24"
   },
+  "InstantInspector TX": {
+   "last_run": {
+    "at": "2026-12-25",
+    "detail": "",
+    "latest": "2026-12-16",
+    "records": 470,
+    "run": "51683604114",
+    "status": "ok"
+   },
+   "latest": "2026-12-16"
+  },
   "Iowa": {
    "fail_streak": 1,
    "last_run": {
@@ -2168,7 +2179,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T040031Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261225T041815Z_weekly.jsonl.gz",
+  "counted_notes": 11,
   "decide": [
    "hazard",
    "summary"
@@ -2179,51 +2191,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 452,
-    "regex": 2650
+    "jev": 287,
+    "regex": 1976
    },
    "summary": {
-    "jev": 2862,
-    "regex": 240
+    "jev": 1853,
+    "regex": 410
    }
   },
-  "distinct_texts": 2903,
-  "elapsed_s": 104.8,
+  "distinct_texts": 1770,
+  "elapsed_s": 92.7,
   "f_vs_regex": {
-   "agree": 1291,
-   "jev_only": 5,
-   "regex_only": 2
+   "agree": 438,
+   "jev_only": 2,
+   "regex_only": 1
   },
-  "lines": 3102,
-  "lines_with_judgment": 3102,
+  "lines": 2263,
+  "lines_with_judgment": 2263,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 2346,
-   "hazard_verified_alone": 103,
-   "input_tokens": 3920826,
-   "latency_max": 0.291398286819458,
-   "latency_total": 51.896474838256836,
-   "lines_asked": 2839,
-   "lines_cached": 64,
+   "hazard_changed_on_verify": 4,
+   "hazard_not_asked": 1391,
+   "hazard_verified_alone": 43,
+   "input_tokens": 2365253,
+   "latency_max": 0.2823004722595215,
+   "latency_total": 22.193517923355103,
+   "lines_asked": 1762,
+   "lines_cached": 8,
    "lines_fallback": 0,
-   "lines_judged": 2839,
+   "lines_judged": 1762,
    "mode": "decide",
-   "output_tokens": 1054326,
+   "output_tokens": 649924,
    "questions_asked": {
     "category": 0,
-    "hazard": 493,
-    "summary": 2839
+    "hazard": 371,
+    "summary": 1762
    },
    "request_failures": 0,
-   "requests": 340
+   "requests": 190
   },
   "record_errors": 0,
-  "records": 3693,
-  "records_with_violations": 1298,
+  "records": 470,
+  "records_with_violations": 441,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3828,6 +3840,10 @@
    "group": "Huntsville TX",
    "latest": "2026-11-30"
   },
+  "City of Justin Health Inspections": {
+   "group": "InstantInspector TX",
+   "latest": "2026-10-27"
+  },
   "City of Longview Environmental Health": {
    "group": "Longview TX",
    "latest": "2026-12-14"
@@ -3856,6 +3872,10 @@
    "group": "New Braunfels",
    "latest": "2026-12-17"
   },
+  "City of Pilot Point Health Inspections": {
+   "group": "InstantInspector TX",
+   "latest": "2026-12-09"
+  },
   "City of Princeton Health Inspections": {
    "group": "Princeton TX",
    "latest": "2026-09-09"
@@ -3875,6 +3895,10 @@
   "City of Rowlett Environmental Health": {
    "group": "Rowlett",
    "latest": "2026-12-16"
+  },
+  "City of Sachse Health Inspections": {
+   "group": "InstantInspector TX",
+   "latest": "2026-12-05"
   },
   "City of San Angelo Health Services": {
    "group": "San Angelo TX",
@@ -4729,6 +4753,10 @@
   "Fairfield County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-23"
+  },
+  "Fannin County Health Inspections": {
+   "group": "InstantInspector TX",
+   "latest": "2026-12-16"
   },
   "Farmington Valley Health District (CT)": {
    "group": "Farmington Valley Health District CT",
@@ -8253,6 +8281,10 @@
   "Town of Flower Mound Environmental Health Services": {
    "group": "Flower Mound TX",
    "latest": "2026-11-30"
+  },
+  "Town of Little Elm Health Inspections": {
+   "group": "InstantInspector TX",
+   "latest": "2026-12-16"
   },
   "Town of Prosper Health Inspections": {
    "group": "Prosper TX",
