@@ -2496,8 +2496,12 @@ read yet. The ones worth building next:
   before BEFORE instead: older visits behind what earlier runs stored, never
   those again (Louisiana's stored notice text would give way to the
   history's titles). Georgia, Louisiana, Rhode Island, Montgomery County PA,
-  Madison County IN and Columbia MO all read through `_tp_fetch`. Tests:
-  `tests/test_tp_history.py`.
+  Madison County IN and Columbia MO all read through `_tp_fetch`; since
+  2026-12-25 Philadelphia's reader (the search.cfm template, also listed by
+  each facility's LAST inspection) takes the same input and honours
+  `until_date` (it read only `PHL_UNTIL_DATE`, so a history chunk listed
+  every day to today and spent its deadline listing). Tests:
+  `tests/test_tp_history.py`, `tests/test_history_floors.py`.
 - **A pest item TITLE must never reach the text-F regex on its own.** The
   Texas TFER criterion 'No evidence of Insect Contamination, Rodent, Other
   Animals' trips the regex (an evidence word before a pest word) by itself
