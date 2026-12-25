@@ -147,6 +147,19 @@ const FIXTURES = {
     followups: [{ id: 'f2', date: '2026-10-03', status: 'cleared_to_reopen', label: 'Cleared to reopen',
       report_url: 'https://example.org/reopen', path: '/restaurant/example-noodle-house-fe00000000000005' }],
   },
+  // An earlier record of a place that came back under another name: the
+  // label is the first box over the header, a second linked record under it
+  'earlier-record': {
+    rec: { ...base, i: 'fe00000000000007', n: 'Example Pho Noodle Soup Grill', c: 'Exampleville', s: 'ZZ', m: '', lt: 34.3, ln: -118.5,
+      d: '2025-01-22', os: 82, rs: 82, ws: 82, vg: 'B', inf: [], vs: [], ic: 1 },
+    history: [visit('fe00000000000007_20250122', '2025-01-22', 82, [line('food_handling', 'core', 'Wiping cloths stored on the counter.')])],
+    links: [
+      { id: 'fe00000000000008', name: 'Example Pho Noodle Soup & Grill of Exampleville Heights', grade: 'F', date: '2026-09-29',
+        first: '2025-01-22', otherFirst: '2025-09-19', path: '/restaurant/example-pho-fe00000000000008' },
+      { id: 'fe00000000000009', name: 'Example Pho Noodles', grade: 'A', date: '2024-05-01',
+        first: '2025-01-22', otherFirst: '2024-05-01', path: '/restaurant/example-pho-noodles-fe00000000000009' },
+    ],
+  },
   // The history read fails: "Couldn't load" boxes and Try again
   'history-failed': {
     rec: { ...base, i: 'fe00000000000006', n: 'Example Cafe', os: 93, rs: 93, ws: 93, vg: 'A', inf: [], vs: [], ic: 5,
@@ -419,7 +432,7 @@ async function startVite() {
 async function mockApi(page) {
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url());
-    const m = /^\/api\/restaurants\/([^/]+)(\/history|\/followups)?$/.exec(url.pathname);
+    const m = /^\/api\/restaurants\/([^/]+)(\/history|\/followups|\/links)?$/.exec(url.pathname);
     const fx = m && Object.values(FIXTURES).find(f => f.rec.i === m[1]);
     const json = body => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     if (fx && !m[2]) return json(fx.rec);
@@ -427,6 +440,7 @@ async function mockApi(page) {
       return fx.history ? json(fx.history) : route.fulfill({ status: 503, body: 'busy' });
     }
     if (fx && m[2] === '/followups') return json(fx.followups || []);
+    if (fx && m[2] === '/links') return json(fx.links || []);
     return route.fulfill({ status: 503, body: 'offline in the UI check' });
   });
   await page.route('https://tiles.openfreemap.org/**', route => route.abort());

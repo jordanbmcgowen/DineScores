@@ -109,6 +109,12 @@ class FloridaTests(unittest.TestCase):
         csv.writer(stream).writerows(rows)
         return mock.Mock(content=stream.getvalue().encode('latin-1'))
 
+    def test_the_extract_is_read_as_utf8_and_an_older_one_as_latin1(self):
+        # the state's file changed in July 2026: "Caf\u00e9" came in garbled and
+        # was filed as a second restaurant
+        for encoding in ('utf-8', 'utf-8-sig', 'latin-1'):
+            self.assertEqual(dp._fl_text('BENTO CAF\u00c9,1 A ST'.encode(encoding)), 'BENTO CAF\u00c9,1 A ST', encoding)
+
     def test_unknown_current_counts_are_never_shipped_and_a_new_one_is_red(self):
         rejected = []
         freshness = {'groups': {}, 'sources': {}}

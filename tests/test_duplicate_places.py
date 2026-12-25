@@ -64,6 +64,29 @@ class Addresses(unittest.TestCase):
         self.assertIsNone(du.address_parts('Mobile Unit'))
 
 
+    def test_two_unit_numbers_are_not_run_together(self):
+        self.assertNotEqual(du.address_parts('10 Oak St Bldg 2 Ste 5'), du.address_parts('10 Oak St Ste 25'))
+        self.assertEqual(du.address_parts('10 Oak St Ste D 4'), du.address_parts('10 Oak St Ste D4'))
+
+
+class Garbled(unittest.TestCase):
+    def test_utf8_read_as_latin1_is_the_same_name(self):
+        for bad, good in (('Bento Caf\xe3\x89', 'Bento Caf\xe9'), ('JET\xe2\x80\x99S PIZZA', "Jet's Pizza"),
+                          ('3Natives A\xe3\x87Ai & Juicery', '3Natives A\xe7ai & Juicery'),
+                          ('Grandpa\xbfS Tacos', "Grandpa's Tacos")):
+            self.assertEqual(rel(bad, good), 'respelled', bad)
+        self.assertEqual(du.ungarble('S\xe3o Paulo Grill'), 'S\xe3o Paulo Grill', 'a real tilde stays')
+
+
+class Groups(unittest.TestCase):
+    def test_a_bare_street_never_joins_two_street_types(self):
+        rows = [rec('Subway', a, ['2026-01-01']) for a in ('100 Main St', '100 Main', '100 Main Ave')]
+        same = [p for p in du.pairs(rows) if p[0] == 'respelled']
+        self.assertEqual(len(same), 2)
+        self.assertEqual(du.groups(same), [])
+        self.assertEqual(len(du.groups([p for p in du.pairs(rows[:2])])), 1)
+
+
 class Pairs(unittest.TestCase):
     def test_forest_lane(self):
         first = rec('I Love Pho Noodle Soup Grill', '7927 Forest Ln Ste B', ['2025-01-22'], grade='F', score=60)

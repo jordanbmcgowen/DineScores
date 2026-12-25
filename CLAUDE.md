@@ -1137,7 +1137,7 @@ Cloudflare Pages builds on deploy, serves public/
   `restaurant_page`, `city_page`), `official_record` (via `page`,
   `page_history`, `page_followup`, `page_findings`, `records_request`,
   `department_search`) and `select_restaurant` (via `nearby`,
-  `same_city`, `city_lowest`, `city_perfect`, `city_recent`, `city_all`,
+  `same_city`, `same_address`, `city_lowest`, `city_perfect`, `city_recent`, `city_all`,
   `state_page`); the map's
   `view_report` from a `#r/` link says `restaurant_page`, `site_page` or
   `shared_link` (`deepLinkVia`, from the referrer's host and path). Key
@@ -1615,6 +1615,14 @@ middleware.
   histories took about 18 s a record, and the run of 2026-12-12 hit the
   job's 210-minute limit and committed nothing. Tests: `python3 -m unittest
   tests.test_source_qa`.
+- `merge-duplicates.yml` — cron Saturday 10:23 UTC, plus manual (a dry run
+  unless `apply`). Finds restaurants stored under more than one record because
+  the department typed them another way, folds them into one and links the ones
+  whose name changed (`scripts/merge_places.py`; the "One restaurant, one
+  record" invariant). Its plan job only reads and keeps the full rows it is
+  about to change in the `merge-duplicates` artifact for 90 days
+  (`merge_places.py undo` restores from it); a run that would fold more than
+  `max_merges` (1,500) records stops for a person to look.
 - `poll-orange-county.yml` — cron, 05:00 UTC Monday-Saturday. Orange
   County's MHD jurisdiction ignores every date filter and returns only its
   newest 225 inspections (~1.7 days; measured 2026-10-10, see
@@ -2267,7 +2275,8 @@ read yet. The ones worth building next:
   restaurant; D1 `restaurants.kind`, see the institutional-kitchens
   invariant).
   `make_restaurant_id(name, address, city)` is the stable join key across
-  data.js, D1, and the API — don't change its inputs.
+  data.js, D1, and the API — don't change its inputs. A folded id answers with
+  the one it went into (`data/place_aliases.json`).
 - **Schools, child care, hospitals, care homes and senior meal sites ship,
   graded like any restaurant and tagged with their kind** (owner,
   2026-12-09: "schools and hospitals shouldn't be left out"). Until then
@@ -2697,6 +2706,39 @@ read yet. The ones worth building next:
   letters of its 1,046 places A 811 to 782, B 148 to 151, C 37 to 52, F 50
   to 61; 10 places whose only stored visit is a recheck are left as they
   are).
+- **One restaurant, one record: a respelled place is folded, a renamed one
+  only linked** (Jordan, 2026-12-25, "Merge respellings, label renames"). The
+  id hashes the name, address and town as typed, so "633   Folsom St" after
+  "633 Folsom St" was a second restaurant with a grade of its own: 8,871 extra
+  records of 8,652 restaurants on 2026-12-24 (Florida 2,620, San Francisco
+  2,118), 531 of them an old C or F beside a current A or B. The rule is
+  `scripts/duplicate_places.py` (read-only; two records of one department at
+  one ZIP, street address and suite): **respelled** when the names have the
+  same letters and digits once spaces, punctuation, accents, "&" / "and" and
+  legal suffixes are set aside, and every record of the group agrees with
+  every other; **renamed** when one name starts with the other or they are 85%
+  alike, never when they differ in a word or small number that names a part of
+  a place (`PART_WORDS`: bar, kitchen, truck, "#2") nor when both were ever
+  inspected on one day. `scripts/merge_places.py` folds the respelled ones
+  weekly (`merge-duplicates.yml`): inspections move under the id
+  `write_d1_sql` would give them, a report stored under both spellings is kept
+  once, the kept row shows the newest visit and is graded by
+  `_d1_reweight_sql`, follow-ups, low visits and alert follows move, the old
+  page 301s. **`data/place_aliases.json` is what keeps it folded**:
+  `make_restaurant_id` answers with the kept id for every folded one, so never
+  edit or drop the file, and never hash an id without that function. The kept
+  id stays the same run after run. data.js folds its own copies on the next
+  write (`fold_aliased_records`). A renamed pair (7927 Forest Ln Ste B,
+  Dallas: three city permits in a row) is never merged, since the department
+  does not say they are one business: D1 `place_links` holds the pairs and the
+  page and the card say "Earlier record at this address" on one that has gone
+  18 months without a visit since the other began, else "Also at this address"
+  (`src/placeLinks.js`; worked out from the dates each time, so it comes off
+  by itself; of 840 past cases 3.3% were inspected again, against 14% at 12
+  months: a backtest must test the first day the rule turns true). Two live
+  permits under one name and suite share a record, as two spelled alike always
+  did. Tests: `tests/test_duplicate_places.py`, `tests/test_merge_places.py`,
+  `node tests/test_place_links.mjs`.
 - **NYC places split when the city re-spells them.** The id hashes name and
   address, so "55 Water St" becoming "55 Water Street" files a new record
   and leaves the old one on the map with its last grade (1,208 CAMIS over
@@ -10331,7 +10373,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs`, `node tests/test_design_tokens.mjs`, `node tests/test_thin_pages.mjs`, `node tests/test_city_page.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_place_links.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs`, `node tests/test_design_tokens.mjs`, `node tests/test_thin_pages.mjs`, `node tests/test_city_page.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.

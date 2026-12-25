@@ -87,8 +87,26 @@ BUILDING_MAX = 150                # an airport or a stadium: too many permits to
 HOUSE_RE = re.compile(r'\s*(\d[\w-]*)')
 
 
+# UTF-8 read as Latin-1 (Florida's extract from July 2026 on: "Cafã\x89",
+# "JETâ\x80\x99S"; the pipeline's title case lowered the lead byte).
+GARBLE_RE = re.compile('[\u00e2\u00c2]\u0080[\u0080-\u00bf]|[\u00e3\u00c3][\u0080-\u00bf]')
+
+
+def ungarble(text):
+    """The text with UTF-8 that was read as Latin-1 put right."""
+    def fix(m):
+        t = m.group()
+        lead = b'\xe2' if len(t) == 3 else b'\xc3'
+        try:
+            return (lead + t[1:].encode('latin-1')).decode('utf-8')
+        except UnicodeDecodeError:
+            return t
+    # an inverted question mark inside a word is the state's own apostrophe
+    return re.sub('(?<=\\w)\u00bf(?=\\w)', "'", GARBLE_RE.sub(fix, text or ''))
+
+
 def _plain(text):
-    text = unicodedata.normalize('NFKD', text or '')
+    text = unicodedata.normalize('NFKD', ungarble(text))
     return ''.join(c for c in text if not unicodedata.combining(c)).lower()
 
 
@@ -122,7 +140,9 @@ def address_parts(address):
         if tail and not unit and all(re.fullmatch(r'[a-z]?\d+[a-z]?|[a-z]', w) for w in tail):
             unit, tail = tail, []                  # "8870 W Atlantic Ave D4"
         words = words[:k] + tail
-    return toks[0], ' '.join(words), kind, ''.join(sorted(direction)), ''.join(unit).replace('-', '')
+    # "Ste D 4" is "Ste D4", but "Bldg 2 Ste 5" is not "Ste 25"
+    suite = re.sub(r'(?<=\d) (?=\d)', '/', ' '.join(unit)).replace(' ', '').replace('-', '')
+    return toks[0], ' '.join(words), kind, ''.join(sorted(direction)), suite
 
 
 def name_parts(name):
@@ -233,7 +253,9 @@ def pairs(rows):
 
 
 def groups(pair_list):
-    """Records joined by a relation, as lists (union-find by id)."""
+    """Records joined by a relation, as lists (union-find by id). A list whose
+    records do not all pair with one another is left out: "100 Main St" and
+    "100 Main Ave" must not become one place through a bare "100 Main"."""
     parent = {}
 
     def find(x):
@@ -242,14 +264,17 @@ def groups(pair_list):
             parent[x] = parent[parent[x]]
             x = parent[x]
         return x
-    recs = {}
+    recs, linked = {}, set()
     for _, a, b in pair_list:
         recs[a['id']], recs[b['id']] = a, b
+        linked.add(frozenset((a['id'], b['id'])))
         parent[find(a['id'])] = find(b['id'])
     out = defaultdict(list)
     for i, r in recs.items():
         out[find(i)].append(r)
-    return list(out.values())
+    return [g for g in out.values()
+            if len(g) == 2 or all(frozenset((a['id'], b['id'])) in linked
+                                  for i, a in enumerate(g) for b in g[i + 1:])]
 
 
 def calls(older_days, newer_days):

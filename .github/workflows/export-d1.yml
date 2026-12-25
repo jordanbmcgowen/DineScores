@@ -21,7 +21,7 @@ on:
         required: false
         default: false
       places:
-        description: 'Export every restaurant with its address and inspection days instead (scripts/duplicate_places.py)'
+        description: 'Export every restaurant with its address and inspection days, and the full rows of those stored more than once, instead (scripts/merge_places.py)'
         type: boolean
         required: false
         default: false
@@ -54,6 +54,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      - name: Install Python dependencies
+        if: ${{ inputs.places }}
+        # scripts/merge_places.py reads the pipeline module, which imports requests
+        run: pip install requests
+
       - name: Export restaurants and their latest inspections
         env:
           # read from the environment, never interpolated into the script
@@ -63,6 +68,8 @@ jobs:
         run: |
           if [ "$EXPORT_PLACES" = "true" ]; then
             python3 scripts/d1_export.py --out d1_export.jsonl.gz --summary "$GITHUB_STEP_SUMMARY" --places
+            # and the full rows of the restaurants stored more than once
+            python3 scripts/merge_places.py read --places d1_export.jsonl.gz --out before.jsonl.gz
           elif [ "$EXPORT_GRADES" = "true" ]; then
             python3 scripts/d1_export.py --out d1_export.jsonl.gz --summary "$GITHUB_STEP_SUMMARY" --grades
           else
@@ -73,7 +80,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: d1-export
-          path: d1_export.jsonl.gz
+          path: |
+            d1_export.jsonl.gz
+            before.jsonl.gz
           retention-days: 3
           compression-level: 0
           if-no-files-found: error

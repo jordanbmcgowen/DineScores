@@ -1,0 +1,162 @@
+name: One restaurant, one record
+
+# A restaurant's id hashes the name, address and town the department typed.
+# When the department adds a space or writes "Street" for "St", the next
+# visit files a second record and the old one stays on the site with its last
+# grade: 8,871 extra records of 8,652 restaurants on 2026-12-24, 300 to 500
+# more a month. This finds them each week, folds them into one record with
+# every visit, and links (never merges) records whose name changed
+# (scripts/merge_places.py; Jordan's decision of 2026-12-25).
+#
+# The plan job only reads: every restaurant's place and inspection days, then
+# the full rows of the places to merge. Those are saved in the artifact, for
+# 90 days, before anything changes: `merge_places.py undo` puts them back
+# from it. The plan is applied twice to a local copy first and the run stops
+# if a visit would be lost.
+#
+# Manual runs default to a dry run: the report and the SQL are an artifact. A
+# run that would fold more than max_merges records stops, so a change in how
+# a department writes its names is looked at by a person first.
+
+on:
+  schedule:
+    - cron: '23 10 * * 6'     # Saturdays, clear of the Sunday, Wednesday and Thursday refreshes
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Fold the records in D1 and commit the alias file and data.js (otherwise a dry run)'
+        type: boolean
+        default: false
+      max_merges:
+        description: 'Stop when a run would fold more records than this'
+        default: '1500'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: merge-duplicates
+  cancel-in-progress: false
+
+jobs:
+  # Waits while the site is in a traffic spike, so this run does not take
+  # D1 from visitors (scripts/spike_guard.py, docs/traffic-spike-runbook.md).
+  spike-guard:
+    uses: ./.github/workflows/spike-guard.yml
+    secrets: inherit
+
+  plan:
+    needs: spike-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN and/or CLOUDFLARE_ACCOUNT_ID repo secrets."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        # the pipeline module imports requests; these scripts are stdlib
+        run: pip install requests
+
+      - name: Read every restaurant's place and inspection days
+        run: |
+          mkdir -p out
+          python3 scripts/d1_export.py --places --out places.jsonl.gz
+
+      - name: Save the records to merge as they are
+        run: python3 scripts/merge_places.py read --places places.jsonl.gz --out out/before.jsonl.gz
+
+      - name: Plan the merges and try them on a local copy
+        env:
+          MAX_MERGES: ${{ inputs.max_merges || '1500' }}
+        run: |
+          python3 scripts/merge_places.py plan --places places.jsonl.gz --before out/before.jsonl.gz \
+            --out-dir out --summary "$GITHUB_STEP_SUMMARY" --max-merges "$MAX_MERGES"
+
+      - name: Upload the plan and the saved copy
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: merge-duplicates
+          path: out/
+          retention-days: 90
+          if-no-files-found: error
+
+  apply:
+    needs: plan
+    if: ${{ github.event_name == 'schedule' || inputs.apply }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - name: Install Python dependencies
+        run: pip install requests
+
+      - name: Download the plan
+        uses: actions/download-artifact@v4
+        with:
+          name: merge-duplicates
+          path: out/
+
+      - name: Commit the aliases and the embedded records
+        # Before D1: a refresh that starts now files a folded spelling under
+        # the kept record. Applied to main's tip and pushed; when main moved
+        # meanwhile it is applied again to the new tip, never rebased onto
+        # it (data.js is one line).
+        run: |
+          git config --global user.name "DineScores Bot"
+          git config --global user.email "bot@dinescores.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            python3 scripts/merge_places.py files --plan out/plan.json
+            git add public/data.js data/place_aliases.json data/storefront_pins.json
+            if git diff --staged --quiet; then
+              echo "Nothing to commit"
+              exit 0
+            fi
+            git commit -q -m "One restaurant, one record: $(date -u '+%Y-%m-%d')"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "main moved during the push; applying again to its new tip ($attempt of 5)."
+          done
+          echo "::error::could not push after five tries."
+          exit 1
+
+      - name: Fold the records in D1
+        # Set-based and guarded: it can run twice, and a visit filed since
+        # the plan was made moves with its restaurant.
+        run: bash scripts/d1_import.sh dinescores out/merge.sql

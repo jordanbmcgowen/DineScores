@@ -182,6 +182,17 @@ export async function fetchMapCellTile(level, ty, tx) {
   }
 }
 
+/** Other records at the restaurant's address under a close name
+ * (src/placeLinks.js); [] when there are none or the read fails. */
+export async function fetchPlaceLinksFromApi(restaurantId) {
+  try {
+    const rows = await getJson(`/api/restaurants/${encodeURIComponent(restaurantId)}/links`);
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Official ungraded follow-ups, separate from scored inspection history. */
 export async function fetchFollowupsFromApi(restaurantId) {
   try {

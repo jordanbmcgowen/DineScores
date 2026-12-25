@@ -28,6 +28,7 @@ import { sourceNote } from '../../src/sourceNotes.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
 import { parseJson } from '../api/_utils.js';
 import { apiReason, readReasonFacts } from './grade_reason.js';
+import { mergedInto } from './place_links.js';
 
 // 1.1.0 (2026-12-25): zip on the lowest scores, grade_reason,
 // official_score_text. Additions only.
@@ -331,7 +332,9 @@ async function reasonFacts(db, rows) {
 export async function getRestaurant(db, id) {
   const clean = String(id || '').trim().toLowerCase().match(/([a-f0-9]{16})$/);
   if (!clean) throw bad('invalid_id', 'id is the 16-character DineScores restaurant id');
-  const row = await db.prepare('SELECT * FROM restaurants WHERE id = ?').bind(clean[1]).first();
+  // an id folded into another record since a caller saved it answers with that one
+  const row = await db.prepare('SELECT * FROM restaurants WHERE id = ?').bind(clean[1]).first()
+    || await mergedInto(db, clean[1]);
   if (!row) throw new ApiError(404, 'not_found', 'No restaurant with that id');
   const [{ results }, followups] = await Promise.all([db.prepare(
     `SELECT id, inspection_date, risk_score, original_score, inspection_type, results, source_url

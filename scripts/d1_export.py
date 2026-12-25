@@ -54,8 +54,8 @@ come from the inspections index alone):
      "risk_score", "weighted_score", "vetted_grade", "inspection_count",
      "kind", "days": ["2026-12-18", ...]}
 
-That is what scripts/duplicate_places.py reads to find one place stored
-under several records.
+That is what scripts/duplicate_places.py and scripts/merge_places.py read to
+find one place stored under several records.
 """
 import argparse
 import gzip
