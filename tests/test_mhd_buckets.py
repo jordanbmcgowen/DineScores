@@ -2164,7 +2164,7 @@ class UnscoredZeroTests(unittest.TestCase):
     def test_a_window_of_mostly_zeros_raises(self):
         n = dp.DFW_HOLE_UNSCORED_MIN
         rows = self._rows(*[(f'Z{i}', 0, 'Routine') for i in range(n)], ('S95', 95, 'Routine'))
-        with self.assertRaisesRegex(RuntimeError, 'published score of 0'):
+        with self.assertRaisesRegex(RuntimeError, 'no score or a published 0'):
             self._fetch(rows, texts={})
         # a few zeros among scored rows are ordinary
         rows = self._rows(*[(f'Z{i}', 0, 'Visit') for i in range(3)],
@@ -2183,6 +2183,85 @@ class UnscoredZeroTests(unittest.TestCase):
         recs = self._fetch(rows, texts={}, cfg=demerit, key='broomfield')
         self.assertEqual(len(recs), 1)
         self.assertEqual(recs[0]['risk_score'], 100)
+
+
+class UnscoredNullTests(UnscoredZeroTests):
+    """A row with NO score on a tenant that scores its visits is a visit the
+    agency did not score, like the published 0 (2026-12-25): graded from its
+    observations, left out when it cites nothing, never a placeholder C at 70
+    (a search-only read) or a made-up 100 (a read page listing nothing)."""
+
+    def test_a_null_with_nothing_cited_does_not_ship(self):
+        rows = self._rows(('S97', '97', 'Routine'), ('N1', None, 'Complaint'), ('N2', '', 'Routine'))
+        recs = self._fetch(rows, texts={})
+        self.assertEqual([(r['source_id'], r['original_score'], r['risk_score']) for r in recs],
+                         [('S97', 97, 97)])
+        self.assertEqual(dict(dp._FRESHNESS_HOLDS), {}, 'an unscored visit is not an unread one')
+
+    def test_search_only_runs_never_ship_the_placeholder(self):
+        recs = self._fetch(self._rows(('S90', 90, 'Routine'), ('N1', None, 'Routine')))
+        self.assertEqual([(r['source_id'], r['risk_score']) for r in recs], [('S90', 90)])
+        self.assertNotIn(70, [r['risk_score'] for r in recs])
+
+    def test_a_null_with_observations_is_graded_from_them(self):
+        rows = self._rows(('S88', 88, 'Routine'), ('N1', None, 'Complaint'))
+        texts = {'N1': ['Raw chicken stored above ready-to-eat salad in the walk-in cooler']}
+        recs = {r['source_id']: r for r in self._fetch(rows, texts=texts)}
+        n = recs['N1']
+        self.assertIsNone(n['original_score'])
+        self.assertEqual(n['risk_score'], dp.calc_risk_score([dp.classify_violation(t) for t in texts['N1']])[0])
+        self.assertEqual(len(n['violations']), 1)
+
+    def test_a_window_of_mostly_nulls_raises(self):
+        n = dp.DFW_HOLE_UNSCORED_MIN
+        rows = self._rows(*[(f'N{i}', None, 'Routine') for i in range(n)], ('S95', 95, 'Routine'))
+        with self.assertRaisesRegex(RuntimeError, 'no score or a published 0'):
+            self._fetch(rows, texts={})
+
+    def test_every_scored_scale_treats_a_null_as_unscored(self):
+        for key, city, state in (('net', 'Tyler', 'TX'),                 # tx-demerit
+                                 ('bfhd', 'Kennewick', 'WA'),            # points
+                                 ('ca-san-luis-county', 'Paso Robles', 'CA')):   # neg-points
+            cfg = dp.MHD_METRO_JURISDICTIONS[key]
+            self.assertIn(cfg['score_scale'], dp.MHD_TRUSTED_SCORE_SCALES)
+            program = (cfg.get('programs') or ['Food'])[0]
+            rows = [dict(_row('N1', name='Cafe N1', city=city, state=state, program=program,
+                              date='2026-11-10T00:00:00.000Z', score=None),
+                         **{'purpose': 'Routine', 'histPurpose': 'Routine Inspection'})]
+            self.assertEqual(self._fetch(rows, texts={}, cfg=cfg, key=key), [], key)
+
+    def test_a_tenant_that_never_scores_keeps_its_clean_visits(self):
+        cfg = dp.MHD_METRO_JURISDICTIONS['ccbh']                 # 'none': the form publishes no score
+        self.assertEqual(cfg['score_scale'], 'none')
+        rows = [_row('C1', name='Cafe C1', city='Cleveland', state='OH', program=cfg['programs'][0],
+                     purpose='Standard', date='2026-11-10T00:00:00.000Z', score=None)]
+        rows[0]['permitType'] = 'Commercial Food Service'
+        recs = self._fetch(rows, texts={}, cfg=cfg, key='ccbh')
+        self.assertEqual([(r['source_id'], r['risk_score']) for r in recs], [('C1', 100)])
+
+
+class FortWorthNonFoodTests(unittest.TestCase):
+    """Fort Worth's child care sanitation and lodging forms are not food
+    inspections (2026-12-25); its child care KITCHEN form is and ships."""
+
+    def test_the_forms_are_left_out(self):
+        cfg = dp.DFW_JURISDICTIONS['fort-worth-texas']
+        for field, pattern in dp.DFW_EVENT_EXCLUDE.items():
+            self.assertEqual(cfg['exclude'][field], pattern, 'the event-booth rule still holds')
+        types = {'Child Care Facility': False, 'Childcare Tier 1 (licensed for 12-99 children)': False,
+                 'Childcare Tier 3  (licensed for 175+ children)': False,
+                 'Hotels/Motels (Limited Service)': False, 'Hotels/Motels (Full Service)': False,
+                 'Child Care Kitchen': True, 'Restaurant': True, 'Snack Bar': True, 'Grocery Store': True}
+        rows = []
+        for n, t in enumerate(types, 1):
+            r = _row(f'FW{n}', name=f'Place {n}', city='Fort Worth', state='TX', program='Food',
+                     date='2026-11-10T00:00:00.000Z', score=4)
+            r['inspectionType'] = t
+            rows.append(r)
+        fake = FakeSearch({('2026-11-10 to 2026-11-10', '', ''): rows})
+        recs = _run('fort-worth-texas', cfg, fake, since_date='2026-11-10', until_date='2026-11-10')
+        self.assertEqual(sorted(r['inspection_type'] for r in recs),
+                         sorted(t for t, kept in types.items() if kept))
 
 
 class ColoradoTierTests(unittest.TestCase):

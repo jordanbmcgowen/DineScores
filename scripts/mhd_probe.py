@@ -88,6 +88,12 @@ def probe_slug(session, slug, days, end_offset, row_ids=False):
     extra_samples, food_rows = {}, []
     extra_values = collections.defaultdict(collections.Counter)
     raw_scores = collections.Counter()
+    # Rows published with NO score (None or ''): what kind of visit they are.
+    # On a scored tenant ('100', 'tx-demerit', 'points', 'neg-points') such a
+    # row is a visit the department did not score (2026-12-25: the reader
+    # shipped them at a placeholder 70, or at 100 when the page listed nothing).
+    null_kinds = collections.Counter()
+    null_rows = []
     today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     for back in range(end_offset + days - 1, end_offset - 1, -1):
         day = today - timedelta(days=back)
@@ -132,6 +138,11 @@ def probe_slug(session, slug, days, end_offset, row_ids=False):
                 out.setdefault('date_mismatch', 0)
                 out['date_mismatch'] += 1
             label = ' '.join(str(r.get(k) or '') for k in ('programName', 'inspectionType', 'permitType'))
+            if r.get('score') is None or str(r.get('score')).strip() == '':
+                null_kinds[' | '.join(str(r.get(k) or '')[:50] for k in ('inspectionType', 'permitType'))
+                           + ' | ' + dp._mhd_row_purpose(r)[:40]] += 1
+                if FOOD_RE.search(label) and not SKIP_ROW_RE.search(label + ' ' + dp._mhd_row_purpose(r)):
+                    null_rows.append(r)
             if FOOD_RE.search(label):
                 food_scores[score_bucket(r.get('score'))] += 1
                 if not SKIP_ROW_RE.search(label + ' ' + dp._mhd_row_purpose(r)):
@@ -147,6 +158,9 @@ def probe_slug(session, slug, days, end_offset, row_ids=False):
     out['score'] = top(scores)
     out['food_score'] = top(food_scores)
     out['food_rows'] = len(food_rows)
+    out['null_score'] = top(null_kinds, 30)
+    out['null_food_rows'] = len(null_rows)
+    out['_null_rows'] = null_rows
     out['extra_fields'] = {k: [extra[k], extra_samples[k]] for k in extra}
     return out, food_rows
 
@@ -511,6 +525,8 @@ def main(argv=None):
     ap.add_argument('--permit-check', default='',
                     help='with --permit-list: broad name searches (space separated, e.g. "a e") whose '
                          'rows are looked for in the listing')
+    ap.add_argument('--null-details', action='store_true',
+                    help='read the --details pages from food rows published with no score')
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
@@ -560,11 +576,13 @@ def main(argv=None):
     results, food = [], {}
     for slug in slugs:
         res, food_rows = probe_slug(session, slug, args.days, args.end_offset, args.row_ids)
+        null_rows = res.pop('_null_rows', [])
         results.append(res)
-        food[slug] = food_rows
+        food[slug] = null_rows if args.null_details else food_rows
         print(f"{slug}: {res['rows']} rows in {len(res['days'])} days, {res['food_rows']} food; "
               f"programs {res['fields'].get('programName', [])[:6]}; score {res['score']}; "
-              f"food score {res['food_score']}; states {res['fields'].get('state', [])[:3]}; "
+              f"food score {res['food_score']}; no score {res['null_food_rows']} food "
+              f"{res['null_score'][:4]}; states {res['fields'].get('state', [])[:3]}; "
               f"cities {res['city_count']} {res['cities'][:5]}"
               + (f"; ERRORS {res['errors'][:2]}" if res['errors'] else ''), flush=True)
         if dp._MHD_PORTAL_BLOCKED:
