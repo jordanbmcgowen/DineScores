@@ -28589,9 +28589,20 @@ def fetch_philadelphia(since_date=None, limit=None):
     since = str(since_date)[:10] if since_date else (
         (datetime.now() - timedelta(days=PHL_TEST_WINDOW_DAYS if limit else PHL_HISTORY_DAYS))
         .strftime('%Y-%m-%d'))
-    until = os.environ.get('PHL_UNTIL_DATE', '')[:10] or datetime.now().strftime('%Y-%m-%d')
+    until = _backfill_until('PHL') or datetime.now().strftime('%Y-%m-%d')
     ship_from = (datetime.strptime(since, '%Y-%m-%d') - timedelta(days=PHL_MARGIN_DAYS)).strftime('%Y-%m-%d')
-    log.info(f"Fetching Philadelphia data (since={since}, until={until}, limit={limit})")
+    ship_until = until
+    # A history chunk with refresh-data.yml's `tp_history` ('FROM..BEFORE')
+    # lists the places last inspected in [since, until] as usual and ships
+    # each one's visits from FROM to the day before BEFORE: the listing is by
+    # each facility's LAST inspection, so older visits of the places stored
+    # come from listing recent days, not old ones.
+    hist = _tp_history_window()
+    if hist:
+        ship_from = hist[0]
+        ship_until = (datetime.strptime(hist[1], '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Philadelphia data (since={since}, until={until}, limit={limit})"
+             + (f", shipping visits {ship_from}..{ship_until}" if hist else ''))
     session = _phl_session()
     listed, day = [], datetime.strptime(since, '%Y-%m-%d')
     while day.strftime('%Y-%m-%d') <= until:
@@ -28637,7 +28648,7 @@ def fetch_philadelphia(since_date=None, limit=None):
         city = _pa_city(cm.group(1))
         recs, problems = [], []
         for b in blocks:
-            if b['date'] < ship_from or b['date'] > until:
+            if b['date'] < ship_from or b['date'] > ship_until:
                 continue
             if b['template'] and b['template'] != 'RetailFood':
                 continue
