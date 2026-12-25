@@ -25,7 +25,7 @@ class WeeklyLimitTests(unittest.TestCase):
         # A manual run with since_date (a history load) must not keep only the
         # newest 50,000: King County's 2023-24 load kept 2024 and cut 2023.
         src = inspect.getsource(dp.main)
-        for name in ('fetch_boston', 'fetch_seattle', 'fetch_florida'):
+        for name in ('fetch_boston', 'fetch_seattle', 'fetch_florida', 'fetch_la'):
             call = src[src.index(f'data = {name}('):]
             call = call[:call.index(')\n')]
             self.assertIn("None if args.since_date and args.mode != 'test' else record_limit", call, name)

@@ -7053,6 +7053,10 @@ def fetch_la(since_date=None, limit=None):
     """
     log.info(f"Fetching LA County data (since={since_date}, limit={limit})")
     since = str(since_date)[:10] if since_date else None
+    # A history chunk (refresh-data.yml `until_date`) reads only its own
+    # window: the extract holds three years, and without this bound a chunk
+    # for one old quarter re-read everything after it up to the record cap.
+    until = str(_backfill_until() or '')[:10] or None
     items = _la_hub_items()
 
     coords = {}
@@ -7076,6 +7080,8 @@ def fetch_la(since_date=None, limit=None):
             source_max = insp_date
         if not insp_date or (since and insp_date < since):
             continue
+        if until and insp_date > until:
+            continue
         # INACTIVE programs are closed businesses (or prior ownership of a
         # re-permitted location) — don't resurrect them on the map.
         if row.get('PROGRAM STATUS') == 'INACTIVE':
@@ -7091,8 +7097,9 @@ def fetch_la(since_date=None, limit=None):
         inspections.append((serial, insp_date, score, row))
         if limit and len(inspections) >= limit:
             break
-    log.info(f"  LA: {len(inspections)} scored inspections since {since or 'start'}")
-    if not limit or len(inspections) < limit:
+    log.info(f"  LA: {len(inspections)} scored inspections since {since or 'start'}"
+             + (f" until {until}" if until else ''))
+    if not until and (not limit or len(inspections) < limit):
         # The whole extract was read, so source_max is the county's newest
         # row. Between quarterly releases the lookback still re-reads the
         # extract's last days, so the run ships records and the report's
@@ -86951,7 +86958,9 @@ def main():
             since_date=api_since('Wake County'), limit=record_limit)
     if 'la' in args.cities or 'losangeles' in args.cities:
         def _la():
-            data = fetch_la(since_date=api_since('LA County'), limit=record_limit)
+            # A since_date run is a history load: the weekly cap would cut it.
+            data = fetch_la(since_date=api_since('LA County'),
+                            limit=None if args.since_date and args.mode != 'test' else record_limit)
             geocode_missing_coords(data)
             return data
         socrata_jobs['LA County'] = _la
