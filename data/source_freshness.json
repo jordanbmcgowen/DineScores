@@ -1800,10 +1800,13 @@
   },
   "Solano County CA": {
    "last_run": {
-    "at": "2026-12-24",
+    "alert": false,
+    "at": "2026-12-25",
+    "backfill": true,
     "detail": "",
     "latest": "2026-12-17",
-    "records": 518,
+    "records": 542,
+    "run": "51645268501",
     "status": "ok"
    },
    "latest": "2026-12-17"
@@ -2143,8 +2146,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T003114Z_weekly.jsonl.gz",
-  "counted_notes": 134,
+  "cache_file": "jev_20261225T004949Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2155,51 +2157,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 25029,
-    "regex": 135107
+    "jev": 31,
+    "regex": 146
    },
    "summary": {
-    "jev": 138622,
-    "regex": 21514
+    "jev": 162,
+    "regex": 15
    }
   },
-  "distinct_texts": 151082,
-  "elapsed_s": 968.6,
+  "distinct_texts": 176,
+  "elapsed_s": 80.4,
   "f_vs_regex": {
-   "agree": 29108,
-   "jev_only": 141,
-   "regex_only": 36
+   "agree": 123,
+   "jev_only": 1,
+   "regex_only": 1
   },
-  "lines": 160136,
-  "lines_with_judgment": 160136,
+  "lines": 177,
+  "lines_with_judgment": 177,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 143,
-   "hazard_not_asked": 110752,
-   "hazard_verified_alone": 4740,
-   "input_tokens": 194613539,
-   "latency_max": 0.6005725860595703,
-   "latency_total": 1856.718262910843,
-   "lines_asked": 140053,
-   "lines_cached": 11029,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 136,
+   "hazard_verified_alone": 16,
+   "input_tokens": 260589,
+   "latency_max": 0.19251108169555664,
+   "latency_total": 3.231377601623535,
+   "lines_asked": 169,
+   "lines_cached": 7,
    "lines_fallback": 0,
-   "lines_judged": 140053,
+   "lines_judged": 169,
    "mode": "decide",
-   "output_tokens": 52231461,
+   "output_tokens": 67288,
    "questions_asked": {
     "category": 0,
-    "hazard": 29301,
-    "summary": 140053
+    "hazard": 33,
+    "summary": 169
    },
    "request_failures": 0,
-   "requests": 16412
+   "requests": 31
   },
   "record_errors": 0,
-  "records": 31514,
-  "records_with_violations": 29285,
+  "records": 542,
+  "records_with_violations": 125,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
