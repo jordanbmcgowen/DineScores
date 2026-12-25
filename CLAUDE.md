@@ -2774,19 +2774,30 @@ read yet. The ones worth building next:
   after it> Corrective Actions: [CORRECTIVE ACTION] <the standard
   correction, or what was done>'. A line ships whole but for the bracketed
   tag (`_aph_line`; `finding_text()` already keeps advice out of the chips
-  and the text rule). Four standard wordings that name sewage or list every
+  and the text rule). Six standard wordings that name sewage or list every
   pest and report neither are reworded (`APH_REWORDS`: "Observed sewage
   that was not conveyed to the point of disposal and sewage system was not
   constructed ..." is printed under a leaking hand sink and ships as waste
-  water; "a direct connection between the sewage system and a drain"; the
-  advice "to dispose of sewage properly"; 6-501.112's "dead or trapped
-  birds, insects, rodents or other pests"), so only an inspector's own
-  words can read as sewage or a rodent. Tiers only label a line
+  water, as do its short form, cut at "the point of disposal", and
+  5-402.13's other sentence, "Observed sewage that was not disposed through
+  an approved facility"; "a direct connection between the sewage system and
+  a drain"; the advice "to dispose of sewage properly"; 6-501.112's "dead or
+  trapped birds, insects, rodents or other pests"), so only an inspector's
+  own words can read as sewage or a rodent. The last two sewage wordings
+  shipped as printed until 2026-12-25: the regex never fired on them, but
+  Jev read them as sewage seen, and twelve places held an F for a leak under
+  a sink (found by sampling the F's of the first history loads: 12 of 143).
+  **After a first load of a source with stock sentences, sample its F's and
+  read the line that made each.** Stored rows were healed with
+  `scripts/aph_sewage_heal.py` on a history export of the source
+  (`data/d1_seed_2026-12-25_aph_sewage_sentences.sql.gz`: 26 inspections
+  reworded, 20 rows lose the "Sewage backup/issue" summary, 12 grades F to A
+  or B; guarded on id, date and `updated_at`). Tiers only label a line
   (`'tiers': 'aph-form'`: West Virginia's reader, the form's lettered item
   '1a' read as item 1). `src/detailsRequest.js` keeps its 'Austin Open
   Data' entry until the stored places have been read again from the portal
   (history chunks in the shared lane, newest months first). Tests:
-  `tests/test_austin_portal.py`.
+  `tests/test_austin_portal.py`, `tests/test_aph_sewage_heal.py`.
 - **A site whose robots.txt lets ordinary crawlers in and turns away only
   named AI crawlers may be read, as DineScores** (owner's standing rule,
   card pick of 2026-12-24: "Read these and future ones"; no card per site).
