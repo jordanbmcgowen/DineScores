@@ -52,6 +52,11 @@ on:
           'true' also lists every row's inspection id, date and purpose (no
           names), e.g. to tell which stored reports were follow-ups
         default: ''
+      mhd_null_details:
+        description: >-
+          'true' reads the mhd_details pages from food rows the portal
+          published with no score (what an unscored visit's report lists)
+        default: ''
       mhd_terms:
         description: >-
           Bucket-mode search terms to measure on the slugs instead of
@@ -140,6 +145,7 @@ jobs:
       TERMS: ${{ inputs.mhd_terms }}
       END_OFFSET: ${{ inputs.mhd_end_offset }}
       ROW_IDS: ${{ inputs.mhd_row_ids }}
+      NULL_DETAILS: ${{ inputs.mhd_null_details }}
       FIND: ${{ inputs.mhd_find }}
       FIND_FROM: ${{ inputs.mhd_find_from }}
       FIND_PURPOSE: ${{ inputs.mhd_find_purpose }}
@@ -156,7 +162,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install requests
       - name: Sample the tenants
-        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --end-offset "${END_OFFSET:-4}" $( [ "$ROW_IDS" = true ] && echo --row-ids ) --find "${FIND:-}" --find-from "${FIND_FROM:-2024-01-01}" --find-purpose "${FIND_PURPOSE:-}" --find-sort "${FIND_SORT:-}" --permit-list "${PERMIT_LIST:-}" --permit-check "${PERMIT_CHECK:-}" --oc-sweep "${OC_SWEEP:-}" --oc-sweep-printables "${OC_SWEEP_PRINTABLES:-6}" --out mhd_probe.json
+        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --end-offset "${END_OFFSET:-4}" $( [ "$ROW_IDS" = true ] && echo --row-ids ) $( [ "$NULL_DETAILS" = true ] && echo --null-details ) --find "${FIND:-}" --find-from "${FIND_FROM:-2024-01-01}" --find-purpose "${FIND_PURPOSE:-}" --find-sort "${FIND_SORT:-}" --permit-list "${PERMIT_LIST:-}" --permit-check "${PERMIT_CHECK:-}" --oc-sweep "${OC_SWEEP:-}" --oc-sweep-printables "${OC_SWEEP_PRINTABLES:-6}" --out mhd_probe.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
