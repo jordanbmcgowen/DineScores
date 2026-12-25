@@ -30692,7 +30692,8 @@ def _ok_county(county, part, parts, since, state):
 def fetch_oklahoma(since_date=None, limit=None):
     """
     Fetch Oklahoma food service inspections from the state portal (see the
-    section notes). Window: since_date, never later than OK_REREAD_DAYS ago;
+    section notes). Window: since_date, never later than OK_REREAD_DAYS ago
+    (to the backfill chunk's until date when one is set);
     test mode two small counties over OK_TEST_WINDOW_DAYS; no since and no
     limit OK_HISTORY_DAYS.
     """
@@ -30748,6 +30749,13 @@ def fetch_oklahoma(since_date=None, limit=None):
     if cited >= 50 and sum(unknown.values()) > cited * OK_UNKNOWN_TITLE_MAX_SHARE:
         raise RuntimeError(f"Oklahoma: {sum(unknown.values())} of {cited} cited lines carry a title the form table "
                            f"does not know; the form changed")
+    until = _backfill_until('OK')
+    if until:
+        # a history chunk reads every establishment's whole history like any
+        # run; only the visits up to its last day ship
+        later = sum(1 for r in results if r['inspection_date'] > until)
+        results = [r for r in results if r['inspection_date'] <= until]
+        log.info(f"  Oklahoma: {later} inspections after the chunk's last day {until} left out")
     results.sort(key=lambda r: r['inspection_date'])
     if limit:
         results = results[-limit:]
@@ -75502,7 +75510,7 @@ def _ia_chunks(start, until):
     return out
 
 
-def _ia_job(job, visit_from, limit_reports, state):
+def _ia_job(job, visit_from, limit_reports, state, visit_to=IA_LAST_DAY):
     """Read one chunk: its search (split while it fills IA_SEARCH_CAP), every
     result page and the reports of its routine visits from visit_from."""
     cls, d0, d1 = job
@@ -75546,7 +75554,7 @@ def _ia_job(job, visit_from, limit_reports, state):
                     res['skipped']['an institution that names no school, hospital or care home'] += 1
                     continue
                 for day, typ, btn in row['visits']:
-                    if not day or day < visit_from or day > IA_LAST_DAY:
+                    if not day or day < visit_from or day > min(visit_to, IA_LAST_DAY):
                         continue
                     if typ.lower() != 'routine':
                         res['skipped']['not a routine visit'] += 1
@@ -75612,6 +75620,13 @@ def fetch_iowa(since_date=None, limit=None):
     establishment's latest routine inspection; every listed establishment's
     routine visits from IA_HISTORY_START ship. The site stopped at
     IA_LAST_DAY: a window that starts after it reads nothing.
+
+    A history chunk with the refresh's `tp_history` input (FROM..BEFORE,
+    `_tp_history_window`) ships instead each listed establishment's routine
+    visits from FROM to the day before BEFORE: the older visits behind the
+    ones earlier runs stored, read from the same listing (the site lists an
+    establishment by its LATEST visit, so an older window would list only
+    places not inspected since).
     """
     fmt = '%Y-%m-%d'
     until = min(_backfill_until('IA') or IA_LAST_DAY, IA_LAST_DAY)
@@ -75619,7 +75634,13 @@ def fetch_iowa(since_date=None, limit=None):
         start = (datetime.strptime(IA_LAST_DAY, fmt) - timedelta(days=IA_TEST_DAYS)).strftime(fmt)
     else:
         start = max(str(since_date)[:10] if since_date else IA_HISTORY_START, IA_HISTORY_START)
-    log.info(f"Fetching {IA_GROUP} data (latest routine visit {start}..{until}, limit={limit})")
+    visit_from, visit_to = IA_HISTORY_START, IA_LAST_DAY
+    hist = None if limit else _tp_history_window()
+    if hist:
+        visit_from = hist[0]
+        visit_to = (datetime.strptime(hist[1], fmt) - timedelta(days=1)).strftime(fmt)
+    log.info(f"Fetching {IA_GROUP} data (latest routine visit {start}..{until}, limit={limit})"
+             + (f", shipping visits {visit_from}..{visit_to}" if hist else ''))
     if start > until:
         log.info(f"{IA_GROUP}: the old statewide site stopped at {IA_LAST_DAY}; nothing to read")
         return []
@@ -75628,7 +75649,8 @@ def fetch_iowa(since_date=None, limit=None):
         jobs = [j for j in jobs if j[0] == IA_CLASSES[0]]
     state = {'reports': 0, 'lock': threading.Lock()}
     with ThreadPoolExecutor(max_workers=IA_WORKERS) as pool:
-        answers = list(pool.map(lambda j: _ia_job(j, IA_HISTORY_START, IA_TEST_REPORTS if limit else 0, state), jobs))
+        answers = list(pool.map(lambda j: _ia_job(j, visit_from, IA_TEST_REPORTS if limit else 0, state,
+                                                  visit_to), jobs))
     results, skipped, unread, failed, cut = [], collections_Counter(), collections_Counter(), [], 0
     listed = reports = dropped = 0
     for job, res in zip(jobs, answers):

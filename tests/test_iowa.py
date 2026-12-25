@@ -278,5 +278,45 @@ class GridTests(unittest.TestCase):
         self.assertEqual(res['skipped']['an excluded institution by name'], 2)
 
 
+    def test_history_chunk_ships_only_its_window(self):
+        page = result_page([grid_row('FABLE GRILL', '100 Oak St  Des Moines, IA 50309', '08/14/2026', 'Routine', 2,
+                                     past=[('03/05/2025', 'Routine'), ('01/20/2023', 'Routine'),
+                                           ('06/02/2021', 'Routine')])], 1)
+        posted = []
+
+        def fake_post(session, data=None, url=dp.IA_URL, binary=False):
+            if binary:
+                return report(entries=[(22, '3-501.16', 'P', ['Observation: Milk at 45F.'], 'COS')],
+                              date='1/20/2023')
+            posted.append(data)
+            return "<script>window.open('/Common/ExternalFileViewer.aspx?ID=1&amp;Key=2')</script>"
+        state = {'reports': 0, 'lock': threading.Lock()}
+        with mock.patch.object(dp, '_ia_search', return_value=(1, page)), \
+                mock.patch.object(dp, '_ia_post', side_effect=fake_post):
+            res = dp._ia_job(('Restaurant/Caterer', '2026-08-01', '2026-08-15'), '2023-01-01', 0, state,
+                             '2024-09-30')
+        # only the 2023 visit is in the window: 2026 and 2025 are stored, 2021 is before it
+        self.assertEqual(len(posted), 1)
+        self.assertEqual([r['inspection_date'] for r in res['records']], ['2023-01-20'])
+
+    def test_fetch_reads_the_history_window_from_tp_history(self):
+        seen = {}
+
+        def fake_job(job, visit_from, limit_reports, state, visit_to=dp.IA_LAST_DAY):
+            seen[(visit_from, visit_to)] = True
+            return {'records': [], 'skipped': {}, 'unread': {}, 'listed': 0, 'reports': 0,
+                    'dropped': 0, 'cut': False, 'failed': ''}
+        env = {'TP_HISTORY': '2023-01-01..2024-10-01', 'BACKFILL_UNTIL_DATE': '2026-10-14'}
+        with mock.patch.dict(os.environ, env), mock.patch.object(dp, '_ia_job', side_effect=fake_job):
+            dp.fetch_iowa(since_date='2026-10-01')
+        self.assertEqual(list(seen), [('2023-01-01', '2024-09-30')])
+        seen.clear()
+        with mock.patch.dict(os.environ, {'BACKFILL_UNTIL_DATE': '2026-10-14'}), \
+                mock.patch.object(dp, '_ia_job', side_effect=fake_job):
+            os.environ.pop('TP_HISTORY', None)
+            dp.fetch_iowa(since_date='2026-10-01')
+        self.assertEqual(list(seen), [(dp.IA_HISTORY_START, dp.IA_LAST_DAY)])
+
+
 if __name__ == '__main__':
     unittest.main()
