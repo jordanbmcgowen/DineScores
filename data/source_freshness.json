@@ -1729,13 +1729,16 @@
   },
   "San Diego County": {
    "last_run": {
-    "at": "2026-12-20",
+    "alert": false,
+    "at": "2026-12-25",
+    "backfill": true,
     "detail": "",
-    "latest": "2026-12-18",
-    "records": 810,
+    "latest": "2026-12-23",
+    "records": 50000,
+    "run": "51745090458",
     "status": "ok"
    },
-   "latest": "2026-12-18"
+   "latest": "2026-12-23"
   },
   "San Joaquin County CA": {
    "last_run": {
@@ -2206,8 +2209,7 @@
   }
  },
  "jev": {
-  "cache_file": null,
-  "counted_notes": 51,
+  "cache_file": "jev_20261225T085146Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2218,51 +2220,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1427,
-    "regex": 600
+    "jev": 67073,
+    "regex": 14381
    },
    "summary": {
-    "jev": 1919,
-    "regex": 108
+    "jev": 37063,
+    "regex": 44391
    }
   },
-  "distinct_texts": 218,
-  "elapsed_s": 102.3,
+  "distinct_texts": 91,
+  "elapsed_s": 151.5,
   "f_vs_regex": {
-   "agree": 306,
+   "agree": 29048,
    "jev_only": 0,
-   "regex_only": 1
+   "regex_only": 0
   },
-  "lines": 2027,
-  "lines_with_judgment": 2027,
+  "lines": 81454,
+  "lines_with_judgment": 81454,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
+   "hazard_not_asked": 7,
    "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 218,
+   "input_tokens": 7782,
+   "latency_max": 0.10602450370788574,
+   "latency_total": 0.10602450370788574,
+   "lines_asked": 7,
+   "lines_cached": 84,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 7,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 2383,
    "questions_asked": {
     "category": 0,
     "hazard": 0,
-    "summary": 0
+    "summary": 7
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 1
   },
   "record_errors": 0,
-  "records": 592,
-  "records_with_violations": 306,
+  "records": 50000,
+  "records_with_violations": 29048,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8096,7 +8098,7 @@
   },
   "San Diego County DEH": {
    "group": "San Diego County",
-   "latest": "2026-12-18"
+   "latest": "2026-12-23"
   },
   "San Joaquin County Environmental Health Department": {
    "group": "San Joaquin County CA",
