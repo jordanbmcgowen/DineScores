@@ -972,6 +972,31 @@ Cloudflare Pages builds on deploy, serves public/
   the address is a 404, with D1 down and no stored copy a 503. Watch the
   count the build prints: about 11,700 files now, and every indexed city
   still costs one. Tests: `node tests/test_city_page.mjs`.
+  **A city page is written for "lowest restaurant health inspection
+  scores near <ZIP>" searches** (Jordan, 2026-12-24; both the D1 page and
+  the static fallback): the title is `cityTitle` ("<City>, <ST> Restaurant
+  Health Inspection Scores: Lowest Grades and Latest Results", the short
+  form ending at "Lowest Grades" past `TITLE_MAX`, 90 characters: 213 of
+  12,537 pages), every address carries its ZIP (`streetZip`, the read
+  selects `zip`), and the page opens with one dated sentence naming the
+  lowest-graded place of the last 18 months, its full address, score and
+  inspection date (`leadSentence`). Each table shows the DineScores grade
+  beside the department's own score for the latest inspection
+  (`officialCell`, with its unit: "12 penalty points"; the static sample
+  keeps no source label for most places, so it links the place's page
+  instead of printing a number without a unit). **An F whose shown score is
+  70 or more says why** (`functions/_lib/grade_reason.js`; about two thirds
+  of all F's, Dallas 62 of 66): a closure, live pests or droppings, sewage,
+  a failed result the department itself recorded, or a latest inspection
+  under 70, read from the place's summaries and its latest day's results
+  and lines (`readReasonFacts`: by id and `idx_inspections_restaurant`, 40
+  rows a statement, one batch, fails soft to no reason). With nothing to go
+  on it links the inspection, never a guess, and a DineScores F is never
+  called a failed inspection unless the department's result says so. An F
+  under 70 names a closure, a failed result, pests or sewage too (Waco fails
+  a visit at 15 demerits, and "F 66" beside "15 demerits" read as a
+  contradiction), never "scored under 70", which its score already says. A
+  date after today is never the city's newest (`validDay`).
   `functions/restaurant/[slug].js` renders `/restaurant/<name>-<id>` from D1
   (a stale name or bare id 301s to the canonical URL; Restaurant JSON-LD,
   no aggregateRating: a grade is not a review; a "Nearby restaurants" table
