@@ -125,6 +125,25 @@ class Merge(unittest.TestCase):
         self.assertIn(keep, (a, b))
         self.assertEqual(visits(db, keep), [('2026-11-16', 80), ('2024-05-23', 90)])
 
+    def test_a_report_read_twice_is_kept_as_it_was_read_last(self):
+        old = self.b.add('Twice Read', '1201 W Main St', [('2026-04-23', 86, {'source_id': 'h1', 'lines': FLOOR})])
+        new = self.b.add('Twice  Read', '1201 W Main St', [('2026-04-23', 91, {'source_id': 'h1'}), ('2026-09-01', 97)])
+        for later, score, n in ((old, 86, 1), (new, 91, 0)):
+            for rid in (old, new):
+                self.b.recs[rid]['row']['updated_at'] = '2026-12-25T01:00:00+00:00' if rid == later else '2026-07-08T00:00:00+00:00'
+            plan = self.b.plan()
+            self.assertEqual((plan['groups'][0]['keep'], plan['dropped']), (new, 1))
+            changes, problems = mp.rehearse(plan['groups'], self.b.recs, statements(plan)[:-2])
+            self.assertEqual((problems, changes[0]['note']), ([], ''))
+            db = self.b.db()
+            run(db, plan)
+            self.assertEqual(visits(db, new), [('2026-09-01', 97), ('2026-04-23', score)])
+            kept = db.execute("SELECT violations FROM inspections WHERE source_id = 'h1'").fetchone()[0]
+            self.assertEqual(len(json.loads(kept)), n)
+            db.executescript(''.join(mp.undo_sql(plan, self.b.recs, NOW)))
+            ids = lambda d: [tuple(r) for r in d.execute('SELECT id, restaurant_id, risk_score FROM inspections ORDER BY 1')]   # noqa: E731
+            self.assertEqual(ids(db), ids(self.b.db()))
+
     def test_two_different_reports_of_one_day_both_stay_and_the_worse_one_shows(self):
         a = self.b.add('Handi Stop #103', '1201 W Main St', [('2026-04-23', 67, {'source_id': 'h1', 'day_only': True})], 'F')
         b = self.b.add('Handi  Stop #103', '1201 W Main St', [('2026-04-23', 100, {'source_id': 'h2', 'day_only': True})], 'A')
@@ -325,6 +344,28 @@ class DataJs(unittest.TestCase):
         self.assertEqual((alone[0]['i'], n), ('new', 1))
         same, n = dp.fold_aliased_records(recs, {'nobody': 'new'})
         self.assertIs(same, recs)
+
+    def test_an_embedded_place_shows_what_the_database_now_holds(self):
+        b = Book()
+        old = b.add('Embed Cafe', '1 Yew St', [('2025-01-01', 72), ('2025-06-01', 80)], 'C', 78)
+        new = b.add('Embed Cafe', '1 Yew Street', [('2026-01-01', 95)])
+        plan = b.plan()
+        changes, _ = mp.rehearse(plan['groups'], b.recs, statements(plan)[:-2])
+        embed = {c['keep']: c['embed'] for c in changes}
+        stale = self.rec(old, '2025-06-01', 80, vs=[], url='u', src='DataSF', ro='2025-06-02', m='SF')
+        bare = self.rec(new, '2026-01-01', 95)
+        for recs in ([stale], [bare], [stale, bare], [bare, stale]):
+            out, n = mp.patch_embedded([dict(r) for r in recs] + [self.rec('x', '2026-01-01', 90)], {old: new}, embed)
+            self.assertEqual((len(out), n), (2, 1), recs)
+            k = out[0]
+            self.assertEqual((k['i'], k['d'], k['vg'], k['ws'], k['ic'], k['a']), (new, '2026-01-01', 'B', 88, 3, '1 Yew Street'))
+            self.assertEqual(k['h'], [['2026-01-01', 95], ['2025-06-01', 80], ['2025-01-01', 72]])
+            self.assertLessEqual(abs(dp.history_grade(k['h'])[0] - k['ws']), 1)
+            self.assertNotIn('ro', k)
+            self.assertEqual('vs' in k, 'vs' in recs[0], 'the detail budget is not grown')
+        later = self.rec(new, '2026-12-24', 60)
+        out, _ = mp.patch_embedded([later], {old: new}, embed)
+        self.assertEqual(out[0]['d'], '2026-12-24', 'a visit read since the plan stays')
 
     def test_the_files_command_and_its_limit(self):
         b = Book()

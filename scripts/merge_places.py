@@ -29,7 +29,7 @@ What a merge does, per group of records that are one place (`respelled`):
   - Every inspection moves to it, under the id write_d1_sql would give it
     there, so reading the visit again updates it. A report stored under both
     spellings (the same source_id, or the same day, score, type and findings)
-    is kept once.
+    is kept once, as it was read last.
   - The kept row shows the newest inspection (the worst report of its day),
     takes a pin, ZIP or kind it lacks, and is graded again from the joined
     visits by the refresh's own SQL (`_d1_reweight_sql`).
@@ -227,7 +227,7 @@ def plan_group(keep_id, old_ids, recs):
     members = [keep] + [recs[i] for i in old_ids if i in recs]
     best = max((m['row'] for m in members), key=_rank)
     drop, rename = [], []
-    seen, same_text, day_ids = {}, {}, set()
+    seen, same_text, day_ids, texts, written = {}, {}, set(), {}, {}
     for m in members:
         rid = m['row']['id']
         for x in sorted(m['inspections'], key=lambda i: str(i['id'])):
@@ -240,9 +240,15 @@ def plan_group(keep_id, old_ids, recs):
             if twin is None and m is not keep and text not in ('[]', ''):
                 twin = same_text.get(content)
             if twin is not None and m is not keep:
-                drop.append((x['id'], twin))
-                continue
-            seen.setdefault(ident, x['id'])
+                # one report read twice: the reading of the record written last
+                # stands (Houston's reports gain findings between readings)
+                if content != texts[twin] and (m['row'].get('updated_at') or '') > written[twin]:
+                    drop.append((twin, x['id']))
+                else:
+                    drop.append((x['id'], twin))
+                    continue
+            seen[ident] = x['id']
+            texts[x['id']], written[x['id']] = content, m['row'].get('updated_at') or ''
             same_text.setdefault(content, x['id'])
             if _day_id(x['id'], rid, day):
                 if m is not keep and day in day_ids:
@@ -429,6 +435,35 @@ def local_copy(recs):
     return db
 
 
+def embedded_record(row, visits):
+    """What data.js says about a place, from its row and its (day, score,
+    type) visits."""
+    days, classes = {}, defaultdict(list)
+    for day, score, kind in visits:
+        if not day or score is None:
+            continue
+        e = [day, score, dp.REOPENING_FLAG] if kind == dp.REOPENING_TYPE else [day, score]
+        key = dp._h_sort_key(e)
+        if key not in days or score < days[key][1]:
+            days[key] = e
+        if len(e) == 2:
+            classes[day].append(dp.followup_type_class(kind))
+    h = sorted(days.values(), key=dp._h_sort_key, reverse=True)[:dp.MAX_HISTORY]
+    if h and h[0][0] == row['inspection_date'] and len(h[0]) == 2 and row['risk_score'] is not None:
+        h[0][1] = row['risk_score']
+    out = {'n': row['name'], 'a': row['address'], 'c': row['city'], 's': row['state'], 'z': row['zip'],
+           'lt': row['lat'], 'ln': row['lng'], 'd': row['inspection_date'], 'os': row['original_score'],
+           'rs': row['risk_score'], 'ws': row['weighted_score'], 'vg': row['vetted_grade'],
+           'inf': json.loads(row['infractions'] or '[]'), 'vs': json.loads(row['summaries'] or '[]'),
+           'ic': row['inspection_count'], 'src': row['source'] or '', 'url': row['source_url'] or '',
+           'h': dp.mark_followups(h, {d: dp._day_type_class(c) for d, c in classes.items()}, row['source'] or '')}
+    if row['vetted_grade'] == 'C' and (row['weighted_score'] or 0) >= 80:
+        out['tc'] = 1                       # the minor pest cap (_apply_grades)
+    if row['kind']:
+        out['k'] = row['kind']
+    return out
+
+
 def rehearse(groups, recs, statements):
     """Apply the merges twice to a local copy; (changes, problems)."""
     db = local_copy(recs)
@@ -460,10 +495,13 @@ def rehearse(groups, recs, statements):
             continue
         newest = db.execute('SELECT MAX(inspection_date) FROM inspections WHERE restaurant_id = ? '
                             'AND risk_score IS NOT NULL', (g['keep'],)).fetchone()[0]
+        visits = db.execute('SELECT inspection_date, risk_score, inspection_type FROM inspections '
+                            'WHERE restaurant_id = ?', (g['keep'],)).fetchall()
+        changes_note = ''
         if newest and k['inspection_date'] != newest:
             changes_note = 'row is not its newest inspection'
-        else:
-            changes_note = ''
+        elif newest and k['risk_score'] not in {v[1] for v in visits if v[0] == newest}:
+            changes_note = "row's score is not one of its day's"
         shown = recs[g['best']]['row']
         changes.append({'keep': g['keep'], 'old': g['old'], 'name': k['name'], 'address': k['address'],
                         'city': k['city'], 'state': k['state'], 'source': k['source'],
@@ -471,7 +509,8 @@ def rehearse(groups, recs, statements):
                                  recs[i]['row']['inspection_date']] for i in [g['keep']] + g['old']],
                         'shown_was': [shown['vetted_grade'], shown['weighted_score']],
                         'now': [k['vetted_grade'], k['weighted_score'], k['inspection_date']],
-                        'inspections': k['inspection_count'], 'note': changes_note})
+                        'inspections': k['inspection_count'], 'note': changes_note,
+                        'embed': embedded_record(k, [tuple(v) for v in visits])})
     return changes, problems
 
 
@@ -580,6 +619,7 @@ def cmd_plan(args):
     changes, problems = rehearse(plan['groups'], used, merged) if merged else ([], [])
     links = names_sql(plan['names']) + links_sql(plan['links'], now_iso)
     check_sizes(links)
+    plan['embed'] = {c['keep']: c.pop('embed') for c in changes}
     os.makedirs(args.out_dir, exist_ok=True)
     with open(os.path.join(args.out_dir, 'merge.sql'), 'w', encoding='utf-8') as f:
         f.write(''.join(merged + links + ([dp.D1_CITY_INDEX_SQL] if merged else [])))
@@ -619,6 +659,35 @@ def patch_pins(text, aliases):
     return ('{\n' + body + '\n}\n' if n else text), n
 
 
+DETAIL_KEYS = ('vs', 'url', 'src')        # only the newest records carry these (write_data_js)
+
+
+def patch_embedded(records, into, embed):
+    """data.js records of the merged places brought to what D1 now holds:
+    a folded copy goes, the place shows its newest visit and its joined
+    history. into: {folded id: kept id}. (records, places changed)."""
+    out, at, n = [], {}, 0
+    for rec in records:
+        rid = into.get(rec.get('i'), rec.get('i'))
+        want = embed.get(rid)
+        if want is None:
+            out.append(rec)
+            continue
+        if rid in at:
+            continue
+        if (rec.get('d') or '') > (want['d'] or ''):      # inspected again since the plan
+            new = dict(rec, i=rid)
+        else:
+            tags = {k: rec[k] for k in ('ro', 'fx') if str(rec.get(k) or '') >= str(want['d'] or '')}
+            new = {k: v for k, v in {**rec, **want, **tags, 'i': rid}.items()
+                   if (k not in DETAIL_KEYS or k in rec) and (k not in ('ro', 'fx') or k in tags)
+                   and (k != 'tc' or 'tc' in want)}
+        n += new != rec
+        at[rid] = True
+        out.append(new)
+    return out, n
+
+
 def cmd_files(args):
     with open(args.plan, encoding='utf-8') as f:
         plan = json.load(f)
@@ -636,11 +705,17 @@ def cmd_files(args):
     with open(args.data_js, encoding='utf-8') as f:
         content = f.read()
     head, body = content.split('window.DATA = ', 1)
-    records, folded = dp.fold_aliased_records(json.loads(body.rstrip().rstrip(';')), aliases)
-    if folded:
-        with open(args.data_js, 'w', encoding='utf-8') as f:
-            f.write(head + 'window.DATA = ' + json.dumps(records, separators=(',', ':'), default=str) + ';\n')
-    print(f'{len(aliases):,} aliases, {pins} storefront pins moved, {folded} embedded records folded')
+    records, changed = patch_embedded(json.loads(body.rstrip().rstrip(';')), into, plan.get('embed') or {})
+    records, folded = dp.fold_aliased_records(records, aliases)
+    if changed or folded:
+        text = head + 'window.DATA = ' + json.dumps(records, separators=(',', ':'), default=str) + ';\n'
+        if len(text) > dp.DATA_JS_MAX_BYTES:            # fuller histories: trim as a refresh does
+            import d1_fill_history as fh
+            records = fh.write_through_pipeline(records, args.data_js)
+        else:
+            with open(args.data_js, 'w', encoding='utf-8') as f:
+                f.write(text)
+    print(f'{len(aliases):,} aliases, {pins} storefront pins moved, {changed} embedded places brought up to date')
 
 
 def cmd_undo(args):
