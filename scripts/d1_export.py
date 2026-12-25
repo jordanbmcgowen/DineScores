@@ -44,6 +44,18 @@ That is what scripts/d1_reweight.py reads to re-weight every stored grade
 from the whole history (the weekly SQL re-weights only the places a run
 touches). Pages are paused between so the live site's reads are not queued
 behind the export.
+
+With --places every restaurant is exported with where it is and the days it
+was inspected, and no finding text (the lightest read of the four: the days
+come from the inspections index alone):
+
+    {"id", "name", "address", "city", "state", "zip", "lat", "lng", "metro",
+     "source", "source_url", "inspection_date", "original_score",
+     "risk_score", "weighted_score", "vetted_grade", "inspection_count",
+     "kind", "days": ["2026-12-18", ...]}
+
+That is what scripts/duplicate_places.py reads to find one place stored
+under several records.
 """
 import argparse
 import gzip
@@ -115,6 +127,17 @@ FROM (SELECT id, name, city, state, metro, source, inspection_date, risk_score,
         FROM restaurants WHERE id > ?1 ORDER BY id LIMIT ?2) AS r
 LEFT JOIN inspections AS i ON i.restaurant_id = r.id
 ORDER BY r.id, i.inspection_date DESC
+"""
+
+# --places: every restaurant, its place and its inspection days. The days are
+# read from idx_inspections_restaurant alone (restaurant_id, inspection_date).
+PLACES_SQL = """
+SELECT r.id, r.name, r.address, r.city, r.state, r.zip, r.lat, r.lng, r.metro,
+       r.source, r.source_url, r.inspection_date, r.original_score,
+       r.risk_score, r.weighted_score, r.vetted_grade, r.inspection_count, r.kind,
+       (SELECT group_concat(i.inspection_date) FROM inspections AS i
+         WHERE i.restaurant_id = r.id) AS days
+FROM restaurants AS r WHERE r.id > ?1 ORDER BY r.id LIMIT ?2
 """
 
 GRADE_COLS = ('id', 'name', 'city', 'state', 'metro', 'source', 'inspection_date',
@@ -349,6 +372,45 @@ def export_grades(out, page_size=1000, summary=None, pause=0.25):
     return stats
 
 
+def export_places(out, page_size=2000, summary=None, pause=0.25):
+    """Every restaurant's place and inspection days (see the module docstring)."""
+    token = os.environ.get('CLOUDFLARE_API_TOKEN', '')
+    account = os.environ.get('CLOUDFLARE_ACCOUNT_ID', '')
+    if not token or not account:
+        raise SystemExit('CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required')
+    url = API.format(account=account, database=database_id())
+    started = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    stats = Counter()
+    last = ''
+    t0 = time.time()
+    with gzip.open(out, 'wt', encoding='utf-8') as f:
+        f.write(json.dumps({'exported_at': started, 'page_size': page_size, 'places': True}) + '\n')
+        while True:
+            rows = query(url, token, PLACES_SQL, [last, page_size])
+            for row in rows:
+                rec = dict(row)
+                rec['days'] = sorted(set((rec.get('days') or '').split(',')) - {''}, reverse=True)
+                stats['restaurants'] += 1
+                stats['no_address'] += not (rec.get('address') or '').strip()
+                stats['no_inspection_stored'] += not rec['days']
+                f.write(json.dumps(rec, ensure_ascii=False, separators=(',', ':')) + '\n')
+            if len(rows) < page_size:
+                break
+            last = rows[-1]['id']
+            if stats['restaurants'] % 100000 < page_size:
+                print(f"  {stats['restaurants']} restaurants ({time.time() - t0:.0f}s)", flush=True)
+            time.sleep(pause)
+    lines = [f"Exported {stats['restaurants']} restaurants (places) at {started} "
+             f"in {time.time() - t0:.0f}s",
+             '', '| check | count |', '|---|---|']
+    lines += [f'| {k} | {v} |' for k, v in sorted(stats.items())]
+    print('\n'.join(lines))
+    if summary:
+        with open(summary, 'a', encoding='utf-8') as f:
+            f.write('\n'.join(lines) + '\n')
+    return stats
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--out', default='d1_export.jsonl.gz')
@@ -360,9 +422,16 @@ def main(argv=None):
     ap.add_argument('--grades', action='store_true',
                     help='every restaurant with its stored visits and latest-day violations, '
                          'for scripts/d1_reweight.py (see the module docstring)')
+    ap.add_argument('--places', action='store_true',
+                    help='every restaurant with its address and inspection days, for '
+                         'scripts/duplicate_places.py (see the module docstring)')
     args = ap.parse_args(argv)
     sources = [s.strip() for s in args.sources.split('|') if s.strip()]
-    if args.grades:
+    if args.places:
+        if sources or args.grades:
+            raise SystemExit('--places exports every restaurant; leave --sources and --grades out')
+        export_places(args.out, args.page_size or 2000, args.summary)
+    elif args.grades:
         if sources:
             raise SystemExit('--grades exports every restaurant; leave --sources out')
         export_grades(args.out, args.page_size or 1000, args.summary)

@@ -20,6 +20,11 @@ on:
         type: boolean
         required: false
         default: false
+      places:
+        description: 'Export every restaurant with its address and inspection days instead (scripts/duplicate_places.py)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -54,8 +59,11 @@ jobs:
           # read from the environment, never interpolated into the script
           EXPORT_SOURCES: ${{ inputs.sources }}
           EXPORT_GRADES: ${{ inputs.grades }}
+          EXPORT_PLACES: ${{ inputs.places }}
         run: |
-          if [ "$EXPORT_GRADES" = "true" ]; then
+          if [ "$EXPORT_PLACES" = "true" ]; then
+            python3 scripts/d1_export.py --out d1_export.jsonl.gz --summary "$GITHUB_STEP_SUMMARY" --places
+          elif [ "$EXPORT_GRADES" = "true" ]; then
             python3 scripts/d1_export.py --out d1_export.jsonl.gz --summary "$GITHUB_STEP_SUMMARY" --grades
           else
             python3 scripts/d1_export.py --out d1_export.jsonl.gz --summary "$GITHUB_STEP_SUMMARY" --sources "$EXPORT_SOURCES"
