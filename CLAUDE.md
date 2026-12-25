@@ -3919,8 +3919,12 @@ read yet. The ones worth building next:
   permit type and the purpose. Dallas, Fort Worth, Frisco and Tarrant had
   no such rows (probe runs 51745090036, 51745104391). The stored booths are
   removed by `scripts/dfw_event_booths.py` from a history export of 'Plano
-  Health Dept' (`--seed`, guarded on source and name; `--data-js`): run it
-  only on the owner's go, it deletes stored places. Tests:
+  Health Dept' (`--seed`, guarded on source and name; `--data-js`), run
+  on the owner's go of 2026-12-25 (card "Delete them"):
+  `data/d1_seed_2026-12-25_plano_event_booths.sql.gz` deleted the 463
+  places and their 696 visits, and the 99 embedded records left data.js;
+  their pages are plain 404s. Run it again only if booths are found stored
+  again (a run dispatched on older code). Tests:
   `tests/test_dfw_event_vendors.py`.
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
