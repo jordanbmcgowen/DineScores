@@ -32288,7 +32288,8 @@ APH_NOTE_DROP_RE = re.compile(
     r'|\bclosure sign\b|\blegal (?:charges|action)\b|\bcomplete (?:all|the following) tasks\b'
     r'|^\W*(?:contact|attend|schedule)\b.*\bcompliance meeting\b'
     r'|^\W*correct all violations documented\b|^\W*thank(?:s| you)\b|^\W*no (?:additional )?comments?\W*$'
-    r'|\bsignatures?\b|\b(?:any|have|for) questions\b|\bvia e-?mail\b|\be-?mailed (?:to|a copy|the report)\b'
+    r'|\bsignatures?\b|\b(?:any|have|for) questions\b|\bvia e-?mail\b|^\W*e-?mail(?:ed)?\b|\be-?mail sent\b'
+    r'|\bpermit\s*(?:#|no\.?|number)?\s*\d{5,}|^\W*pay\b'
     r'|\bcert(?:ificat(?:e|ion))?\.?\s*(?:no\b|number|#)'
     r'|\b(?:CFM|food (?:protection )?manager|certificat\w+)\b.*\bexp(?:\.|ires?|iration|iring)?(?![a-z])'
     r'|\bexp(?:\.|ires?|iration|iring)?\s*:?\s*(?:date\s*)?(?:of\s*)?\d{1,2}/\d{1,2}/\d{2,4}', re.I)
@@ -32347,10 +32348,10 @@ def _aph_notes(paragraphs):
     lines that ship (see the notes above)."""
     pieces = []
     for para in paragraphs or ():
-        para = WDA_TITLE_NAME_RE.sub('the inspector', ' '.join(str(para or '').split())).strip('*- ')
+        para = ' '.join(APH_TAG_RE.sub(' ', str(para or '')).split()).strip('*-/ ')
         kept, advice_at = [], None
         for sent in APH_NOTE_SENTENCE_RE.split(para):
-            sent = sent.strip().strip('*').strip()
+            sent = sent.strip().strip('*/').strip()
             if (not sent or APH_NOTE_CONTACT_RE.search(sent) or APH_NOTE_DROP_RE.search(sent)
                     or _aph_note_named(sent)):
                 continue

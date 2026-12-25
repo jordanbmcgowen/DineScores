@@ -180,8 +180,8 @@
     ],
     "aph": [
       {
-        "pattern": "\\bfees?\\b|\\bpayments?\\b|\\bclosure sign\\b|\\blegal (?:charges|action)\\b|\\bcomplete (?:all|the following) tasks\\b|\\bcompliance meeting\\b.*\\b(?:contact|attend|schedule)\\b|\\b(?:contact|attend|schedule)\\b.*\\bcompliance meeting\\b|^\\W*correct all violations documented\\b|^\\W*thank(?:s| you)\\b|^\\W*no (?:additional )?comments?\\W*$|\\bsignatures?\\b|\\b(?:any|have|for) questions\\b|\\bvia e-?mail\\b|\\be-?mailed (?:to|a copy|the report)\\b",
-        "reason": "the department's standard sentences in the Additional Comments (re-inspection fees and where to pay, the closure sign and legal warnings, the tasks before a compliance meeting, signatures, whom to ask): never shipped (APH_NOTE_DROP_RE)"
+        "pattern": "\\bfees?\\b|\\bpayments?\\b|\\bclosure sign\\b|\\blegal (?:charges|action)\\b|\\bcomplete (?:all|the following) tasks\\b|\\bcompliance meeting\\b.*\\b(?:contact|attend|schedule)\\b|\\b(?:contact|attend|schedule)\\b.*\\bcompliance meeting\\b|^\\W*correct all violations documented\\b|^\\W*thank(?:s| you)\\b|^\\W*no (?:additional )?comments?\\W*$|\\bsignatures?\\b|\\b(?:any|have|for) questions\\b|\\bvia e-?mail\\b|^\\W*e-?mail(?:ed)?\\b|\\be-?mail sent\\b|\\bpermit\\s*(?:#|no\\.?|number)?\\s*\\d{5,}|^\\W*pay\\b",
+        "reason": "the department's standard sentences in the Additional Comments (re-inspection fees and where to pay, the closure sign and legal warnings, the tasks before a compliance meeting, signatures, what was e-mailed, a permit's number, whom to ask): never shipped (APH_NOTE_DROP_RE)"
       },
       {
         "pattern": "\\bcert(?:ificat(?:e|ion))?\\.?\\s*(?:no\\b|number|#)|\\b(?:CFM|food (?:protection )?manager|certificat\\w+)\\b.*\\bexp(?:\\.|ires?|iration|iring)?(?![a-z])|\\bexp(?:\\.|ires?|iration|iring)?\\s*:?\\s*(?:date\\s*)?(?:of\\s*)?\\d{1,2}/\\d{1,2}/\\d{2,4}|\\(\\d{3}\\)\\s*\\d{3}|\\b\\d{3}[-.\\s]\\d{3}[-.\\s]\\d{4}\\b|\\[email|\\bplease (?:call|contact|e-?mail|text)\\b",
