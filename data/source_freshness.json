@@ -1841,15 +1841,16 @@
    "latest": "2026-12-18"
   },
   "Solano County CA": {
+   "fail_streak": 0,
    "last_run": {
     "alert": false,
     "at": "2026-12-25",
     "backfill": true,
-    "detail": "",
+    "detail": "1733 of 1930 facilities were not opened (the site stopped answering)",
     "latest": "2026-12-17",
-    "records": 549,
-    "run": "51645290767",
-    "status": "ok"
+    "records": 332,
+    "run": "51744267131",
+    "status": "error"
    },
    "latest": "2026-12-17"
   },
@@ -2205,8 +2206,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T074749Z_weekly.jsonl.gz",
-  "counted_notes": 135,
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -2217,51 +2217,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 5920,
-    "regex": 11583
+    "jev": 11,
+    "regex": 87
    },
    "summary": {
-    "jev": 16195,
-    "regex": 1308
+    "jev": 90,
+    "regex": 8
    }
   },
-  "distinct_texts": 15823,
-  "elapsed_s": 213.1,
+  "distinct_texts": 98,
+  "elapsed_s": 93.0,
   "f_vs_regex": {
-   "agree": 3867,
+   "agree": 67,
    "jev_only": 2,
-   "regex_only": 54
+   "regex_only": 0
   },
-  "lines": 17503,
-  "lines_with_judgment": 17503,
+  "lines": 98,
+  "lines_with_judgment": 98,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 67,
-   "hazard_not_asked": 3566,
-   "hazard_verified_alone": 622,
-   "input_tokens": 10120714,
-   "latency_max": 0.449749231338501,
-   "latency_total": 129.75344371795654,
-   "lines_asked": 5791,
-   "lines_cached": 10032,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 98,
    "lines_fallback": 0,
-   "lines_judged": 5791,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 2424896,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 2225,
-    "summary": 5791
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 1105
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 5424,
-  "records_with_violations": 3923,
+  "records": 332,
+  "records_with_violations": 67,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
