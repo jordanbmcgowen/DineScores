@@ -320,6 +320,20 @@
         "strip": "[^.!?]*\\[email[^\\]]{0,12}protected\\][^.!?]*[.!?]?",
         "reason": "a sentence holding an e-mail address the site hides behind '[email protected]' (where to send a permit form or a service report): it never ships, the sentences beside it do (_insi_words, INSI_HIDDEN_CONTACT_RE)"
       }
+    ],
+    "spokane": [
+      {
+        "strip": "\\s*\\(\\s*\\d+\\s*pts?\\.?[^)]*\\)",
+        "reason": "the form's own remark on an item's points ('(5pts. if 42 degrees F to 45 degrees F)'); the item's title ships without it (SPK_POINTS_REMARK_RE)"
+      },
+      {
+        "strip": "\\bSewage,\\s*",
+        "reason": "the form's sewage item ('Sewage, wastewater properly disposed') ships as 'Wastewater properly disposed', so the title alone never reads as a sewage finding (SPK_SEWAGE_ITEM)"
+      },
+      {
+        "strip": ";\\s*entrance controlled\\b",
+        "reason": "the form's pest item ('Insects, rodents, animals not present; entrance controlled') ships in the registered pest wording, without its second clause (SPK_PEST_ITEM)"
+      }
     ]
   },
   "notes": {
@@ -383,6 +397,13 @@
       {
         "end": "^[^\\n|]{3,200}\\n\\|\\nPermit Type$",
         "reason": "the page lists every recent inspection, each a bold line naming the place and a table: a place's row ends at the next place's bold line, also when that place is one the fetcher leaves out (a gas station, a food truck, a market stall)"
+      }
+    ],
+    "spokane": [
+      {
+        "end": "^Facility: ",
+        "reason": "the report file lists every facility in the county, each under a 'Facility' line: a place's rows end at the next facility's line, also when that facility is one the fetcher leaves out (a food truck, a stadium stand, a pharmacy); each facility's 'Address' line follows its name, so a row that does not hold the record's street is a namesake's (\"Mac Daddy's\" and \"Mac Daddy's Pub & Grill\")",
+        "street": true
       }
     ]
   }

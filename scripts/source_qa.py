@@ -735,6 +735,19 @@ def pdf_text(body, dp):
         pages = dp._oc_pdf_text_rows(body)
     except Exception:
         pages = None
+    def words(pp):
+        return sum(len(re.findall(r'[A-Za-z]{4,}', str(run[-1]))) for page in pp or [] for row in page for run in row)
+    # Spokane Regional Health District's report file has no ToUnicode map: its
+    # text is glyph codes that only the pipeline's own reader turns into
+    # characters (_spk_text answers '' for any other PDF). A facility's visits
+    # come newest first, as day_slice expects.
+    if hasattr(dp, '_spk_text') and words(pages) < 20:
+        try:
+            own = dp._spk_text(body)
+        except Exception:
+            own = ''
+        if own:
+            return own
     # Crystal Reports sets its subset fonts outside the text blocks that use
     # them (Tacoma-Pierce County WA's reports): read the way the pipeline's
     # reader does when that gives more words.
@@ -743,9 +756,6 @@ def pdf_text(body, dp):
             alt = dp._oc_pdf_text_rows(body, simple_tounicode=True, carry_font=True)
         except Exception:
             alt = None
-
-        def words(pp):
-            return sum(len(re.findall(r'[A-Za-z]{4,}', str(run[-1]))) for page in pp or [] for row in page for run in row)
         if alt and words(alt) > words(pages):
             pages = alt
     out = []
@@ -1091,10 +1101,14 @@ class NameIndex:
     whose findings were asked for) is any listed place's by name and date,
     and the text after its row is the next place's."""
 
-    def __init__(self, records, ends=()):
+    def __init__(self, records, ends=(), street=False):
         # ends: patterns where a row stops though no run name follows (the
         # findings panel of a place the run left out: a school, a hospital)
         self.ends = list(ends)
+        # street: every row prints its place's street, so a row found by a
+        # name that does not hold the record's street is another place's (a
+        # name that starts a longer one: "Mac Daddy's" in "Mac Daddy's Pub")
+        self.street = bool(street)
         self.count = Counter(compact(r.get('name')) for r in records)
         self.by_prefix = defaultdict(list)
         for n in self.count:
@@ -1165,7 +1179,7 @@ class NameIndex:
                 if m:
                     nxt = m.start()
             piece = text[st:min(nxt, st + cap)]
-            if self.count[own] > 1 and len(street) >= 8 and street not in compact(piece):
+            if (self.count[own] > 1 or self.street) and len(street) >= 8 and street not in compact(piece):
                 continue                    # a namesake's row (two Sonics on one list)
             pieces.append(piece)
         return '\n'.join(pieces)
@@ -1615,11 +1629,16 @@ def load_allowlist(path=ALLOWLIST):
     # Where a place's row of a list page ends when no listed name follows
     # it: {'end': regex, 'reason'} (Arkansas prints the findings panel of
     # the row asked for after the grid, under a heading naming the place,
-    # which may be one the fetcher leaves out).
+    # which may be one the fetcher leaves out). 'street': true says every
+    # row prints its place's street, so a row found by the name that does
+    # not hold the record's street is another place's (Spokane's report: a
+    # name that starts a longer one).
     for scope, entries in (data.get('rows') or {}).items():
         for e in entries:
             try:
                 out[('rows', scope)].append((re.compile(e['end'], re.I | re.M), e.get('reason', '')))
+                if e.get('street') is True:
+                    out[('rows_street', scope)].append(True)
             except (re.error, KeyError, TypeError):
                 pass
     # JSON fields that hold a date as an epoch number (ArcGIS: milliseconds
@@ -1891,7 +1910,8 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
     rng = rng or random.Random(0)
     line_cap = getattr(dp, 'LINE_TEXT_MAX', 500)
     url_counts = Counter(str(r.get('source_url') or '').split('#')[0] for r in records)
-    names = NameIndex(records, ends=[rx for scope in _scopes(unit) for rx, _ in allow.get(('rows', scope), ())])
+    names = NameIndex(records, ends=[rx for scope in _scopes(unit) for rx, _ in allow.get(('rows', scope), ())],
+                      street=any(allow.get(('rows_street', scope)) for scope in _scopes(unit)))
     linked = []
     parts = []
     dates = [(rx, zone) for scope in _scopes(unit) for rx, zone, _ in allow.get(('dates', scope), ())]

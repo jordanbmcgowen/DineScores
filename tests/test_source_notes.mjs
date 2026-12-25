@@ -31,6 +31,13 @@ test('Solano County says it posts major findings only', () => {
   assert.doesNotMatch(note, /violation/i);
 });
 
+test('Spokane says its report lists items without points and can be a year old', () => {
+  const note = sourceNote({ src: 'Spokane Regional Health District' });
+  assert.match(note, /without points/);
+  assert.match(note, /up to a year old/);
+  assert.doesNotMatch(note, /violation|rating/i);
+});
+
 test('other sources, and nothing, have no note', () => {
   assert.equal(sourceNote({ src: 'NYC Open Data' }), null);
   assert.equal(sourceNote({ src: 'toString' }), null);

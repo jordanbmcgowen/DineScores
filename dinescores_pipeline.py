@@ -82825,6 +82825,605 @@ def fetch_thurston(since_date=None, limit=None):
     return out
 
 
+# ─── SPOKANE COUNTY WA (the Health District's yearly report file) ───────────
+# Spokane Regional Health District publishes one PDF, "Food Inspection
+# Violations" (SPK_FILE, linked from SPK_PAGE as "Food Establishments";
+# srhd.org's robots.txt lets ordinary crawlers in and turns away named AI
+# crawlers: read as DineScores under the owner's rule of 2026-12-24). It
+# covers about a year ('12/31/2024 to 1/15/2026', printed 1/21/2026) and is
+# replaced about once a year, so the newest inspection is up to a year old
+# and the group reads as late between files.
+# The file is alphabetical: a row per facility (name, street; no town, ZIP,
+# permit number or type), under it a row per visit ('Inspection Date:
+# MM/DD/YYYY' and the visit's type) and under that the Washington form items
+# cited, number and title. No points, no words, no closure. A visit that
+# cites nothing prints 'Violations' and no item: a clean visit.
+# The text has no ToUnicode map: each glyph is a two-byte code that is its
+# ASCII code less 29 (the usual order of a Windows TrueType font; past '~'
+# the order is Mac Roman's), each run one BT block at its own Tm, the page
+# drawn top down. _spk_pages reads that and nothing else: a file that does
+# not read as SPK_MIN_FACILITIES facilities raises.
+# Graded on Washington's own points, which the form fixes per item
+# (SPK_POINTS, checked against King County's open data, where every item
+# carries one value but hot holding, 25 or 5, and cold holding, 10 or 5: the
+# report does not say which, and the full value counts). Risk is 100 less the
+# points of the items cited, each item once; items 1-27 are the form's red
+# items (priority), the rest blue (core), labels only. Nothing is shipped as
+# the district's own score: it publishes none.
+# ROUTINE INSPECTION visits ship graded. A re-inspection or follow-up that
+# cites nothing is the violations_corrected follow-up (it links the
+# district's page); one that still cites items ships nothing, as do
+# pre-operational, educational and site visits.
+# The file names no town. data/spokane_places.json gives each street address
+# its postal town, ZIP and point (scripts/spokane_towns.py: the Census
+# geocoder town by town, then OpenStreetMap's for what it misses; null for an
+# address neither finds). An address the table has never been asked about
+# ships nothing, and when such addresses are more than SPK_UNPLACED_MAX of a
+# file the group goes red: run the script, then load again.
+# A weekly run downloads the file and ships it only when it is a new one
+# (its printed date, period and counts: `report` in the source's freshness
+# entry); a run with an until_date or an earlier since_date ships the visits
+# in its window whatever the file.
+SPK_GROUP = 'Spokane County WA'
+SPK_SOURCE = 'Spokane Regional Health District'
+SPK_PAGE = 'https://srhd.org/programs-and-services/foodsafety/food-establishment-inspections'
+SPK_FILE = 'https://assets.srhd.org/assets/media/documents/FoodReportWebsite.pdf'
+SPK_FILE_RE = re.compile(r'href="(https://assets\.srhd\.org/[^"\s]*?/FoodReportWebsite[^"/\s]*\.pdf)"', re.I)
+SPK_PLACES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'spokane_places.json')
+SPK_PLACES_MIN = 1000                 # addresses the table must hold
+SPK_MIN_FACILITIES = 1200             # 2,047 in the file of 2026-01-21
+SPK_MIN_VISITS = 1500                 # 3,291
+SPK_UNREAD_MAX = 25                   # body lines the reader does not know
+SPK_UNPLACED_MAX = 0.03               # share of a file's addresses the table has never been asked about
+SPK_LOOKBACK_SLACK_DAYS = 14          # a since_date this far before the recorded latest is a load
+SPK_TIMEOUT = 120
+SPK_RED_ITEMS = 27
+SPK_BODY_SIZE = (9.5, 11.5)           # the rows' type size; headings and footers are other sizes
+SPK_LINE_TOL = 1.5
+SPK_ADDRESS_X = 400.0                 # the Address column starts here
+SPK_TYPE_X = 235.0                    # a visit's type, right of its date
+SPK_BOX = (47.20, 48.10, -118.00, -116.90)                  # the county: south, north, west, east
+# Washington's points per form item (red 1-27, blue 28-50)
+SPK_POINTS = dict(zip(range(1, 51), (
+    5, 5, 25, 25, 25, 10, 15, 15, 10, 10, 10, 5, 15, 5, 5, 25, 25, 25, 25, 15, 10, 5, 5, 10, 10, 10, 10,
+    5, 5, 3, 5, 5, 5, 5, 3, 3, 3, 3, 3, 5, 5, 5, 3, 5, 5, 3, 3, 2, 2, 2)))
+SPK_PEST_ITEM, SPK_SEWAGE_ITEM = 32, 45
+# the form's titles in full (the report cuts a title at 100 characters)
+SPK_TITLES = dict(zip(range(1, 51), (
+    'PIC present, demonstrates knowledge and performs duties to maintain AMC; certified manager on staff',
+    'Food worker cards current for all food workers; new food workers trained',
+    'Proper ill worker and conditional employee practices; no ill workers present; proper reporting of illness',
+    'Hands washed as required',
+    'Proper barriers used to prevent bare hand contact with ready-to-eat foods',
+    'Adequate handwashing facilities',
+    'Food obtained from approved source',
+    'Water supply, ice from approved source',
+    'Proper washing of fruits and vegetables',
+    'Food in good condition, safe and unadulterated; approved additives',
+    'Proper disposition of returned, unsafe, or contaminated food; proper date marking procedures for food',
+    'Proper shellstock ID; wild mushroom ID; parasite destruction procedures for fish',
+    'Food contact surfaces cleaned and sanitized; no cross contamination',
+    'Raw meats below or away from ready-to-eat food; species separated',
+    'Proper preparation of raw shell eggs',
+    'Proper cooling procedures',
+    'Proper hot holding temperatures',
+    'Proper cooking time and temperature; proper use of non-continuous cooking',
+    'No room temperature storage; proper use of time as a control, procedures available',
+    'Proper reheating procedures for hot holding',
+    'Proper cold holding temperatures',
+    'Accurate thermometer provided and used to evaluate temperature of time/temperature control for safety foods',
+    'Proper Consumer Advisory posted for raw or undercooked foods',
+    'Pasteurized foods used as required; prohibited foods not offered',
+    'Toxic substances properly identified, stored, used',
+    'Compliance with valid permit; operating and risk control plans, and required written procedures',
+    'Compliance with variance; specialized processes; HACCP plan',
+    'Food received at proper temperature',
+    'Adequate equipment for temperature control',
+    'Proper thawing methods used',
+    'Food properly labeled; proper date marking',
+    'Insects, rodents, and animals not present',
+    'Potential food contamination prevented during delivery, preparation, storage, display',
+    'Wiping cloths properly used, stored; sanitizer concentration',
+    'Employee cleanliness and hygiene',
+    'Proper eating, tasting, drinking, or tobacco use',
+    'In-use utensils properly stored',
+    'Utensils, equipment, linens properly stored, used, handled',
+    'Single-use and single-service articles properly stored, used',
+    'Food and nonfood surfaces properly used and constructed; cleanable',
+    'Warewashing facilities properly installed, maintained, used; sanitizer concentration; test strips available',
+    'Food-contact surfaces maintained, cleaned, sanitized',
+    'Non food-contact surfaces maintained and clean',
+    'Plumbing properly sized, installed, and maintained; proper backflow devices, indirect drains, no '
+    'cross-connections',
+    'Wastewater properly disposed',
+    'Toilet facilities properly constructed, supplied, cleaned',
+    'Garbage, refuse properly disposed; facilities maintained',
+    'Physical facilities properly installed, maintained, cleaned; unnecessary persons excluded from establishment',
+    'Adequate ventilation, lighting; designated areas used',
+    'Posting of permit; mobile establishment name easily visible')))
+SPK_BT_RE = re.compile(rb'BT(.*?)ET', re.S)
+SPK_TM_RE = re.compile(rb'/\w+\s+([\d.]+)\s+Tf\s+[-\d.]+\s+[-\d.]+\s+[-\d.]+\s+[-\d.]+\s+([-\d.]+)\s+([-\d.]+)\s+Tm')
+SPK_HEX_RE = re.compile(rb'<([0-9A-Fa-f]+)>')
+SPK_DATE_RE = re.compile(r'Inspection\s*Date\s*:\s*(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})', re.I)
+SPK_PERIOD_RE = re.compile(r'(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})\s*to\s*(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})', re.I)
+SPK_PRINTED_RE = re.compile(r'Report\s*Date\s*:\s*(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})', re.I)
+SPK_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+SPK_FOLLOWUP_RE = re.compile(r're-?\s?inspection|follow', re.I)
+SPK_POINTS_REMARK_RE = re.compile(r'\s*\(\s*\d+\s*pts?\.?[^)]*\)', re.I)
+SPK_STREET_TYPES = frozenset({'AVE', 'ST', 'RD', 'DR', 'BLVD', 'PKY', 'PKWY', 'LN', 'CT', 'CIR', 'PL', 'WAY', 'WY',
+                              'LOOP', 'TRL', 'HWY', 'HIGHWAY'})
+SPK_DIRS = frozenset({'N', 'S', 'E', 'W', 'NE', 'NW', 'SE', 'SW'})
+# a commissary whose address a dozen trucks and caterers share, and the
+# fairgrounds' booths
+SPK_SKIP_ADDRESSES = frozenset({'1014 N PINES RD 120', '404 N HAVANA ST'})
+SPK_EXCLUDED_NAME_RE = re.compile(
+    r"\btruck\b|\btrailer\b|\bcart\b|\bmobile\b|on the move|concession|\bstadium\b|\barena\b"
+    r"|athletic c(?:en)?te?r|\bspokane indians\b|\bfield\s*(?:$|-)|\breese court\b|fair ?(?:booth|grounds)"
+    r"|\bwarehouse\b|vending", re.I)
+SPK_INITIALISM_RE = re.compile(r"\b(?:Ewu|Wsu|Sfcc|Scc|Vfw|Afc|Ymca|Ywca|Ihop|Kfc|Bbq)\b")
+SPK_CATERER_RE = re.compile(r"\bcater(?:ing|ed|ers?|s)?\b", re.I)
+SPK_KITCHEN_WORD_RE = re.compile(r"caf[e\u00e9]|bakery|\bdeli\b|grill|restaurant|bistro|\bbbq\b|barbe|pizz|"
+                                 r"coffee|espresso|\bbar\b|\bpub\b|diner|eatery|kitchen", re.I)
+_SPK_PLACES = {}
+
+
+def _spk_char(code):
+    """A glyph code as its character ('' for one the reader does not know)."""
+    c = code + 29
+    if 32 <= c < 127:
+        return chr(c)
+    try:
+        return bytes([code + 30]).decode('mac_roman')
+    except (ValueError, UnicodeDecodeError):
+        return ''
+
+
+def _spk_pages(pdf):
+    """The file's text, page by page: [(y, x, size, text)] top to bottom,
+    one entry per run."""
+    objs = _sgl_objects(pdf)
+    pages = []
+    for pn in _pdf_page_order(objs):
+        body = objs.get(pn) or b''
+        m = re.search(rb'/Contents\s*\[(.*?)\]', body, re.S)
+        refs = _PDF_REF_RE.findall(m.group(1)) if m else re.findall(rb'/Contents\s+(\d+)\s+0\s+R', body)
+        content = b'\n'.join(_pdf_stream(objs.get(int(r)) or b'') or b'' for r in refs)
+        runs = []
+        for blk in SPK_BT_RE.findall(content):
+            m = SPK_TM_RE.search(blk)
+            if not m:
+                continue
+            text = ''
+            for h in SPK_HEX_RE.findall(blk[m.end():]):
+                for i in range(0, len(h) - 3, 4):
+                    text += _spk_char(int(h[i:i + 4], 16))
+            if text:
+                runs.append((float(m.group(3)), float(m.group(2)), float(m.group(1)), text))
+        pages.append(sorted(runs))
+    return pages
+
+
+def _spk_lines(runs):
+    """A page's runs as lines: runs within SPK_LINE_TOL of the line's first,
+    left to right."""
+    lines = []
+    for run in runs:
+        if lines and abs(run[0] - lines[-1][0][0]) <= SPK_LINE_TOL:
+            lines[-1].append(run)
+        else:
+            lines.append([run])
+    return [sorted(ln, key=lambda r: r[1]) for ln in lines]
+
+
+def _spk_report(pdf):
+    """(facilities, meta) of a report file: each facility {'name', 'address',
+    'visits': [{'date', 'type', 'items': [(number, title)]}]} in the file's
+    order; meta is its printed date, its period and the lines not read."""
+    pages = _spk_pages(pdf)
+    lo, hi = SPK_BODY_SIZE
+    meta = {'printed': '', 'from': '', 'to': '', 'unread': 0}
+    facs, fac, visit = [], None, None
+
+    def iso(mm, dd, yyyy):
+        try:
+            return datetime(int(yyyy), int(mm), int(dd)).strftime('%Y-%m-%d')
+        except ValueError:
+            return ''
+    for runs in pages:
+        other = ' '.join(''.join(r[3] for r in ln) for ln in _spk_lines([r for r in runs if not lo <= r[2] <= hi]))
+        m = SPK_PRINTED_RE.search(other)
+        if m and not meta['printed']:
+            meta['printed'] = iso(*m.groups())
+        m = SPK_PERIOD_RE.search(other)
+        if m and not meta['from']:
+            meta['from'], meta['to'] = iso(*m.groups()[:3]), iso(*m.groups()[3:])
+        for ln in _spk_lines([r for r in runs if lo <= r[2] <= hi]):
+            left = ''.join(r[3] for r in ln if r[1] < SPK_TYPE_X)
+            head = left.strip()
+            m = SPK_DATE_RE.search(left)
+            if m:
+                visit = {'date': iso(*m.groups()), 'items': [],
+                         'type': ' '.join(''.join(r[3] for r in ln if r[1] >= SPK_TYPE_X).split())}
+                if fac is None or not visit['date']:
+                    meta['unread'] += 1
+                else:
+                    fac['visits'].append(visit)
+                continue
+            if head == 'Violations':
+                continue
+            first = ln[0][3].strip()
+            if re.fullmatch(r'\d{1,2}', first) and len(ln) > 1 and ln[0][1] > 100:
+                if visit is None:
+                    meta['unread'] += 1
+                else:
+                    visit['items'].append((int(first), ' '.join(''.join(r[3] for r in ln[1:]).split())))
+                continue
+            name = ' '.join(''.join(r[3] for r in ln if r[1] < SPK_ADDRESS_X).split())
+            address = ''.join(r[3] for r in ln if r[1] >= SPK_ADDRESS_X).strip()
+            if name == 'Facility' and address == 'Address':
+                continue
+            if not name or not any(r[1] >= SPK_ADDRESS_X for r in ln):
+                meta['unread'] += 1
+                continue
+            fac = {'name': name, 'address': address, 'visits': []}
+            facs.append(fac)
+            visit = None
+    return facs, meta
+
+
+def _spk_text(pdf):
+    """The report as plain text for a person or the audit to read ('' when
+    the file is not this report): a facility's visits newest first, a title
+    the report cut at 100 characters printed whole."""
+    try:
+        facs, meta = _spk_report(pdf)
+    except Exception:
+        return ''
+    if sum(len(f['visits']) for f in facs) < 3:          # not this report
+        return ''
+    out = [f"Food Inspection Violations {meta['from']} to {meta['to']}", f"Report Date: {meta['printed']}", '']
+    for fac in facs:
+        out.append(f"Facility: {fac['name']}")
+        out.append(f"Address: {fac['address']}")
+        for v in sorted(fac['visits'], key=lambda v: v['date'], reverse=True):
+            y, mth, d = v['date'].split('-')
+            out.append(f"Inspection Date: {mth}/{d}/{y} {v['type']}")
+            out.append('Violations')
+            for n, title in v['items']:
+                whole = SPK_TITLES.get(n, '')
+                if len(title) >= 95 and whole.lower().startswith(title.lower()):
+                    title = whole                    # the report cut it at 100 characters
+                out.append(f'{n:02d} {title}')
+        out.append('')
+    return '\n'.join(out)
+
+
+def _spk_street(address):
+    """(street without its unit, the address as it ships): the unit is what
+    follows two spaces or the street's type ('1014 N Pines RD 120', '122 S
+    Monroe  A'); a numbered highway keeps its number ('10198 W Highway 2')."""
+    raw = (address or '').replace('\xa0', ' ').strip()
+    shown = ' '.join(raw.split())
+    parts = [p for p in re.split(r'\s{2,}', raw) if p]
+    if len(parts) > 1 and re.fullmatch(r'\d+', parts[0]):
+        parts[:2] = [parts[0] + ' ' + parts[1]]
+    toks = (parts[0] if parts else '').split()
+    cut = len(toks)
+    for i in range(len(toks) - 1, 0, -1):
+        t = toks[i].upper().strip('.,')
+        if t in SPK_STREET_TYPES:
+            cut = i + 1
+            if (t in ('HWY', 'HIGHWAY') and i + 1 < len(toks) and re.fullmatch(r'\d{1,3}', toks[i + 1])
+                    and (toks[i - 1].upper() in SPK_DIRS or re.fullmatch(r'\d+', toks[i - 1]))):
+                cut = i + 2
+            break
+    return ' '.join(toks[:cut]), shown
+
+
+def _spk_key(address):
+    """The table's key for an address: its street, in capitals."""
+    return _spk_street(address)[0].upper()
+
+
+def _spk_places():
+    """{street key: (town, zip, lat, lng) or None}: data/spokane_places.json."""
+    if not _SPK_PLACES:
+        with open(SPK_PLACES_FILE, encoding='utf-8') as fh:
+            data = json.load(fh)
+        table = data.get('places') if isinstance(data, dict) else None
+        if not isinstance(table, dict) or len(table) < SPK_PLACES_MIN:
+            raise RuntimeError(f"{SPK_GROUP}: data/spokane_places.json holds "
+                               f"{len(table) if isinstance(table, dict) else 0} addresses "
+                               f"(expected {SPK_PLACES_MIN}+): without it no place has a town")
+        for key, v in table.items():
+            _SPK_PLACES[key] = (str(v[0]), str(v[1] or ''), v[2], v[3]) if v else None
+    return _SPK_PLACES
+
+
+def _spk_name(raw):
+    """A facility's name as it ships: the trade name after 'dba', legal
+    suffixes off, a name typed in capitals in title case."""
+    name = ' '.join((raw or '').split()).strip(' -,')
+    m = re.search(r'\s+d\.?b\.?a\.?:?\s+(?=\S)', name, re.I)
+    if m:
+        name = name[m.end():].strip(' -,')
+    name = re.sub(r',?\s+(?:l\.?l\.?c\.?|inc\.?|corp\.?|co\.,?\s+inc\.?|ltd\.?)\s*$', '', name, flags=re.I).strip(' -,')
+    m = re.match(r'^(.*\S)(?:,\s*The|\s*\(\s*The\s*\))$', name, re.I)
+    if m:
+        name = ('THE ' if not re.search(r'[a-z]', m.group(1)) else 'The ') + m.group(1)
+    if name and not re.search(r'[a-z]', name):
+        name = SPK_INITIALISM_RE.sub(lambda w: w.group(0).upper(), _dvs_case(name))
+    return name
+
+
+def _spk_fold(name):
+    """A name's letters and digits, '&' read as 'and': what two spellings of
+    one place share ("Mac Daddy's" and "MacDaddy's")."""
+    return re.sub(r'[^a-z0-9]', '', name.lower().replace('&', ' and '))
+
+
+def _spk_name_out(raw, name):
+    """Why a facility ships nothing by its name, or '': trucks, stands and
+    venues, caterers that name no kitchen, then the shared rules (a name with
+    a kitchen word, 'Cafe and Catering', 'Liquor Bar', is not left out for
+    the catering or liquor in it)."""
+    if scope_name_excluded(SPK_EXCLUDED_NAME_RE, raw) or scope_name_excluded(SPK_EXCLUDED_NAME_RE, name):
+        return 'a truck, a stand or a venue by name'
+    kitchen = bool(SPK_KITCHEN_WORD_RE.search(name))
+    if SPK_CATERER_RE.search(name) and not kitchen:
+        return 'a caterer by name'
+    if institution_excluded(name) or (not kitchen and not _cceh_name_ships(name)):
+        return 'not a restaurant by name'
+    why = _achd_name_out(name)
+    return '' if kitchen and why == 'not a restaurant by name' else why
+
+
+def _spk_title(number, printed):
+    """A cited item's title as it ships: the form's own, in full, without the
+    remark on its points; the pest and sewage items in their neutral
+    wording."""
+    title = SPK_TITLES.get(number)
+    seen = ' '.join(SPK_POINTS_REMARK_RE.sub('', printed or '').split())
+    if title and number not in (SPK_PEST_ITEM, SPK_SEWAGE_ITEM):
+        a, b = re.sub(r'[^a-z]', '', seen.lower())[:12], re.sub(r'[^a-z]', '', title.lower())
+        if a and not b.startswith(a):
+            return seen, False          # the form numbers another item here: its own words ship
+    return title or seen or 'Item cited, no description given', True
+
+
+def _spk_lines_of(items, stats):
+    """(violation lines, points) of a visit's cited items, each item once."""
+    lines, points, seen = [], 0, set()
+    for number, printed in items:
+        if number in seen:
+            continue
+        seen.add(number)
+        title, known = _spk_title(number, printed)
+        stats['items'] += 1
+        if not known or number not in SPK_POINTS:
+            stats['items the form table does not know'] += 1
+        points += SPK_POINTS.get(number, 5 if number <= SPK_RED_ITEMS else 3)
+        text = f'{number:02d}: {title}'
+        lines.append([classify_violation(text)[0], 'priority' if number <= SPK_RED_ITEMS else 'core',
+                      text[:LINE_TEXT_MAX]])
+    return lines, points
+
+
+def _spk_record(place, visit, lines, points, suffix=''):
+    name, street, town, zip5, lat, lng, kind = place
+    day = visit['date']
+    rid = make_restaurant_id(name, street, town)
+    tiers = [v[1] for v in lines]
+    red = sum(SPK_POINTS.get(int(v[2][:2]), 0) for v in lines if v[1] == 'priority')
+    rec = {
+        'name': name, 'address': street, 'city': town, 'state': 'WA', 'zip': zip5,
+        'latitude': lat, 'longitude': lng,
+        'inspection_date': day, 'original_score': None, 'risk_score': max(0, 100 - points),
+        'priority_violations': tiers.count('priority'), 'priority_foundation_violations': 0,
+        'core_violations': tiers.count('core'), 'total_violations': len(lines), 'violations': lines,
+        'inspection_type': 'Routine Inspection',
+        'results': (f'{len(lines)} item{"s" if len(lines) != 1 else ""} cited: {red} red and {points - red} blue '
+                    f"points on Washington's form" if lines else 'No items cited'),
+        'source': SPK_SOURCE, 'source_url': SPK_PAGE,
+        'source_id': f"spk_{rid}_{day.replace('-', '')}{suffix}", 'metro': 'Spokane',
+    }
+    if kind:
+        rec['facility_kind'] = kind
+    return rec
+
+
+def _spk_followup(place, visit, suffix=''):
+    name, street, town, zip5, lat, lng, kind = place
+    day = visit['date']
+    rid = make_restaurant_id(name, street, town)
+    rec = {
+        'name': name, 'address': street, 'city': town, 'state': 'WA', 'zip': zip5,
+        'latitude': lat, 'longitude': lng,
+        'inspection_date': day, 'followup_status': 'violations_corrected', 'risk_score': None, 'violations': [],
+        'results': 'Violations corrected', 'source': SPK_SOURCE,
+        # a follow-up is stored only under a page FOLLOWUP_DATASET_URLS names
+        'source_url': SPK_PAGE,
+        'source_id': f"spk_{rid}_{day.replace('-', '')}_re{suffix}", 'metro': 'Spokane',
+    }
+    if kind:
+        rec['facility_kind'] = kind
+    return rec
+
+
+def _spk_download():
+    """The report file's bytes: the link on the district's page, else the
+    address it has had."""
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    url = SPK_FILE
+    try:
+        r = s.get(SPK_PAGE, timeout=SPK_TIMEOUT)
+        if r.status_code in (401, 403):
+            raise PermissionError(f'HTTP {r.status_code} for the page')
+        m = SPK_FILE_RE.search(r.text if r.ok else '')
+        if m:
+            url = html_lib.unescape(m.group(1))
+    except requests.RequestException as e:
+        log.warning(f"  {SPK_GROUP}: the district's page did not answer ({type(e).__name__}); "
+                    f"asking for the file at its usual address")
+    r = s.get(url, timeout=SPK_TIMEOUT)
+    if r.status_code in (401, 403) or DNV_CHALLENGE_RE.search(r.text[:4000] if r.content[:5] != b'%PDF-' else ''):
+        raise PermissionError(f'HTTP {r.status_code} for the report file')
+    r.raise_for_status()
+    if r.content[:5] != b'%PDF-':
+        raise RuntimeError(f'{SPK_GROUP}: the report link did not answer a PDF')
+    return r.content
+
+
+def fetch_spokane(since_date=None, limit=None, until_date=None, pdf=None):
+    """Spokane County WA: the Health District's yearly report file (see the
+    section notes). A weekly run ships a file once, when it is new; a run
+    with an until_date, an earlier since_date or a limit ships the visits in
+    its window."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    requested = str(since_date)[:10] if since_date else ''
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    state = ((_FRESHNESS or {}).get('sources') or {}).get(SPK_SOURCE) or {}
+    latest = str(state.get('latest') or '')[:10]
+    try:
+        floor = (datetime.strptime(latest or today, '%Y-%m-%d')
+                 - timedelta(days=SPK_LOOKBACK_SLACK_DAYS)).strftime('%Y-%m-%d')
+    except ValueError:
+        floor = today
+    load = until <= today or bool(limit) or bool(requested and requested < floor)
+    log.info(f"Fetching {SPK_GROUP} (since={requested or 'none'}, until={until}, "
+             f"{'a load' if load else 'a new file only'}, limit={limit})")
+    places = _spk_places()
+    if pdf is None:
+        try:
+            pdf = _spk_download()
+        except PermissionError as e:
+            _set_group_status(SPK_GROUP, 'blocked', f'the district refused the request ({e})')
+            return []
+    facs, meta = _spk_report(pdf)
+    visits_n = sum(len(f['visits']) for f in facs)
+    if len(facs) < SPK_MIN_FACILITIES or visits_n < SPK_MIN_VISITS or meta['unread'] > SPK_UNREAD_MAX:
+        raise RuntimeError(f"{SPK_GROUP}: the report read as {len(facs)} facilities and {visits_n} visits "
+                           f"with {meta['unread']} lines not understood; its layout or text encoding changed")
+    sig = f"{meta['printed']}|{meta['from']}..{meta['to']}|{len(facs)}|{visits_n}"
+    lag = (f"the district posts one report file about once a year; this one was printed "
+           f"{meta['printed'] or 'on a day it does not state'} and covers {meta['from']} to {meta['to']}")
+    if not load and state.get('report') == sig:
+        _GROUP_NOTES[SPK_GROUP] = lag
+        log.info(f"{SPK_GROUP}: the report file is the one already loaded ({sig})")
+        return []
+    lo = requested if load and requested else ''
+    hi = min(until, today)
+    skipped, stats, types = collections_Counter(), collections_Counter(), collections_Counter()
+    unasked, asked = set(), set()
+    records, seen_ids = [], collections_Counter()
+    # A place the file lists twice ships once. Typed with and without its
+    # unit ('2020 N Monroe ST' and '2020 N Monroe ST C'): the address with
+    # most visits, the one with the unit on a tie; two different units stay
+    # two places. Under two spellings at one address ("Mac Daddy's" and
+    # "MacDaddy's", a permit typed again): the spelling with most visits, the
+    # first listed on a tie.
+    typed = defaultdict(dict)
+    for fac in facs:
+        key, shown = _spk_street(fac['address'])
+        seen = typed[(_spk_fold(_spk_name(fac['name'])), key.upper())].setdefault(shown.upper(), [shown, 0])
+        seen[1] += len(fac['visits'])
+    unit_of = {}
+    for (fold, key), forms in typed.items():
+        if len(forms) == 2 and key in forms:
+            keep = max(forms, key=lambda a: (forms[a][1], a != key))
+            for form in forms:
+                unit_of[(fold, form)] = forms[keep][0]
+    spelled = {}
+    for fac in facs:
+        nm = _spk_name(fac['name'])
+        shown = ' '.join(fac['address'].split())
+        shown = unit_of.get((_spk_fold(nm), shown.upper()), shown)
+        fold = (_spk_fold(nm), shown.upper())
+        if fold not in spelled or len(fac['visits']) > spelled[fold][1]:
+            spelled[fold] = (nm, len(fac['visits']))
+    for fac in facs:
+        key, shown = _spk_street(fac['address'])
+        key = key.upper()
+        shown = unit_of.get((_spk_fold(_spk_name(fac['name'])), shown.upper()), shown)
+        if not re.match(r'\d+[A-Za-z]?\s+\S', key):
+            skipped['no street number'] += 1
+            continue
+        if shown.upper() in SPK_SKIP_ADDRESSES:
+            skipped['a commissary or fairgrounds address'] += 1
+            continue
+        name = _spk_name(fac['name'])
+        name = spelled.get((_spk_fold(name), shown.upper()), (name,))[0]
+        why = _spk_name_out(fac['name'], name)
+        if why:
+            skipped[why] += 1
+            continue
+        asked.add(key)
+        if key not in places:
+            unasked.add(key)
+            continue
+        spot = places[key]
+        if spot is None:
+            skipped['no town found for the address'] += 1
+            continue
+        town, zip5, lat, lng = spot
+        south, north, west, east = SPK_BOX
+        if not (isinstance(lat, (int, float)) and isinstance(lng, (int, float))
+                and south <= lat <= north and west <= lng <= east and coords_plausible(lat, lng, 'WA')):
+            lat = lng = None
+        kind = institution_kind(name, '', 'WA')
+        if _kinds_only() and not kind:
+            continue
+        place = (name, _wm_address(shown.upper()), town, zip5, lat, lng, kind)
+        for visit in fac['visits']:
+            day = visit['date']
+            if day > today or day > hi or (lo and day < lo):
+                continue
+            types[visit['type'] or '(no type)'] += 1
+            if SPK_ROUTINE_RE.search(visit['type']):
+                lines, points = _spk_lines_of(visit['items'], stats)
+                rec = _spk_record(place, visit, lines, points)
+            elif SPK_FOLLOWUP_RE.search(visit['type']):
+                if visit['items']:
+                    skipped['a re-inspection with items still cited'] += 1
+                    continue
+                rec = _spk_followup(place, visit)
+            else:
+                skipped[f"a visit that is not an inspection ({visit['type'].lower() or 'no type'})"] += 1
+                continue
+            seen_ids[rec['source_id']] += 1
+            if seen_ids[rec['source_id']] > 1:           # two permits of one name and street, the same day
+                rec['source_id'] += f"_{seen_ids[rec['source_id']]}"
+            records.append(rec)
+    if stats['items'] and stats['items the form table does not know'] > 0.2 * stats['items']:
+        raise RuntimeError(f"{SPK_GROUP}: {stats['items the form table does not know']} of {stats['items']} "
+                           f"cited items are not the form's as the reader knows it; the form changed")
+    for why, n in sorted(skipped.items()):
+        log.info(f"  {SPK_GROUP}: left out, {why}: {n}")
+    log.info(f"  {SPK_GROUP}: visits by type {dict(types.most_common())}")
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    newest = max((r['inspection_date'] for r in records), default='')
+    share = len(unasked) / max(1, len(asked))
+    whole = not lo or lo <= (meta['from'] or lo)
+    if unasked:
+        log.warning(f"  {SPK_GROUP}: {len(unasked)} of {len(asked)} addresses are not in "
+                    f"data/spokane_places.json and ship nothing")
+    if share > SPK_UNPLACED_MAX:
+        _set_group_status(SPK_GROUP, 'error',
+                          f"{len(unasked)} of {len(asked)} addresses have no town yet: run "
+                          f"scripts/spokane_towns.py --write, commit data/spokane_places.json and load again "
+                          f"(refresh-data.yml, cities=spokane, since_date={meta['from'] or today})")
+    else:
+        if not limit and not _kinds_only() and _FRESHNESS is not None and whole and until > today:
+            _FRESHNESS['sources'].setdefault(SPK_SOURCE, {'group': SPK_GROUP})['report'] = sig
+        _GROUP_NOTES[SPK_GROUP] = lag
+    log.info(f"{SPK_GROUP}: {len(records)} records of {visits_n} visits at {len(facs)} facilities "
+             f"(newest {newest or 'none'}; file {sig})")
+    return records
+
+
 # ─── BUNCOMBE COUNTY NC (Asheville; report PDFs on the county's Accela site) ──
 # North Carolina's statewide site (fetch_north_carolina) lists nothing for
 # Buncombe County: the county left it, its Tyler site answers 503 for
@@ -84658,7 +85257,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
                                    HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE, MIAG_URL,
-                                   TPC_LOOKUP, LCMO_PAGE, SJQ_PAGE, STAN_PAGE, ERPA_PAGE, SACP_PAGE}) | YFS_PAGES | frozenset(
+                                   TPC_LOOKUP, LCMO_PAGE, SJQ_PAGE, STAN_PAGE, ERPA_PAGE, SACP_PAGE, SPK_PAGE}) | YFS_PAGES | frozenset(
     f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail')) | frozenset(
     _oha_search_url(a) for a in OHA_AGENCIES)
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
@@ -86535,6 +87134,7 @@ def main():
             (('fredericksburg', 'gillespie'), FBG_GROUP, fetch_gillespie),
             (('instantinspector', 'littleelm', 'sachse', 'pilotpoint', 'justintx', 'fannincounty',
               'bonham'), INSI_GROUP, fetch_instant_inspector),
+            (('spokane', 'spokanecounty', 'spokanevalley'), SPK_GROUP, fetch_spokane),
     (('huntsvilletx',), HVL_GROUP, fetch_huntsville),
             (('midlothian',), MLO_GROUP, fetch_midlothian),
             (('celina',), CEL_GROUP, fetch_celina),
