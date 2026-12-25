@@ -1536,14 +1536,18 @@
    "latest": "2026-11-17"
   },
   "Philadelphia": {
+   "fail_streak": 0,
    "last_run": {
-    "at": "2026-12-20",
-    "detail": "",
-    "latest": "2026-12-20",
-    "records": 367,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-25",
+    "backfill": true,
+    "detail": "fetch deadline reached during the facility pages",
+    "latest": "2026-12-24",
+    "records": 16026,
+    "run": "51676894015",
+    "status": "skipped"
    },
-   "latest": "2026-12-20"
+   "latest": "2026-12-24"
   },
   "Pima County": {
    "last_run": {
@@ -2191,7 +2195,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T051744Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261225T052614Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2202,51 +2206,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 14798,
-    "regex": 6868
+    "jev": 42447,
+    "regex": 46078
    },
    "summary": {
-    "jev": 20468,
-    "regex": 1198
+    "jev": 78873,
+    "regex": 9652
    }
   },
-  "distinct_texts": 531,
-  "elapsed_s": 141.3,
+  "distinct_texts": 70361,
+  "elapsed_s": 360.5,
   "f_vs_regex": {
-   "agree": 2876,
-   "jev_only": 1,
-   "regex_only": 0
+   "agree": 14760,
+   "jev_only": 50,
+   "regex_only": 214
   },
-  "lines": 21666,
-  "lines_with_judgment": 21666,
+  "lines": 88525,
+  "lines_with_judgment": 88525,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 31,
-   "hazard_not_asked": 15,
-   "hazard_verified_alone": 0,
-   "input_tokens": 32633,
-   "latency_max": 0.15561985969543457,
-   "latency_total": 0.28780317306518555,
-   "lines_asked": 22,
-   "lines_cached": 509,
+   "hazard_changed_on_verify": 14,
+   "hazard_not_asked": 24697,
+   "hazard_verified_alone": 3241,
+   "input_tokens": 56482827,
+   "latency_max": 0.4658808708190918,
+   "latency_total": 656.6141862869263,
+   "lines_asked": 35293,
+   "lines_cached": 35068,
    "lines_fallback": 0,
-   "lines_judged": 22,
+   "lines_judged": 35293,
    "mode": "decide",
-   "output_tokens": 8051,
+   "output_tokens": 14302348,
    "questions_asked": {
     "category": 0,
-    "hazard": 7,
-    "summary": 22
+    "hazard": 10596,
+    "summary": 35293
    },
    "request_failures": 0,
-   "requests": 2
+   "requests": 6183
   },
   "record_errors": 0,
-  "records": 4920,
-  "records_with_violations": 2876,
+  "records": 16026,
+  "records_with_violations": 15024,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -7552,7 +7556,7 @@
     "2026-08-31|EDF41199-32DF-4291-98FB-B5D6BB6BE057"
    ],
    "group": "Philadelphia",
-   "latest": "2026-12-20"
+   "latest": "2026-12-24"
   },
   "Pickaway County OH Health Dept": {
    "group": "MHD Ohio counties",
