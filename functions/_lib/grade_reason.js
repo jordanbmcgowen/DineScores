@@ -53,10 +53,12 @@ const SEWAGE_PHRASES = new Set(['Sewage backup/issue']);
 // clearance.
 const CLOSURE_RE = /\bclos(?:ed|ure)\b|\bsuspen(?:ded|sion)\b|\bimminent\b|\bordered\s+to\s+close\b|\bcease\b|^\s*red\b|\bred\s+placard\b/i;
 const NOT_CLOSURE_RE = /\bwithout\s+closure\b|\bre-?open|\breinstat|\bcleared\b|\bnot\s+closed\b|\bout\s+of\s+business\b/i;
-// A failed result: "Fail", "Failed", "FAILED", "Unsatisfactory",
-// "Unacceptable", "Not Pass". Not "Pass w/ Conditions" or "Conditionally
-// Satisfactory".
-const FAILED_RE = /\bfail(?:ed|s|ure)?\b|\bunsatisfactory\b|\bunacceptable\b|\bnot\s+pass(?:ed)?\b/i;
+// A failed result: the department's own word is "Fail" or "Failed", nothing
+// softer. "Unsatisfactory" is not one: King County gives it to 28% of routine
+// inspections (4,379 of 15,446 in 2026), and for a few hours on 2026-12-25
+// Seattle's page called those failed inspections. Nor are "Unacceptable" (a
+// rating) or "Not Pass" (a re-inspection is due).
+const FAILED_RE = /\bfail(?:ed|s|ure)?\b/i;
 const SEWAGE_WORD_RE = /sewage|sewer|septic/i;
 
 const num = x => (x === null || x === undefined || x === '' ? NaN : Number(x));
