@@ -1891,6 +1891,17 @@
    },
    "latest": "2026-12-18"
   },
+  "Spokane County WA": {
+   "last_run": {
+    "at": "2026-12-25",
+    "detail": "the district posts one report file about once a year; this one was printed 2026-01-21 and covers 2024-12-31 to 2026-01-15",
+    "latest": "2026-01-15",
+    "records": 2648,
+    "run": "51693559167",
+    "status": "ok"
+   },
+   "latest": "2026-01-15"
+  },
   "Springfield-Greene County MO": {
    "last_run": {
     "at": "2026-12-24",
@@ -2179,8 +2190,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T041815Z_weekly.jsonl.gz",
-  "counted_notes": 11,
+  "cache_file": "jev_20261225T042154Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2191,51 +2201,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 287,
-    "regex": 1976
+    "jev": 73,
+    "regex": 3491
    },
    "summary": {
-    "jev": 1853,
-    "regex": 410
+    "jev": 3539,
+    "regex": 25
    }
   },
-  "distinct_texts": 1770,
-  "elapsed_s": 92.7,
+  "distinct_texts": 45,
+  "elapsed_s": 86.4,
   "f_vs_regex": {
-   "agree": 438,
-   "jev_only": 2,
-   "regex_only": 1
+   "agree": 1502,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 2263,
-  "lines_with_judgment": 2263,
+  "lines": 3564,
+  "lines_with_judgment": 3564,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 4,
-   "hazard_not_asked": 1391,
-   "hazard_verified_alone": 43,
-   "input_tokens": 2365253,
-   "latency_max": 0.2823004722595215,
-   "latency_total": 22.193517923355103,
-   "lines_asked": 1762,
-   "lines_cached": 8,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 35,
+   "hazard_verified_alone": 1,
+   "input_tokens": 50706,
+   "latency_max": 0.15160059928894043,
+   "latency_total": 0.5877113342285156,
+   "lines_asked": 40,
+   "lines_cached": 5,
    "lines_fallback": 0,
-   "lines_judged": 1762,
+   "lines_judged": 40,
    "mode": "decide",
-   "output_tokens": 649924,
+   "output_tokens": 14445,
    "questions_asked": {
     "category": 0,
-    "hazard": 371,
-    "summary": 1762
+    "hazard": 5,
+    "summary": 40
    },
    "request_failures": 0,
-   "requests": 190
+   "requests": 5
   },
   "record_errors": 0,
-  "records": 470,
-  "records_with_violations": 441,
+  "records": 2648,
+  "records_with_violations": 1502,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8136,6 +8146,11 @@
    ],
    "group": "Southwest District Health ID",
    "latest": "2026-12-18"
+  },
+  "Spokane Regional Health District": {
+   "group": "Spokane County WA",
+   "latest": "2026-01-15",
+   "report": "2026-01-21|2024-12-31..2026-01-15|2047|3291"
   },
   "Springfield-Greene County Health Department": {
    "group": "Springfield-Greene County MO",
