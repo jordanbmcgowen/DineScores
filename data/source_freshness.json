@@ -1218,10 +1218,13 @@
   },
   "Michigan Agriculture (MDARD)": {
    "last_run": {
-    "at": "2026-12-24",
+    "alert": false,
+    "at": "2026-12-25",
+    "backfill": true,
     "detail": "",
-    "latest": "2026-12-22",
-    "records": 5867,
+    "latest": "2024-12-30",
+    "records": 4904,
+    "run": "51721510037",
     "status": "ok"
    },
    "latest": "2026-12-22"
@@ -2216,7 +2219,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T120921Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261225T121841Z_weekly.jsonl.gz",
+  "counted_notes": 60,
   "decide": [
    "hazard",
    "summary"
@@ -2227,51 +2231,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 10953,
-    "regex": 21951
+    "jev": 3510,
+    "regex": 16701
    },
    "summary": {
-    "jev": 29275,
-    "regex": 3629
+    "jev": 18425,
+    "regex": 1786
    }
   },
-  "distinct_texts": 27751,
-  "elapsed_s": 151.9,
+  "distinct_texts": 19715,
+  "elapsed_s": 291.0,
   "f_vs_regex": {
-   "agree": 5559,
-   "jev_only": 23,
-   "regex_only": 48
+   "agree": 4451,
+   "jev_only": 44,
+   "regex_only": 35
   },
-  "lines": 32904,
-  "lines_with_judgment": 32904,
+  "lines": 20211,
+  "lines_with_judgment": 20211,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 3,
-   "hazard_not_asked": 2581,
-   "hazard_verified_alone": 155,
-   "input_tokens": 5013902,
-   "latency_max": 0.5348076820373535,
-   "latency_total": 68.06648397445679,
-   "lines_asked": 3462,
-   "lines_cached": 24289,
+   "hazard_changed_on_verify": 30,
+   "hazard_not_asked": 15065,
+   "hazard_verified_alone": 652,
+   "input_tokens": 28581333,
+   "latency_max": 0.45750927925109863,
+   "latency_total": 258.05279779434204,
+   "lines_asked": 19547,
+   "lines_cached": 168,
    "lines_fallback": 0,
-   "lines_judged": 3462,
+   "lines_judged": 19547,
    "mode": "decide",
-   "output_tokens": 1320333,
+   "output_tokens": 7314744,
    "questions_asked": {
     "category": 0,
-    "hazard": 881,
-    "summary": 3462
+    "hazard": 4482,
+    "summary": 19547
    },
    "request_failures": 0,
-   "requests": 444
+   "requests": 2281
   },
   "record_errors": 0,
-  "records": 6078,
-  "records_with_violations": 5630,
+  "records": 4904,
+  "records_with_violations": 4530,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
