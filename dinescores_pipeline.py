@@ -377,6 +377,15 @@ DFW_EVENT_EXCLUDE = {
     'establishmentName': r'(?i)\(\s*temp\b',
 }
 
+# Fort Worth's slug carries the city's child care sanitation form ('Child
+# Care Facility', 'Childcare Tier 1/2/3 (licensed for ...)': outlets, fences,
+# diapering, cots) and its lodging form ('Hotels/Motels (Limited Service)',
+# '(Full Service)': bed linens, smoke detectors) beside the food forms. Not
+# food inspections, mostly published with no score, and until 2026-12-25 they
+# shipped graded (about 1,000 stored visits). 'Child Care Kitchen' is the food
+# form and ships, tagged child care. An 'exclude' on inspectionType.
+DFW_FW_NON_FOOD_TYPE_RE = r"(?i)^\s*(?:hotels?\s*/\s*motels?|child\s*care\s+facility|childcare\s+tier)"
+
 DFW_JURISDICTIONS = {
     # Confirmed working on myhealthdepartment.com (re-verified 2026-09-15).
     # Reachable from ordinary cloud/datacenter egress, but NOT from GitHub
@@ -402,7 +411,8 @@ DFW_JURISDICTIONS = {
     'frisco':       {'display_name': 'Frisco',        'default_city': 'Frisco',        'state': 'TX',
                      'score_scale': 'tx-demerit', 'tiers': 'tx-form', 'exclude': DFW_EVENT_EXCLUDE},
     'fort-worth-texas': {'display_name': 'Fort Worth', 'default_city': 'Fort Worth',   'state': 'TX',
-                     'score_scale': 'tx-demerit', 'tiers': 'tx-form', 'exclude': DFW_EVENT_EXCLUDE},
+                     'score_scale': 'tx-demerit', 'tiers': 'tx-form',
+                     'exclude': {**DFW_EVENT_EXCLUDE, 'inspectionType': DFW_FW_NON_FOOD_TYPE_RE}},
     # Tarrant County Public Health covers ~20 mid-cities between Dallas and
     # Fort Worth (Bedford, Hurst, Southlake, Grapevine, Keller, Colleyville,
     # DFW Airport, ...). Record city fields carry the actual city.
@@ -13361,11 +13371,15 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
                 uid = parsed.get('source_id') or f"{parsed['name']}|{parsed['inspection_date']}"
                 if uid not in seen_ids:
                     seen_ids.add(uid)
-                    if score_scale == '100' and parsed.get('original_score') == 0:
+                    if ((score_scale == '100' and parsed.get('original_score') == 0)
+                            or (score_scale in MHD_TRUSTED_SCORE_SCALES
+                                and parsed.get('original_score') is None)):
                         # Not scored (see the note where unscored_zero is
-                        # used): graded from its observations like a row
-                        # without a score. Flagged only once it is kept, so
-                        # the id cannot be a discarded duplicate's.
+                        # used): a published 0 on a 0-100 scale, or no score
+                        # at all on a tenant that scores its visits. Graded
+                        # from its observations; left out when it has none.
+                        # Flagged only once it is kept, so the id cannot be a
+                        # discarded duplicate's.
                         parsed['original_score'] = None
                         parsed['risk_score'] = 70
                         unscored_zero.add(id(parsed))
@@ -13504,11 +13518,20 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     # (a C at output when the visit before it is an F, else a tag). A window
     # that is mostly zeros is a jurisdiction that stopped publishing scores:
     # that raises, so the group goes red instead of losing its clean rows.
+    # A row with NO score (None) on a tenant that scores its visits ('100',
+    # 'tx-demerit', 'points', 'neg-points') is the same thing and is handled
+    # the same way (2026-12-25). Until then it kept the placeholder 70 when
+    # its page was never read (the search-only history loads of 2024 to July
+    # 2026: about 1,500 stored DFW visits graded C with nothing cited, Fort
+    # Worth's and Plano's above all) and became a made-up 100 when the page
+    # listed nothing (Plano's unscored visits, about 10% of its rows, read as
+    # clean A's). Fort Worth's no-score rows were mostly its child care
+    # sanitation and lodging forms, which its config now leaves out.
     zeros = [r for r in all_records if id(r) in unscored_zero]
     if zeros:
         if len(zeros) >= DFW_HOLE_UNSCORED_MIN and len(zeros) * 2 > len(all_records):
-            raise RuntimeError(f"{display_name}: {len(zeros)} of {len(all_records)} inspections carry a "
-                               f"published score of 0 — the portal's score field has changed")
+            raise RuntimeError(f"{display_name}: {len(zeros)} of {len(all_records)} inspections carry no "
+                               f"score or a published 0 — the portal's score field has changed")
         empty = set()
         reopened = 0
         for r in zeros:

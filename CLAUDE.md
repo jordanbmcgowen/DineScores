@@ -3889,6 +3889,28 @@ read yet. The ones worth building next:
   A 0 also left a sticky F behind: a kept data.js record never upgrades an F
   without new text (`_apply_grades`), so the cleanup re-reads the latest
   lines' text decision rather than keeping the stored F.
+  **No score at all is the same thing on a tenant that scores its visits**
+  (2026-12-25): a row whose `score` is null or blank on a '100',
+  'tx-demerit', 'points' or 'neg-points' tenant (`MHD_TRUSTED_SCORE_SCALES`)
+  goes through `unscored_zero` too: graded from its observations, left out
+  when it has none, and a window mostly without scores raises. Until then
+  `_parse_mhd_record`'s placeholder risk of 70 shipped whenever the report
+  page was never read (the search-only history loads of 2024 to July 2026:
+  about 1,800 stored DFW visits, a C with nothing cited) and the detail pass
+  made it a clean 100 when the page listed nothing (Plano publishes no score
+  on about one visit in ten; those read as A's). A 'none' tenant (its form
+  publishes no score) keeps its empty reports as clean visits. Fort Worth's
+  no-score rows were mostly its child care sanitation form ('Child Care
+  Facility', 'Childcare Tier N': outlets, fences, diapering) and its lodging
+  form ('Hotels/Motels'): not food, left out by an `exclude` on
+  `inspectionType` (`DFW_FW_NON_FOOD_TYPE_RE`, added to `DFW_EVENT_EXCLUDE`);
+  'Child Care Kitchen' is the food form and ships. The stored rows are for
+  `scripts/unscored_null_cleanup.py` (a per-source history export; `--check`
+  runs its seed on a SQLite copy and reports every letter that moves; event
+  booths are left to their own cleanup). It deletes stored visits, so its
+  seed waits for the owner's word. `scripts/mhd_probe.py` counts each
+  tenant's no-score rows by type and purpose (`null_score`) and
+  `--null-details` (probe input `mhd_null_details`) reads their pages.
 - **Colorado's state library gives every cited provision a tier; score on
   it.** CDPHE's template prints it ("This is a Core item 6-501.111(A-B), and
   (D) ..."), and the keyword classifier ignored it: 405 of 836 Core lines
