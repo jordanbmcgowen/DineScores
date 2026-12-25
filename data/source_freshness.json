@@ -1981,10 +1981,10 @@
     "alert": false,
     "at": "2026-12-25",
     "backfill": true,
-    "detail": "0 permits not opened, 13 reports not downloaded",
-    "latest": "2026-12-23",
-    "records": 1519,
-    "run": "51645355104",
+    "detail": "the site stopped answering; 3110 permits not opened",
+    "latest": "2026-12-18",
+    "records": 450,
+    "run": "51744278472",
     "status": "error"
    },
    "latest": "2026-12-23"
@@ -2207,6 +2207,7 @@
  },
  "jev": {
   "cache_file": null,
+  "counted_notes": 51,
   "decide": [
    "hazard",
    "summary"
@@ -2217,23 +2218,23 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 11,
-    "regex": 87
+    "jev": 664,
+    "regex": 840
    },
    "summary": {
-    "jev": 90,
-    "regex": 8
+    "jev": 1388,
+    "regex": 116
    }
   },
-  "distinct_texts": 98,
-  "elapsed_s": 93.0,
+  "distinct_texts": 1444,
+  "elapsed_s": 79.6,
   "f_vs_regex": {
-   "agree": 67,
-   "jev_only": 2,
-   "regex_only": 0
+   "agree": 418,
+   "jev_only": 3,
+   "regex_only": 1
   },
-  "lines": 98,
-  "lines_with_judgment": 98,
+  "lines": 1504,
+  "lines_with_judgment": 1504,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
@@ -2246,7 +2247,7 @@
    "latency_max": 0.0,
    "latency_total": 0.0,
    "lines_asked": 0,
-   "lines_cached": 98,
+   "lines_cached": 1444,
    "lines_fallback": 0,
    "lines_judged": 0,
    "mode": "decide",
@@ -2260,8 +2261,8 @@
    "requests": 0
   },
   "record_errors": 0,
-  "records": 332,
-  "records_with_violations": 67,
+  "records": 450,
+  "records_with_violations": 422,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
