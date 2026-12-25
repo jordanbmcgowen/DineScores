@@ -313,7 +313,7 @@ def probe_terms(session, slug, terms, purposes, days, end_offset):
     return out
 
 
-FIND_FIELDS = ('establishmentName', 'addressLine1', 'city', 'zip', 'inspectionDate', 'purpose',
+FIND_FIELDS = ('permitID', 'establishmentName', 'addressLine1', 'city', 'zip', 'inspectionDate', 'purpose',
                'programName', 'permitType', 'inspectionType', 'score', 'inspectionID')
 
 
