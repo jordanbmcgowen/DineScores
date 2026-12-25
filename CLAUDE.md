@@ -4478,7 +4478,10 @@ read yet. The ones worth building next:
   Every run reads every establishment (~25k postbacks, ~55 minutes at
   `OK_WORKERS` 4), which is why it is on the Wednesday run; the state posts
   about two weeks late, so the window never starts later than
-  `OK_REREAD_DAYS` (45) ago. Each item takes its usual tier on the FDA form
+  `OK_REREAD_DAYS` (45) ago; a history chunk still reads every
+  establishment but ships only the visits up to its `until_date` (since
+  2026-12-25; before, a chunk re-shipped everything to today). Each item
+  takes its usual tier on the FDA form
   (`_OK_ITEM_ROWS`, 58 site titles; 100 - 5P - 2PF - C); the site's orange
   highlight is a fixed property of nine titles, not a severity, and is not
   read. More than 20% of cited lines with a title the table does not know
@@ -7076,7 +7079,10 @@ read yet. The ones worth building next:
   their routine visits; its window is the latest-visit range
   (`since_date`, `until_date`), and one that starts after `IA_LAST_DAY`
   reads nothing. Load it with `refresh-data.yml` by hand, `cities=iowa`, in
-  chunks of that range. The new portal's robots.txt allows other crawlers
+  chunks of that range. Older visits (the site holds 2017 on) come from a history chunk with
+  `tp_history` (FROM..BEFORE, since 2026-12-25): it lists the same
+  latest-visit range and ships each place's routine visits from FROM to the
+  day before BEFORE instead of from `IA_HISTORY_START`. The new portal's robots.txt allows other crawlers
   but asks AI crawlers (ClaudeBot, GPTBot ...) to stay out: reading it is
   Jordan's call. Tests: `tests/test_iowa.py`.
 - **Floyd County IN posts one State Form 57480 report PDF per visit on
