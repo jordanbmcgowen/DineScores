@@ -323,6 +323,26 @@ class NotesTests(unittest.TestCase):
                                'operations, no further operations permitted until approval is received from '
                                'Environmental Health Services Division.')
 
+    def test_a_permit_suspended_in_the_comments_is_a_closure(self):
+        closed = dp._aph_closed
+        self.assertTrue(closed(['***Permit suspended for 3rd failure (score below 70) within 36 months. Cease all '
+                                'operations, no further operations permitted until approval is received.']))
+        self.assertTrue(closed(["Food establishment's permit is suspended until compliance meeting is scheduled."]))
+        self.assertTrue(closed(['No hot water in the building.', 'Establishment must remain closed until hot water '
+                                                                 'is restored and the inspector has verified it.']))
+        self.assertTrue(closed(['Establishment is closed due to sewage backing up in the kitchen.']))
+        # a warning, a condition, a lifted suspension, one cooler, a season or building work is not a closure
+        for paragraphs in (['Failure to correct may result in permit suspension.'],
+                           ['Permit will be suspended if a third failing score occurs within 36 months.'],
+                           ['If hot water is not restored the establishment must close.'],
+                           ['Permit suspension was lifted. Establishment may reopen.'],
+                           ['Reach-in cooler may not be used until reinspection is completed.'],
+                           ['Bar area closed for the season.'],
+                           ['The establishment was closed for remodel; construction work ongoing. Establishment '
+                            'must remain closed until final inspection.'],
+                           []):
+            self.assertFalse(closed(paragraphs), paragraphs)
+
     def fetch(self, rows, pages):
         def detail(session, path, inspection_id, retry_count=0):
             lines, comments = pages[inspection_id]
@@ -355,6 +375,24 @@ class NotesTests(unittest.TestCase):
         self.assertIn('< 4 hours. Observed milk at 45 F.', rec['violations'][0][2])
         self.assertTrue(rec['violations'][1][2].startswith('Observed the establishment operating with an expired'))
         self.assertNotIn('Placeholder', json.dumps(rec))
+
+    def test_a_visit_that_suspends_the_permit_is_capped_at_an_f(self):
+        self.assertIs(dp.MHD_COMMENT_CLOSURES[CFG['comment_closure']], dp._aph_closed)
+        a, b = 'A1B2C3D4-0000-0000-0000-00000000000A', 'A1B2C3D4-0000-0000-0000-00000000000C'
+        rows = [_row('SAMPLE GRILL, THE', '3808 S. CONGRESS AVE.', inspectionID=a, score=84),
+                _row('PF - Sample Donuts', '2700 W Pecan St', 'Pflugerville', inspectionID=b, score=84)]
+        line = '31: 5-103.11 Observed no hot water at any sink. Corrective Actions: Provide hot water.'
+        out = self.fetch(rows, {
+            a: ([line], ['Permit suspended for lack of hot water. Cease all operations until approval is received '
+                         'from the inspector.']),
+            b: ([line], ['Failure to restore hot water may result in permit suspension.'])})
+        by = {r['name']: r for r in out}
+        closed, warned = by['Sample Grill, The'], by['PF - Sample Donuts']
+        self.assertEqual((closed['risk_score'], closed['original_score'], closed['results']), (65, 84, 'Closed'))
+        self.assertEqual(warned['risk_score'], 84)
+        self.assertNotEqual(warned.get('results'), 'Closed')
+        self.assertFalse(any(k.startswith('_mhd_comment') or k == '_mhd_notes' for r in out for k in r))
+        self.assertIn('Permit suspended for lack of hot water.', closed['violations'][-1][2])
 
 
 def _insp(day, score, source_id, lines=(), **extra):

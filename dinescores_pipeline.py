@@ -1807,7 +1807,7 @@ MHD_METRO_JURISDICTIONS = {
             'inspection_types': ['2017 FDA Food Inspection'],
             'purpose_allow': ['Routine', 'Follow-Up'],
             'tiers': 'aph-form', 'line_rewrite': 'aph', 'place_rewrite': 'austin',
-            'notes': 'aph', 'supersedes': 'atx_'},
+            'notes': 'aph', 'comment_closure': 'aph', 'supersedes': 'atx_'},
     # Sacramento County CA (Environmental Management; 2026-12-24, the owner's
     # card pick "Grade on the findings"): see the SACRAMENTO ON THE PORTAL
     # section. The county's own reports with every cited item, joined to its
@@ -12731,11 +12731,16 @@ MHD_POST_STEPS = {}
 # inspector's note lines that ship ([NOTE_CATEGORY, tier, text], names and
 # contacts out). Only a tenant with a reader ships its comments.
 MHD_NOTE_READERS = {}
+# 'comment_closure' in a config -> the comments' paragraphs to True when
+# they say the department closed the place at this visit (a permit
+# suspended, operations ordered to stop). Such a visit is capped at
+# MHD_CLOSED_RISK_CAP, an F, like every closure.
+MHD_COMMENT_CLOSURES = {}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,
                             drop_lines=None, tier_of=None, form_score_of=None,
-                            rewrite_line=None, notes_of=None):
+                            rewrite_line=None, notes_of=None, closure_of=None):
     """
     Fetch violation details for many inspections with a small worker pool.
     Each record with details gets its violations/risk fields updated in place.
@@ -12763,6 +12768,9 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
     the caller once every row filter has run, so a note is never taken for a
     cited item (the counts, the clean-share check and the unscored-visit
     rule read cited lines only).
+    closure_of: from a config's 'comment_closure' (MHD_COMMENT_CLOSURES): the
+    same paragraphs -> True when they say the place was closed at this
+    visit; the record is marked '_mhd_comment_closed' for the caller's cap.
 
     The portal bans detail pages after a few hundred per window. When the
     ban trips mid-jurisdiction the remaining inspections are retried after
@@ -12797,6 +12805,8 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
             rec['_mhd_reopening'] = True
         if notes_of is not None:
             rec['_mhd_notes'] = notes_of(list(getattr(texts, 'comments', ()) or ()))
+        if closure_of is not None and closure_of(list(getattr(texts, 'comments', ()) or ())):
+            rec['_mhd_comment_closed'] = True
         if rewrite_line is not None:
             texts = [t if isinstance(t, _MHDTitleLine) else rewrite_line(t) for t in texts]
         if drop_lines is not None:
@@ -13533,6 +13543,8 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             # comments name people, and must never ship unfiltered
             line_filter['notes_of'] = MHD_NOTE_READERS[config['notes']]
             _wda_vocab()
+        if config.get('comment_closure'):
+            line_filter['closure_of'] = MHD_COMMENT_CLOSURES[config['comment_closure']]
         fetched_violations, unreadable = _mhd_fetch_details_bulk(
             path, inspections_with_id,
             trust_official_score=score_scale in MHD_TRUSTED_SCORE_SCALES, label=display_name,
@@ -13617,6 +13629,22 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
         if closed:
             log.info(f"{display_name}: {len(closed)} inspections with the verdict Closed; "
                      f"{len(capped)} capped at {MHD_CLOSED_RISK_CAP}")
+
+    if config.get('comment_closure'):
+        # A closure the department writes only into its comments (Austin's
+        # suspended permits): an F, like 'closed_is_f'. A cap only lowers.
+        closed = [r for r in all_records if r.pop('_mhd_comment_closed', False)]
+        capped = 0
+        for r in closed:
+            if r.get('followup_status') or r.get('risk_score') is None:
+                continue
+            r['results'] = 'Closed'
+            if r['risk_score'] > MHD_CLOSED_RISK_CAP:
+                r['risk_score'] = MHD_CLOSED_RISK_CAP
+                capped += 1
+        if closed:
+            log.info(f"{display_name}: {len(closed)} inspections whose comments say the place was closed; "
+                     f"{capped} capped at {MHD_CLOSED_RISK_CAP}")
 
     if config.get('placard_caps'):
         _mhd_apply_placards(all_records, display_name)
@@ -32259,8 +32287,11 @@ APH_NOTE_DROP_RE = re.compile(
     r'\bfees?\b|\bpayments?\b|\bpa(?:y|id) (?:in person|by|within|online)\b'
     r'|\bclosure sign\b|\blegal (?:charges|action)\b|\bcomplete (?:all|the following) tasks\b'
     r'|^\W*(?:contact|attend|schedule)\b.*\bcompliance meeting\b'
-    r'|^\W*correct all violations documented\b|^\W*thank(?:s| you)\b'
-    r'|\bcertificat(?:e|ion) (?:no|number|#)|\bexp(?:\.|ir\w*)?\s*:?\s*\d{1,2}/\d{1,2}/\d{2,4}', re.I)
+    r'|^\W*correct all violations documented\b|^\W*thank(?:s| you)\b|^\W*no (?:additional )?comments?\W*$'
+    r'|\bsignatures?\b|\b(?:any|have|for) questions\b|\bvia e-?mail\b|\be-?mailed (?:to|a copy|the report)\b'
+    r'|\bcert(?:ificat(?:e|ion))?\.?\s*(?:no\b|number|#)'
+    r'|\b(?:CFM|food (?:protection )?manager|certificat\w+)\b.*\bexp(?:\.|ires?|iration|iring)?(?![a-z])'
+    r'|\bexp(?:\.|ires?|iration|iring)?\s*:?\s*(?:date\s*)?(?:of\s*)?\d{1,2}/\d{1,2}/\d{2,4}', re.I)
 # A sentence ends at '.', '!' or '?' before a capital, a bracket, a quote, a
 # list dash or a numbered point, never before a bare number ('by Dec. 16').
 APH_NOTE_SENTENCE_RE = re.compile(r'(?<=[.!?])\s+(?=[-*A-Z"(]|\d{1,2}\))')
@@ -32268,6 +32299,41 @@ APH_NOTE_INSTRUCTION_RE = re.compile(
     r'^\W*(?:please|you must|operator (?:must|shall)|establishment (?:must|shall) (?!remain closed))\b', re.I)
 # a heading with nothing under it ('Reinspection Items:')
 APH_NOTE_HEADING_RE = re.compile(r'^[^.!?]{0,40}:$')
+
+
+# The department closes a place by suspending its permit, and says so only
+# in the comments ("Permit suspended for 3rd failure (score below 70) within
+# 36 months. Cease all operations ..."): a visit whose comments say the
+# permit is suspended, or order operations to stop, now, is capped at an F
+# like every closure ('comment_closure' in the config, MHD_COMMENT_CLOSURES).
+# Read on the raw comments, a sentence at a time; a warning of what may
+# happen ("failure to comply may result in permit suspension", "will be
+# suspended if") is not a closure, nor is one that names only a fire or
+# building work (CCEH_NOT_HEALTH_RE).
+APH_CLOSED_RE = re.compile(
+    r"\bpermit(?:'s)? (?:is |has been |was |is being |is hereby |hereby )?(?:temporarily |immediately )?suspended\b"
+    r'|\bsuspension of (?:the |your )?(?:food )?permit\b'
+    r'|\bcease all (?:food )?(?:operations|service)\b|\bcease operations?\b'
+    r'|\b(?:establishment|facility|restaurant|business) (?:must|shall|is to|will|is ordered to) (?:remain closed|close\b|cease)'
+    r'|\b(?:establishment|facility|restaurant|business) (?:is|was|has been) (?:hereby |immediately |voluntarily )?closed '
+    r'(?:by|due to|for|until|because)', re.I)
+APH_NOT_CLOSED_RE = re.compile(
+    r'\b(?:may|might|could|can|would|will) (?:result in|lead to|be subject to|be|cause)\b'
+    r'|\b(?:subject to|risk of|grounds for|result in|lead to|avoid|prevent) (?:a |the |possible |further )?'
+    r'(?:permit )?(?:suspension|closure)\b'
+    r'|\bif\b|\bunless\b|\bfailure to\b|\bno longer (?:suspended|closed)\b|\b(?:lifted|reinstated|rescinded)\b'
+    r'|\bpreviously\b|\bwas (?:suspended|closed) on\b', re.I)
+
+
+def _aph_closed(paragraphs):
+    """True when the comments say the department closed the place at this
+    visit (see APH_CLOSED_RE)."""
+    text = ' '.join(' '.join(str(p or '').split()) for p in paragraphs or ())
+    said = False
+    for sent in APH_NOTE_SENTENCE_RE.split(text):
+        if APH_CLOSED_RE.search(sent) and not APH_NOT_CLOSED_RE.search(sent):
+            said = True
+    return said and not (CCEH_NOT_HEALTH_RE.search(text) and not CCEH_HAZARD_RE.search(text))
 
 
 def _aph_note_named(sentence):
@@ -32302,6 +32368,7 @@ def _aph_notes(paragraphs):
 MHD_PLACE_REWRITERS['austin'] = _aph_place
 MHD_LINE_REWRITERS['aph'] = _aph_line
 MHD_NOTE_READERS['aph'] = _aph_notes
+MHD_COMMENT_CLOSURES['aph'] = _aph_closed
 MHD_TIER_READERS['aph-form'] = _aph_form_tier
 MHD_FORM_SCORERS['aph-form'] = _aph_form_score
 
