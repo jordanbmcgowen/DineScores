@@ -1506,15 +1506,16 @@
    "latest": "2026-12-11"
   },
   "Orange County": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
     "alert": false,
-    "at": "2026-12-24",
-    "detail": "printable endpoint blocked; permit sweep: 30 ZIPs read this run (89 searches, 5125 permits, 3317 last inspected 2025-12-24..2026-10-06), 3307 shipped, 10 printables not read; 252 ZIPs left",
-    "fail_streak": 1,
+    "at": "2026-12-25",
+    "detail": "fetch deadline reached; permit sweep: 50 ZIPs read this run (144 searches, 8136 permits, 5425 last inspected 2025-12-25..2026-10-06), 5424 shipped, 1 printables not read; 216 ZIPs left; may be short of permits with no ZIP+4: 92683",
+    "fail_streak": 2,
     "latest": "2026-10-06",
-    "records": 3307,
-    "status": "blocked"
+    "records": 5424,
+    "run": "51693735101",
+    "status": "skipped"
    },
    "latest": "2026-12-18"
   },
@@ -2204,7 +2205,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T073337Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261225T074749Z_weekly.jsonl.gz",
   "counted_notes": 135,
   "decide": [
    "hazard",
@@ -2216,51 +2217,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 4438,
-    "regex": 7295
+    "jev": 5920,
+    "regex": 11583
    },
    "summary": {
-    "jev": 11362,
-    "regex": 371
+    "jev": 16195,
+    "regex": 1308
    }
   },
-  "distinct_texts": 9971,
-  "elapsed_s": 184.4,
+  "distinct_texts": 15823,
+  "elapsed_s": 213.1,
   "f_vs_regex": {
-   "agree": 5662,
-   "jev_only": 0,
-   "regex_only": 5
+   "agree": 3867,
+   "jev_only": 2,
+   "regex_only": 54
   },
-  "lines": 11733,
-  "lines_with_judgment": 11733,
+  "lines": 17503,
+  "lines_with_judgment": 17503,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 6688,
-   "hazard_verified_alone": 235,
-   "input_tokens": 13329361,
-   "latency_max": 0.4343297481536865,
-   "latency_total": 105.11744379997253,
-   "lines_asked": 9117,
-   "lines_cached": 854,
+   "hazard_changed_on_verify": 67,
+   "hazard_not_asked": 3566,
+   "hazard_verified_alone": 622,
+   "input_tokens": 10120714,
+   "latency_max": 0.449749231338501,
+   "latency_total": 129.75344371795654,
+   "lines_asked": 5791,
+   "lines_cached": 10032,
    "lines_fallback": 0,
-   "lines_judged": 9117,
+   "lines_judged": 5791,
    "mode": "decide",
-   "output_tokens": 3410868,
+   "output_tokens": 2424896,
    "questions_asked": {
     "category": 0,
-    "hazard": 2429,
-    "summary": 9117
+    "hazard": 2225,
+    "summary": 5791
    },
    "request_failures": 0,
-   "requests": 995
+   "requests": 1105
   },
   "record_errors": 0,
-  "records": 10841,
-  "records_with_violations": 5667,
+  "records": 5424,
+  "records_with_violations": 3923,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -7498,11 +7499,11 @@
      "92611": 0,
      "92612": 206,
      "92613": 0,
-     "92614": 141,
+     "92614": 142,
      "92615": 0,
      "92616": 0,
      "92617": 7,
-     "92618": 333,
+     "92618": 335,
      "92619": 0,
      "92620": 96,
      "92621": 0,
@@ -7510,7 +7511,7 @@
      "92623": 0,
      "92624": 30,
      "92625": 67,
-     "92626": 584,
+     "92626": 585,
      "92627": 367,
      "92628": 0,
      "92629": 198,
@@ -7531,9 +7532,45 @@
      "92644": 0,
      "92645": 0,
      "92646": 167,
-     "92647": 318
+     "92647": 318,
+     "92648": 340,
+     "92649": 136,
+     "92650": 0,
+     "92651": 247,
+     "92652": 0,
+     "92653": 138,
+     "92654": 0,
+     "92655": 7,
+     "92656": 146,
+     "92657": 56,
+     "92658": 0,
+     "92659": 1,
+     "92660": 283,
+     "92661": 40,
+     "92662": 29,
+     "92663": 181,
+     "92664": 0,
+     "92665": 0,
+     "92666": 0,
+     "92667": 0,
+     "92668": 0,
+     "92669": 0,
+     "92670": 0,
+     "92671": 0,
+     "92672": 257,
+     "92673": 101,
+     "92674": 0,
+     "92675": 194,
+     "92676": 7,
+     "92677": 220,
+     "92678": 3,
+     "92679": 29,
+     "92680": 0,
+     "92681": 0,
+     "92682": 0,
+     "92683": 592
     },
-    "since": "2025-12-24",
+    "since": "2025-12-25",
     "until": "2026-10-06"
    }
   },
