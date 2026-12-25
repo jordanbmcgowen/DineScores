@@ -1940,14 +1940,13 @@
     "alert": false,
     "at": "2026-12-25",
     "backfill": true,
-    "detail": "0 permits not opened, 19 reports not downloaded",
-    "fail_streak": 4,
+    "detail": "0 permits not opened, 21 reports not downloaded",
     "latest": "2026-12-23",
-    "records": 1527,
-    "run": "51645334574",
+    "records": 1490,
+    "run": "51645344542",
     "status": "error"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-23"
   },
   "Thurston County WA": {
    "last_run": {
@@ -2163,8 +2162,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T022630Z_weekly.jsonl.gz",
-  "counted_notes": 132,
+  "cache_file": "jev_20261225T023020Z_weekly.jsonl.gz",
+  "counted_notes": 148,
   "decide": [
    "hazard",
    "summary"
@@ -2175,50 +2174,50 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 12008,
-    "regex": 6415
+    "jev": 2211,
+    "regex": 2891
    },
    "summary": {
-    "jev": 17241,
-    "regex": 1182
+    "jev": 4740,
+    "regex": 362
    }
   },
-  "distinct_texts": 494,
-  "elapsed_s": 105.2,
+  "distinct_texts": 4790,
+  "elapsed_s": 112.8,
   "f_vs_regex": {
-   "agree": 3261,
-   "jev_only": 2,
-   "regex_only": 0
+   "agree": 1389,
+   "jev_only": 0,
+   "regex_only": 3
   },
-  "lines": 18423,
-  "lines_with_judgment": 18423,
+  "lines": 5102,
+  "lines_with_judgment": 5102,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 63,
-   "hazard_verified_alone": 187,
-   "input_tokens": 107433,
-   "latency_max": 0.14095711708068848,
-   "latency_total": 0.86114501953125,
-   "lines_asked": 79,
-   "lines_cached": 415,
+   "hazard_changed_on_verify": 4,
+   "hazard_not_asked": 1660,
+   "hazard_verified_alone": 53,
+   "input_tokens": 5258106,
+   "latency_max": 0.45749855041503906,
+   "latency_total": 44.63682723045349,
+   "lines_asked": 3179,
+   "lines_cached": 1611,
    "lines_fallback": 0,
-   "lines_judged": 79,
+   "lines_judged": 3179,
    "mode": "decide",
-   "output_tokens": 28182,
+   "output_tokens": 1228292,
    "questions_asked": {
     "category": 0,
-    "hazard": 16,
-    "summary": 79
+    "hazard": 1519,
+    "summary": 3179
    },
    "request_failures": 0,
-   "requests": 7
+   "requests": 318
   },
   "record_errors": 0,
-  "records": 6060,
+  "records": 1490,
   "records_with_violations": 3261,
   "rescored_records": 0,
   "retiered_lines": 0,
@@ -8168,7 +8167,7 @@
      "2026-11-26|permit:PR0000258": 1
     }
    },
-   "latest": "2026-11-25",
+   "latest": "2026-12-23",
    "round_at": "PR0027415"
   },
   "Taney County MO Health Dept": {
