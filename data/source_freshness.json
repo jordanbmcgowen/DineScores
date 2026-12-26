@@ -1050,12 +1050,12 @@
   "MHD metros": {
    "last_run": {
     "alert": false,
-    "at": "2026-12-25",
+    "at": "2026-12-26",
     "backfill": true,
     "detail": "",
     "latest": "2026-12-23",
     "records": 368,
-    "run": "51866237445",
+    "run": "51881820513",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -2226,7 +2226,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261226T011109Z_weekly.jsonl.gz",
+  "cache_file": null,
+  "counted_notes": 1,
   "decide": [
    "hazard",
    "summary"
@@ -2237,51 +2238,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 54,
-    "regex": 333
+    "jev": 401,
+    "regex": 1470
    },
    "summary": {
-    "jev": 358,
-    "regex": 29
+    "jev": 1692,
+    "regex": 179
    }
   },
-  "distinct_texts": 386,
-  "elapsed_s": 100.2,
+  "distinct_texts": 1453,
+  "elapsed_s": 94.6,
   "f_vs_regex": {
-   "agree": 280,
-   "jev_only": 1,
-   "regex_only": 0
+   "agree": 314,
+   "jev_only": 0,
+   "regex_only": 3
   },
-  "lines": 387,
-  "lines_with_judgment": 387,
+  "lines": 1871,
+  "lines_with_judgment": 1871,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 1,
+   "hazard_not_asked": 0,
    "hazard_verified_alone": 0,
-   "input_tokens": 1358,
-   "latency_max": 0.10935521125793457,
-   "latency_total": 0.10935521125793457,
-   "lines_asked": 1,
-   "lines_cached": 385,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 1453,
    "lines_fallback": 0,
-   "lines_judged": 1,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 345,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
     "hazard": 0,
-    "summary": 1
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 1
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 1361,
-  "records_with_violations": 281,
+  "records": 368,
+  "records_with_violations": 317,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
