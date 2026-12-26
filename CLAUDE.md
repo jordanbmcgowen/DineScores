@@ -2102,7 +2102,17 @@ read yet. The ones worth building next:
   ("See inspector notes on second page": no note of that visit counts,
   `NOTE_CITED_REFERS_RE`). Hot and cold holding stay two problems. It errs
   toward not counting: a second problem of a cited kind goes uncounted,
-  never a cited one twice. **After a source's notes first ship, list the
+  never a cited one twice. **A note about the permit never counts**
+  (`NOTE_NEVER_COUNT_PHRASES`, 2026-12-26): a permit's status is paperwork,
+  not food safety, as on the sources that print it as an item of its own
+  (Suffolk County, Erie County NY, FDACS). Of the 151 notes counted in
+  Austin's loads of December 2025 on, 102 said only that the food permit
+  had expired, most written while the department had paused renewals and
+  its inspectors were not citing item 1a for it (a 70 read 69, an F). The
+  note still ships. What is left is what the rule is for: of the other 46,
+  and of Tacoma-Pierce's 849, nearly all are a leak, a hand sink without
+  hot water, a cooler at 47 F or broken tiles the inspector wrote up and
+  gave no points. **After a source's notes first ship, list the
   notes that were counted (history API lines tiered 'note-priority' /
   'note-priority_foundation' / 'note-core') and read each beside the
   visit's cited lines.** A note never
