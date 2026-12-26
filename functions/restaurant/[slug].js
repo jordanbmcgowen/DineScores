@@ -45,6 +45,8 @@ import { readFollowups } from '../_lib/followups.js';
 import { distanceMiles } from '../_lib/public_api.js';
 import { closuresPath, WINDOW_DAYS } from '../_lib/closures.js';
 import { followFormHtml, areaAlertLink } from '../_lib/alerts_ui.js';
+import { perfectRecord } from '../../src/perfectRecord.js';
+import { perfectCardHtml } from '../_lib/perfect_badge.js';
 import { readPlaceLinks, placeLinksHtml } from '../_lib/place_links.js';
 
 const MAX_AGE = 21600; // six hours; data changes weekly
@@ -532,7 +534,7 @@ export function moreHtml(row, { city, state, sn, cityLink, town, recentLow, evp 
   return `<h2>${city ? `More in ${esc(city)}` : 'More nearby'}</h2>\n<ul class="more">${items.join('')}</ul>`;
 }
 
-export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = [], town = null, links = []) {
+export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = [], town = null, links = [], today = undefined) {
   // The links come from the health departments' data: only http(s) ones are
   // rendered (safeHref), whatever a source portal sent.
   row = { ...row, source_url: safeHref(row.source_url) };
@@ -615,6 +617,11 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
     ? `<p><a href="${esc(closuresPath(state, citySlug))}"${evAttrs('open_closures', { ...evp, via: 'restaurant_page' })}>Other restaurants closed or graded C or F in ${esc(city)} this month</a></p>`
     : '';
 
+  // A latest full inspection at 100 with nothing cited, and how many in a
+  // row: a dated note and a badge the restaurant can share
+  // (src/perfectRecord.js, functions/_lib/perfect_badge.js).
+  const perfect = reopened ? null : perfectRecord(row, history, today, { truncated: (history || []).length >= HISTORY_ROWS });
+  const perfectCard = perfectCardHtml(row, perfect, { ev: evp, rowLimit: HISTORY_ROWS, historyRows: (history || []).length });
   // The buttons sit right under the grade (owner's traffic review,
   // 2026-12-22: 69% of visitors are on phones and the map link sat below a
   // screenful of text): the map first and largest, then the alert and the
@@ -643,6 +650,7 @@ ${officialButton}</div>
 ${townComparison(town, { city, score, grade })}
 ${sourceNote(row) ? `<p class="mut">${esc(sourceNote(row))}</p>
 ` : ''}</div>
+${perfectCard}
 <h2 id="findings">${reopened ? 'Latest inspection: cleared to reopen' : 'What the inspector found at the last scored inspection'}</h2>
 ${violations}
 ${notesSection}
