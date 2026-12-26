@@ -1993,12 +1993,12 @@
    "fail_streak": 4,
    "last_run": {
     "alert": false,
-    "at": "2026-12-25",
+    "at": "2026-12-26",
     "backfill": true,
-    "detail": "the site stopped answering; 3110 permits not opened",
-    "latest": "2026-12-18",
-    "records": 450,
-    "run": "51744278472",
+    "detail": "608 permits not opened, 89 reports not downloaded",
+    "latest": "2026-12-23",
+    "records": 7914,
+    "run": "51841607747",
     "status": "error"
    },
    "latest": "2026-12-23"
@@ -2226,8 +2226,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261225T235113Z_weekly.jsonl.gz",
-  "counted_notes": 7,
+  "cache_file": null,
+  "counted_notes": 705,
   "decide": [
    "hazard",
    "summary"
@@ -2238,51 +2238,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 401,
-    "regex": 1470
+    "jev": 11428,
+    "regex": 14301
    },
    "summary": {
-    "jev": 1692,
-    "regex": 179
+    "jev": 23936,
+    "regex": 1793
    }
   },
-  "distinct_texts": 1453,
-  "elapsed_s": 118.4,
+  "distinct_texts": 23243,
+  "elapsed_s": 167.1,
   "f_vs_regex": {
-   "agree": 314,
-   "jev_only": 0,
-   "regex_only": 3
+   "agree": 7297,
+   "jev_only": 7,
+   "regex_only": 15
   },
-  "lines": 1871,
-  "lines_with_judgment": 1871,
+  "lines": 25729,
+  "lines_with_judgment": 25729,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 125,
-   "hazard_verified_alone": 4,
-   "input_tokens": 178622,
-   "latency_max": 0.3753504753112793,
-   "latency_total": 2.8760464191436768,
-   "lines_asked": 139,
-   "lines_cached": 1314,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 23243,
    "lines_fallback": 0,
-   "lines_judged": 139,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 50222,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 14,
-    "summary": 139
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 16
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 368,
-  "records_with_violations": 317,
+  "records": 7914,
+  "records_with_violations": 7319,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8967,5 +8967,5 @@
    "latest": "2026-12-18"
   }
  },
- "updated": "2026-12-25"
+ "updated": "2026-12-26"
 }
