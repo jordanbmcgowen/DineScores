@@ -18,6 +18,22 @@ import dinescores_pipeline as dp  # noqa: E402
 import merge_places as mp         # noqa: E402
 
 NOW = '2026-12-25T06:00:00+00:00'
+
+
+def setUpModule():
+    """The fixtures are made-up visits at real kinds of respelling, and since
+    the first live merge (2026-12-26) data/place_aliases.json holds one of
+    them ("5322   Geary Blvd"): make_restaurant_id then gave both spellings
+    one id and the first test failed on main. These tests read no real alias;
+    a test that needs one patches its own in."""
+    global _NO_ALIASES
+    _NO_ALIASES = mock.patch.object(dp, '_PLACE_ALIASES', {})
+    _NO_ALIASES.start()
+
+
+def tearDownModule():
+    _NO_ALIASES.stop()
+
 CITY, STATE, ZIP = 'San Francisco', 'CA', '94107'
 PEST = json.dumps([['pest_control', 'priority', 'Live cockroaches observed under the cook line.']])
 FLOOR = json.dumps([['facilities', 'core', 'Floor tiles broken by the dish machine.']])

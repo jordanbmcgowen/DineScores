@@ -2603,20 +2603,80 @@ def note_problem(d):
     return phrase if phrase in SUMMARY_LEVEL_BY_PHRASE else None
 
 
+# A note counts only for a problem no cited line names, and a cited line
+# names its problem three ways. (1) By its phrase: Jev's, else the regex's.
+# Jev answers "none of these" for many of a department's stock sentences
+# (Austin's "Observed establishment operating without a valid permit"), so a
+# note saying "the food permit was expired" under that citation took a point
+# of its own: 5 of the 7 notes counted in Austin's first load of comments
+# (2026-12-26) were that one. (2) By its words, for the problems whose
+# phrases come in variants: a note about roaches, rodents or flies is the
+# detail of a cited pest item whatever phrase either line got (the pest and
+# sewage text rules still read the note, so a live roach in a note is an F
+# all the same); likewise a permit, a food manager's certificate, a hand
+# sink. (3) By pointing at the notes: "See inspector notes on second page"
+# under a cited item makes the notes that item's own detail, and none
+# counts. Erring this way a real second problem of a cited kind goes
+# uncounted, never a cited one counted twice.
+NOTE_PEST_PHRASES = frozenset({'Live roaches found', 'Rodent activity detected', 'Flies/Gnats present',
+                               'Pests found'})
+NOTE_CITED_TOPICS = (
+    (NOTE_PEST_PHRASES, re.compile(
+        r'\b(?:pests?|vermin|rodents?|mice|mouse|rats?|(?:cock)?roach(?:es)?|insects?|fl(?:y|ies)|gnats?|'
+        r'droppings?)\b', re.I)),
+    (frozenset({'Permit not posted'}), re.compile(r'\b(?:permits?|licen[cs]es?)\b', re.I)),
+    (frozenset({'No certified food manager', 'No food handler cards'}), re.compile(
+        r'\bfood (?:protection |safety )?managers?\b|\bCFP?M\b|\bmanager(?:\'s)? certif|\bfood handlers?\b',
+        re.I)),
+    (frozenset({'Hand sink blocked/dirty'}), re.compile(
+        r'\bhand\s*-?\s*(?:wash(?:ing)?|sinks?)\b|\bhandsinks?\b|\blavator(?:y|ies)\b', re.I)),
+)
+NOTE_CITED_REFERS_RE = re.compile(
+    r"\bsee\b[^.;]{0,40}\b(?:inspector(?:'s|s)?\s+|additional\s+|general\s+)?(?:notes?|comments?)\b", re.I)
+
+
+def _cited_problems(parts, readings, dp):
+    """(phrases, findings, refers): the phrases the cited lines and counted
+    notes carry (Jev's and the regex's), the cited lines' own finding text,
+    and whether a cited line points at the notes."""
+    phrases, findings, refers = set(), [], False
+    for d, p in zip(readings, parts):
+        note = dp.is_note_line(p)
+        if note and p[1] not in dp.NOTE_COUNTED_TIERS:
+            continue
+        phrases.add(d['summary'])
+        if note:
+            continue
+        found = dp.finding_text(p[2])
+        findings.append(found)
+        phrases.add(dp._paraphrase_violation(p[2]))
+        refers = refers or bool(NOTE_CITED_REFERS_RE.search(p[2] or ''))
+    return phrases, findings, refers
+
+
+def _topic_cited(phrase, findings):
+    """True when `phrase` belongs to a topic one of the cited findings names."""
+    for family, rx in NOTE_CITED_TOPICS:
+        if phrase in family:
+            return any(rx.search(t) for t in findings)
+    return False
+
+
 def count_problem_notes(rec, parts, readings, dp):
     """Count the notes that record a problem no citation names: re-tier each
     'note-<tier>' and take its points off rec['risk_score'] (whatever scale
     the source's score is on). Returns how many were counted. A note
     already counted (a record read twice in one run) is not counted again."""
-    cited = {d['summary'] for d, p in zip(readings, parts)
-             if not dp.is_note_line(p) or p[1] in dp.NOTE_COUNTED_TIERS}
+    cited, findings, refers = _cited_problems(parts, readings, dp)
+    if refers:
+        return 0                         # the notes are a cited item's own detail
     taken = {}
     for i, (d, p) in enumerate(zip(readings, parts)):
         if not dp.is_note_line(p) or p[1] != dp.NOTE_TIER or not dp.note_may_count(p[2]):
             continue                     # a cited item's caption, a counted note, a fix since an
             #                              earlier visit, a pointer to a cited item, advice alone
         phrase = note_problem(d)
-        if not phrase or phrase in cited or phrase in taken.values():
+        if not phrase or phrase in cited or phrase in taken.values() or _topic_cited(phrase, findings):
             continue
         taken[i] = phrase
     vio = list(rec.get('violations') or [])
