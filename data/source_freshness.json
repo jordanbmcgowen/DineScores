@@ -1054,9 +1054,9 @@
     "at": "2026-12-26",
     "backfill": true,
     "detail": "",
-    "latest": "2026-07-15",
-    "records": 30,
-    "run": "51964533553",
+    "latest": "2026-07-23",
+    "records": 22,
+    "run": "51964552118",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -2228,6 +2228,7 @@
  },
  "jev": {
   "cache_file": null,
+  "counted_notes": 1,
   "decide": [
    "hazard",
    "summary"
@@ -2238,23 +2239,23 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 31,
-    "regex": 182
+    "jev": 37,
+    "regex": 121
    },
    "summary": {
-    "jev": 198,
-    "regex": 15
+    "jev": 146,
+    "regex": 12
    }
   },
-  "distinct_texts": 190,
-  "elapsed_s": 90.6,
+  "distinct_texts": 144,
+  "elapsed_s": 84.8,
   "f_vs_regex": {
-   "agree": 28,
+   "agree": 22,
    "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 213,
-  "lines_with_judgment": 213,
+  "lines": 158,
+  "lines_with_judgment": 158,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
@@ -2267,7 +2268,7 @@
    "latency_max": 0.0,
    "latency_total": 0.0,
    "lines_asked": 0,
-   "lines_cached": 190,
+   "lines_cached": 144,
    "lines_fallback": 0,
    "lines_judged": 0,
    "mode": "decide",
@@ -2281,8 +2282,8 @@
    "requests": 0
   },
   "record_errors": 0,
-  "records": 30,
-  "records_with_violations": 28,
+  "records": 22,
+  "records_with_violations": 22,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
