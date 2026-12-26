@@ -1054,9 +1054,9 @@
     "at": "2026-12-26",
     "backfill": true,
     "detail": "",
-    "latest": "2026-09-03",
-    "records": 22,
-    "run": "51964497611",
+    "latest": "2026-05-27",
+    "records": 38,
+    "run": "51964515719",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -2238,23 +2238,23 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 30,
-    "regex": 144
+    "jev": 24,
+    "regex": 139
    },
    "summary": {
-    "jev": 162,
-    "regex": 12
+    "jev": 150,
+    "regex": 13
    }
   },
-  "distinct_texts": 163,
-  "elapsed_s": 125.0,
+  "distinct_texts": 137,
+  "elapsed_s": 110.1,
   "f_vs_regex": {
-   "agree": 19,
-   "jev_only": 1,
+   "agree": 36,
+   "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 174,
-  "lines_with_judgment": 174,
+  "lines": 163,
+  "lines_with_judgment": 163,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
@@ -2267,7 +2267,7 @@
    "latency_max": 0.0,
    "latency_total": 0.0,
    "lines_asked": 0,
-   "lines_cached": 163,
+   "lines_cached": 137,
    "lines_fallback": 0,
    "lines_judged": 0,
    "mode": "decide",
@@ -2281,8 +2281,8 @@
    "requests": 0
   },
   "record_errors": 0,
-  "records": 22,
-  "records_with_violations": 20,
+  "records": 38,
+  "records_with_violations": 36,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
