@@ -1054,9 +1054,9 @@
     "at": "2026-12-26",
     "backfill": true,
     "detail": "",
-    "latest": "2026-06-30",
-    "records": 29,
-    "run": "51964345908",
+    "latest": "2026-10-07",
+    "records": 26,
+    "run": "51964368481",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -2227,7 +2227,7 @@
   }
  },
  "jev": {
-  "cache_file": null,
+  "cache_file": "jev_20261226T150244Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2238,23 +2238,23 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 36,
-    "regex": 141
+    "jev": 31,
+    "regex": 181
    },
    "summary": {
-    "jev": 164,
-    "regex": 13
+    "jev": 195,
+    "regex": 17
    }
   },
-  "distinct_texts": 151,
-  "elapsed_s": 82.9,
+  "distinct_texts": 200,
+  "elapsed_s": 98.6,
   "f_vs_regex": {
-   "agree": 29,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 23,
+   "jev_only": 1,
+   "regex_only": 1
   },
-  "lines": 177,
-  "lines_with_judgment": 177,
+  "lines": 212,
+  "lines_with_judgment": 212,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
@@ -2263,26 +2263,26 @@
    "hazard_changed_on_verify": 0,
    "hazard_not_asked": 0,
    "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 151,
+   "input_tokens": 2252,
+   "latency_max": 0.39933252334594727,
+   "latency_total": 0.39933252334594727,
+   "lines_asked": 1,
+   "lines_cached": 199,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 1,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 424,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 1,
+    "summary": 1
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 1
   },
   "record_errors": 0,
-  "records": 29,
-  "records_with_violations": 29,
+  "records": 26,
+  "records_with_violations": 25,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
