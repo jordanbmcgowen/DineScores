@@ -2631,6 +2631,15 @@ NOTE_CITED_TOPICS = (
     (frozenset({'Hand sink blocked/dirty'}), re.compile(
         r'\bhand\s*-?\s*(?:wash(?:ing)?|sinks?)\b|\bhandsinks?\b|\blavator(?:y|ies)\b', re.I)),
 )
+# A permit's status is paperwork, not food safety. The departments that print
+# it as an item of its own ship it as a note that never counts (Suffolk
+# County, Erie County NY, FDACS), so a note whose one problem is the permit
+# (expired, missing, not posted) never counts either. Austin's first loads
+# (2026-12-26): 102 of the 151 notes counted said only that the food permit
+# had expired, most of them written during the months the department had
+# paused renewals and inspectors were not citing item 1a for it. The note
+# still ships and shows.
+NOTE_NEVER_COUNT_PHRASES = frozenset({'Permit not posted'})
 NOTE_CITED_REFERS_RE = re.compile(
     r"\bsee\b[^.;]{0,40}\b(?:inspector(?:'s|s)?\s+|additional\s+|general\s+)?(?:notes?|comments?)\b", re.I)
 
@@ -2676,7 +2685,8 @@ def count_problem_notes(rec, parts, readings, dp):
             continue                     # a cited item's caption, a counted note, a fix since an
             #                              earlier visit, a pointer to a cited item, advice alone
         phrase = note_problem(d)
-        if not phrase or phrase in cited or phrase in taken.values() or _topic_cited(phrase, findings):
+        if not phrase or phrase in NOTE_NEVER_COUNT_PHRASES or phrase in cited or phrase in taken.values() \
+                or _topic_cited(phrase, findings):
             continue
         taken[i] = phrase
     vio = list(rec.get('violations') or [])

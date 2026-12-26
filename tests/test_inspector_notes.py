@@ -242,14 +242,30 @@ class AlreadyCitedTest(unittest.TestCase):
 
     def test_a_cited_line_jev_gave_no_phrase_still_names_its_problem(self):
         # Jev answers "none of these" for the department's stock sentence; the regex names it
-        lines = [self.PERMIT, ('note', 'note', 'It was observed today that the food permit was expired.')]
-        n, rec = self._count(lines, [_reading('1a: 8-301.11 Observed establishment operating...'),
-                                     _reading('Permit not posted')], rs=83)
+        lines = [self.COLD, ('note', 'note', 'Walk-in cooler at 48 F.')]
+        n, rec = self._count(lines, [_reading('22: 3-501.16(A)(2) Observed improper cold hold...'),
+                                     _reading('Food not kept cold enough')], rs=83)
         self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (0, 83, 'note'))
-        # with no permit cited the same note counts, at its level (a core item)
-        lines = [self.COLD, lines[1]]
-        n, rec = self._count(lines, [_reading('Food not kept cold enough'), _reading('Permit not posted')], rs=83)
-        self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (1, 82, 'note-core'))
+        # with no cold holding cited the same note counts, at its level
+        lines = [self.PERMIT, lines[1]]
+        n, rec = self._count(lines, [_reading('1a: 8-301.11 Observed establishment operating...'),
+                                     _reading('Food not kept cold enough')], rs=83)
+        self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (1, 81, 'note-priority_foundation'))
+
+    def test_a_permit_note_never_counts(self):
+        # paperwork, not food safety: cited or not, the note ships and costs nothing
+        note = ('note', 'note', 'Permit is expired. EHSD not accepting permit renewals until 1/6/26.')
+        for cited, reading in ((self.PERMIT, '1a: 8-301.11 Observed establishment operating...'),
+                               (self.COLD, 'Food not kept cold enough')):
+            n, rec = self._count([cited, note], [_reading(reading), _reading('Permit not posted')], rs=70)
+            self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (0, 70, 'note'))
+        n, rec = self._count([note], [_reading('Permit not posted')], rs=100)       # a clean visit stays 100
+        self.assertEqual((n, rec['risk_score']), (0, 100))
+        # a second note of the visit that names a real problem still counts
+        lines = [note, ('note', 'note', 'No paper towels at the kitchen hand sink.')]
+        n, rec = self._count(lines, [_reading('Permit not posted'), _reading('Hand sink blocked/dirty')], rs=100)
+        self.assertEqual((n, rec['risk_score'], [v[1] for v in rec['violations']]),
+                         (1, 98, ['note', 'note-priority_foundation']))
 
     def test_a_pest_note_under_a_cited_pest_item_is_its_detail(self):
         note = ('note', 'note', 'Inspector observed one live German roach and rodent droppings near glassware.')
