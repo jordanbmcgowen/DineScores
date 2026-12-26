@@ -21,14 +21,18 @@ import { isReopening, ungradedFollowups } from '../../src/inspectionTimeline.js'
 import { SITE, STATE_NAMES, displayName, restaurantPath, safeHref } from './seo.js';
 import { findingTitle, severityLabel } from '../../src/findingText.js';
 import { facilityKind } from '../../src/facilityKind.js';
-import { officialScoreKind } from '../../src/officialScore.js';
+import { officialScoreKind, officialScoreText } from '../../src/officialScore.js';
 import { isSearchPage } from '../../src/officialLink.js';
 import { datePrecision } from '../../src/datePrecision.js';
 import { sourceNote } from '../../src/sourceNotes.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
 import { parseJson } from '../api/_utils.js';
+import { apiReason, readReasonFacts } from './grade_reason.js';
+import { mergedInto } from './place_links.js';
 
-export const API_VERSION = '1.0.0';
+// 1.1.0 (2026-12-25): zip on the lowest scores, grade_reason,
+// official_score_text. Additions only.
+export const API_VERSION = '1.1.0';
 
 export const ATTRIBUTION = {
   source: 'DineScores (https://dinescores.com), compiled from official city, county and state health department inspection records.',
@@ -43,7 +47,7 @@ export const GRADE_MEANINGS = {
   A: `A (90-100), ${GRADE_LABELS.A}: few or minor findings`,
   B: `B (80-89), ${GRADE_LABELS.B}: some findings worth a look`,
   C: `C (70-79), ${GRADE_LABELS.C}: several or serious findings, or dead or trapped pests noted`,
-  F: `F (below 70), ${GRADE_LABELS.F}: many serious findings, live pests, droppings or sewage, or a closure`,
+  F: `F, ${GRADE_LABELS.F}: a score below 70, or a latest inspection that scored below 70, found live pests, droppings or sewage, or ended in a closure or a failed result`,
 };
 
 const GRADES = ['A', 'B', 'C', 'F'];
@@ -234,7 +238,7 @@ export function distanceMiles(lat1, lng1, lat2, lng2) {
 }
 
 /** One D1 restaurants row as a self-explanatory public record. */
-export function publicRestaurant(row, { history = null, distance = null } = {}) {
+export function publicRestaurant(row, { history = null, distance = null, reason } = {}) {
   const grade = GRADES.includes(row.vetted_grade) ? row.vetted_grade : null;
   const score = Number.isFinite(row.weighted_score) ? row.weighted_score
     : Number.isFinite(row.risk_score) ? row.risk_score : null;
@@ -266,6 +270,9 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     // What that number counts: a 0-100 score, or points against the place
     // (McKinney's 0 demerits is a perfect visit; src/officialScore.js).
     official_score_kind: officialScoreKind(row.source),
+    // The same number in words, with its unit: "Official score 93",
+    // "15 demerits", "12 penalty points"; null where none is published
+    official_score_text: officialScoreText(row.source, row.original_score) || null,
     inspections_on_file: row.inspection_count || 1,
     issue_types: parseJson(row.infractions, []),
     inspected_by: row.source || null,
@@ -281,13 +288,16 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     map_url: `${SITE}/#r/${row.id}`,
   };
   if (grade === 'F' && Number.isFinite(score) && score >= 70) {
-    out.grade_note = 'Graded F despite the score because the report notes pests, sewage, a closure or a failed inspection.';
+    out.grade_note = 'Graded F despite the score because of its latest inspection: it scored under 70 on its own, found live pests, droppings or sewage, or ended in a closure or a failed result.';
   } else if (grade === 'C' && Number.isFinite(score) && score >= 80) {
     out.grade_note = 'Graded C despite the score because the report notes dead or trapped pests or ants, or the latest inspection was a conditional pass.';
   }
   if (history && history.some(h => h.inspection_date === row.inspection_date && isReopening(h))) {
     out.grade_note = 'The latest visit cleared the restaurant to reopen. The department published no score for it, so DineScores counts it as a C, the grade a place reopens at after a closure.';
   }
+  // Why a C or an F, where the answer looked it up (the lowest scores and one
+  // restaurant's record; a search or a nearby list leaves the field out)
+  if (reason !== undefined) out.grade_reason = reason;
   if (distance !== null) out.distance_miles = Math.round(distance * 100) / 100;
   if (history) {
     out.violations = parseJson(row.summaries, []).slice(0, LIMITS.violations).map(v => ({
@@ -309,17 +319,30 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
 
 // ---------------------------------------------------------------- queries
 
+/** What each F's reason is read from (grade_reason.js): by id and index, and
+ * an empty map when the read fails, so an answer never does. */
+async function reasonFacts(db, rows) {
+  try {
+    return await readReasonFacts(db, rows);
+  } catch {
+    return new Map();
+  }
+}
+
 export async function getRestaurant(db, id) {
   const clean = String(id || '').trim().toLowerCase().match(/([a-f0-9]{16})$/);
   if (!clean) throw bad('invalid_id', 'id is the 16-character DineScores restaurant id');
-  const row = await db.prepare('SELECT * FROM restaurants WHERE id = ?').bind(clean[1]).first();
+  // an id folded into another record since a caller saved it answers with that one
+  const row = await db.prepare('SELECT * FROM restaurants WHERE id = ?').bind(clean[1]).first()
+    || await mergedInto(db, clean[1]);
   if (!row) throw new ApiError(404, 'not_found', 'No restaurant with that id');
   const [{ results }, followups] = await Promise.all([db.prepare(
     `SELECT id, inspection_date, risk_score, original_score, inspection_type, results, source_url
        FROM inspections WHERE restaurant_id = ?
       ORDER BY ${INSPECTION_HISTORY_ORDER} LIMIT ${LIMITS.history}`
   ).bind(row.id).all(), readFollowups(db, row.id, restaurantPath(row.id, row.name))]);
-  const restaurant = publicRestaurant(row, { history: results || [] });
+  const facts = await reasonFacts(db, [row]);
+  const restaurant = publicRestaurant(row, { history: results || [], reason: apiReason(row, facts) });
   restaurant.ungraded_followups = ungradedFollowups(results || [], followups).map(({ path, ...f }) => ({
     ...f, dinescores_url: SITE + path,
   }));
@@ -435,29 +458,49 @@ export function monthsAgo(months, now = new Date()) {
   return d.toISOString().slice(0, 10);
 }
 
-export async function lowestInCity(db, { city, state, limit, now }) {
+/** '75230', '75230-1234', ' 75230 ' -> '75230'; '' -> ''; else null. */
+export function normalizeZip(value) {
+  const s = String(value ?? '').trim();
+  if (!s) return '';
+  const m = s.match(/^(\d{5})(?:-?\d{4})?$/);
+  return m ? m[1] : null;
+}
+
+export async function lowestInCity(db, { city, state, zip, limit, now = new Date() }) {
   const cities = cityVariants(city);
   if (!cities.length) throw bad('missing_city', 'city is required');
   const st = normalizeState(state);
   if (st === null) throw bad('invalid_state', 'state must be a US state name or two-letter code');
+  const zip5 = normalizeZip(zip);
+  if (zip5 === null) throw bad('invalid_zip', 'zip must be a five-digit US ZIP code');
   const n = clampInt(limit, LIMITS.lowest);
   const since = monthsAgo(LOW_SCORE_MONTHS, now);
-  const binds = [...cities, since];
+  // An agency types a visit a year ahead now and then: such a date is a slip,
+  // never a recent inspection (the city pages leave it out too).
+  const binds = [...cities, since, now.toISOString().slice(0, 10)];
   let sql = `SELECT ${LIST_COLUMNS} FROM restaurants
      WHERE city IN (${cities.map(() => '?').join(',')})
-       AND vetted_grade IN ('C','F') AND inspection_date >= ?`;
+       AND vetted_grade IN ('C','F') AND inspection_date >= ? AND inspection_date <= ?`;
   if (st) {
     sql += ' AND state = ?';
     binds.push(st);
   }
+  if (zip5) {
+    // stored as '75230' or '75230-2459'; still read through the city's index
+    sql += ' AND substr(zip, 1, 5) = ?';
+    binds.push(zip5);
+  }
   sql += " ORDER BY (vetted_grade = 'F') DESC, weighted_score ASC, inspection_date DESC LIMIT ?";
   binds.push(n);
   const { results } = await db.prepare(sql).bind(...binds).all();
+  const facts = await reasonFacts(db, results);
   return {
-    query: { city: String(city), state: st || null, grades: ['C', 'F'], since },
+    query: { city: String(city), state: st || null, zip: zip5 || undefined, grades: ['C', 'F'], since },
     count: results.length,
-    note: results.length ? undefined : 'No C or F grades from recent inspections here, or the city is not covered. See /api/v1/coverage.',
-    results: results.map(r => publicRestaurant(r)),
+    note: results.length ? undefined : zip5
+      ? `No C or F grades from recent inspections in ${zip5}, or the ZIP is not in this city. Leave zip out for the whole city.`
+      : 'No C or F grades from recent inspections here, or the city is not covered. See /api/v1/coverage.',
+    results: results.map(r => publicRestaurant(r, { reason: apiReason(r, facts) })),
   };
 }
 

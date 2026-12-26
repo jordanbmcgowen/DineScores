@@ -51,7 +51,14 @@ export const PERFECT_CITED_SQL = `CASE
 // not a perfect inspection, and one that cites something still ends a
 // streak. Read off the stored inspection_type, which every source words its
 // own way ('Routine (Follow-up)', 'Re-inspection', 'Complaint Partial').
-const PARTIAL_VISIT_RE = /follow[\s-]*up|re[\s-]*inspect|re[\s-]*check|re[\s-]*score|complaint|pre[\s-]*op|licensing|\bopening\b|^reopening$/i;
+const PARTIAL_VISIT_RE = /follow[\s-]*up|re[\s-]*insp|re[\s-]*check|re[\s-]*score|complaint|pre[\s-]*op|licensing|\bopening\b|^reopening$/i;
+
+// The other words the grading rule reads as a follow-up (FOLLOWUP_TYPE_WORDS
+// in the pipeline: "a follow-up or re-inspection can lower a grade but never
+// raise it", 2026-12-24), with its exception for a type that names a routine
+// or standard visit. A visit that cannot lift a grade cannot earn a badge.
+const FOLLOWUP_WORDS_RE = /re[\s-]*visit|compliance|^compl$/i;
+const ROUTINE_WORDS_RE = /routine|standard/i;
 
 const typeOf = h => String(h?.inspection_type ?? h?.type ?? '').trim();
 const dateOf = h => String(h?.inspection_date ?? h?.date ?? '').slice(0, 10);
@@ -84,7 +91,9 @@ export function reportIsPerfect(h) {
 
 /** True for a full inspection (not a follow-up, recheck or complaint visit). */
 export function isFullInspection(h) {
-  return !PARTIAL_VISIT_RE.test(typeOf(h));
+  const t = typeOf(h);
+  if (PARTIAL_VISIT_RE.test(t)) return false;
+  return !(FOLLOWUP_WORDS_RE.test(t) && !ROUTINE_WORDS_RE.test(t));
 }
 
 function daysBetween(a, b) {

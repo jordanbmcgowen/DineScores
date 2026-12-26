@@ -146,6 +146,23 @@ class LATests(unittest.TestCase):
         self.assertEqual(len(fetch(limit=1)), 1)
         self.assertNotIn('LA County', dp._GROUP_NOTES)   # a bounded read never saw the end
 
+    def test_history_chunk_reads_only_its_window(self):
+        # refresh-data.yml's until_date arrives as BACKFILL_UNTIL_DATE: a
+        # chunk for an old quarter must not re-read the years after it.
+        csv = (b'FACILITY ID,FACILITY NAME,SERIAL NUMBER,ACTIVITY DATE,SCORE,PROGRAM STATUS\n'
+               b'F1,Synthetic Cafe,S1,10/02/2023,92,ACTIVE\n'
+               b'F2,Synthetic Deli,S2,12/31/2023,95,ACTIVE\n'
+               b'F3,Synthetic Grill,S3,01/01/2024,90,ACTIVE\n')
+        replies = [response(content=csv),
+                   response(content=(FIXTURES / 'violations.csv').read_bytes())]
+        with patch.object(dp, '_la_hub_items', return_value={'inventory': 'i', 'inspections': 's', 'violations': 'v'}), \
+                patch.object(dp, '_la_inventory_rows', return_value=[]), \
+                patch.dict(dp.os.environ, {'BACKFILL_UNTIL_DATE': '2023-12-31'}), \
+                patch.object(dp.requests, 'get', side_effect=replies):
+            rows = dp.fetch_la(since_date='2023-10-01')
+        self.assertEqual(sorted(r['inspection_date'] for r in rows), ['2023-10-02', '2023-12-31'])
+        self.assertNotIn('LA County', dp._GROUP_NOTES)   # no lag note from an old window
+
 
 if __name__ == '__main__':
     unittest.main()

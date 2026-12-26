@@ -21,13 +21,13 @@ class LaneCheckTest(unittest.TestCase):
         self.assertEqual(self.check('', '', 'dallas', 'ohio'), [])
 
     def test_backfill_of_a_plain_source_takes_a_lane(self):
-        for lane in ('a', 'b', 'c'):
+        for lane in ('a', 'b', 'c', 'd', 'e'):
             self.assertEqual(self.check(lane, '2025-08-31', 'houston'), [])
         self.assertEqual(self.check('b', '2025-06-30', 'georgia'), [])
         self.assertEqual(self.check('c', '2026-12-21', 'sanbernardino', 'mississippi'), [])
 
     def test_unknown_lane(self):
-        self.assertTrue(self.check('d', '2025-08-31', 'houston'))
+        self.assertTrue(self.check('f', '2025-08-31', 'houston'))
         self.assertTrue(self.check('shared', '2025-08-31', 'houston'))
 
     def test_lane_needs_until_date(self):

@@ -1146,7 +1146,9 @@ class JudgmentCache:
         self._lock = threading.Lock()
         self.loaded_files = 0
 
-    def load(self):
+    def load(self, only=None):
+        """Every record, or with `only` (a set of keys) those alone: all
+        three million held at once take about 10 GB."""
         if not os.path.isdir(self.directory):
             return self
         for name in sorted(os.listdir(self.directory)):
@@ -1159,12 +1161,14 @@ class JudgmentCache:
                         line = line.strip()
                         if not line:
                             continue
+                        if only is not None and line.startswith('{"k":"') and line[6:line.find('"', 6)] not in only:
+                            continue
                         try:
                             rec = json.loads(line)
                         except ValueError:
                             continue
                         k = rec.get('k')
-                        if k and isinstance(rec.get('a'), dict):
+                        if k and isinstance(rec.get('a'), dict) and (only is None or k in only):
                             self._mem[k] = rec
                 self.loaded_files += 1
             except (OSError, EOFError) as e:
@@ -1923,6 +1927,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Monroe County IN (2026-12-14): no score published; the county's own
     # Priority / Priority Foundation / Core counts of each visit (no lines).
     'Monroe County Health Department (IN)',
+    # Erie County PA (2026-12-24): no score published; the county's counts
+    # of risk factor (priority) and other (core) violations per visit, no
+    # lines.
+    'Erie County Department of Health (PA)',
     # Porter County IN (2026-12-14): no score published; the tier the county
     # prints on each cited row (P / PF / C), each section once,
     # 100 - 5P - 2PF - C.
@@ -1945,7 +1953,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Laclede County Health Department (MO)',
     'Stone County Health Department (MO)',
     'Perry County Health Department (MO)',
+    'Lincoln County Health Department (MO)',
     'Champaign-Urbana Public Health District',
+    'McHenry County Department of Health (IL)',
     'Grundy County Health Department (MO)',
     # Allegheny County PA (2026-12-22): the county rates each violation High,
     # Medium or Low risk on its report PDF; each category counts once per
@@ -1967,6 +1977,14 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # tier, priority or priority foundation; NC core), each item once,
     # 100 - 5P - 2PF - C, in the fetcher.
     'Wyoming Department of Agriculture',
+    # Alaska DEC (2026-12-24): no score and no tier published; each cited
+    # item of the state's 50-item form takes the usual tier of the FDA form
+    # item it stands for, each item once, 100 - 5P - 2PF - C, in the fetcher.
+    'Alaska Department of Environmental Conservation',
+    # Michigan Agriculture (MiSafe, 2026-12-24): the department's Priority /
+    # Priority Foundation / Core on each cited section, each section once,
+    # 100 - 5P - 2PF - C, in the fetcher.
+    'Michigan Department of Agriculture and Rural Development',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -1994,6 +2012,14 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Sonoma County Environmental Health',
     # Mendocino County, CA: the same rule on the Severity its reports print.
     'Mendocino County Environmental Health',
+    # San Joaquin County, CA (2026-12-24): the same rule on the Major /
+    # Minor line its reports print under each cited item; Solano County, CA:
+    # the county's page lists major violations only, 5 points an item.
+    'San Joaquin County Environmental Health Department',
+    'Solano County Environmental Health',
+    # Stanislaus County, CA: the department's Major mark and the state form's
+    # item for the section each correction cites, scored by the fetcher.
+    'Stanislaus County Department of Environmental Resources',
     # Columbia / Boone County, MO: the Food Code tier of the section cited.
     'Columbia/Boone County Public Health',
     # Pennsylvania (2026-11-29): no score anywhere. The Department of
@@ -2126,6 +2152,15 @@ SOURCE_TIER_SOURCES = frozenset({
     # Kitsap County WA (2026-12-14): Washington's points recovered from the
     # district's score, each line red (priority) or blue (core) as printed.
     'Kitsap Public Health District',
+    # Tacoma-Pierce County WA (2026-12-24): Washington's points from each
+    # report, each line red (priority) or blue (core) by its form item.
+    'Tacoma-Pierce County Health Department',
+    # Thurston County WA: the county's own red and blue points; a line is red
+    # (priority) or blue (core) by its form item.
+    'Thurston County Public Health & Social Services',
+    # Spokane County WA: Washington's fixed points for each form item the
+    # district's report lists; a line is red (priority) or blue (core) by its item.
+    'Spokane Regional Health District',
     # Sioux Falls: the city's own 0-100 score and a critical flag per line.
     'Sioux Falls Health Department',
     # Jefferson County AL (Birmingham, 2026-12-06): the county's own 0-100
@@ -2173,6 +2208,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # the score, with the inspector's words by item: never re-tiered or
     # re-scored.
     'Midland Health Department',
+    # San Antonio since Metro Health's platform move (2026-12-24): the city's
+    # score, and the Texas form's item weights as each line's tier (lines
+    # read before then, from the old portal, keep the tiers they have).
+    'San Antonio Metro Health',
     # Burleson TX (2026-12-12): the city's report prints its own score and
     # the inspector's words under each item written about; the item's form
     # weight only labels a line: never re-tiered or re-scored.
@@ -2184,6 +2223,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # up to 100 minus it; the form weight only labels a line: never
     # re-tiered or re-scored.
     'Gillespie County Health Division',
+    # InstantInspector (2026-12-24): the town's own 0-100 score and the Texas
+    # form heading each item sits under (INSI_CLIENTS in the pipeline)
+    'Town of Little Elm Health Inspections', 'City of Pilot Point Health Inspections',
+    'City of Sachse Health Inspections', 'City of Justin Health Inspections',
+    'Fannin County Health Inspections',
     # Huntsville TX (2026-12-12): the city's monthly lists print its own
     # 0-100 score beside the inspector's findings; a keyword tier only
     # labels a line: never re-tiered or re-scored.
@@ -2262,6 +2306,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Foundation / Core counts of each visit, no finding published: never
     # re-scored.
     'Monroe County Health Department (IN)',
+    # Erie County PA (2026-12-24): the county's counts of risk factor and
+    # other violations per visit, no finding published: never re-scored.
+    'Erie County Department of Health (PA)',
     # Porter County IN (2026-12-14): the county prints P / PF / C on each
     # cited row of its monthly report; a blank tier takes the keyword tier
     # once, in the fetcher: never re-tiered or re-scored.
@@ -2280,7 +2327,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Laclede County Health Department (MO)',
     'Stone County Health Department (MO)',
     'Perry County Health Department (MO)',
+    'Lincoln County Health Department (MO)',
     'Champaign-Urbana Public Health District',
+    'McHenry County Department of Health (IL)',
     'Grundy County Health Department (MO)',
     # Allegheny County PA (2026-12-22): the county rates each violation High,
     # Medium or Low risk on its report PDF; each category counts once per
@@ -2299,6 +2348,12 @@ SOURCE_TIER_SOURCES = frozenset({
     # Wyoming Department of Agriculture (2026-12-21): each report prints C /
     # NC on each cited item: never re-tiered or re-scored.
     'Wyoming Department of Agriculture',
+    # Alaska DEC (2026-12-24): each cited item at its form item's usual
+    # tier, set by the fetcher: never re-tiered or re-scored.
+    'Alaska Department of Environmental Conservation',
+    # Michigan Agriculture (2026-12-24): the department's Criticality on each
+    # cited section: never re-tiered or re-scored.
+    'Michigan Department of Agriculture and Rural Development',
     # Summit County UT (2026-12-21): the county's own 0-100 score and the
     # P / Pf / C field each cited Food Code section is filed under: never
     # re-tiered or re-scored.
@@ -2341,6 +2396,14 @@ SOURCE_TIER_SOURCES = frozenset({
     # 24 critical items and the OUT marks of its good retail practices, each
     # item once, scored by the fetcher.
     'Santa Cruz County Environmental Health',
+    # San Joaquin County, CA (2026-12-24): the Major / Minor line under each
+    # cited item and the form item (1-23 risk factors) fix the tier, each
+    # item once; Solano County, CA: every line is a major violation.
+    'San Joaquin County Environmental Health Department',
+    'Solano County Environmental Health',
+    # Stanislaus County, CA: the department's Major mark and the state form's
+    # item for the section each correction cites, scored by the fetcher.
+    'Stanislaus County Department of Environmental Resources',
     # Columbia / Boone County, MO: the Food Code section cited fixes the tier.
     'Columbia/Boone County Public Health',
     # Pennsylvania: the Food Code provision cited (the state) or the FDA form
@@ -2405,6 +2468,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # Intermediate / Basic per line, matching the extract's counts) and South
     # Carolina (the tier the report prints per cited section, its Points).
     'North Carolina county health departments', 'Florida DBPR', 'SC DPH Food Grades',
+    # Buncombe County NC (2026-12-24): the state's score from each report
+    # PDF; a line's tier is the mark the inspector typed, else the Food
+    # Code's, else the form item's, a label only.
+    'Buncombe County Environmental Health',
     # Fairfax County VA (2026-12-10): the report's Priority / Priority
     # Foundation / Core heading over each citation.
     'Fairfax County Open Data',
@@ -2455,12 +2522,14 @@ def _mhd_form_tier_jurisdictions():
 
 def _healthspace_source(source):
     """The Wisconsin HealthSpace departments (one source label each, from
-    the pipeline's HSP_CLIENTS) and the Illinois departments on CDP's site
-    (ILC_DEPTS): no score published, risk computed from the tier each line
-    carries (the department's own, the Food Code section's or the form
-    item's), so never re-tiered."""
+    the pipeline's HSP_CLIENTS), the Illinois departments and Delaware County
+    PA on CDP's site (ILC_DEPTS, DCPA_SOURCE) and the Ohio districts on the
+    state's Accela site (OHA_AGENCIES): no score published, risk computed
+    from the tier each line carries (the department's own, the Food Code
+    section's or the form item's), so never re-tiered."""
     dp = _pipeline()
-    return source in dp.HSP_SOURCES or source in dp.ILC_SOURCES
+    return (source in dp.HSP_SOURCES or source in dp.ILC_SOURCES or source == dp.DCPA_SOURCE
+            or source in dp.OHA_SOURCES)
 
 
 def score_policy(source, original_score=None):

@@ -22,7 +22,9 @@
 import { edgeCached, retryRead, readDb, busyResponse } from '../api/_utils.js';
 import { STATE_NAMES, cityPath, statePath, withAnalytics } from '../_lib/seo.js';
 import { stateCities } from '../_lib/closures.js';
-import { cityNames, readCityRows, renderCityDbPage, MIN_CITY_PLACES } from '../_lib/city_page.js';
+import {
+  cityNames, readCityRows, renderCityDbPage, summarizeCity, readCityReasonFacts, MIN_CITY_PLACES,
+} from '../_lib/city_page.js';
 
 const MAX_AGE = 21600;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,80}$/;
@@ -101,7 +103,12 @@ export async function handleGet(context) {
   // the build and the database disagree (a town renamed since), so the
   // built page stands. A small town with no row at all has no page.
   if (small ? rows.length < 1 : rows.length < MIN_CITY_PLACES) return useStatic(404);
-  const page = renderCityDbPage({ state: st, slug, name, rows, now: new Date() });
+  // The reasons beside each shown F at 70 or more: a second, small read by
+  // id and index (an empty map if it fails; the page stands without them).
+  const now = new Date();
+  const summary = summarizeCity(rows, now);
+  const facts = await readCityReasonFacts(readDb(env), summary);
+  const page = renderCityDbPage({ state: st, slug, name, rows, now, summary, facts });
   return new Response(withAnalytics(page, env.VITE_GA_MEASUREMENT_ID), {
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': `public, max-age=${MAX_AGE}` },
   });

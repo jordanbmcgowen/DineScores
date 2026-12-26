@@ -60,6 +60,11 @@ test('recordHistory: the embedded score history first', () => {
   ]);
 });
 
+test('recordHistory: a follow-up is named as one', () => {
+  const r = { i: 'abc', d: '2026-11-12', rs: 100, h: [['2026-11-12', 100, 'f'], ['2026-11-05', 84]] };
+  assert.deepEqual(recordHistory(r).map(v => v.type), ['Follow-up', '']);
+});
+
 test('recordHistory: else the latest visit, which the grade report matches', () => {
   const r = { i: 'd6352a51d0ac3dcf', d: '2026-11-09', rs: 95, os: 95, vg: 'A', ic: 5 };
   const history = recordHistory(r);

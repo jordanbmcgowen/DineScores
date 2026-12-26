@@ -15,18 +15,38 @@ const DATASET_URLS = new Set([
   'https://hcapps.co.hendricks.in.us/DataWarehouse/Food_InspectionSearch.aspx',
   'https://www.in.gov/counties/floyd/health-department/environmental-health/food-service/food-establishment-inspections/',
   'https://aca-prod.accela.com/ALLEGHENYCO/Cap/CapHome.aspx?module=EnvHealth&TabName=Home',
+  'https://aca-prod.accela.com/TPCHD/GeneralProperty/PropertyLookUp.aspx?isFoodFacility=Y&TabName=APO',
+  'https://www.lchdmo.org/permanent-food-establishments',
+  // San Joaquin County CA: a corrected re-inspection links the archive's search page; graded visits link their report
+  'https://lfweb.sjgov.org/EHD/CustomSearch.aspx?SearchName=FacilitySearch',
+  // Stanislaus County CA: a corrected reinspection or a reopening links the county's inspection page
+  'https://secure.stancounty.com/foodinspections/',
+  'https://eriecountypa.gov/food-facility-inspection-reports/',
   'https://www.yourfoodsafety.com/mahoning/',
   'https://www.yourfoodsafety.com/greene/',
   'https://www.yourfoodsafety.com/sandusky/',
   'https://col-eco-prod.envisionconnect.com/#/pa1/search',
   'https://col-eco-prod.envisionconnect.com/#/pa2/search',
   'https://www.healthspace.com/Clients/NewYork/Erie/Erie_Live_Web.nsf/Food-List-ByName?OpenView',
+  'https://aca-prod.accela.com/CLARKCCHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/CRAWFORDCPH/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/ERIECGHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/FRANKLINCPH/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/NOBLECHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/WARRENCNTYHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/WASHINGTONCHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://www2.mda.state.mi.us/MiSafe/Default',
+  // Sacramento County CA: a reopening on the day of the closure (one report on the portal), and the
+  // reopenings of visits read from the county's open layer before 2026-12-24, link the county's page
+  'https://inspections.myhealthdepartment.com/sacramento',
+  // Spokane County WA: a corrected re-inspection links the district's page (one report file, no page per visit)
+  'https://srhd.org/programs-and-services/foodsafety/food-establishment-inspections',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.
 const KINDS = {
   cleared_to_reopen: { label: 'Cleared to reopen', field: 'ro' },
-  violations_corrected: { label: 'Violations corrected', field: 'fx' },
+  violations_corrected: { label: 'Findings corrected', field: 'fx' },
 };
 // Lake County IL's per-inspection report (LAKE_REPORT_URL in the pipeline).
 const LAKE_REPORT = /^https:\/\/il\.healthinspections\.us\/_templates\/132\/Food%20Inspection\/_report_full\.cfm\?inspectionID=\d+$/;

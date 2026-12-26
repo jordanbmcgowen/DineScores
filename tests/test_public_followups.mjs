@@ -109,11 +109,15 @@ test('a dataset-linked clearance (Arlington) is shown; another dataset page is n
   assert.doesNotMatch(await other.text(), /Cleared to reopen/);
 });
 
-test('a corrected follow-up (Michigan) is labelled as such and tags area records with fx', async () => {
+test('a corrected follow-up (Michigan) is a history row only and tags area records with fx', async () => {
   const portal = 'https://swordsolutions.com/inspections/';
   const fixed = { ...entry, status: 'violations_corrected', source_url: portal };
   const html = await (await open('', database({ list: [fixed] }))).text();
-  assert.match(html, /Violations corrected on Nov(?:ember)? 16, 2026/);
+  // A row of "Every inspection", never the box over the grade (2026-12-24),
+  // and in the site's words: a finding, never a violation.
+  assert.match(html, /Ungraded follow-up: <strong>Findings corrected<\/strong>/);
+  assert.doesNotMatch(html, /Findings corrected on Nov/);
+  assert.doesNotMatch(html, /Violations corrected/);
   assert.doesNotMatch(html, /Cleared to reopen/);
   const rows = [{ restaurant_id: id, status: 'violations_corrected', d: '2026-11-16' },
     { restaurant_id: 'other', status: 'cleared_to_reopen', d: '2026-11-16' },
@@ -132,7 +136,7 @@ test('a search-page follow-up (Madison / Dane County) is shown: its site has no 
   const reopened = await (await open('', database({ list: [{ ...entry, source_url: page }] }))).text();
   assert.match(reopened, /Cleared to reopen/);
   const fixed = { ...entry, status: 'violations_corrected', source_url: page };
-  assert.match(await (await open('', database({ list: [fixed] }))).text(), /Violations corrected/);
+  assert.match(await (await open('', database({ list: [fixed] }))).text(), /Findings corrected/);
 });
 
 test('two scored reports on one day remain distinct in the site and both APIs', async () => {

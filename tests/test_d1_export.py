@@ -103,6 +103,30 @@ class ExportTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 d1_export.export_history(os.devnull, [])
 
+    def test_places_mode_exports_the_address_and_each_inspection_day_once(self):
+        self.db.execute("UPDATE restaurants SET address = '7927 Forest Ln Ste B', zip = '75230' WHERE id = 'r00'")
+        self.db.execute("INSERT INTO inspections (id, restaurant_id, inspection_date, risk_score) "
+                        "VALUES ('r00_20261002_b','r00','2026-10-02',99)")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, 'export.jsonl.gz')
+            env = {'CLOUDFLARE_API_TOKEN': 'x', 'CLOUDFLARE_ACCOUNT_ID': 'y'}
+            with mock.patch.dict(os.environ, env), mock.patch.object(d1_export, 'query', self.fake_query), \
+                    mock.patch('builtins.print'):
+                stats = d1_export.export_places(out, page_size=3, pause=0)
+            with gzip.open(out, 'rt') as f:
+                header, *rows = [json.loads(line) for line in f]
+        self.assertTrue(header['places'])
+        self.assertEqual([r['id'] for r in rows], [f'r{n:02d}' for n in range(7)])
+        self.assertEqual((rows[0]['address'], rows[0]['zip']), ('7927 Forest Ln Ste B', '75230'))
+        self.assertEqual(rows[0]['days'], ['2026-10-02', '2026-04-01'], 'newest first, a day once')
+        self.assertEqual(rows[3]['days'], [])
+        self.assertEqual((stats['restaurants'], stats['no_address'], stats['no_inspection_stored']), (7, 6, 1))
+        self.assertNotIn('summaries', rows[0], 'no finding text')
+        plan = ' '.join(r['detail'] for r in self.db.execute(
+            'EXPLAIN QUERY PLAN ' + d1_export.PLACES_SQL, ('', 3)).fetchall())
+        self.assertIn('COVERING INDEX idx_inspections_restaurant', plan, 'the days come from the index alone')
+        self.assertNotIn('SCAN r', plan)
+
     def test_grades_mode_exports_every_visit_and_only_the_latest_days_text(self):
         self.db.execute("INSERT INTO inspections (id, restaurant_id, inspection_date, risk_score, "
                         "inspection_type, violations) VALUES ('r00_20261002_reopen','r00','2026-10-02',70,"

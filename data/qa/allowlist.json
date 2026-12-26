@@ -91,6 +91,106 @@
         "pattern": "stop operations immediately|DO NOT OPERATE and immediately notify this office|Vacuum sealing, sous vide cooking|While these techniques can be useful|If you have questions or want to learn more about how to meet the requirements|All complaints of possible food ?(?:borne )?illness|Permit renewal paperwork will be mailed|permit expires|any violation of the NYS Sanitary Code|All (?:violations|items) (?:must|are to|shall) be corrected|All violations are subject to enforcement action",
         "reason": "the county office's standard notices in inspection_comments (reminders, penalty warnings, permit paperwork): not the inspector's notes, removed before shipping (NYS_NOTE_BOILER_RE)"
       }
+    ],
+    "mchenry": [
+      {
+        "pattern": "^Section \\d+ \\((?:P|Pf|C)\\)|\\bReference \\d-\\d{3}\\.\\d",
+        "reason": "the department's standard sentence for the citation and the rule it restates; the inspector's own words ship, and the sentence itself ships only when the inspector wrote nothing (_phm_lines)"
+      },
+      {
+        "pattern": "^Item #?\\d+\\b",
+        "reason": "the form's item heading; the item number ships at the start of the line"
+      },
+      {
+        "pattern": "Illinois Food Service Sanitation Code|Smoke[- ]Free Illinois|McHenry County Public Health Ordinance|\\ba re-?inspection (?:fee|will be)",
+        "reason": "the department's administrative paragraphs (PHM_BOILER_RE), not an inspection finding"
+      }
+    ],
+    "sanjoaquin": [
+      {
+        "pattern": "^CALCODE DESCRIPTION:|\\bshall be\\b.*\\(\\s*11\\d{4}|\\(11\\d{4}(?:\\.\\d+)?[,)]",
+        "reason": "the rule's own text printed under each cited item (CALCODE DESCRIPTION), never shipped; the inspector's words under OBSERVATIONS are the line"
+      },
+      {
+        "pattern": "^This is \\(.*\\) Violation|^MAJOR$|^#\\d{1,2}\\s",
+        "reason": "the item's heading and its Major / Minor line: the item number starts the shipped line and the severity is its tier"
+      },
+      {
+        "pattern": "Items listed on this report as violations|must be corrected within specified timeframe|pose an immediate threat to public health|closure of the food facility|The person in charge is responsible for ensuring|fees will be assessed at the current hourly rate",
+        "reason": "the form's printed paragraphs, on every report"
+      },
+      {
+        "pattern": "Official inspection report was (?:e-?mailed|sent|given)|To minimize person-to-person contact|Maintain (?:a )?copy of (?:the |this )?inspection report|EH Specialist|Received by|Owner/Operator|Telephone:|Name on Food Safety Certificate|@sjgov\\.org|\\(209\\) ?\\d{3}-\\d{4}",
+        "reason": "who received or sent the report, the inspector's name, phone and e-mail and the certificate holder: never read (SJQ_NOTE_BOILER_RE, _sjq_words)"
+      },
+      {
+        "pattern": "Food Program Service Request Inspection Report|Application Form|AUTHORIZATION TO RELEASE INFORMATION|BILLING ACKNOWLEDGEMENT|Plan Check/Report Review",
+        "reason": "other pages of a permit's yearly file (applications, plan checks, service requests): not inspection reports"
+      },
+      {
+        "pattern": "\\bshall\\b|\\(11\\d{4}(?:\\.\\d+)?\\s*[-,)]|^\\(?(?:11\\d{4}(?:\\.\\d+)?(?:\\([a-z0-9,]+\\))?[,)\\s]*)+$|Light fixtures in areas where|to facilitate (?:cleaning|proper food storage)|in accordance with local building|Any food (?:handler hired|facility constructed)",
+        "reason": "the rule's own text under CALCODE DESCRIPTION wraps over several lines, and only its first carries the label: a line of the code's wording ('shall') or of its section numbers is never a finding and never shipped"
+      },
+      {
+        "pattern": "--\\s*\\d+\\s*º|º\\s*Fahrenheit\\b",
+        "reason": "the temperature table's rows, two to a line on the page: they ship as one 'Temperatures recorded' note, never counted"
+      },
+      {
+        "pattern": "^Routine inspection\\b|within \\d+ days to\\s*$",
+        "reason": "the note that only names the kind of visit and its result ('Routine inspection - No major violations'), and the start of a sentence that ends in the inspector's e-mail address: never shipped (SJQ_NOTE_BOILER_RE, _sjq_words)"
+      },
+      {
+        "pattern": "test strips are available|wiping cloth bucket \\d+ ?ppm|Provide a copy of a valid \\d-year\\s*$|certificate to within \\w+ (?:days|weeks)",
+        "reason": "rows of the temperature and sanitizer table that record no temperature (strips on hand, a bucket's strength), and the two halves of a sentence that gives the inspector's e-mail address: not findings, never shipped"
+      }
+    ],
+    "solano": [
+      {
+        "pattern": "\\b11\\d{4}(?:\\.\\d+)?(?:\\([a-z0-9]+\\))?\\s*$|shall be (?:held|provided|kept|maintained)",
+        "reason": "the rule's sentence and section numbers printed with each major violation, never shipped (SLN_RULE_TAIL_RE)"
+      },
+      {
+        "pattern": "Inspection Type Descriptions|Inspection Result Descriptions|Major Violation Descriptions|A routine inspection is a site visit|A reinspection is a site visit|Under state law, major violations",
+        "reason": "the page's own help text, on every facility page"
+      }
+    ],
+    "stanislaus": [
+      {
+        "pattern": "^no significant violations?\\b|^correct (?:all )?the above\\b|\\btranslated\\b|^inspected by\\b|\\bnotice of intent\\b|\\bofficial notice\\b|\\bcall (?:der|this department|the inspector)\\b|\\bcontact (?:der|the department)\\b|\\bpost for public view\\b|\\bpenalty fees?\\b|\\bi arrived at\\b|today'?s (?:routine )?inspection is\\b|\\(209\\) ?\\d{3}-\\d{4}|\\b209-\\d{3}-\\d{4}",
+        "reason": "the department's standard closing sentences, who inspected, and contact sentences with a phone number: never shipped (STAN_NOTE_DROP_RE, _sjq_words)"
+      },
+      {
+        "pattern": "\\bcomplain\\w*\\b|\\balleg\\w+\\b|\\breporting party\\b|\\bservice request\\b",
+        "reason": "what a complaint alleged, and whether it was verified: an allegation is not a finding (what the inspector then saw is a sentence of its own and ships)"
+      },
+      {
+        "pattern": "\\bre-?inspection\\b.*\\b(?:conducted|scheduled|will be made|fee)\\b",
+        "reason": "scheduling and fee sentences about the next visit"
+      }
+    ],
+    "thurston": [
+      {
+        "pattern": "^#\\s?0?\\d{1,2}\\s*[-\\u2013:.]?\\s*(?:PIC (?:certified|present,)|Food worker (?:cards?|cars|current)|Hands washed|Proper |Adequate |Food (?:obtained|received|properly labeled|and non-?food)|Surfaces and utensils|Raw m(?:e)?ats (?:away|below)|No room temperature|Accurate thermometer|Toxic substances properly|Compliance with|Insects, rodents, animals|Potential food contamination|Wiping cloth(?:e)?s properly|Employee cleanliness|In[- ]use utensils|Ware ?washing facilities|Food-contact surfaces maintained|Non-? ?food[- ]contact|Plumbing properly|Physical facilities properly)",
+        "reason": "the form item's title in the Deficiencies column: the line that ships is the inspector's own words for that item from the Inspection Notes column (the title only when the notes give none)"
+      },
+      {
+        "pattern": "^no (?:violations?|items?) (?:observed|cited|noted|at)\\b|^Permit Type$|^Inspection (?:Date|Notes)$|^(?:Red|Blue|Total) Points$|^Deficiencies$|^Food Service Establishment\\b|^(?:Grocery|Deli|Bakery|Coffee Shop)\\b[^.]{0,40}$",
+        "reason": "the table's column headings, its permit type cell and the cell that says nothing was cited"
+      }
+    ],
+    "aph": [
+      {
+        "pattern": "\\bfees?\\b|\\bpayments?\\b|\\bclosure sign\\b|\\blegal (?:charges|action)\\b|\\bcomplete (?:all|the following) tasks\\b|\\bcompliance meeting\\b.*\\b(?:contact|attend|schedule)\\b|\\b(?:contact|attend|schedule)\\b.*\\bcompliance meeting\\b|^\\W*correct all violations documented\\b|^\\W*thank(?:s| you)\\b|^\\W*no (?:additional )?comments?\\W*$|\\bsignatures?\\b|\\b(?:any|have|for) questions\\b|\\bvia e-?mail\\b|^\\W*e-?mail(?:ed)?\\b|\\be-?mail sent\\b|\\bpermit\\s*(?:#|no\\.?|number)?\\s*\\d{5,}|^\\W*pay\\b",
+        "reason": "the department's standard sentences in the Additional Comments (re-inspection fees and where to pay, the closure sign and legal warnings, the tasks before a compliance meeting, signatures, what was e-mailed, a permit's number, whom to ask): never shipped (APH_NOTE_DROP_RE)"
+      },
+      {
+        "pattern": "\\bcert(?:ificat(?:e|ion))?\\.?\\s*(?:no\\b|number|#)|\\b(?:CFM|food (?:protection )?manager|certificat\\w+)\\b.*\\bexp(?:\\.|ires?|iration|iring)?(?![a-z])|\\bexp(?:\\.|ires?|iration|iring)?\\s*:?\\s*(?:date\\s*)?(?:of\\s*)?\\d{1,2}/\\d{1,2}/\\d{2,4}|\\(\\d{3}\\)\\s*\\d{3}|\\b\\d{3}[-.\\s]\\d{3}[-.\\s]\\d{4}\\b|\\[email|\\bplease (?:call|contact|e-?mail|text)\\b",
+        "reason": "the certified food manager's name, certificate number and expiry, and contact sentences with a phone number or an e-mail address: never shipped (APH_NOTE_DROP_RE, APH_NOTE_CONTACT_RE)"
+      },
+      {
+        "pattern": "^\\[CORR\\w*\\s+ACTIONS?\\]\\s*Repair affected plumbing fixture to dispose of sewage properly",
+        "reason": "the department's standard correction for 5-402.13: it ships worded 'so that it drains properly' (APH_REWORDS), since it names sewage and reports none"
+      }
     ]
   },
   "fields": {
@@ -134,6 +234,24 @@
       {
         "field": "^Violation_?Text$",
         "reason": "the first line of the text is the section number and the sanitary code's own sentence ('760-1334.1 - Containers of food shall be stored above the floor ...'), never a finding and never shipped (_sfk_paragraphs); the inspector's words are the lines after it, which stay in the excerpt and are checked"
+      }
+    ],
+    "stanislaus": [
+      {
+        "field": "^sViolCorrAction$",
+        "reason": "the department's standard correction for the violation (the rule and the CalCode sections it cites): it gives the line its tier and never ships; the inspector's words (sViolDesc) are the line"
+      },
+      {
+        "field": "^(?:inspectorFirstName|inspectorLastName|inspectorDisplay|sRcvdBy|signatureImage)$",
+        "reason": "who inspected, who received the report and the signature image: never kept"
+      },
+      {
+        "field": "^(?:sName|fullAddress|sAddress|sCity|sState|sZip|sSuite|sStrDir|lStrNum|inspectionType)$",
+        "reason": "the place's name and address and the visit's type, not findings"
+      },
+      {
+        "field": "^(?:lPermitPosted|lSanPPM|lSanitizerType|lFoodSafetyCert|lFoodHandlersCardComp|lTempHotHolding|lTempRefrigHolding|lTempHotWater|lTransFatLabeling|lNumPrevViols|lNumPrevViolsCor|lNumMinorViols|lNumMajorViols)$",
+        "reason": "the form's own boxes (codes and readings typed by the inspector: 'N/A', 'See below', a temperature) and the counts, which are checked against the violations; not sentences"
       }
     ]
   },
@@ -190,6 +308,52 @@
         "strip": "\\bItem\\s+[0-9]{1,2}[A-Za-z]?\\s*-\\s*|\\b(?:Not\\s+)?Critical\\s+Violation\\s*(?:\\[RED\\])?\\s*[-:]?",
         "reason": "the item number and its critical mark: the line ships as 'Item NN: <words>' with the mark as its tier (Serious / Minor), fetch_nys"
       }
+    ],
+    "mchenry": [
+      {
+        "strip": "\\b(?:\\d(?:st|nd|rd|th)|first|second|third) repeat\\b\\.?",
+        "reason": "the inspector's repeat counter; it ships as 'Repeat violation.' (PHM_REPEAT_RE)"
+      },
+      {
+        "strip": "\\b(?:To be c|C)orrect(?:ed)? (?:by|within|at|before)[^.]{0,80}\\.?",
+        "reason": "the correction deadline typed after a finding; the finding ships without it (PHM_DEADLINE_RE)"
+      }
+    ],
+    "ucnc": [
+      {
+        "strip": "^.*?\\b(?:shall|may not)\\b.*?(?:\\.\\s*//+\\s*|\\.\\s+(?=\\(?(?:Pf?|C)\\)\\s|[A-Z][a-z]+\\b)|\\.?\\s*$)",
+        "reason": "the Food Code's own sentence, which Union County prints before the inspector's words (some inspectors type '//' between them); only the inspector's words ship"
+      },
+      {
+        "strip": "^\\s*\\(?(?:Pf?|C)\\)\\s+",
+        "reason": "the county's tier mark, left at the front once the rule's sentence is set aside; it ships beside the section"
+      }
+    ],
+    "instantinspector": [
+      {
+        "strip": "[^.!?]*\\[email[^\\]]{0,12}protected\\][^.!?]*[.!?]?",
+        "reason": "a sentence holding an e-mail address the site hides behind '[email protected]' (where to send a permit form or a service report): it never ships, the sentences beside it do (_insi_words, INSI_HIDDEN_CONTACT_RE)"
+      }
+    ],
+    "spokane": [
+      {
+        "strip": "\\s*\\(\\s*\\d+\\s*pts?\\.?[^)]*\\)",
+        "reason": "the form's own remark on an item's points ('(5pts. if 42 degrees F to 45 degrees F)'); the item's title ships without it (SPK_POINTS_REMARK_RE)"
+      },
+      {
+        "strip": "\\bSewage,\\s*",
+        "reason": "the form's sewage item ('Sewage, wastewater properly disposed') ships as 'Wastewater properly disposed', so the title alone never reads as a sewage finding (SPK_SEWAGE_ITEM)"
+      },
+      {
+        "strip": ";\\s*entrance controlled\\b",
+        "reason": "the form's pest item ('Insects, rodents, animals not present; entrance controlled') ships in the registered pest wording, without its second clause (SPK_PEST_ITEM)"
+      }
+    ],
+    "aph": [
+      {
+        "strip": "\\bObserved sewage that was not conveyed to the point of disposal(?: and sewage system was not constructed, maintained,? and operated according to law)?|\\bObserved sewage that was not disposed through an approved facility|\\bObserved a direct connection between the sewage system and a drain originating from equipment in which food, portable equipment, or utensils are placed|\\bdead or trapped birds, insects, rodents,? (?:or|and) other pests",
+        "reason": "four of the department's standard sentences name sewage or list every pest and report neither: they ship worded on waste water, drains and 'pests' (APH_REWORDS); the inspector's own words after them ship as written"
+      }
     ]
   },
   "notes": {
@@ -223,6 +387,21 @@
         },
         "reason": "the inspector's published comment on the visit, below the cited items: ships as note lines, the state's instructions removed"
       }
+    ],
+    "stanislaus": [
+      {
+        "field": "^sFoodOffNoticeComment$",
+        "reason": "the inspector's comments on the visit: they ship as note lines, less the department's standard sentences, what a complaint alleged, contact sentences and any sentence that may name a person or a product (the name filter is strict on purpose)"
+      }
+    ],
+    "aph": [
+      {
+        "section": {
+          "start": "^Additional Comments$",
+          "end": "^(?:Return to top of page|Copyright\\b)"
+        },
+        "reason": "the inspector's comments on the visit: they ship as note lines, less the department's standard sentences, contact sentences and any sentence that may name a person (the certified food manager, the legal coordinator, the inspector; the name filter is strict on purpose)"
+      }
     ]
   },
   "records": {
@@ -241,6 +420,19 @@
       {
         "end": "^Inspection Observation\\(s\\):",
         "reason": "the findings panel the search page prints after its grid for the row asked for; it names that place, which can be one fetch_arkansas leaves out (a school, a hospital, a concession stand), so it is never the row above it"
+      }
+    ],
+    "thurston": [
+      {
+        "end": "^[^\\n|]{3,200}\\n\\|\\nPermit Type$",
+        "reason": "the page lists every recent inspection, each a bold line naming the place and a table: a place's row ends at the next place's bold line, also when that place is one the fetcher leaves out (a gas station, a food truck, a market stall)"
+      }
+    ],
+    "spokane": [
+      {
+        "end": "^Facility: ",
+        "reason": "the report file lists every facility in the county, each under a 'Facility' line: a place's rows end at the next facility's line, also when that facility is one the fetcher leaves out (a food truck, a stadium stand, a pharmacy); each facility's 'Address' line follows its name, so a row that does not hold the record's street is a namesake's (\"Mac Daddy's\" and \"Mac Daddy's Pub & Grill\")",
+        "street": true
       }
     ]
   }

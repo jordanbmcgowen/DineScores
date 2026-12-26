@@ -34,6 +34,9 @@ test('falls back to the source URL', () => {
   assert.equal(detailsSource({ source: 'Monroe County Health Department (IN)' }).how, 'online');
   assert.equal(detailsSource({ url: 'https://services1.arcgis.com/nYfGJ9xFTKW6VPqW/arcgis/rest/services/Food_Dashboard_Layer/FeatureServer/19/query?where=x' }).agency, 'the Monroe County Health Department');
   assert.equal(detailsSource({ source: 'Monroe County Health Department (MI)' }), null);
+  assert.equal(detailsSource({ source: 'Erie County Department of Health (PA)' }).url, 'https://eriecountypa.viewpointcloud.com/search');
+  assert.equal(detailsSource({ url: 'https://eriecountypa.gov/food-facility-inspection-reports/' }).how, 'online');
+  assert.equal(detailsSource({ source: 'Erie County Department of Health (NY)' }), null);
 });
 
 test('a source that publishes findings, or none at all, is null', () => {

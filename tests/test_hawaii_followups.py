@@ -24,10 +24,11 @@ def _rec(name, day, purpose, color, risk, iid=None, lines=1):
 
 
 class FollowupRuleTests(unittest.TestCase):
-    def test_only_hawaii_carries_the_rule(self):
+    def test_only_the_placard_tenants_carry_the_rule(self):
         on = sorted(k for k, c in dp.MHD_METRO_JURISDICTIONS.items() if c.get('placard_followups'))
-        self.assertEqual(on, ['soh'])
-        self.assertTrue(dp.MHD_METRO_JURISDICTIONS['soh'].get('placard_caps'))
+        self.assertEqual(on, ['pchd', 'soh'], 'Hawaii and Placer County CA')
+        for slug in on:
+            self.assertTrue(dp.MHD_METRO_JURISDICTIONS[slug].get('placard_caps'))
 
     def test_yellow_then_rechecks(self):
         recs = [_rec('Cafe', '2026-06-01', 'Routine', 'Yellow', 79),
@@ -69,6 +70,20 @@ class FollowupRuleTests(unittest.TestCase):
         self.assertNotIn('followup_status', out[1])
         self.assertEqual(out[2]['followup_status'], dp.REOPENING_STATUS)
         self.assertIsNone(out[2]['risk_score'])
+
+    def test_an_illness_investigation_counts_only_when_it_records_a_finding(self):
+        # Jordan's pick, 2026-12-24. Four Seasons' Komo (2026-08-26): no
+        # placard, two findings. Fairmont Kea Lani's Ko (2026-03-09): no
+        # placard, nothing recorded, so no clean 100.
+        self.assertIn('fbi', [p.lower() for p in dp.MHD_METRO_JURISDICTIONS['soh']['purpose_allow']])
+        recs = [_rec('Komo', '2026-08-26', 'FBI', '', 93, lines=2),
+                _rec('Ko', '2026-03-09', 'FBI', '', 100, lines=0)]
+        noted = _rec('Spa Cafe', '2026-04-02', 'FBI', '', 100, lines=0)
+        noted['violations'] = [[dp.NOTE_CATEGORY, 'note', 'Interviewed staff about the illness report.']]
+        out = dp._mhd_placard_followups(recs + [noted], 'Hawaii')
+        self.assertEqual([r['name'] for r in out], ['Komo'])
+        self.assertEqual(out[0]['risk_score'], 93, 'graded like any visit')
+        self.assertNotIn('followup_status', out[0])
 
     def test_routine_and_complaint_visits_are_untouched(self):
         recs = [_rec('Deli', '2026-06-01', 'Routine', 'Green', 95),

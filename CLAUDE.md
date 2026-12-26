@@ -262,9 +262,46 @@ Knox, Quincy / Adams, Morris / Grundy, Sterling / Whiteside, Dixon / Lee,
 Watseka / Iroquois, Lincoln / Logan, Taylorville / Christian, Carrollton /
 Greene, Petersburg / Menard, Mt. Sterling / Brown and the seven Southern
 Seven counties; routine visits, since 2026-12-22)
+and Delaware County PA (Upper Darby, Chester, Media, Havertown, Drexel Hill,
+Radnor and Wayne; the county Health Department's inspections on the same
+CDP site, routine visits, since 2026-12-24)
 and Champaign-Urbana / Champaign County IL (Champaign, Urbana, Rantoul,
 Savoy, Mahomet; the Public Health District's Tyler self-service portal,
 routine visits with each report PDF, since 2026-12-22)
+and McHenry County IL (Crystal Lake, McHenry, Woodstock, Algonquin, Lake in
+the Hills, Huntley, Cary; the Department of Health's report PDFs, found
+through its name search, routine visits, since 2026-12-24)
+and Tacoma / Pierce County WA (Tacoma, Puyallup, Lakewood, Gig Harbor,
+Bonney Lake, Sumner, University Place, Fife; the Health Department's report
+PDFs, found through its restaurant inspection lookup, visits since 2025,
+since 2026-12-24)
+and Lincoln County MO (Troy, Moscow Mills, Elsberry, Winfield, Old Monroe,
+Silex, Hawk Point; the Health Department's report PDFs on InspectHub,
+visits since January 2026, since 2026-12-24)
+and San Joaquin County CA (Stockton, Tracy, Manteca, Lodi, Lathrop, Ripon,
+Escalon, Mountain House; the Environmental Health Department's reports in
+the county's document archive, filed up to a year after the visit, visits
+since 2025, since 2026-12-24)
+and Solano County CA (Vallejo, Fairfield, Vacaville, Benicia, Dixon, Suisun
+City, Rio Vista; the county's food facility pages, each routine visit's
+major violations only, visits since 2025, since 2026-12-24)
+and Stanislaus County CA (Modesto, Turlock, Ceres, Oakdale, Riverbank,
+Patterson, Newman; the Department of Environmental Resources' own
+inspection site, visits since 2024, since 2026-12-24)
+and Thurston County WA (Olympia, Lacey, Tumwater, Yelm, Tenino; Public
+Health & Social Services' inspection lookup page, the last sixteen weeks,
+since 2026-12-24)
+and Asheville / Buncombe County NC (Asheville, Arden, Black Mountain,
+Weaverville, Candler, Swannanoa; the county's report PDFs on Accela, visits
+since March 2025, since 2026-12-24)
+and Union County NC (Monroe, Indian Trail, Waxhaw, Wingate), Lenawee County
+MI (Adrian, Tecumseh), South Plains TX (Lamesa, Seminole, Brownfield), Ledge
+Light Health District CT (New London, Groton, Waterford, Old Lyme) and
+Jackson and Morgan counties OH (Jackson, Wellston, McConnelsville), each
+from its MyHealthDepartment pages, since 2026-12-24
+and Erie County PA (Erie, Millcreek, Corry, Edinboro, North East; the
+Department of Health's thirty-day table, the county's counts per visit and
+no findings, since 2026-12-24)
 and Pittsburgh / Allegheny County PA (Pittsburgh, McKeesport, Monroeville,
 Bethel Park, Carnegie, McKees Rocks, Sewickley; the Health Department's
 report PDFs on Accela, visits since August 2025, since 2026-12-22)
@@ -278,6 +315,12 @@ town, ratings only, since 2026-12-22)
 and Columbus OH (Columbus Public Health: the city of Columbus and
 Worthington; the department's EnvisionConnect portal, visits since 2024,
 since 2026-12-22)
+and seven more Ohio health districts on the Ohio Department of Health's
+Accela site: Franklin County outside Columbus (Dublin, Hilliard, Grove
+City, Reynoldsburg, Westerville, Whitehall, Gahanna), Warren County (Mason,
+Lebanon, Springboro, Franklin), Clark County (Springfield), Washington
+County (Marietta area), Erie County (Sandusky), Crawford and Noble counties;
+each inspection's report PDF, since 2026-12-24
 and Buffalo / Erie County NY (Buffalo, Amherst, Cheektowaga, Tonawanda,
 West Seneca, Hamburg, Orchard Park, Depew, Kenmore, Lackawanna; the
 Department of Health's HealthSpace pages, visits since 2024, since
@@ -290,6 +333,31 @@ and Florida's supermarkets, grocery and convenience stores, bakeries, meat
 markets and coffee shops (the Department of Agriculture and Consumer
 Services' inspection reports, read through the site's relay, visits since
 October 2026, since 2026-12-22)
+and Alaska outside Anchorage (Fairbanks, North Pole, Wasilla, Palmer,
+Soldotna, Kenai, Homer, Juneau, Ketchikan, Sitka, Kodiak, Bethel, Nome,
+Unalaska and the villages; the Department of Environmental Conservation's
+report PDFs, routine visits since 2025, since 2026-12-24)
+and Michigan's grocery stores, supermarket delis and bakeries, meat and
+seafood counters and gas-station kitchens (the Department of Agriculture
+and Rural Development's report PDFs, visits since 2025, since 2026-12-24)
+and Cleveland OH (the city proper; the Department of Public Health's
+MyHealthDepartment pages, since 2026-12-24) and Toledo / Lucas County OH
+(Toledo, Maumee, Sylvania, Oregon, Holland; each permit's latest visit,
+visits since about June 2026), Lake County OH (Mentor, Willoughby,
+Painesville) and Geauga County OH (Chardon, Chesterland), St. Clair County
+MI (Port Huron, Fort Gratiot, Marysville, Marine City, Algonac), Van Wert
+County OH and Hardy County WV (Moorefield), each from its MyHealthDepartment
+pages, since 2026-12-24
+and Uncas Health District CT (Norwich, Montville / Uncasville, Griswold,
+Lisbon, Lebanon), Bear River Health Department UT (Logan, Brigham City,
+Tremonton, Smithfield) and Joplin MO, each from its MyHealthDepartment
+pages, since 2026-12-24
+and Little Elm, Sachse, Pilot Point and Justin TX and Fannin County TX
+(Bonham, Honey Grove, Leonard, Trenton; each place's latest report on the
+towns' InstantInspector pages, since 2026-12-24)
+and Spokane County WA (Spokane, Spokane Valley, Cheney, Liberty Lake, Airway
+Heights, Deer Park, Mead; the Health District's yearly report file, visits
+of 2025, the items cited with no points or words, since 2026-12-24)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -303,8 +371,10 @@ Kentucky (since 2026-12-03: the state's CDP list, every county but
 Louisville's Jefferson, which has its own source),
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
-Allegheny/Pittsburgh), North Carolina (since 2026-11-29: every county but
-Wake, which has its own source), Oklahoma (since 2026-11-30: the state's
+Allegheny/Pittsburgh or Erie County, which have their own sources), North
+Carolina (since 2026-11-29: every county on the state's site; Wake, Buncombe
+and Union have their own sources, and Halifax, Alexander and Swain post
+nowhere readable), Oklahoma (since 2026-11-30: the state's
 site, all 77 counties, Oklahoma City and Tulsa included), Mississippi (since
 2026-11-30: MSDH's statewide letter grades), Florida, New York State, Delaware, South Carolina, Alabama
 (since 2026-11-27: ADPH's statewide scores, 64 of 67 counties; not Birmingham
@@ -366,12 +436,13 @@ reads it there. Never guess a value.
 - **Words:** "grade", never "rating"; A Safe, B Caution, C Warning, F Avoid
   (`src/gradeLabels.js`); American spelling (color, center, gray).
   "Finding" (and "what they found"), never "violation" (owner, 2026-12-22):
-  that is the health department's word. Two exceptions: a page's search
+  that is the health department's word. One exception: a page's search
   title and meta description may say "violations" (what people type into a
-  search engine: the restaurant page's description), and a department's own
-  unit keeps its name ("violation points", also an `/api/v1`
-  `official_score_kind` value). API field names (`violations`) and the
-  pipeline's stored `results` words are not reader copy and stay.
+  search engine: the restaurant page's description). Points a department
+  counts against a place read "12 penalty points" (`src/officialScore.js`;
+  the `/api/v1` `official_score_kind` value stays 'violation points', an
+  API name). API field names (`violations`) and the pipeline's stored
+  `results` words are not reader copy and stay.
 - **Grade colors stay bright and clearly apart.** White on a grade fill is
   held to 3:1, the standard for a large bold letter, not 4.5:1 (owner,
   2026-12-22: an orange darkened to reach 4.5:1 read as "too close to the
@@ -556,7 +627,7 @@ Cloudflare Pages builds on deploy, serves public/
   Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, San Angelo, Rosenberg, Greenville TX, Mobile County AL, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
-  (Austin, Sacramento, Monroe County IN) it links that site (`src/detailsRequest.js`, keyed by
+  (Austin's visits not yet read from its portal, Sacramento, Monroe County IN) it links that site (`src/detailsRequest.js`, keyed by
   source label, then source URL; `node tests/test_details_request.mjs`;
   `official_record` via `records_request` / `department_search`). Drop a
   source from the table once its findings ship. The restaurant page does the same, and lists
@@ -820,8 +891,17 @@ Cloudflare Pages builds on deploy, serves public/
   `functions/_lib/public_api.js`, OpenAPI at `/api/v1/openapi.json`) and a
   stateless Streamable HTTP MCP server at `/mcp` (`functions/mcp.js`; no
   auth, every tool read-only and titled, as the connector directories
-  require). Each MCP tool is a GET through `handleApi`, so both share the
-  edge cache. Answers carry an `attribution` block; `/developers/` (docs and
+  require). **The lowest scores take a ZIP and say why** (Jordan,
+  2026-12-24): `/api/v1/restaurants/lowest?city=&zip=` and the MCP tool
+  `lowest_scores_in_city` filter one ZIP of the city (`normalizeZip`; still
+  one read through the city's index, `zip` in `CACHE_PARAMS`), and that
+  answer and one restaurant's record carry `grade_reason` { code, text } for
+  a C or an F (`apiReason` in `functions/_lib/grade_reason.js`, the city
+  pages' own rule; null when the record does not say, never a guess; only
+  the code `failed_inspection` means the department failed the visit).
+  Every record carries `official_score_text`, the department's number with
+  its unit. A search or a nearby list has no `grade_reason`. Each MCP tool is
+  a GET through `handleApi`, so both share the edge cache. Answers carry an `attribution` block; `/developers/` (docs and
   terms) and `/privacy/` are built by `build_seo.mjs`. Per-address rate limits
   (the contact form alone keys an IPv6 sender on its /64, `clientKey(...,
   { network: true })`: ChatGPT's and Claude's connectors call from a few
@@ -901,6 +981,34 @@ Cloudflare Pages builds on deploy, serves public/
   the address is a 404, with D1 down and no stored copy a 503. Watch the
   count the build prints: about 11,700 files now, and every indexed city
   still costs one. Tests: `node tests/test_city_page.mjs`.
+  **A city page is written for "lowest restaurant health inspection
+  scores near <ZIP>" searches** (Jordan, 2026-12-24; both the D1 page and
+  the static fallback): the title is `cityTitle` ("<City>, <ST> Restaurant
+  Health Inspection Scores: Lowest Grades and Latest Results", the short
+  form ending at "Lowest Grades" past `TITLE_MAX`, 90 characters: 213 of
+  12,537 pages), every address carries its ZIP (`streetZip`, the read
+  selects `zip`), and the page opens with one dated sentence naming the
+  lowest-graded place of the last 18 months, its full address, score and
+  inspection date (`leadSentence`). Each table shows the DineScores grade
+  beside the department's own score for the latest inspection
+  (`officialCell`, with its unit: "12 penalty points"; the static sample
+  keeps no source label for most places, so it links the place's page
+  instead of printing a number without a unit). **An F whose shown score is
+  70 or more says why** (`functions/_lib/grade_reason.js`; about two thirds
+  of all F's, Dallas 62 of 66): a closure, live pests or droppings, sewage,
+  a failed result the department itself recorded, or a latest inspection
+  under 70, read from the place's summaries and its latest day's results
+  and lines (`readReasonFacts`: by id and `idx_inspections_restaurant`, 40
+  rows a statement, one batch, fails soft to no reason). With nothing to go
+  on it links the inspection, never a guess, and a DineScores F is never
+  called a failed inspection unless the department's result says so. An F
+  under 70 names a closure, a failed result, pests or sewage too (Waco fails
+  a visit at 15 demerits, and "F 66" beside "15 demerits" read as a
+  contradiction), never "scored under 70", which its score already says.
+  "Failed" is only the department's own word Fail or Failed: "Unsatisfactory"
+  is King County's result on 28% of routine visits, and Seattle's page called
+  those failed inspections for a few hours on 2026-12-25 (`FAILED_RE`). A
+  date after today is never the city's newest (`validDay`).
   `functions/restaurant/[slug].js` renders `/restaurant/<name>-<id>` from D1
   (a stale name or bare id 301s to the canonical URL; Restaurant JSON-LD,
   no aggregateRating: a grade is not a review; a "Nearby restaurants" table
@@ -1029,7 +1137,7 @@ Cloudflare Pages builds on deploy, serves public/
   `restaurant_page`, `city_page`), `official_record` (via `page`,
   `page_history`, `page_followup`, `page_findings`, `records_request`,
   `department_search`) and `select_restaurant` (via `nearby`,
-  `same_city`, `city_lowest`, `city_perfect`, `city_recent`, `city_all`,
+  `same_city`, `same_address`, `city_lowest`, `city_perfect`, `city_recent`, `city_all`,
   `state_page`); the map's
   `view_report` from a `#r/` link says `restaurant_page`, `site_page` or
   `shared_link` (`deepLinkVia`, from the referrer's host and path). Key
@@ -1201,6 +1309,13 @@ Cloudflare Pages builds on deploy, serves public/
   inspections before it that were perfect too. A day counts once and every
   report of it must be clean; a clean follow-up, recheck or complaint visit
   is skipped (`PARTIAL_VISIT_RE`), one that cites anything ends the streak.
+  The words the never-lift rule reads as a follow-up (the pipeline's
+  `FOLLOWUP_TYPE_WORDS`: revisit, compliance; not a type that names a
+  routine or standard visit) are follow-ups here too: that rule keeps the
+  row's date and score on the follow-up while the grade comes from the
+  visits before it, so an A at 100 can sit on a re-check, and a visit that
+  cannot lift a grade must not earn a badge. Add a word here when one is
+  added there.
   **Visits under 60 days apart are one inspection** (`PERFECT_CYCLE_GAP_DAYS`)
   and it is perfect only when every visit in it is: Plano files a return
   visit under the routine form's own type, and a Plano grill with an 88 on
@@ -1328,7 +1443,21 @@ middleware.
   run in a row, then every sixth (`fail_streak` in the group's freshness
   entry, `_fail_alert`); a one-off or long-known failure is a warning, so
   the owner's failure e-mails mean something new (a county outage, MHD ban
-  windows and poison pages had made six red runs in two days). Fetchers are
+  windows and poison pages had made six red runs in two days). **Since
+  2026-12-24 a run judges only its own sources**: each outcome carries the
+  run id (`last_run.run`, from `GITHUB_RUN_ID`) and the fail and report
+  steps (and the Orange County poll's) read only that run's; they read every
+  outcome dated today before, and with four lanes and dozens of manual runs
+  a day one source's failure made every later run that day red (63 of the 79
+  red runs from 12-13 to 12-24, Maricopa's one red outcome alone in 37). A
+  group that still shipped records (a few pages unread and held, the
+  deadline cutting the tail) alerts from its fourth failing run in a row
+  (`FAIL_ALERT_STREAK_PARTIAL`, past the three-run hold give-up), one that
+  shipped nothing on its second, or at once after partial failures. A
+  history chunk (`until_date`) leaves the weekly `fail_streak` alone and is
+  red only when a source shipped nothing because it errored or refused us
+  (`_backfill_alert`); a cut chunk is a warning. Tests: `FailAlertTests` in
+  `tests/test_refresh_hardening.py`. Fetchers are
   failure-tolerant and skip rather than ship partial data (the merge
   preserves existing records). Two guards keep a blocked portal from timing
   out the whole job (which ships nothing): a run-wide MHD circuit breaker
@@ -1358,9 +1487,10 @@ middleware.
     owner's ask: 21 backfills from several threads stood in the one
     `data-refresh` queue, days of runner time, with the scheduled refreshes
     behind them). A manual run with `until_date` may set the `lane` input to
-    a, b or c: it then runs in `data-refresh-lane-<x>`, beside the shared
-    lane and the other two, each lane one job at a time (at most four
-    refresh runs writing at once). `scripts/refresh_lane.py` refuses a lane
+    a, b, c, d or e: it then runs in `data-refresh-lane-<x>`, beside the
+    shared lane and the others, each lane one job at a time (at most six
+    refresh runs writing at once; d and e since 2026-12-24, when two threads'
+    history loads each needed a day of runs). `scripts/refresh_lane.py` refuses a lane
     for the scheduled lists and for any source whose limits are shared
     between runs: the MyHealthDepartment tenants (anything
     `_mhd_metro_keys` or `DFW_JURISDICTIONS` names, `dfw`), Las Vegas and
@@ -1371,7 +1501,16 @@ middleware.
     `push_refresh_commit.sh` (re-merge, three-way merge, five tries), and
     the map pins and storefront jobs apply their data.js change again to
     main's new tip when a lane pushed first, instead of rebasing a one-line
-    file. Tests: `python3 -m unittest tests.test_refresh_lane`.
+    file. Tests: `python3 -m unittest tests.test_refresh_lane`. **A
+    backfill chunk's SQL file leaves out the whole-table rebuilds** (the
+    city and state indexes, the map cells, the site totals;
+    `_d1_skip_index_rebuild`, whenever `BACKFILL_UNTIL_DATE` is set;
+    `D1_REBUILD_INDEXES=1` forces them): the city index rebuild took 12.9 s
+    of D1 on 2026-12-22 at about 900k restaurants, and with three lanes
+    running the restaurant pages answered 503 in bursts at each run's D1
+    step (136 that day against 6 and 28 the days before). The scheduled
+    refreshes and the daily Orange County poll rebuild them, so a
+    backfill's places reach the indexes and the map's counts within a day.
   - **A green job used to mean nothing about coverage** (2026-09-06 through
     2026-10-04 every scheduled run shipped 0 records for DFW, Portland, the
     CO Front Range, Utah County, Yolo and Las Vegas and still passed). The
@@ -1394,7 +1533,16 @@ middleware.
     2026-10-13, failing the 2026-10-18 run. Discovery follows such moves;
     the `LA_*_ITEM` constants are only the fallback when the hub search
     fails, so keep them on live items. **Austin** simply runs weeks behind
-    its own dataset.
+    its own dataset. **Cincinnati**'s dataset is rebuilt daily and has held
+    nothing after 2026-11-23: the Health Department moved its inspections to
+    CAGIS's ezTrak permit site (an Accela site), which lists licences and
+    complaint cases but no completed inspection to the public yet
+    (`CINCINNATI_MOVED_NOTE`, `docs/coverage-dead-ends.md`; checked
+    2026-12-24). **A big source that stops is usually a platform move, not a
+    quiet month**: San Antonio (2026-11-16) and Cincinnati were both found
+    by listing every source's newest inspection, weeks after they stopped.
+    Search the department's own pages for where it posts now before
+    waiting on a stale source.
   - **Self-healing windows**: weekly mode starts each group's window the day
     before its recorded latest SHIPPED inspection (`_lookback_since`)
     instead of a flat 8 days, so a lost week refetches itself. The caps
@@ -1532,6 +1680,14 @@ middleware.
   histories took about 18 s a record, and the run of 2026-12-12 hit the
   job's 210-minute limit and committed nothing. Tests: `python3 -m unittest
   tests.test_source_qa`.
+- `merge-duplicates.yml` — cron Saturday 10:23 UTC, plus manual (a dry run
+  unless `apply`). Finds restaurants stored under more than one record because
+  the department typed them another way, folds them into one and links the ones
+  whose name changed (`scripts/merge_places.py`; the "One restaurant, one
+  record" invariant). Its plan job only reads and keeps the full rows it is
+  about to change in the `merge-duplicates` artifact for 90 days
+  (`merge_places.py undo` restores from it); a run that would fold more than
+  `max_merges` (1,500) records stops for a person to look.
 - `poll-orange-county.yml` — cron, 05:00 UTC Monday-Saturday. Orange
   County's MHD jurisdiction ignores every date filter and returns only its
   newest 225 inspections (~1.7 days; measured 2026-10-10, see
@@ -1564,6 +1720,48 @@ middleware.
   the printables unreadable, or over 90% of the read ones showing no
   violations (both need `OC_PDF_MASS_FAILURE_MIN`=20); a printable phase
   the block breaker or the deadline cut short is 'blocked'/'skipped'.
+  **The poll only ever sees visits made since it began (2026-10-07); the
+  rest of the county comes from the permit sweep** (`fetch_orange_county_sweep`,
+  `OCS_`, slug `orangecountysweep`, run by hand in the shared lane, on no
+  weekly list; 2026-12-24). On that day the site held about 3,800 of the
+  county's roughly 15,000 permits (Irvine 396 of some 1,400): a place not
+  inspected since October was simply missing. Measured with
+  `probe-sources.yml` (`mhd_find`, `mhd_find_sort`, searches only): a search
+  WITH a searchStr ignores the date filter and answers one row per PERMIT,
+  the permit's latest inspection, for every permit that matches, up to the
+  225-row cap. The searchStr is a SQL LIKE pattern over the address
+  ('street city zip': spaces read as '%', '_' as any one character; the
+  name is a separate field), so '92602' lists that ZIP's 82 permits and
+  '92780-5' the permits whose ZIP+4 starts 92780-5. A sort works with a
+  searchStr (`inspectionID`, `establishmentName`, `inspectionDate`): the
+  ascending and descending inspectionID answers are the two ends of one
+  ordering, so when they share a row they are together the whole set
+  (92780: 325 permits, checked against two other orderings on 90620), and
+  when they share none the term holds 450 or more and is split by the next
+  ZIP+4 digit ('92626-1' ...). About one row in ten has no ZIP+4; in a ZIP
+  that had to be split those are looked for in the ends of the name and
+  date orderings too (92626: 584 permits, 48 with no +4, 12 of them found
+  only there), and the log says when a ZIP may be short. The sweep asks
+  every ZIP of `OCS_ZIP_RANGES`, keeps the permits whose latest inspection
+  falls in its window (to the day before `OCS_POLL_FIRST_DAY`, and no older
+  than `OCS_MAX_AGE_DAYS`, 365: a permit not inspected for longer is most
+  likely closed), reads each one's printable with the poll's reader (old
+  printables read the same: 24 of 24 in the dry run) and ships it as the
+  poll would. A ZIP whose printables were read (`OCS_ZIP_READ_SHARE`, 0.9)
+  is remembered in the source's freshness entry (`sweep`: since, until,
+  done), so the next run starts at the first ZIP not done; another window
+  starts the sweep again. A ban of the printable endpoint is waited out
+  (`MHD_BAN_COOLDOWN`, at most `OCS_BAN_COOLDOWNS` a run); a ban that
+  outlasts them or the deadline ends the run as 'blocked' / 'skipped' with
+  the finished ZIPs kept. It never touches the sidecar and is never run
+  together with the poll (both report as the 'Orange County' group). Try it
+  on a few ZIPs without shipping anything with `probe-sources.yml`'s
+  `oc_sweep` input. Run it again with a later window if the poll ever
+  misses days: every permit's latest inspection stays listed. The
+  enumeration is the general permit listing (`_mhd_permit_term_rows`, the
+  permit-list invariant below), which other tenants use as a config mode.
+  Tests: `tests/test_orange_county_sweep.py` (a stand-in search that
+  answers as the real one does).
 - `load-d1-seeds.yml` — on push to `main` touching `data/d1_seed*.sql.gz`
   (and manual with a glob): loads the seeds that push added or changed.
   Committing a seed IS loading it; the four 2026-09-15 catch-up seeds sat
@@ -1715,8 +1913,10 @@ people covered per unit of work:
   placards only, Hawaii's Tyler host resets connections, Albuquerque's CSV
   header-only since 2020; no machine-readable source for
   Charlotte, Milwaukee, Madison,
-  Philadelphia, Baltimore, Riverside/San Bernardino, Spokane, Tacoma.
-  (Kansas City MO turned out to be on Paragon Inspections Online and
+  Philadelphia, Baltimore, Riverside/San Bernardino. (Spokane shipped
+  2026-12-24 from the Health District's yearly report file, its invariant.)
+  (Tacoma / Pierce County shipped 2026-12-24 from the Health Department's
+  own lookup page, see its invariant; Kansas City MO turned out to be on Paragon Inspections Online and
   shipped 2026-11-23; Denver files a report PDF per inspection on its
   Accela site and shipped 2026-12-12, see its invariant; Madison / Dane
   County's own inspection site lists every visit's findings and shipped
@@ -1730,18 +1930,18 @@ probing each one, plus five regional surveys of Texas and Montana, fed the
 `mhd.md` there lists the ~120 portal tenants that answer rows and are not
 read yet. The ones worth building next:
 
-- **Austin on MHD ('aph')**: official scores and observation text, current
-  to within days, where the Socrata dataset runs six weeks behind with
-  scores only. NOT a config entry: the portal's names and addresses hash to
-  different restaurant ids than the stored ones (1 match in 74), so it needs
-  an id map from a D1 export first, as King County did.
+- **Austin on MHD ('aph')**: shipped 2026-12-24 (the Austin-on-the-portal
+  invariant below). The "1 match in 74" measured in November was the open
+  dataset's address bug of the time; with the ids as they are stored now,
+  43 of 47 sampled portal visits land on a stored place as typed.
 - **Galveston County** (Salesforce guest endpoint, scores only; shipped
   2026-12-12), **Bell County** (Killeen/Temple: weekly PDFs, weeks
   late; shipped 2026-12-11), **Brazos County** (shipped 2026-12-11),
   **Sugar Land** (shipped 2026-12-11), **New Braunfels / Seguin /
   Nacogdoches / Rowlett** (small score-only sources; shipped 2026-12-11),
-  **Little Elm / Sachse / Pilot Point / Justin** (InstantInspector HTML; its
-  robots.txt asks AI crawlers to stay out, an owner decision).
+  **Little Elm / Sachse / Pilot Point / Justin** (InstantInspector HTML;
+  shipped 2026-12-24 with Fannin County under the owner's standing rule on
+  sites that turn away only named AI crawlers: the next invariant list).
 - Hawaii statewide ('soh') and Platte County MO (Paragon,
   `mo/platteplattecity/inspect.nsf`) shipped 2026-11-27.
 - 39 Ohio health districts shipped 2026-11-30 (see the Ohio form
@@ -1762,12 +1962,7 @@ read yet. The ones worth building next:
   shipped the same day (see their invariant), as did Wisconsin DATCP,
   Benton-Franklin and six more Washington counties, San Luis Obispo
   County, Yavapai County AZ, DeKalb County IL and Johnson and Christian
-  counties MO (theirs). Sampled and NOT built: **Bear River UT** (`brhdut`,
-  Logan and Brigham City: 17 of 25 routine reports showed no line, and
-  where one does it is a library sentence printed after 'Corrective
-  Actions:' ("Food observed holding at temperatures between 42-50 degrees
-  F." on three reports, word for word), so an empty report cannot be told
-  from one nobody typed up; needs a bigger sample) and **Cass County MO**
+  counties MO (theirs). Sampled and NOT built: **Cass County MO**
   (`mo-cass-county`, Belton, Raymore, Harrisonville: no score, and none of
   the 75 lines on 21 reports cites a temperature, cross-contamination,
   sanitizer or chemical section, only floors, walls, leaks and food handler
@@ -1775,11 +1970,9 @@ read yet. The ones worth building next:
   published). Jackson County IL, McDonough / Henderson and Bureau /
   Putnam / Marshall counties IL and Somerset County NJ were sampled and
   built the same day (their invariant), Taney County MO (Branson) on
-  2026-12-01 (its own). Sampled and NOT built yet:
-  **Joplin MO** (`jhd`): 'Violation Code: S-SSS.SS – Core|Priority
-  – <title> <observation> Comments: <the observation again> Corrective
-  Actions: <advice>', two tiers only, 11 of 25 reports empty; its own
-  reader, lowest priority. The sampler's `--printables` and
+  2026-12-01 (its own). Bear River UT and Joplin MO, sampled then and
+  left out, shipped 2026-12-24 (the three-tenants invariant by the
+  permit-list one). The sampler's `--printables` and
   `--cited-printables` open a tenant's printable reports and write their
   text with names masked; Ohio's printable endpoint times out (122 s, nine
   of nine), so an Ohio report has no second look. `--slugs @directory`
@@ -1992,9 +2185,11 @@ read yet. The ones worth building next:
   inspector's notes"; the restaurant page lists them too. Measure a change
   with `jev-probe.yml`'s `notes_cities` input (`scripts/notes_probe.py`:
   notes per source, counted, points lost, letters moved). Tests:
-  `tests/test_inspector_notes.py`. Still to add: Orange County's general
-  comments, Florida's fire-safety rows, Sonoma's and Fresno's General
-  Comments.
+  `tests/test_inspector_notes.py`. Austin's portal comments ship since
+  2026-12-25 (its invariant). Still to add: the other MyHealthDepartment
+  tenants' "Additional Comments" (each needs a note reader of its own:
+  `MHD_NOTE_READERS`), Orange County's general comments, Florida's
+  fire-safety rows, Sonoma's and Fresno's General Comments.
 - **D1 rows read/written are metered; scope every statement.** The
   inspection_count recount at the end of each SQL file is limited to the
   restaurants in that file (`D1_RECOUNT_IDS` per statement). Its old
@@ -2025,6 +2220,24 @@ read yet. The ones worth building next:
 - **Never record a blocked detail fetch as clean.** MHD portals
   intermittently 403; a fetch failure must yield "drop the inspection", not
   "no violations". Fetchers retry failures once, then drop the record.
+- **A '<' an inspector typed is text, not a tag** (2026-12-25). The
+  MyHealthDepartment portal prints inspectors' words unescaped, and the
+  detail parser stripped tags with `<[^>]+>`: Austin's stock sentence for a
+  holding temperature is "Observed improper hot hold of TCS foods, < 4
+  hours. Observed rice at 115 degrees F<br />Corrective Actions: ...", and
+  everything from that '<' to the next tag's '>' went as one tag, so the
+  food and the temperature never shipped (56 of 1,999 Austin lines in four
+  weeks, every one a holding-temperature finding; any tenant's "<41F" the
+  same way). `_mhd_untag` (`_MHD_TAG_RE`) takes out only '<' plus an HTML
+  element's name and its attributes, with no other '<' inside; anything
+  else is text. Found by the source audit, whose REVIEW flags on the
+  tenant's first audit were waved through as reworded sentences: **read a
+  new source's `source_text_not_shown` flags one by one before merging it;
+  a REVIEW verdict passes the gate and still hides lost words.** Stored
+  lines heal as their inspections are read again (Austin's loaded months
+  were read again). Any reader that strips tags from text an inspector
+  typed has the same risk: prefer `_mhd_untag` to a bare `<[^>]+>` there.
+  Tests: `tests/test_mhd_untag.py`.
 - **An MHD item marked OUT with no comment is still a finding.** The
   observations block prints it as a bare 'NN:' (Tennessee follow-ups do
   this for every item still open); until 2026-12-09 the parser dropped it,
@@ -2073,7 +2286,27 @@ read yet. The ones worth building next:
   caused pass `counted=False`: they hold but never count, so a backlog that
   drains over several runs is never given up. No age limit. A fetcher that
   re-reads a whole window rather than one day holds with
-  `_hold_window_start`, which keeps the hold date the same run to run. Omaha's two known per-record PDF crashes
+  `_hold_window_start`, which keeps the hold date the same run to run.
+  **It did not, once a hold was older than the lookback cap** (400 days
+  for open data, 90 for portals): the cap then moves the window's first day
+  every run, the same failure came back under a new date, counted 1 again
+  and was never given up. Found 2026-12-24 by listing every source's
+  recorded latest: Hendricks County IN and Burleson TX were re-reading 400
+  days of report PDFs every week for one or two places whose page does not
+  read, and four more sources were pinned at the start of their first load
+  (Champaign-Urbana two years and 2,600 reports a run, Tooele, Tippecanoe,
+  and Wyoming Agriculture by an uncounted hold on a search range that
+  answers HTTP 500 on every try). Since then a NAMED window-start failure
+  keeps its count under whatever date it comes back with (`prev_named` in
+  `_record_group`, `_FRESHNESS_WINDOW_HOLDS`), and once given up it is
+  remembered as `FRESHNESS_WINDOW_GIVEN_UP` + its name for as long as it
+  goes on failing; a run in which it does not fail forgets it. An unnamed
+  hold, a per-record hold and an uncounted hold work as before. The six
+  were reset with `scripts/backfill/trim_holds.py`, which is also what to
+  run after a first load made without an `until_date` (a first load with one
+  leaves no hold, but skips geocoding): `python3
+  scripts/backfill/trim_holds.py '<group>'`. Tests:
+  `tests/test_window_hold_names.py`. Omaha's two known per-record PDF crashes
   (`OMAHA_PERMANENT_500S`, matched on the 500's body) are not held; any
   other 500 is. An MHD jurisdiction the deadline cut is reported
   'skipped' (`_MHD_DEADLINE_CUT`). Fetchers that ship part of their window
@@ -2115,14 +2348,20 @@ read yet. The ones worth building next:
   `ws` weighted, `vg` grade, `inf` infraction chips, `vs` violation
   summaries, `h` score history, `i` restaurant id, `ic` inspection count,
   `ro` / `fx` the date of an ungraded follow-up newer than `d` (a reopening
-  clearance / a follow-up that found every cited item corrected; tags), an
+  clearance / a follow-up that found every cited item corrected; `ro` is a
+  "Reopened" tag on the pin, list row and card, `fx` no tag since
+  2026-12-24, owner: a "Corrected" label beside the grade read like a clean
+  bill of health, so a corrected follow-up is only a "Findings corrected"
+  row of the card's and the restaurant page's visit history), an
   `h` entry `[date, score, 'r']` a counted reopening (see the reopenings
-  invariant), `k` the kind of a kitchen that is not a restaurant
+  invariant), `[date, score, 'f']` a follow-up (it never lifts the grade, see
+  the follow-up invariant), `k` the kind of a kitchen that is not a restaurant
   (`school`, `childcare`, `hospital`, `care`, `senior`; absent for a
   restaurant; D1 `restaurants.kind`, see the institutional-kitchens
   invariant).
   `make_restaurant_id(name, address, city)` is the stable join key across
-  data.js, D1, and the API — don't change its inputs.
+  data.js, D1, and the API — don't change its inputs. A folded id answers with
+  the one it went into (`data/place_aliases.json`).
 - **Schools, child care, hospitals, care homes and senior meal sites ship,
   graded like any restaurant and tagged with their kind** (owner,
   2026-12-09: "schools and hospitals shouldn't be left out"). Until then
@@ -2159,12 +2398,17 @@ read yet. The ones worth building next:
   lodge and other fee-exempt kitchens that name no kind. Name-only words
   that look like a kind and are not (`_KIND_NOISE_RE`): Old School, cooking
   and driving schools, car care. 'ISD' counts as a school in Texas only
-  ('Palazzo Isd' is a Las Vegas suite). **Not changed yet** (each needs a
-  sample of the agency's type values first): Vermont's licence whitelist,
-  Maine's `ME_SHIP_TYPE_RE`, Baltimore's `BAL_SHIP_CODES`, San Bernardino's
-  'Public Eating Pl' permit filter, Albuquerque's inspection type and Rhode
-  Island's 'Seats' licences; there schools still ship only where an agency
-  files them under the restaurant type. Known gaps: Alabama drops a place
+  ('Palazzo Isd' is a Las Vegas suite). The six sources whose own types
+  still left kitchens out were sampled and changed on 2026-12-24: Vermont's
+  'School License' (`VT_SCHOOL_LICENSE_RE`), Maine's school and senior
+  meal licences (`ME_KIND_TYPES`), Baltimore's school, child care, care
+  home, hospital and senior meal codes (`BAL_KIND_CODES`), San
+  Bernardino's school kitchen permits (`SB_SCHOOL_PERMIT_RE`) and Rhode
+  Island's 'Food Service (Non-Profit)' licence when the name names a kind
+  (`RI_NONPROFIT_LICENCE_RE`) ship tagged; Albuquerque needed nothing (its
+  schools, day cares and care homes file under the routine food
+  establishment inspection type and already shipped). Their older visits
+  come in with a `kinds_only` history run per source. Known gaps: Alabama drops a place
   whose street has no number ('One Hospital Drive'), and a kitchen whose
   name names no kind ships untagged (an El Paso career academy's food
   service). **Backfill only the kitchens** with `refresh-data.yml`'s
@@ -2289,7 +2533,21 @@ read yet. The ones worth building next:
   Since 2026-11-26 a queued report does NOT also hold the window (the queue
   already retries it; the hold pinned the county at 2026-09-20 for good) and
   only a NEW pending report, or `MCESD_UNREAD_ERROR_MIN` fresh unread pages,
-  turns the run red; the known queue is a note on the report row.
+  turns the run red; the known queue is a note on the report row. Since
+  2026-12-24 only a page this reader could not read ('unread') counts: a new
+  report the county published with no tier or as 'Data Not Currently
+  Available' (one or two a week) is named in the note, not red (eight red
+  runs in a row to 12-24 for nothing anyone could do).
+  A queued report the portal ANSWERS and that is still incomplete never
+  counts toward the detail breaker (`MCESD_BREAKER_TRIP`): the queue is read
+  oldest first, ahead of every fresh page, and once 25 of its reports were
+  older than the weekly window (74 queued on 2026-12-22 after a history
+  chunk found 36 more from 2025; 57 older than the window) the breaker
+  tripped before the first fresh page: a run shipped nothing and said
+  "portal blocked" while the portal answered every request (fixed
+  2026-12-24). A queued report the portal REFUSES still counts. Before
+  calling Maricopa blocked, check that the failures are downloads, not
+  the queue.
   Florida's rows with blank or unreconciled official counts work the same
   way: `pending_rejected` in its freshness entry, re-checked every run
   whatever the window, red only when new, never a hold.
@@ -2332,8 +2590,12 @@ read yet. The ones worth building next:
   before BEFORE instead: older visits behind what earlier runs stored, never
   those again (Louisiana's stored notice text would give way to the
   history's titles). Georgia, Louisiana, Rhode Island, Montgomery County PA,
-  Madison County IN and Columbia MO all read through `_tp_fetch`. Tests:
-  `tests/test_tp_history.py`.
+  Madison County IN and Columbia MO all read through `_tp_fetch`; since
+  2026-12-25 Philadelphia's reader (the search.cfm template, also listed by
+  each facility's LAST inspection) takes the same input and honours
+  `until_date` (it read only `PHL_UNTIL_DATE`, so a history chunk listed
+  every day to today and spent its deadline listing). Tests:
+  `tests/test_tp_history.py`, `tests/test_history_floors.py`.
 - **A pest item TITLE must never reach the text-F regex on its own.** The
   Texas TFER criterion 'No evidence of Insect Contamination, Rodent, Other
   Animals' trips the regex (an evidence word before a pest word) by itself
@@ -2482,7 +2744,20 @@ read yet. The ones worth building next:
   (Jordan, 2026-12-22: Hideaway By Aloha Prime, Kihei, showed "Corrected
   Oct 28" over a green recheck listing four findings, one new; 283 of 709
   green rechecks stored then listed some). Routine and complaint
-  visits are graded as before. Rechecks stored before were taken out with
+  visits are graded as before. A foodborne illness investigation (purpose
+  'FBI', in `purpose_allow` since 2026-12-24, Jordan's pick) prints no
+  placard: one that records a finding is graded like any visit, one that
+  records nothing ships nothing, never a clean 100
+  (`MHD_ILLNESS_PURPOSE_RE`, in `_mhd_placard_followups`, so Placer's
+  illness visits follow it too). Jordan asked why the Fairmont Kea Lani
+  (Wailea) was missing: since 2025 the portal posts only one visit there,
+  an illness investigation at Ko on 2026-03-09 that recorded nothing; Four
+  Seasons' Komo (2026-08-26) recorded two findings. Older illness visits
+  come in only if Hawaii's history is read again. `scripts/mhd_probe.py
+  --find 'name|street|ZIP'` (probe-sources `mhd_find`, run on a branch ref)
+  lists the permits a portal search finds a year at a time, with
+  `--details` for their pages: how a reader's "why isn't X here" is
+  checked. Rechecks stored before were taken out with
   `scripts/hawaii_followups.py` (a history export plus the probe's
   `mhd_row_ids` list of every row's purpose: a report stored before
   2026-12-08 does not name its purpose in its type;
@@ -2495,11 +2770,64 @@ read yet. The ones worth building next:
   by `--retract` on the same export
   (`data/d1_seed_2026-12-22_hawaii_followups_retract.sql.gz`: 260 events
   at 214 places, 9 embedded tags); the first history chunk (2026-04-01 to
-  08-31) ran on the first rule, so its window's Hawaii "Corrected" events
-  go with `--chunk-window` once it has landed (a true one comes back when
-  that window is read again). Tests: `tests/test_hawaii_followups.py`,
-  `tests/test_hawaii_followups_cleanup.py`. Placer County's rechecks are
-  not changed yet.
+  08-31) ran on the first rule (939 "Corrected" events, about 4 in 10
+  on rechecks that still listed findings; the run keeps no record file to
+  tell them apart), so every Hawaii "Corrected" event in that window was
+  deleted (`data/d1_seed_2026-12-23_hawaii_followups_chunk1.sql.gz`, from
+  `--retract --chunk-window 2026-04-01..2026-08-31`) and the window is
+  read again on the fixed rule, which writes the true ones back. The
+  history from 2025-01-01 to 2026-08-31 was loaded the same week (four
+  chunks, every report detailed, no deadline cut: 2,415 places to 7,416),
+  and the places whose only stored visit had been a recheck were done
+  again on a fresh export (`data/d1_seed_2026-12-23_hawaii_recheck_only.sql.gz`:
+  66 rechecks at 54 places; 11 places still have no full visit on the
+  portal since 2025 and keep their recheck). A backfill chunk leaves new
+  places unpinned for the geocode backlog, which waits in the
+  `data-refresh` queue: the history's 5,058 unpinned places were placed
+  from a local SQLite of the site's own records (`geocode_backlog_d1.py
+  --from-sqlite`) and shipped as a guarded seed
+  (`data/d1_seed_2026-12-23_hawaii_pins.sql.gz`). Tests: `tests/test_hawaii_followups.py`,
+  `tests/test_hawaii_followups_cleanup.py`. Placer County CA has the same
+  placards and rechecks and the same rule since 2026-12-23
+  (`placard_followups` on 'pchd'; the script's `--source 'Placer County
+  Health Dept' --slug pchd`, `data/d1_seed_2026-12-23_placer_followups.sql.gz`:
+  67 graded rechecks at 64 places, 28 "Corrected" events and 7 reopenings;
+  letters of its 1,046 places A 811 to 782, B 148 to 151, C 37 to 52, F 50
+  to 61; 10 places whose only stored visit is a recheck are left as they
+  are).
+- **One restaurant, one record: a respelled place is folded, a renamed one
+  only linked** (Jordan, 2026-12-25, "Merge respellings, label renames"). The
+  id hashes the name, address and town as typed, so "633   Folsom St" after
+  "633 Folsom St" was a second restaurant with a grade of its own: 8,871 extra
+  records of 8,652 restaurants on 2026-12-24 (Florida 2,620, San Francisco
+  2,118), 531 of them an old C or F beside a current A or B. The rule is
+  `scripts/duplicate_places.py` (read-only; two records of one department at
+  one ZIP, street address and suite): **respelled** when the names have the
+  same letters and digits once spaces, punctuation, accents, "&" / "and" and
+  legal suffixes are set aside, and every record of the group agrees with
+  every other; **renamed** when one name starts with the other or they are 85%
+  alike, never when they differ in a word or small number that names a part of
+  a place (`PART_WORDS`: bar, kitchen, truck, "#2") nor when both were ever
+  inspected on one day. `scripts/merge_places.py` folds the respelled ones
+  weekly (`merge-duplicates.yml`): inspections move under the id
+  `write_d1_sql` would give them, a report stored under both spellings is kept
+  once, the kept row shows the newest visit and is graded by
+  `_d1_reweight_sql`, follow-ups, low visits and alert follows move, the old
+  page 301s. **`data/place_aliases.json` is what keeps it folded**:
+  `make_restaurant_id` answers with the kept id for every folded one, so never
+  edit or drop the file, and never hash an id without that function. The kept
+  id stays the same run after run. data.js folds its own copies on the next
+  write (`fold_aliased_records`). A renamed pair (7927 Forest Ln Ste B,
+  Dallas: three city permits in a row) is never merged, since the department
+  does not say they are one business: D1 `place_links` holds the pairs and the
+  page and the card say "Earlier record at this address" on one that has gone
+  18 months without a visit since the other began, else "Also at this address"
+  (`src/placeLinks.js`; worked out from the dates each time, so it comes off
+  by itself; of 840 past cases 3.3% were inspected again, against 14% at 12
+  months: a backtest must test the first day the rule turns true). Two live
+  permits under one name and suite share a record, as two spelled alike always
+  did. Tests: `tests/test_duplicate_places.py`, `tests/test_merge_places.py`,
+  `node tests/test_place_links.mjs`.
 - **NYC places split when the city re-spells them.** The id hashes name and
   address, so "55 Water St" becoming "55 Water Street" files a new record
   and leaves the old one on the map with its last grade (1,208 CAMIS over
@@ -2534,13 +2862,449 @@ read yet. The ones worth building next:
   ids stored before the change. The dataset's own point ships when it lies
   in `AUSTIN_BOX` (`_austin_point`; 19,376 of 19,941 rows), else the Census
   geocoder places the record as before. Tests: `tests/test_austin.py`.
-- **San Antonio's portal stops at Metro Health's platform move, and a
-  failed search day no longer costs the run.** `fetch_san_antonio` (Tyler
+- **Austin is read from the department's portal since 2026-12-24; the open
+  dataset's reader is off the weekly list, and its score-only copy of a
+  visit is replaced, never kept beside the portal's.** The dataset
+  (`fetch_austin`, slug `austin`, source label 'Austin Open Data') carries a
+  score per visit and no finding and runs about six weeks late. Austin
+  Public Health posts the same visits on the MyHealthDepartment portal
+  within days, with every cited item (tenant `aph`, slug `austinportal`,
+  Sundays in 'MHD metros', source label 'Austin-Travis County Health Dept',
+  `metro` ''). Measured on 47 sampled visits (`mhd_find` by ZIP): 43
+  reproduce a stored restaurant id, 4 are places not stored yet, and all 40
+  that fall on a stored day carry the stored score. Program 'Food' and the
+  '2017 FDA Food Inspection' form only (mobile vendor permits, pools,
+  pre-opening, wholesale and central preparation visits are other forms);
+  Routine and Follow-Up visits; the department's 0-100 score ships as it is
+  and is never recomputed (a published 0 is "not scored", as on every
+  0-100 tenant). **The place**: `'place_rewrite': 'austin'` (`_aph_place`)
+  gives a row the old reader's name (`_dfw_hole_title`), street
+  (`.title()`) and town (`AUSTIN_AREA_CITIES`), and where the row's key
+  (`_kkm_key`) is a stored place's, that place's spelling from
+  `data/austin_places.json` (5,844 places; a missing table or one under
+  `APH_PLACES_MIN` stops the tenant). `scripts/place_table.py --source
+  '<old label>' --state XX --export <export-d1.yml artifact> --out <file>
+  --write` builds such a table for any source that moves (Kankakee's too):
+  ids from the export, addresses from the site's own API, a place kept only
+  when its spelling reproduces its id. **The visit**: a record of a config
+  with `'supersedes': 'atx_'` carries `supersedes_source_id`, and
+  `write_d1_sql` then deletes, after the inspection upsert, the stored row
+  of the SAME restaurant and day whose source_id starts with that prefix
+  (`_d1_supersede_sql`, through the restaurant index, idempotent): the
+  visit stays, under the portal's report, with its findings. Never run
+  `austin` and `austinportal` in the same period: the dataset's rows would
+  come back as second copies. A history chunk of such a tenant (an
+  `until_date`) reads known days again (`_drop_known` is off for it: the
+  known copy is the one to replace); a weekly run skips them as usual.
+  **The lines**: 'NN: <Food Code or 25 TAC 228 section> <the department's
+  sentence for the citation, the inspector's words written into it or
+  after it> Corrective Actions: [CORRECTIVE ACTION] <the standard
+  correction, or what was done>'. A line ships whole but for the bracketed
+  tag (`_aph_line`; `finding_text()` already keeps advice out of the chips
+  and the text rule). Six standard wordings that name sewage or list every
+  pest and report neither are reworded (`APH_REWORDS`: "Observed sewage
+  that was not conveyed to the point of disposal and sewage system was not
+  constructed ..." is printed under a leaking hand sink and ships as waste
+  water, as do its short form, cut at "the point of disposal", and
+  5-402.13's other sentence, "Observed sewage that was not disposed through
+  an approved facility"; "a direct connection between the sewage system and
+  a drain"; the advice "to dispose of sewage properly"; 6-501.112's "dead or
+  trapped birds, insects, rodents or other pests"), so only an inspector's
+  own words can read as sewage or a rodent. The last two sewage wordings
+  shipped as printed until 2026-12-25: the regex never fired on them, but
+  Jev read them as sewage seen, and twelve places held an F for a leak under
+  a sink (found by sampling the F's of the first history loads: 12 of 143).
+  **After a first load of a source with stock sentences, sample its F's and
+  read the line that made each.** Stored rows were healed with
+  `scripts/aph_sewage_heal.py` on a history export of the source
+  (`data/d1_seed_2026-12-25_aph_sewage_sentences.sql.gz`: 26 inspections
+  reworded, 20 rows lose the "Sewage backup/issue" summary, 12 grades F to A
+  or B; guarded on id, date and `updated_at`). **The page's "Additional
+  Comments" ship as inspector's notes** (2026-12-25, the owner's rule of
+  2026-12-09; `'notes': 'aph'`, `_aph_notes`, `MHD_NOTE_READERS`): the
+  inspector's own account of the visit, one note a paragraph. The raw
+  comments name the certified food manager, the legal coordinator and the
+  inspector with their phone numbers, so a sentence never ships when it
+  holds a phone number, an e-mail address (the portal hides them behind a
+  protection link, read as `MHD_EMAIL_TOKEN`) or a link, may name someone
+  (Wyoming's word-list filter `_wda_named`; `APH_NOTE_ABBREV` are the
+  department's own abbreviations: CFM, TPHC, SIPPO; the city, the county
+  and the department by name are not people, `APH_NOTE_PLACE_RE`: "City of
+  Austin", "Austin Public Health", "Travis County", while a bare 'Austin'
+  is still read as a possible first name), or is the department's
+  standard sentence about fees, payment, a certificate's number or expiry,
+  the closure sign, a signature or whom to ask (`APH_NOTE_DROP_RE`). What
+  the place is told to do ("Eliminate presence of pests (German roaches)",
+  "Please ensure the cooler holds 41F") goes after 'Corrective action:', so
+  the text rule and the chips read what was seen and the instruction still
+  shows; a sentence is never split before a bare number ('by Dec. 16').
+  Notes are kept on the record as `_mhd_notes` and join its lines at the
+  end of `_fetch_mhd_jurisdiction_api`, after every filter that reads cited
+  lines: a visit the department left unscored that cites nothing is still
+  left out, note or not, and the counts exclude notes. **A permit suspended
+  in the comments is the department's closure** (`'comment_closure':
+  'aph'`, `_aph_closed`, `MHD_COMMENT_CLOSURES`; the settled closure rule):
+  "Permit suspended for 3rd failure (score below 70) within 36 months.
+  Cease all operations ..." is written nowhere else, so a visit whose raw
+  comments say, in the present, that the permit is suspended or operations
+  must stop is capped at 65 with `results` 'Closed' (`APH_CLOSED_RE`); a
+  warning of what may happen, a condition ("if", "failure to") or a lifted
+  suspension is not one (`APH_NOT_CLOSED_RE`), nor a closure for a fire or
+  building work with no pest or sewage in the comments. Only a tenant with
+  a reader ships its comments (Austin alone so far): every other
+  MyHealthDepartment tenant's "Additional Comments" are still read for the
+  reopening verdict only. To add a tenant, sample its comments first (the
+  audit's packets carry them) and write its own drop list. Tiers only label a line
+  (`'tiers': 'aph-form'`: West Virginia's reader, the form's lettered item
+  '1a' read as item 1). `src/detailsRequest.js` keeps its 'Austin Open
+  Data' entry until the stored places have been read again from the portal
+  (history chunks in the shared lane, newest months first). Tests:
+  `tests/test_austin_portal.py`, `tests/test_aph_sewage_heal.py`.
+- **A site whose robots.txt lets ordinary crawlers in and turns away only
+  named AI crawlers may be read, as DineScores** (owner's standing rule,
+  card pick of 2026-12-24: "Read these and future ones"; no card per site).
+  The pattern is Cloudflare's managed robots.txt (`User-agent: *` /
+  `Content-Signal: search=yes,ai-train=no,use=reference` / `Allow: /`,
+  then `Disallow: /` for ClaudeBot, GPTBot, CCBot and the like), or a
+  hand-written list of the same bots. Read such a site with the honest
+  DineScores user agent, one request a second or slower, and stop at any
+  block: a 401 / 403, a challenge page or a sign-in is never retried
+  around. Nothing read there is used to train anything; lines go through
+  the same reader as every source. The rule does NOT cover a host whose
+  robots.txt disallows every robot (`User-agent: *` / `Disallow: /`):
+  Tulare County CA's result files sit on such a document host
+  (tc-web.acquiadam.com) and stay unread, like Ocean County NJ and Wylie
+  TX. Read a robots.txt by its groups before deciding (the Lincoln County
+  MO lesson). First use: the InstantInspector towns (next). Looked at
+  under the rule and not built (docs/coverage-dead-ends.md): Newark NJ
+  (the city's lookup link now opens another city program's intake form on
+  QuickBase, with no inspection table visible to the public: nothing more
+  was read there) and Vineland NJ (a lead, in the dead-ends list with what
+  it publishes). Spokane County WA shipped the same day (its invariant,
+  below).
+- **Little Elm, Sachse, Pilot Point, Justin and Fannin County TX post each
+  place's LATEST report on their inspection vendor's site; the score is the
+  town's and must be 100 less the points of the items marked OUT.**
+  `fetch_instant_inspector` (`INSI_`, group 'InstantInspector TX', slugs
+  `instantinspector` / `littleelm` / `sachse` / `pilotpoint` / `justintx` /
+  `fannincounty` / `bonham`, Sundays, 2026-12-24) reads
+  www.instantinspector.com/app/pir.php (robots.txt: the pattern above).
+  `?a=list&c=<client>` is one table of every location of a client (name,
+  street, the score of its latest report, a link); five client ids are
+  public (`INSI_CLIENTS`: 6 Little Elm, 8 Pilot Point, 25 Sachse, 28
+  Justin, 33 Fannin County; the other ids redirect to the client's own
+  site, and a directory made private answers a redirect: that client ships
+  nothing and the group goes red). `?a=1&b=<location>&detail=1` is that
+  location's latest report and no other, so history builds from the runs:
+  name, score, street, 'Town, TX zip', 'Date of Inspection', 'Inspection
+  Type', then the Texas form's 47 items under 'Priority Items 3 points
+  each', 'Priority Foundation Items 2 points each' and 'Core Items 1 point
+  each', each IN, OUT, NA or NO (NA and NO carry no colour class) with the
+  inspector's words under it. A report is read only when its 47 items read
+  and the score is 100 less the OUT items' points (493 of 493 on the first
+  live read); else it is logged, never held (it reads the same next week).
+  The score ships as the town's (`SOURCE_TIER_SOURCES`), the heading is the
+  line's tier. A line is 'NN: <the inspector's words>' (`_acr_line`: with
+  no words the item's title, the pest item 34 and the sewage item 20 in
+  the registered wording). Words under an item not marked OUT ship as an
+  inspector's note unless they only say what was used or restate the
+  status ('Sani wipes', 'Digital. QAC', 'Not observed': `_insi_note`). The
+  site hides e-mail addresses behind Cloudflare's '[email protected]' link:
+  a sentence holding one never ships, and contacts and people's names are
+  taken out (`_insi_words`, `_mdl_clean`). An inspector who closes the
+  place caps it at 65 (`BUR_CLOSURE_RE`), unless it is a fire or building
+  closure. Routine visits ship; another type ships nothing and is counted
+  by its name in the log (only Routine was seen). A store's departments
+  ('Walmart (Bakery)', 'Homeland Meat Department') are the store with the
+  department in the visit type; a brand's counter keeps its name ('Snow
+  Fruits (Kroger)'). Dollar stores, pharmacies, trucks, trailers and stands
+  go by name; schools, child care, care homes and senior centres ship
+  tagged. The town is the report's (an Aubrey or Frisco address on Little
+  Elm's list stays Aubrey or Frisco; 'Little' or no town is the client's
+  own), title-cased. No point (geocoded); `metro` 'DFW' for the four towns,
+  '' for Fannin County. Every run reads every location (493 pages, one a
+  second, about eleven minutes) and ships the reports dated in the window,
+  never later than `INSI_REREAD_DAYS` (45) ago; nothing is held; a refusal
+  stops the run as 'blocked'; `INSI_OUTAGE_MIN` pages in a row not answered
+  stop it as an error. First live read (2026-12-24): 470 inspections at 466
+  places, by score A 349, B 102, C 18, F 1; 34 school and 16 child care
+  kitchens; newest 2026-12-16, oldest 2025-12-13. Tests:
+  `tests/test_instant_inspector.py` (pages built in the site's markup,
+  made-up places).
+- **Spokane County WA publishes one report file a year: the items each
+  visit cited, with no points, no words and no town; it is graded on
+  Washington's fixed points per item, and a place ships only once the town
+  table knows its street.** `fetch_spokane` (`SPK_`, group 'Spokane County
+  WA', slugs `spokane` / `spokanecounty` / `spokanevalley`, Sundays,
+  2026-12-24) reads Spokane Regional Health District's "Food Inspection
+  Violations" PDF (`SPK_FILE`, linked from `SPK_PAGE` as "Food
+  Establishments"; srhd.org and assets.srhd.org serve Cloudflare's managed
+  robots.txt, read under the owner's rule above). The file of 2026-01-21
+  covers 2024-12-31 to 2026-01-15: 2,047 facilities, 3,291 visits. It is
+  replaced about once a year, so the newest inspection is up to a year old,
+  the group reads as late between files (the note says why) and the card
+  says so on every Spokane place (`src/sourceNotes.js`). **The text has no
+  ToUnicode map**: each glyph is a two-byte code that is its ASCII code
+  less 29 (a Windows TrueType font's glyph order; past '~' it is Mac
+  Roman's, so 0x65 is 'É'), each run one BT block at its own Tm, the page
+  drawn top down. `_spk_pages` reads exactly that and `_oc_pdf_text_rows`
+  reads nothing in it; a file that reads as fewer than `SPK_MIN_FACILITIES`
+  facilities raises. The audit reads the file through `_spk_text`
+  (`pdf_text` in `scripts/source_qa.py`), which lists a facility's visits
+  newest first under 'Facility:' / 'Address:' lines (the allowlist's `rows`
+  entry ends a place's rows there). The file is alphabetical: a row per
+  facility (name, street), a row per visit ('Inspection Date: MM/DD/YYYY'
+  and its type) and the Washington form items cited (number and title; a
+  title is cut at 100 characters, `SPK_TITLES` has them whole). 'Violations'
+  with nothing under it is a clean visit. **Points**: the form fixes them
+  per item (`SPK_POINTS`, checked against King County's open data, where
+  every item carries one value except hot holding, 25 or 5, and cold
+  holding, 10 or 5). The report does not say which of the two applied, so
+  both count in full (King County: the full value on 65% and 54% of
+  citations); risk is 100 less the points, each item once; items 1-27 are
+  red (priority), the rest blue (core), labels only
+  (`SOURCE_TIER_SOURCES`). `original_score` is None: the district publishes
+  no number. The pest item (32) ships in the registered pest wording and
+  the sewage item (45) as 'Wastewater properly disposed'; an item whose
+  printed title is not the table's ships its printed words, and a file where
+  a fifth of the items are like that raises (the form changed). ROUTINE
+  INSPECTION visits ship graded. A re-inspection or follow-up that cites
+  nothing is the `violations_corrected` follow-up (it links the district's
+  page: `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js,
+  `SEARCH_PAGES`); one that still cites items ships nothing, as do
+  pre-operational, educational and site visits. **Towns**: the file names
+  none and the id hashes the town. `data/spokane_places.json` gives each
+  street (`_spk_key`: the address without its unit, in capitals) its postal
+  town, ZIP and point, or null for a street asked about and not found
+  (ships nothing). `scripts/spokane_towns.py` builds it: the Census
+  geocoder town by town (it matches a street only inside the town it is
+  given; exact matches only), other spellings of what it does not know (a
+  typing slip, a street with no type, a highway by its number), then
+  OpenStreetMap for the rest (only an answer with the same house number).
+  The town is the ZIP's postal town (the Spokane Valley ZIPs read 'Spokane
+  Valley'). A street the table has never been asked about ships nothing,
+  and when those are over `SPK_UNPLACED_MAX` (3%) of a file the group goes
+  red and the file is not marked as loaded: run the script, commit the
+  table, load again. A missing table, or one under `SPK_PLACES_MIN`, stops
+  the fetch. Never use Spokane County's own address points for this: its
+  licence is non-commercial share-alike. Names: the trade name after 'dba',
+  legal suffixes off, '(THE)' to the front; trucks, trailers, stadium,
+  arena and school concession stands, caterers that name no kitchen, a
+  commissary and the fairgrounds by address (`SPK_SKIP_ADDRESSES`), then the
+  shared rules (pharmacies, dollar, fuel, convenience and liquor stores,
+  hotels, churches and lodges); a name with a kitchen word ('Cafe and
+  Catering', 'Liquor Bar') is not left out for the catering or liquor in
+  it. A place the file lists twice ships once: under two spellings at one
+  address ("Mac Daddy's" and "MacDaddy's", a permit typed again; four in
+  the file) it takes the spelling with most visits (`_spk_fold`), and typed
+  with and without its unit ('2020 N Monroe ST' and '... ST C'; three) the
+  address with most visits; two different units stay two places. The audit
+  tells a namesake's row by its street (the allowlist's `rows` entry says
+  `street`); its few remaining notes are two businesses at one address
+  whose names hold one another ('Safeway #1799' and 'AFC Sushi @ Safeway
+  #1799'). Item 1 ships as the form prints it ('PIC present ... to maintain
+  AMC', King County's wording too). **A
+  weekly run downloads the file and ships it only when it is a new
+  one** (its printed date, period and counts: `report` in the source's
+  freshness entry), then every visit in it; a run with an until_date or a
+  since_date well before the recorded latest ships the visits in its
+  window whatever the file. There is no visit id: `source_id` is place and
+  day ('_re' for a follow-up; a second permit of the same name and street
+  on the same day gets '_2'). `metro` 'Spokane'. Trial over the file
+  (2026-12-24): 1,621 of 1,692 streets placed (Spokane 1,040, Spokane
+  Valley 364, Cheney 50, Liberty Lake 41, Airway Heights 29); 2,475 graded
+  visits and 173 corrected follow-ups at 1,701 places, none unread; by
+  score A 1,707, B 364, C 169, F 235 (Washington's points are harsh, as in
+  King County: an F here is 35 points or more, about where the district
+  itself orders a re-inspection; the file lists 251 of those); 973 visits
+  cite nothing; 45 distinct lines. Tests: `tests/test_spokane.py` (a PDF
+  built in the file's glyph codes, made-up places).
+- **Sacramento is graded on the findings in the county's own reports since
+  2026-12-24 (the owner's card pick, thread "Close the hardest coverage
+  gaps"); the open layer's reader is off the weekly list, and a visit is
+  joined to the layer for its type and result.** Until then Sacramento
+  shipped from the county's open ArcGIS layer (`fetch_sacramento`, slug
+  `sacramento`, source label 'Sacramento County Open Data'): a result word
+  per visit mapped to a made-up score (PASS = 100, CONDITIONAL PASS 70,
+  CRITICAL VIOLATIONS 60, CLOSED 40, an unknown word 70) and only the
+  titles of MAJOR violations. A green PASS means "no more than one major
+  violation, corrected during the inspection" (the county's definition),
+  not a clean visit: in December 2026 the layer showed no line on 716 of
+  1,006 visits, while the county's reports on the MyHealthDepartment portal
+  (tenant `sacramento`) list 1 to 15 cited items in the inspector's words
+  on 29 of 32 sampled food visits, 14 with a 'MAJOR VIOLATION:' mark. The
+  reader (`SACP_`, `MHD_METRO_JURISDICTIONS['ca:sacramento']`, slug
+  `sacramentoportal`, Sundays in 'MHD metros', source label 'Sacramento
+  County Health Dept') reads those reports. Never run `sacramento` and
+  `sacramentoportal` in the same period: the layer's rows would come back
+  as second copies. **The join**: the portal row has no visit type and no
+  result and a follow-up there lists only what is still open, so each
+  portal visit is joined to the layer's visits of the same facility and day
+  (`_sacp_place`: name, house number, street; 328 of 359 sampled rows found
+  theirs) and ships under the layer's spelling, which is the stored id (a
+  place the layer dropped takes `data/sacramento_places.json`; 335 of 351
+  sampled rows land on a stored id). A facility can have several visits a
+  day (a restaurant and its bar, each with a result: 471 days of 2026 read
+  PASS and IN COMPLIANCE both): the day's lead is an inspection before a
+  follow-up before a visit that is none, at the day's worst result
+  (`_sacp_visits`, `_sacp_visit_rank`), so a cap is the day's.
+  **Grading** (`'tiers': 'sac-form'`, like Contra Costa, Sonoma and San
+  Mateo): a line marked MAJOR VIOLATION is priority, any other citation on
+  items 1-23 priority foundation, the rest core, each item once ('14a' and
+  '14b' are two), 100 - 5P - 2PF - C. A repeat mark typed in angle brackets
+  ('Correct in 7 days. <REPEAT VIOLATION>': until 2026-12-25 the detail
+  parser took it for a tag and lost it) ships as "Repeat violation." at the
+  line's end (`SACP_REPEAT_TAG_RE`; typed as plain words it stays as typed;
+  visits loaded before that date lack the mark until they are read again).
+  `_sacp_post` (the config's `'post'`,
+  `MHD_POST_STEPS`: a last step over a tenant's finished records) applies
+  the layer's type and result: routine and complaint visits are graded,
+  CONDITIONAL PASS a C at best (79), CLOSED or a suspended permit an F (65)
+  unless the report names only a fire or building work. A follow-up is
+  never graded unless it closed the place: it is the `violations_corrected`
+  follow-up when it lists nothing and ships nothing while items are open.
+  After a closure (`_sacp_prior`: the layer's visit before is CLOSED or a
+  suspension) a follow-up that finds the place still closed ships nothing
+  and the first that does not is the `cleared_to_reopen` follow-up, as is
+  any visit whose result is a reinstatement of the permit (a phone approval
+  too). A closure and its reopening on one day (11 days of 2026) are the
+  report that cites most and the other, or, when the portal has one report
+  for the day, a follow-up that links the county's page (`SACP_PAGE`, in
+  `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js and `SEARCH_PAGES`).
+  Permit visits ('INITIAL/PERMIT (EH)': an opening visit, and a food
+  truck's yearly permit inspection), attempted visits and results that are
+  not an inspection's ('NOT APPLICABLE', a permit not approved) ship
+  nothing (`_sacp_visit_class`); mobile, seasonal, temporary, vending and
+  catering permits go by permit type. A visit the layer does not list yet
+  is held (uncounted) while it is under `SACP_LAYER_LAG_DAYS` old, an older
+  one ships on its findings or not at all when it lists none. **Replacing
+  the layer's copy**: `'supersedes': 'sac_'` deletes the layer's stored row
+  of the same restaurant and day (Austin's rule), and `'supersedes_source'`
+  (the old label, carried on the record) makes that replacement hold where
+  the portal's score for the day is the BETTER one: D1's restaurant upsert
+  and the data.js merge otherwise keep the worse report of a day, and the
+  layer's 60 for the words CRITICAL VIOLATIONS would have stood over a
+  report that lists two core items (`superseded_clause` in `write_d1_sql`,
+  `_sups` in `write_data_js`). Any source that moves to a feed with other
+  scores needs both keys; Austin's scores are the same on both feeds and it
+  carries only the first. **The layer's stored follow-ups stay stored and
+  are handled by the sitewide follow-up rule**: 2,372 follow-up visits at
+  1,322 places sit in D1 as rows typed 'FOLLOW-UP' with a made-up 100. The
+  owner's answer of 2026-12-24 ("Never lift; after F, a C": a follow-up or
+  re-inspection can lower a grade and never raise it) is applied when a
+  grade is computed, from the stored inspection type, and both Sacramento
+  labels are in that regrade (thread "Stop re-inspections from lifting
+  grades"). Nothing is deleted: do not write a Sacramento-only cleanup (one
+  was written and shelved the same day). The stored 'INITIAL/PERMIT (EH)'
+  rows are permit visits, not follow-ups, and stay graded. New follow-ups
+  read from the portal are never graded (above).
+  The kept visits keep the layer's made-up scores until their days are read
+  again from the portal: history chunks in the shared lane, newest months
+  first (a chunk reads known days again: `_drop_known` is off for a tenant
+  with `supersedes`), about 1,000 visits a month and 4,000 detail pages a
+  run. Stored permit visits ('INITIAL/PERMIT (EH)') stay as they are too.
+  Never run the layer's reader again
+  by hand. `src/detailsRequest.js` keeps its 'Sacramento County Open Data'
+  entry until the stored places have been read again. Measured before the
+  switch on 25 sampled routine visits that all read Pass / 100 / A: A 9, B
+  11, C 5 (its inspectors cite about seven items a visit). Tests:
+  `tests/test_sacramento_portal.py`.
+- **San Antonio since 2026-11-16 is read from the city's weekly
+  spreadsheets and the report PDF each row links; the city's new search
+  page hides the low scores and is not read.** Metro Health left its Tyler
+  portal on 2026-11-16 (`SA_PLATFORM_MOVED`) and San Antonio shipped
+  nothing for six weeks. `fetch_san_antonio` now splits its window: days
+  before the move go to the old portal's reader (`_sa_fetch_portal`, the
+  next invariant), days from it on to `_samh_fetch` (`SAMH_`, same group
+  `sanantonio` and source label 'San Antonio Metro Health', Sundays,
+  2026-12-24). The city publishes two things. Its new search page
+  (webapp1.sanantonio.gov/FoodEstablishmentInspections) answers by name,
+  street or ZIP, five places a page; on 2026-12-24 it showed NO inspection
+  for places whose newest visit scored 76, 80 and 81 (one of them closed by
+  order of Metro Health) while showing the 94s and 100s, and printed each
+  comment up to seven times: never read it for grades. The record is the
+  weekly "Restaurant Reports" on sa.gov (the department's Food
+  Establishment Inspections Reports page, two addresses in `SAMH_PAGES`;
+  sa.gov's robots.txt allows the page and the files): one spreadsheet a
+  week ('.../fe/<year>/<MMDD>-<MMDD>.xlsx', posted two to three weeks
+  later), a row per inspection with the establishment, 'street[, unit] San
+  Antonio, TX zip', the date and time, the council district, the total
+  score and a hyperlink to the report
+  (accelainterface.sanantonio.gov/wsEHMediaRpt/api/InspRpt/{id}: a PDF with
+  no session, no robots.txt on the host; it is the official record link and
+  the `source_id`, 'sa_<id>'). `_samh_sheet` reads the cells and the
+  links (`xl/worksheets/_rels`). The report is the Texas 47-item form, read
+  by position (`_samh_report`): the header (date, permit, establishment
+  type, the purpose's X, TOTAL/SCORE, name, street, ZIP; the contact /
+  owner, the phone and the signatures are never read) and the grid, where
+  every item carries an X under OUT, IN, NO or NA (and COS, R). **The marks
+  sit on the form's table rows, which pair a left-half item with a
+  right-half one, so a mark is not level with a one-line item's text**: a
+  mark belongs to the item, of its half, whose first line is the nearest at
+  or above it (`_samh_grid`, `SAMH_ROW_REACH`). From page 2: the
+  temperature table, the inspector's remarks, then a block per item written
+  up (its number in the margin, the words, the rule cited: a line that
+  opens with a section number, `SAMH_CITE_RE`, and all after it never
+  ship). A report is read only when all 47 items carry exactly one status
+  and the items marked OUT, at the form's weights, add up to 100 less the
+  score, which must be the spreadsheet's, as must the date when the form
+  prints one (the Date box is sometimes empty). A report that downloads
+  and does not read that way ships the city's score with no line (the
+  spreadsheet states it; counted in the log; `SAMH_UNREAD_ERROR_MIN` that
+  are most of a run raise); one that does not download holds its day;
+  `SAMH_OUTAGE_MIN` in a row stop the pass. The score is the city's
+  (`SOURCE_TIER_SOURCES`), an item's weight its line's tier. A line is 'NN:
+  <the inspector's words>' with "Corrected on site." / "Repeat violation."
+  from the grid; a short line ends its sentence, as does a line before one
+  that opens OBSERVED or ENSURE (`_samh_join`: inspectors type a line a
+  sentence, often without a full stop); the first instruction among the
+  words goes after 'Corrective action:' (`_samh_words`), so the chips and
+  the text rule read what was seen; an item marked OUT with no words ships
+  its title (`_acr_line`: pest and sewage in the registered wording). Most
+  inspectors type in capitals, where the mixed-case name filters see
+  nothing: `_samh_unname` takes out a word the plain-words list does not
+  know beside a role ('MANAGER <NAME>'), after 'SPOKE WITH' / 'EDUCATED' or
+  before 'STATED' (`_smc_unname` is not used: it read 'Manager
+  Certification' as a name). Words under an item not marked OUT, the
+  remarks without the city's fee, placard, posting and contact sentences
+  (`SAMH_REMARK_DROP_RE`, then Wyoming's name filter) and the temperatures
+  ship as inspector's notes. Remarks that say the place "is closed by
+  order of Metro Health", "is being closed due to ..." or its licence or
+  permit "is suspended" cap the visit at 65 ('Closed': `SAMH_CLOSED_RE`;
+  never "may result in ... closure", nor "was closed to the general public
+  at time of inspection", a place found shut for the day, which the first
+  trial read as a closure), unless they name only a fire or building work.
+  Routine inspections ship; another purpose ships nothing and is counted
+  by name; the city's letter grade and placard boxes are not shipped (an
+  87 printed A beside an 88 printed B). Types: warehouses, wholesalers,
+  manufacturers, caterers and commissaries ship nothing
+  (`SAMH_SKIP_TYPE_RE`), a church kitchen only when its name names a kind;
+  nursing home, hospital and school kitchens ship tagged
+  (`SAMH_TYPE_KINDS`, else by name). A report that reads as a broken form
+  is downloaded once more before it is called unread (one of 409 in the
+  trial read whole on a second copy).
+  **The id must stay the old portal's**: the name through
+  `_dfw_hole_title`, the street WITHOUT its unit (the old portal printed
+  '12656 WEST AV' where the new files print '12656 WEST AV, #B'; 53 of 57
+  sampled rows reproduce a stored id that way, the rest are new places or
+  moved suites) and the city 'San Antonio' whatever the postal town
+  (`_samh_place`). A run opens the page, every spreadsheet whose week ended
+  within `SAMH_FILE_REACH_DAYS` (70) and the reports of rows dated in its
+  window, plus every row of a spreadsheet it has not read before or whose
+  row count changed (the freshness entry's `files`: {week's first day: row
+  count}, written only by a complete run). Trial over everything posted
+  (2026-12-24: three spreadsheets, 409 reports from 2026-11-16 to 12-04,
+  four and a half minutes): all read; A 383, B 22, C 1, two closures (a
+  sewage backup, a kitchen with no working dish sink). Tests:
+  `tests/test_san_antonio_reports.py` (rows in the PDF reader's shape, a
+  workbook built in the test, made-up places and people).
+- **San Antonio's old portal stops at Metro Health's platform move, and a
+  failed search day no longer costs the run.** `_sa_fetch_portal` (Tyler
   `sanantonio-tx.healthinspections.us`) searches one day at a time (about 18
   s a day), then reads one facility page per facility listed (2 workers,
   about 1,600 an hour). Metro Health moved to a new platform on 2026-11-16
-  (`SA_PLATFORM_MOVED`): the portal lists nothing dated from then, the new
-  public search was not up on 2026-12-12, and the source-lag note says so.
+  (`SA_PLATFORM_MOVED`): the portal lists nothing dated from then, and
+  `fetch_san_antonio` sends it only the days before the move.
   On 2026-12-12 a backfill from 2025-09-01 listed 11,101 facilities over
   362 days, then one day's search failed and the whole run shipped nothing;
   now a failed day is tried once more after `SA_RETRY_PAUSE` in a fresh
@@ -2656,6 +3420,52 @@ read yet. The ones worth building next:
   histories cost 1,642 embedded records at the cap). A backfill
   absorbed with `absorb.sh` carries its own history and needs no fill.
   Tests: `tests/test_d1_fill_history.py`.
+- **A follow-up or re-inspection can lower a grade but never raise it**
+  (owner decision 2026-12-24, card "Never lift; after F, a C", after the
+  Ecolab / Hazel comparison: `https://claude.ai/artifact/BqsnaAe5HA9iYSCEiREkgq`).
+  A re-check looks only at what the visit before it cited; counted as a full
+  visit it took 60% of the blend, so a place that failed on Monday and
+  passed on Tuesday read as an A (87% of Boston's newest visits were such a
+  100). The rule (FOLLOW-UPS in the pipeline): a day is a follow-up when
+  every report of it names one in its type (`followup_type_class`:
+  FOLLOWUP_TYPE_WORDS, never a type naming a routine or standard visit, a
+  re-score or a reopening), or, for a report with NO type, when it scores
+  higher than the entry before it within FOLLOWUP_GAP_DAYS (21: Boston,
+  Houston and Oklahoma publish no type); a follow-up that scores higher than
+  the entry before it (and 70+) is left out of the blend, or after an F
+  counts as REOPENING_SCORE, a C held in the C band while newest (data.js
+  `[date, 70, 'r', 'f']` internally, D1 `fc`), exactly like a reopening;
+  one that scores the same or lower counts. "The entry before" is the raw
+  previous entry, a reopening or a dropped follow-up included, on both
+  sides. FULL_REINSPECTION_SOURCES (NYC: its letter comes from the
+  re-inspection; North Carolina, Wake, Union and Buncombe NC; Jefferson
+  County CO: full scored re-inspections) are left out. data.js flags a
+  follow-up day in `h` (`[date, score, 'f']`, `mark_followups`) when the
+  run read its report types (`_fc`, carried through the merge, stripped
+  before writing); a day from an earlier run keeps its flag, so the flags
+  are the record of which days were follow-ups. D1 applies it in
+  `_d1_entries_sql` from the stored `inspection_type` and the restaurant's
+  source, so every re-weight (`_d1_reweight_sql`) and reopening applies it;
+  the re-weight's guard is the place's newest stored day (`ld`), a dropped
+  follow-up included, and the row keeps that visit's date, score and
+  findings while its grade comes from the visits before it. The two sides
+  must agree: `tests/test_d1_reweight.py` runs 80 random histories with
+  types through both. A dropped follow-up's own text F still holds; a
+  text-forced F on a visit with a passing score is not remembered per
+  visit, so a clean re-check after it falls back to the blend without the
+  re-check (usually a B), not a C. Stored rows were re-weighted by
+  `scripts/followup_regrade.py` (`seed`: the refresh's own re-weight
+  statements for the 79,566 places with a lifting follow-up, with
+  `file_wrote_rows=False` so a second load keeps stored text F's; checked
+  on a SQLite copy of the export with `--check`: 26,117 letters, A to B
+  15,363, B to C 7,499, A to C 3,160; `data-js`: flags and re-grades the
+  embedded records), seed `data/d1_seed_2026-12-24_followups_never_lift.sql.gz`.
+  A stored F stays an F there (the seed cannot tell a text F), so the few
+  places a counted re-check would move from F to C wait for their next
+  refresh. Sacramento's stored layer follow-ups ('FOLLOW-UP') are in the
+  seed like any other; its new reader (PR 389) ships follow-ups only as
+  ungraded events. Tests:
+  `tests/test_followups_never_lift.py`.
 - **States are two-letter codes on output.** Portals sometimes spell the
   state out (38 VDH rows said 'VIRGINIA'), which split a town into two
   (city, state) buckets and skipped the state's coordinate box;
@@ -3204,6 +4014,25 @@ read yet. The ones worth building next:
   about 110 report pages inside half an hour is cut by the portal's ban
   (the 13:33 UTC run got 43 pages after runs of 114 and 70): split
   samples into runs of 50 to 60 pages, 15 minutes apart.
+- **Plano files temporary-event booths as inspections; every DFW portal
+  tenant leaves them out** (2026-12-25, `DFW_EVENT_EXCLUDE` on each
+  `DFW_JURISDICTIONS` entry, which until then carried no row filter at
+  all). A booth is permitType 'Temporary Event' (or '... - Additional
+  Booth'), purpose 'Temporary Event', a name ending '(Temp)' and the
+  VENDOR's home address, so they shipped as restaurants in Houston, Austin,
+  Fort Worth, Little Elm, Ohio and Ireland (55 of Plano's 453 rows in 30
+  days; 463 stored places, 696 visits, 99 embedded). Any one of the three
+  marks is enough: a permanent restaurant's own booth carries its usual
+  permit type and the purpose. Dallas, Fort Worth, Frisco and Tarrant had
+  no such rows (probe runs 51745090036, 51745104391). The stored booths are
+  removed by `scripts/dfw_event_booths.py` from a history export of 'Plano
+  Health Dept' (`--seed`, guarded on source and name; `--data-js`), run
+  on the owner's go of 2026-12-25 (card "Delete them"):
+  `data/d1_seed_2026-12-25_plano_event_booths.sql.gz` deleted the 463
+  places and their 696 visits, and the 99 embedded records left data.js;
+  their pages are plain 404s. Run it again only if booths are found stored
+  again (a run dispatched on older code). Tests:
+  `tests/test_dfw_event_vendors.py`.
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
   water and farmers-market forms share the food program on other scales and
@@ -3242,6 +4071,28 @@ read yet. The ones worth building next:
   A 0 also left a sticky F behind: a kept data.js record never upgrades an F
   without new text (`_apply_grades`), so the cleanup re-reads the latest
   lines' text decision rather than keeping the stored F.
+  **No score at all is the same thing on a tenant that scores its visits**
+  (2026-12-25): a row whose `score` is null or blank on a '100',
+  'tx-demerit', 'points' or 'neg-points' tenant (`MHD_TRUSTED_SCORE_SCALES`)
+  goes through `unscored_zero` too: graded from its observations, left out
+  when it has none, and a window mostly without scores raises. Until then
+  `_parse_mhd_record`'s placeholder risk of 70 shipped whenever the report
+  page was never read (the search-only history loads of 2024 to July 2026:
+  about 1,800 stored DFW visits, a C with nothing cited) and the detail pass
+  made it a clean 100 when the page listed nothing (Plano publishes no score
+  on about one visit in ten; those read as A's). A 'none' tenant (its form
+  publishes no score) keeps its empty reports as clean visits. Fort Worth's
+  no-score rows were mostly its child care sanitation form ('Child Care
+  Facility', 'Childcare Tier N': outlets, fences, diapering) and its lodging
+  form ('Hotels/Motels'): not food, left out by an `exclude` on
+  `inspectionType` (`DFW_FW_NON_FOOD_TYPE_RE`, added to `DFW_EVENT_EXCLUDE`);
+  'Child Care Kitchen' is the food form and ships. The stored rows are for
+  `scripts/unscored_null_cleanup.py` (a per-source history export; `--check`
+  runs its seed on a SQLite copy and reports every letter that moves; event
+  booths are left to their own cleanup). It deletes stored visits, so its
+  seed waits for the owner's word. `scripts/mhd_probe.py` counts each
+  tenant's no-score rows by type and purpose (`null_score`) and
+  `--null-details` (probe input `mhd_null_details`) reads their pages.
 - **Colorado's state library gives every cited provision a tier; score on
   it.** CDPHE's template prints it ("This is a Core item 6-501.111(A-B), and
   (D) ..."), and the keyword classifier ignored it: 405 of 836 Core lines
@@ -3548,7 +4399,24 @@ read yet. The ones worth building next:
   Food Stand and 30 Meat Market ship; Wake County is skipped (`fetch_wake`).
   An unread report drops and holds its inspection; given up, it ships the
   score alone. Every run re-reads `NC_REREAD_DAYS` (35); an unreadable
-  county makes the group 'error'. Tests: `tests/test_nc_findings.py`.
+  county makes the group 'error'. **Nash County's reports of late 2023 to
+  2025 print each cited item's whole weight on the form, not the points it
+  took** (an 89 over items worth 18): 1,092 of them were dropped as unread
+  in three history chunks (2026-12-25). Such a report is read when every
+  row carries its item's weight (`BNC_POINTS`) and the weights cover the
+  points lost (`_nc_full_weights`); the score is the state's and the
+  demerits are never shipped. The same reports open each comment with the
+  status in capitals ('NOT IN COMPLIANCE; CORRECTED DURING INSPECTION',
+  '; VERIFICATION REQUIRED': cut, a correction ships as the CDI note,
+  `NC_STATUS_RE`), cut a comment at 255 characters mid-word (the unfinished
+  last sentence goes, `NC_COMMENT_CUT`) and start sentences in lower case
+  (split after a word of five letters or more, `_nc_sentences`). Its 2026
+  reports add up. `refresh-data.yml`'s `nc_counties` input (env
+  `NC_COUNTIES`) reads only the counties named, for a history chunk that
+  re-reads one county. Some counties came to the site late, so nothing
+  older is there: on 2026-12-25 Cherokee County had rows only from 2026,
+  Greene, McDowell, Rutherford and Edgecombe only from 2025. Tests:
+  `tests/test_nc_findings.py`.
 - **Florida's and South Carolina's cited lines (2026-12-07).** Florida
   (`_fl_details`): each inspection with a violation has its own page,
   `inspectionDetail.asp?InspVisitID=<visit>&id=<licence>` (both ids are in
@@ -3592,7 +4460,39 @@ read yet. The ones worth building next:
   a row not answered, none read between them, stop the pass, and when the
   re-read pass finds the site down too the unread reports are held NOT
   counted (never given up for an outage) and the group goes red as "the
-  report site was not answering". Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
+  report site was not answering". **The report site completes a handshake only with an RSA key exchange
+  cipher suite, which Python's own list leaves out, and from 2026-12-14 to
+  12-24 the pass read nothing at all** (830, 1,797 and 3,269 reports on
+  three runs: three weeks with no new South Carolina inspection while the
+  layer read and the group only said "the report site was not answering").
+  Every request failed at once with "EOF occurred in violation of
+  protocol" (an `SSLError`, which the log named only inside a count). The
+  site (pubdoc.dhec.sc.gov) negotiates TLS 1.2 AES256-GCM-SHA384 and has no
+  ECDHE suite at all; curl and a distribution's Python, which use OpenSSL's
+  cipher list, are served, and setup-python's build, which uses Python's
+  own list (ECDHE and DHE only), is dropped. Measured 2026-12-24 with
+  `probe-sources.yml`'s `urls_tls` input (a dozen TLS client settings, the
+  tool cache's Python first, then the runner's own, then curl): under the
+  refresh job's Python only a context that offers the RSA suites got an
+  answer. `_ScTLSAdapter` adds the two RSA AES-GCM suites to Python's list
+  for that one host (`_sc_session`; the security level, the certificate and
+  the host name checks are unchanged), as `_MercTLSAdapter` does for Merced
+  County. Two wrong explanations came first and cost a day: "the site does
+  not answer on Sundays" (PR 376: the source moved to Thursdays for a few
+  hours) and "the site drops a client that asks too fast" (PR 378: read off
+  a probe in which the runner's own Python answered 26 times and the tool
+  cache's Python then failed; the pass was slowed to one report at a time,
+  `SC_DETAIL_WORKERS` 1 and `SC_DETAIL_DELAY` 0.5 s under an honest user
+  agent. That did not fix it, and it stays: the TLS probe, which opens
+  two new connections every three seconds, saw handshakes that had just
+  worked time out after about thirty connections, so one kept-open
+  connection is the right shape for this host). A report not
+  answered is asked again `SC_RETRY_PAUSE` (30 s) later, the site is called
+  down after `SC_OUTAGE_STREAK` (10) in a row and the one second pass waits
+  `SC_REREAD_PAUSE` (300 s). **When a source reads nothing for a second
+  week, get the exception's own words before explaining it, and ask the
+  host with the refresh job's own Python (`urls_tls`): curl and the
+  runner's Python are different TLS clients.** Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
 - **South Carolina's layer leaves the town blank on about four permits in
   ten; such a place takes its ZIP's town, and the table that says so must
   be there** (2026-12-12). Until then `fetch_sc` filed every place with no
@@ -3814,7 +4714,10 @@ read yet. The ones worth building next:
   Every run reads every establishment (~25k postbacks, ~55 minutes at
   `OK_WORKERS` 4), which is why it is on the Wednesday run; the state posts
   about two weeks late, so the window never starts later than
-  `OK_REREAD_DAYS` (45) ago. Each item takes its usual tier on the FDA form
+  `OK_REREAD_DAYS` (45) ago; a history chunk still reads every
+  establishment but ships only the visits up to its `until_date` (since
+  2026-12-25; before, a chunk re-shipped everything to today). Each item
+  takes its usual tier on the FDA form
   (`_OK_ITEM_ROWS`, 58 site titles; 100 - 5P - 2PF - C); the site's orange
   highlight is a fixed property of nine titles, not a severity, and is not
   read. More than 20% of cited lines with a title the table does not know
@@ -4282,6 +5185,74 @@ read yet. The ones worth building next:
   Anchorage from 2023-11-01 because routine visits are a year or more
   apart, 1,681 inspections, 998 places (A 83%, F 1%).
 
+- **Ohio's health districts moved to the state's Accela site in 2025; a
+  district ships only if it attaches its report PDFs.** `fetch_ohio_accela`
+  (`OHA_`, group 'Ohio districts (Accela)', slugs `ohioaccela` /
+  `franklincountyoh` / `warrencountyoh` / `springfieldoh`, Wednesdays beside
+  Denver and Allegheny, 2026-12-24). In May 2025 the Ohio Department of
+  Health moved local districts' inspection records to Accela Citizen Access,
+  one agency code per district on aca-prod.accela.com (FRANKLINCPH,
+  WARRENCNTYHD, CLARKCCHD, WASHINGTONCHD, ERIECGHD, CRAWFORDCPH, NOBLECHD;
+  found by asking the host for each county's name with the usual suffixes:
+  an unknown agency answers 404, no robots.txt). Every district uses the
+  same record type, `EnvHealth/Food/NA/License`, so Allegheny's
+  `_AchdSession` reads them given the agency's addresses (its constructor
+  now takes them; Allegheny's defaults are unchanged). No date filter: a run
+  exports every licence, opens those that can have a report in the window
+  and reads the 'Food_Inspection_HEA5302A_280_<stamp>.pdf' files stamped in
+  it (matched by name: the list's columns differ by address; the short
+  attachments address is used). Many districts on the site list licences
+  and attach no report, or publish no food records; only districts with
+  reports are in `OHA_AGENCIES` (the others are in
+  docs/coverage-dead-ends.md), and districts already read from
+  MyHealthDepartment, YourFoodSafety or Columbus's portal are left there.
+  Franklin County posts reports from 2026-05-19 on (2025-05 to 2026-05 by
+  records request; older ones on its HealthSpace site, which Erie's reader
+  could read: not built). The report is the state form HEA 5302 / AGR 1268,
+  read by position (`_oha_report`): header (facility, licence number, date,
+  address, 'Town OH zip', licence category, type of inspection boxes; the
+  licence holder is never read), the 66-item grid ('þ' the checked box),
+  then a row per citation (item, Ohio code section, C or NC, the code's own
+  sentence and the inspector's words, COS / R boxes) and the remarks;
+  "Person in Charge" and below are never read. No score is published:
+  critical is priority, non-critical core, each form item once at its
+  most severe line, 100 - 5P - C (the MHD districts count this state form
+  the same way: a report cites an item once per paragraph of the rule;
+  counted per code section, a 30-day live read had 14 F's, per item 9). Rows
+  under items 35-37 (critical control point, process review, variance)
+  restate other citations and ship as notes on cited items; an item marked
+  OUT with no row ships its form title at its usual tier (pest and sewage
+  in the registered wording). A line is 'NN: <the comment>', 'Correction:'
+  read as the advice label, people written as 'staff' (`_achd_words`); the
+  remarks ship as one note without the districts' standard sentences and
+  never the manager certification line (a name). Standard visits ship
+  graded (with 30 Day / CCP / process review); a follow-up that cites
+  nothing is the `violations_corrected` follow-up (it links the agency's
+  search page: `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js,
+  `SEARCH_PAGES`); complaints, foodborne illness, pre-licensing and
+  consultation visits ship nothing. A present-tense closure caps at 65
+  unless it names only a fire or building work. Licence categories naming
+  mobile, vending, micro-market, temporary, seasonal or risk level I
+  (packaged food only) ship nothing, '- MKT' names neither; non-commercial
+  licences (schools, churches, care homes) only when the name names a kind;
+  fuel, convenience and liquor stores go by name (`_achd_name_out`). A store
+  inspected department by department files several reports a day: the
+  source_id carries a hash of each report's content, so they stay apart
+  while a report made twice ships once. A report whose date, facility or
+  grid does not read, or that is another licence's, is logged, never held;
+  one follow-up event a licence a day (a visit can file several);
+  a draft with no date and a report of an earlier visit filed later are
+  skipped; one
+  that does not download holds its day. `metro` 'Columbus' for Franklin,
+  'Cincinnati' for Warren, else ''. Every run re-reads `OHA_REREAD_DAYS`
+  (30); history from `OHA_HISTORY_START` (2025-05-01). A licence named
+  '<company> / <trade name>' ships the trade name (`OHA_COMPANY_RE`). Live
+  read of Franklin, Warren, Erie and Crawford (2026-11-24 to 12-24, 30
+  minutes: 4,730 licences opened, 1,538 reports): 391 records, by item A
+  254, B 94, C 29, F 9, 5 corrected follow-ups; 20 reports filed under
+  another licence and 23 whose grid did not read left out. Tests:
+  `tests/test_ohio_accela.py` (rows
+  in the PDF reader's shape, made-up places).
 - **Columbus OH is EnvisionConnect too, on two press agents, and grades
   on the department's critical mark.** `fetch_columbus` (`EC_SITES`
   'columbus' and 'columbusretail', group 'Columbus OH', slugs `columbus` /
@@ -4369,7 +5340,23 @@ read yet. The ones worth building next:
   no point (geocoded). Live read (2026-09-01 to 12-22): 2,167 facilities
   opened, 1,666 records none unread, by score A 1,274, B 81, C 11, F 1,
   about 30 more with a recorded pest line, 299 corrected follow-ups, 319
-  school kitchen visits. Tests: `tests/test_erie_ny.py`.
+  school kitchen visits. **The site's load balancer answers HTTP 405
+  (sometimes 429) to a GitHub runner past about 100 pages in five minutes**
+  (an AWS rate rule): four history loads on 2026-12-23 stopped after 70 to
+  160 records at two or three workers, and at one request a second each
+  five-minute pause bought about 110 pages before the next 405, while the
+  same pages read normally from a cloud container. It is read by one worker
+  3.5 s apart (`ERNY_WORKERS` 1, `ERNY_DELAY` 3.5, about 80 pages in five
+  minutes), and a 405 or 429 is a request to slow down: every worker waits
+  `ERNY_RATE_PAUSE` (300 s) and asks again, at most `ERNY_RATE_PAUSES` (12)
+  times a run, never past the fetch deadline; a 401 or 403 stops the run as
+  'blocked'. Never add workers or route it through the relay to go faster.
+  At that pace a weekly run is about two hours; a history load (about 9,000
+  pages) is split with `refresh-data.yml`'s `facility_slice` input ('k/n',
+  `FACILITY_SLICE`, `_facility_slice`: every n-th facility from the k-th;
+  Tacoma-Pierce County's and Solano County's readers take it too), the
+  slices run one after another in one lane. The outage note names the
+  errors it met and the pauses taken. Tests: `tests/test_erie_ny.py`.
 - **Florida FDACS answers only the site's relay, and its search pages
   need a session the relay cannot carry: read county by county, day by
   day.** `fetch_fdacs` (`FDACS_`, group 'Florida FDACS', slugs `fdacs` /
@@ -4425,6 +5412,77 @@ read yet. The ones worth building next:
   26 graded inspections, none unread; eight counties over five days: 28
   inspections, A 14, B 8, C 2, F 4 (supermarkets cite a dozen items or
   more). Tests: `tests/test_fdacs.py` (rows in the PDF reader's shape).
+- **Michigan Agriculture (MiSafe) lists every establishment with no
+  session, but asks for inspections in a fresh session per batch: the site
+  adds each selection to the session's last.** `fetch_michigan_ag`
+  (`MIAG_`, group 'Michigan Agriculture (MDARD)', slugs `miag` / `mdard` /
+  `michigangrocery`, Sundays, 2026-12-24) reads the Department of
+  Agriculture and Rural Development's "Food Inspections Online Postings"
+  (www2.mda.state.mi.us/MiSafe, robots.txt a 404), which inspects grocery
+  and convenience stores, processors and warehouses; restaurants are the
+  local health departments'. The list: `Default?<the search form's fields,
+  CountyName>&Page=N` answers ten rows a page with no session (each
+  county's "Records found" must equal the rows read, else the county is
+  unread and the group red). The inspections: "View Inspections" posts
+  `EstablishmentResults[k].EstablishmentId` / `.Selected` for up to
+  `MIAG_BATCH` (50) ids; it needs a session that ran a search (one that
+  has not answers 500) and ADDS the post to the session's earlier
+  selections (a second batch answered the first's establishments too), so
+  every batch is a new session; every id asked must come back. Names that
+  are plainly not food made on site (liquor, wine, pharmacies, dollar
+  stores, warehouses, vending: `MIAG_EXCLUDED_NAME_RE`) are never asked.
+  The report: `Default/DisplayReport/<id>`, a PDF that opens with no
+  session (the official record), read with `_hdn_lines(with_runs=True)`.
+  Its "Establishment Description" (free text) decides scope
+  (`_miag_scope`): a deli, bakery, meat or seafood counter, a hot case,
+  roller grill or prepared food, a coffee bar ships (`MIAG_PREP_RE`);
+  packaged goods alone, processors, warehouses, wholesale, shared kitchens,
+  roasters and cottage food do not (`MIAG_NOPREP_RE`); an old record
+  ("Migrated Data from LPS and Accela Systems") or a blank one ships only
+  when the name says grocery, market, deli, bakery or a supermarket chain.
+  Each violation: the Food Code or Michigan Food Law section in its own
+  column (x under 120; 'MCL' and its section can wrap), the rule's text
+  beside it (never shipped), a repeat count far right, then "Corrected On
+  Date / Correct By Date, Cited On, Criticality, Status", "Observation:" and
+  "Correction Details:". "Cited On" is the first time the section was ever
+  cited at the place, not the visit: every listed violation is today's
+  finding, and an earlier date (or a repeat count) marks it "Repeat
+  violation."; Corrected on the visit's date marks "Corrected on site.". No
+  score is published: the department's Criticality, each section once at
+  its most severe, 100 - 5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`). A line
+  is '<Food Code|Michigan Food Law> <section>: <the observation>.
+  Corrective action: <the correction>'; observations name products
+  ("Nemo's Carrot Cakes"), so they are cleaned by `_miag_words` (people as
+  'staff', contacts cut), not the word-list cleaner, which drops such
+  sentences; `_achd_clean`'s closing-up is not used either (it takes the
+  spaces around a straight quote). A continuation page's 'Inspection Number
+  Inspection Date' header and its number line never join a citation; the
+  footer (size 8) and everything from 'Report Provided To' on (recipients,
+  inspector) are never read, nor the Person In Charge or the training
+  table's names. The evaluation comment ships as an inspector's note
+  through `_wda_clean` without sentences naming the inspector or a contact.
+  Routine visits ship graded; a Follow-Up with "No Violations Cited." is
+  the `violations_corrected` follow-up (it links the search page,
+  `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js, `SEARCH_PAGES`), any
+  other follow-up and Initial, Consultation, Investigation and Sampling
+  visits ship nothing. The inspections list can date a visit up to weeks
+  after its report (271 of the first history load's reports: a follow-up
+  listed 2025-03-17 whose report, same inspection number, says 2025-02-05;
+  routine visits a day apart): a report that prints the listed inspection's
+  number and a date up to `MIAG_DATE_SLACK_DAYS` (60) earlier is that visit,
+  shipped under the report's date (`_miag_visit_day`). A report of another
+  inspection, one dated after the listing, one whose violation has no
+  criticality or section, or that has neither violations nor "No
+  Violations Cited" is unread (logged, never held); one that does not
+  download holds its day. Every run lists every county (about 19,000
+  establishments, three counties at a time) and reads the reports dated in
+  the window, never later than `MIAG_REREAD_DAYS` (45) ago; history from
+  `MIAG_HISTORY_START` (2025-01-01; the site holds April 2022 on). No point
+  (geocoded), `metro` ''. Live read of Kalamazoo, Bay and Luce counties
+  (2026-10-01 on): 919 establishments listed in about 70 seconds, 33
+  reports, 9 shipped (15 packaged goods only, 5 processors), none unread.
+  Tests: `tests/test_michigan_ag.py` (pages and report lines in the site's
+  layout, made-up places and people).
 - **Wisconsin's local health departments on HealthSpace are scored on the
   tier each line states, each code counted once.** `fetch_healthspace_wi`
   (`HSP_CLIENTS`, group 'HealthSpace Wisconsin', slug `healthspacewi`,
@@ -4578,7 +5636,10 @@ read yet. The ones worth building next:
   ("Insects, rodents and vermin inadequately prevented from entering ...")
   does not trip the text rule; inspectors write the finding after it, and
   recorded droppings do (9 of 163 sampled, all real). Every run reads the
-  last `VT_REREAD_DAYS` (30). Sample (2026-11-03 on): 163 routine
+  last `VT_REREAD_DAYS` (30). A date range whose pages hold fewer rows than
+  its "N record(s) found" is read once more after `VT_REREAD_PAUSE` before
+  the fetch fails (2026-12-24: 168 of 179 for the range ending that day,
+  all 179 an hour later; the failure had cost the whole state's run). Sample (2026-11-03 on): 163 routine
   inspections, A 133, B 28, C 2 by score, 9 F's by recorded mice.
 - **Ventura County CA is an EnvisionConnect site whose name search is a
   substring match.** `EC_SITES['ventura']` (`eco.vcrma.org`, the 'Food
@@ -4806,7 +5867,7 @@ read yet. The ones worth building next:
   tier (keywords had called a core item Serious); the state's score stands.
 
 - **Kankakee County IL is the older Tyler template: its date filter is
-  ignored.** `fetch_kankakee` (`KK_`, group 'Kankakee County IL', Sundays,
+  ignored.** (Since December 2026 the county posts on the MyHealthDepartment portal: see the Kankakee invariant by the permit-list one. This reader is off the weekly list.) `fetch_kankakee` (`KK_`, group 'Kankakee County IL', Sundays,
   2026-12-06) reads `kankakee-il.healthinspections.us/kankakee`: every range
   answers the same 100 facilities, so each run lists every facility by
   first letter (`search.cfm?searchType=letter&srchLetter=`, 10 a page; a
@@ -4919,41 +5980,64 @@ read yet. The ones worth building next:
   folded), A 976, B 111, C 5, F 1; 7 places with no pin. Tests:
   `tests/test_mobile_al.py`.
 
-- **Baltimore City MD is read from one PDF report per inspection, and its
-  portal has no date filter.** `fetch_baltimore` (`BAL_`, group 'Baltimore
-  City MD', slug `baltimore`, Thursdays, 2026-12-06) reads
-  baltimoreportal.jadian.com (ASP.NET WebForms; the view state carries the
-  whole result set). Every run lists every facility ZIP by ZIP (21200-21299,
-  about 4,200 rows, ~16 minutes at `BAL_LIST_WORKERS` 6, 71 on a slow day;
-  a ZIP that fails is read once more on its own, one still unread holds
-  the window and the others ship, and more than `BAL_LIST_UNREAD_MAX` (5)
-  unread or a list under `BAL_MIN_FACILITIES` raises; until 2026-12-11 one
-  unread ZIP threw the whole list away: 21201's pages take ~55 s,
-  `BAL_LIST_TIMEOUT` 300), then opens each shipped
-  facility by a narrow search (street number and street word, then name;
-  the row must match name and address exactly): the row click puts the
-  facility in the SESSION and Detail.aspx lists its report dates; a report
-  postback redirects to a PDF of BCHD form 1217 (COMAR 10.15.03). The PDF is
-  read by position (`_bal_pdf_runs`, one run per Tj): the purpose box, the
-  eleven critical items' IN / OUT / N/O / N/A, the good-retail X marks
-  (items 10-33, two columns; the COS / R columns are other x positions) and
-  page 2's observations by item. No score is published: 100 - 5 per
-  critical item OUT - 1 per good-retail item marked (and item 34 when
-  cited), each item once; item 40 (closure order) caps at 65. Comprehensive
-  and Monitoring visits ship; follow-up, complaint and outbreak visits do
-  not, and a report with no purpose box citing only items 35+ is an opening
-  approval. About one report in ten has no purpose box ticked at all,
-  its grid and observations filled in: it ships, graded like any other,
-  when its critical grid reads (owner decision 2026-12-07). A report whose date is not the listed one, or whose critical
-  grid does not read, is unread (dropped and held). The line is the
-  inspector's words: the regulation's sentence before the first citation
-  ("... eliminate rodents, flies, roaches, and other vermin ...") is cut, so
-  the text rule reads only what was recorded. `BAL_SHIP_CODES` is a
-  whitelist of the city's licence codes (restaurants, carryouts, bars,
+- **Baltimore City MD is read from one PDF report per inspection; its
+  portal moved to a JSON API and its reports to a new layout in December
+  2026.** `fetch_baltimore` (`BAL_`, group 'Baltimore City MD', slug
+  `baltimore`, Thursdays, 2026-12-06) reads baltimoreportal.jadian.com.
+  Until about 2026-12-16 that was an ASP.NET WebForms site read ZIP by ZIP
+  with postbacks; it then became a script page at /public-portal, and the
+  run of 2026-12-17 listed nothing (all 100 ZIPs "unreadable"). Since
+  2026-12-24 the reader uses the page's own API (`BAL_API`, plain requests,
+  no session): `POST search` with empty filters lists every facility, 100 a
+  page at most (`BAL_PAGE_SIZE`; more is HTTP 400), each with its ItemId,
+  name, street, business code, ZIP, council district, the date of its
+  newest inspection and its count of reports, ordered by that count, most
+  first, so `_bal_list` stops at the first page with no reports (about 81
+  pages, 8,038 facilities on 2026-12-24; if the counts ever rise again
+  down the list it reads every page); under `BAL_MIN_FACILITIES` raises.
+  Only facilities in a 212xx ZIP whose newest inspection falls in the
+  window are opened: `GET facilities/<ItemId>/reports` gives each report's
+  auditId and M/D date, `GET reports/<auditId>/download` the report PDF,
+  which is the official record link the record carries. A report list that
+  does not read holds the window start (counted). The PDF is BCHD form
+  1217 (COMAR 10.15.03) in two layouts: reports filed before about
+  2026-11-25 are read by position as before (`_bal_pdf_runs`, one run per
+  Tj); the new portal's (every text block at the same Tm and placed by
+  nested `cm` operators, Type0 fonts, a heavier file) fail that reader and
+  go to `_bal_report_v2` over `_sgl_page_runs` (`_bal_v2_pages`): the
+  purpose marked by an X just left of its label, the date M/D/YYYY under
+  "Date", the critical items' status beside their numbers (drawn in pieces,
+  '6' + 'a': `_bal_v2_cells` joins them row by row), an X beside a good
+  retail item's number in either column, and the observations by item
+  under "OBSERVATIONS AND CORRECTIVE ACTIONS" on the later pages. Never use
+  `_hdn_lines` on these: its small-type merge collapsed whole columns of
+  rows into one. Both give the same dict, graded by `_bal_build`. No score
+  is published: 100 - 5 per critical item OUT - 1 per good-retail item
+  marked (and item 34 when cited), each item once; item 40 (closure order)
+  caps at 65. Comprehensive and Monitoring visits ship; follow-up,
+  complaint and outbreak visits do not, and a report with no purpose box
+  citing only items 35+ is an opening approval. About one report in ten
+  has no purpose box ticked at all, its grid and observations filled in:
+  it ships, graded like any other, when its critical grid reads (owner
+  decision 2026-12-07). A report whose date is not the listed one, or
+  whose critical grid does not read, is unread (dropped and held). A form
+  filed with nothing filled in (no date, no purpose, no item marked: two of
+  a month's reports in December 2026) and a plan review form are not
+  inspections and are left out, never held. The line
+  is the inspector's words: the regulation's sentence before the first
+  citation ("... eliminate rodents, flies, roaches, and other vermin ...")
+  is cut, so the text rule reads only what was recorded. `BAL_SHIP_CODES`
+  is a whitelist of the city's licence codes (restaurants, carryouts, bars,
   taverns, cafes, delis, bakeries, ice cream, groceries, convenience and
-  corner stores); stadium stands, market stalls, caterers, trucks, schools,
-  programs and care homes ship nothing. Every run re-reads
-  `BAL_REREAD_DAYS` (30). Tests: `tests/test_baltimore.py`.
+  corner stores); since 2026-12-24 the school, Head Start, day care,
+  nursing home, assisted living, adult day care, hospital and Eating
+  Together (senior meal) codes ship tagged with their kind
+  (`BAL_KIND_CODES`), and a CAFETERIA when its name names a kind; stadium
+  stands, market stalls, caterers, trucks, supper and after-school
+  programs, soup kitchens, shelters, hotels and colleges ship nothing.
+  Every run re-reads `BAL_REREAD_DAYS` (30). Tests:
+  `tests/test_baltimore.py` (two new-layout reports' runs in
+  `reports_v2.json`, names removed).
 
 - **Albuquerque NM ships the city's score and verdict; New Hampshire
   publishes priority violations only.** Sundays (2026-12-07).
@@ -6231,7 +7315,10 @@ read yet. The ones worth building next:
   their routine visits; its window is the latest-visit range
   (`since_date`, `until_date`), and one that starts after `IA_LAST_DAY`
   reads nothing. Load it with `refresh-data.yml` by hand, `cities=iowa`, in
-  chunks of that range. The new portal's robots.txt allows other crawlers
+  chunks of that range. Older visits (the site holds 2017 on) come from a history chunk with
+  `tp_history` (FROM..BEFORE, since 2026-12-25): it lists the same
+  latest-visit range and ships each place's routine visits from FROM to the
+  day before BEFORE instead of from `IA_HISTORY_START`. The new portal's robots.txt allows other crawlers
   but asks AI crawlers (ClaudeBot, GPTBot ...) to stay out: reading it is
   Jordan's call. Tests: `tests/test_iowa.py`.
 - **Floyd County IN posts one State Form 57480 report PDF per visit on
@@ -6573,6 +7660,66 @@ read yet. The ones worth building next:
   (A 118, B 5; 27 school and 3 senior kitchens), 8 that the grid and the
   entries disagreed on, read since. Tests:
   `tests/test_wyoming_ag.py` (synthetic PDFs, made-up places and people).
+- **Alaska DEC is Wyoming's site on the state's own 50-item form; the
+  site's violations link answers only for an establishment's latest
+  visit, so a past visit's findings are read from its report.**
+  `fetch_alaska_dec` (`ADEC_`, group 'Alaska DEC', slugs `alaskadec` /
+  `alaska` / `fairbanks` / `juneau`, Sundays, 2026-12-24) reads
+  adec.safefoodinspection.com (no robots.txt; the honest `IA_UA`,
+  `_ia_post` and `_vt_fields` as Iowa and Wyoming). dec.alaska.gov sits
+  behind DataDome and is never read. The Department of Environmental
+  Conservation inspects every food business outside the Municipality of
+  Anchorage (its own source): a place in Anchorage, Eagle River, Chugiak or
+  Girdwood ships nothing (`ADEC_ANCHORAGE_TOWN_RE`). The search filters on
+  each establishment's LATEST inspection with no class filter, in
+  `ADEC_CHUNK_DAYS` (12) ranges split while one fills `ADEC_SEARCH_CAP`;
+  each row lists the place's past visits too, each with a report button and
+  a "Violation(s) N" link. The latest visit's link posts back the site's
+  violations list (section, '[Title] rule', the inspector's comments after
+  '--'); a past visit's link answers the plain search page, so its
+  findings come from the report (`_adec_pdf_obs`): each cited item's block
+  starts at its '[Title]' line, the rule's paragraph runs while lines are a
+  line apart, and what follows a paragraph gap is the inspector's words (a
+  page break ends the rule when the next page starts a new sentence). On
+  the 16 sampled latest-visit findings the report's words were the list's
+  word for word on 15, the 16th one space apart. The report (Form
+  18.31.INS.01, `_adec_report`): 'Food Establishment Inspection' (body art
+  and pool reports are other forms and ship nothing), Permit ID,
+  establishment, Type of Operation, the physical location (street, then
+  'Town, AK zip': the telephone, e-mail, responsible party and person in
+  charge are never read), the purpose, the 50-item grid (risk factors 1-25
+  IN / OUT / N/O / N/A with COS and R boxes; good retail practices 26-50 an
+  X), the counts "NUMBER OF RISK FACTOR / INTERVENTIONS: N" and "... GOOD
+  RETAIL PRACTICES: N", the observations, the published comment, and the
+  visit date (the first cell of the signature row only: the names beside it
+  are never read). A report is read only when its citations number its two
+  counts, the findings number the link and are the report's sections (in
+  any order: the list's order is not the report's, `by_section`), and its
+  visit date is the listed day; a citation printed again on the next page
+  is one. Unread reports are logged, never held; one that does not
+  download holds its day. No score and no tier are published: each cited
+  item takes the usual tier of the 2017 FDA form item it stands for
+  (`ADEC_ITEM_FDA`; items 3, food worker cards, 25, 30 and 31 are core;
+  plumbing, 44, core unless the words name backflow), each item once, 100 -
+  5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`). A line is '<item>: <the
+  inspector's words>' (contacts out, `_achd_words`, names through
+  `_wda_clean`) plus "Corrected on site." / "Repeat violation." from the
+  grid; with no words the '[Title]' (pest and sewage items in the
+  registered wording). The published comment ships as an inspector's note
+  without contact sentences. Types of operation: food service, deli /
+  takeout, tavern / bar, bakery and coffee ship; FE school food service
+  ships tagged school; church / institution kitchens only when the name
+  names a kind; labor camps (oil field and cannery camps), mobile units,
+  retail, meat markets, wholesale and processors ship nothing; vessels
+  ('F/V', 'M/V') and convenience stores by name, but lodges, Elks, Moose and
+  Legion posts ship (`ADEC_CLUB_RE`: they serve the public there). A
+  routine visit whose comment calls it a pre-operational inspection and
+  cites nothing ships nothing (`ADEC_PREOP_RE`). Every run re-reads
+  `ADEC_REREAD_DAYS` (30); history from `ADEC_HISTORY_START` (2025-01-01).
+  No point (geocoded), `metro` ''. Live month (2026-11-24 to 12-24): 157
+  establishments listed, 136 routine reports, 86 shipped (A 82, B 4; 14
+  school kitchens), none unread. Tests: `tests/test_alaska_dec.py` (rows
+  and reports in the site's layout, made-up places and people).
 - **Kitsap County WA posts every inspection on a public page per
   establishment; its score is Washington's points divided by four, and
   the site ships the points.** `fetch_kitsap` (`KIT_`, group 'Kitsap
@@ -6711,7 +7858,8 @@ read yet. The ones worth building next:
   No point (geocoded), `metro` ''. First read (2026-12-21): 386
   paragraphs, 145 routine inspections at about 140 places, all A (the
   county cites few items: 33 visits with any). Lincoln County MO
-  (lchdmo.org) asks AI crawlers to stay out in its robots.txt: not read.
+  (lchdmo.org) was skipped here as closed to AI crawlers; its robots.txt
+  does not say that, and it shipped 2026-12-24 (its own invariant).
   Tests: `tests/test_laclede.py` (made-up places).
 - **Stone County MO (Table Rock Lake) posts one PDF a month: a paragraph
   per visit with the department's Priority and Core counts and the priority
@@ -6825,6 +7973,32 @@ read yet. The ones worth building next:
   unread; Sangamon A 94, B 25, C 8, F 1; Madison A 140, B 7, C 1; Whiteside
   (its inspectors cite many items) A 21, B 3, C 11, F 8. Tazewell, Iroquois
   and Champaign's Tyler sites are stale; Tazewell and Iroquois are read here.
+  **Delaware County PA is a department of the same site** (`fetch_delaware_pa`,
+  `DCPA_`, group 'Delaware County PA', slugs `delcopa` / `delawarecountypa` /
+  `upperdarby`, never `delaware`: that is the state; Thursdays beside
+  `ilcdp`, 2026-12-24), page token `DCPA_TOKEN`, found through the county's
+  "Restaurant Inspection Reports" page. The same reader with `DCPA_SITE`
+  (`_ilc_department(..., site=)`: state PA, its own source label 'Delaware
+  County Health Department (PA)', metro 'Philadelphia', its own type and
+  note rules); Illinois keeps `ILC_SITE`, unchanged. PA's types: food
+  facilities by seats or floor area, with a liquor licence, take-out only,
+  retail outlets and tasting rooms ship, school meal programs and school
+  facilities run by a vendor ship tagged school; mobile units, farmers
+  market vendors, commissaries and caterers and exempt retail outlets ship
+  nothing, a tax exempt facility (fire companies, churches, clubs) only when
+  its name names a kind. A closure order in the comments ("Closure Order:
+  Due to imminent health hazards the establishment must discontinue
+  operation") caps the visit at 65 ('Closed') unless it names only a fire or
+  building work (`CCEH_NOT_HEALTH_RE`). The county's standard sentences
+  (shellfish sold or not, basement and attic, licence renewal) never ship
+  as notes. Town slips are fixed before the id is made (`DCPA_TOWN_FIXES`:
+  'Glen Mils', 'East Landsdowne'). The PDA's statewide site carries only a
+  handful of places in the county (Tinicum and the like), so nothing
+  overlaps. Sample (2026-11-23 to 12-23): 450 visits listed, 245 routine
+  inspections read, none unread; A 216, B 23, C 5, F 1. A live run of the
+  same month read 227 (four closure orders among them; the rule reads only
+  the order itself, never "failure to comply will result in a closure
+  order" or "closed for winter season").
   Tests: `tests/test_illinois_cdp.py` (pages built in the site's markup,
   made-up places).
 - **Champaign-Urbana Public Health District is a Tyler EnerGov self-service
@@ -6866,6 +8040,900 @@ read yet. The ones worth building next:
   1 unread; A 67, B 41, C 12, F 2; 3 Yellow placards. Tests:
   `tests/test_champaign_il.py` (rows in the PDF reader's shape, made-up
   places).
+- **McHenry County IL's site is a name search that answers 20 rows; a
+  window is read by splitting the search, and the report's entries are
+  form XObjects, not page text.** `fetch_mchenry` (`PHM_`, group 'McHenry
+  County IL', slugs `mchenry` / `mchenryil` / `crystallake`, Thursdays,
+  2026-12-24) reads the Department of Health's page on ABS's PHIMS
+  (central.phims.org/Mchenry/Result.aspx, no robots.txt; it was logged as
+  unreadable: "a name search capped at 40 rows, no date filter"). The one
+  box takes part of an establishment or site name (three characters or
+  more) and answers the newest 20 matching inspections: number (one
+  county-wide sequence), both names, street, visit type, date and a View
+  button whose postback answers the report PDF (the inspector column is
+  never read). The box is a SQL LIKE pattern, and '_' and character classes
+  work in it, as on Snohomish County's search. A pattern is done when it
+  answers under 20 rows or its 20th row is older than the window; a full
+  one is split at its first position that still holds several characters
+  (one pattern per character the listed names show there plus one for
+  every other character, when they show `PHM_SEEN_MAX` or fewer; else the
+  class is halved), and a full literal is lengthened on its RIGHT, up to
+  `PHM_MAX_LITERAL` (7). `PHM_ATOMS` and one negated class cover every
+  character, so the children match exactly what the parent did
+  (`_phm_split`, checked in the tests against a stand-in LIKE search).
+  Lengthening on the left as well was tried and is not done: a phrase 20
+  visits share ('ELEMENTARY SCHOOL' in December) then cost a search for
+  every stretch of it, and 400 searches found nothing new. A phrase still
+  full at seven characters is only logged: its visits are found through
+  their other words, and the check that matters is how many of the
+  inspection numbers in the window's span were listed (`PHM_MIN_DENSITY`
+  0.75; the sequence has numbers that are never listed, 8 to 13% in the
+  trials). Nine days (123 visits) took 572 searches, five minutes; a
+  longer window costs far more than its share (every common phrase fills),
+  so history is not loaded by a long window. Instead a place with a graded
+  visit in the window also ships its `PHM_PRIOR_VISITS` (2) graded visits
+  before it, back to `PHM_HISTORY_START`, found by one search of its own
+  name (`_phm_literal`; rows of the same name at another street are
+  another place). The report is the Illinois form filled in by iTextSharp:
+  each entry is a small form XObject placed on the page
+  (`_phm_placements` reads them with where they sit; the page's own text is
+  the blank form). Read by position: date, name, street, city, ZIP,
+  purpose, risk classification (`PHM_HEAD`), the IN / OUT / NO / NA of
+  items 1-29 (`PHM_GRID_Y`), the temperature box, the "OBSERVATIONS AND
+  CORRECTIVE ACTIONS" block of pages 3-5 and the comments from page 6. The
+  phone, the e-mail (the inspector's), the permit holder (often a person),
+  the certified manager, the person in charge and the inspector sit at
+  other positions and are never read. The observations are 'Item #N', one
+  line per citation ('Section N (P|Pf|C) <the department's standard
+  sentence> Reference <section>.', the reference sometimes wrapped to the
+  next line), then the inspector's words. **The header's count of risk
+  factor violations and the grid are not a check on them**: the count is
+  the software's own (1 on a visit that cites nothing) and inspectors cite
+  an item under a row left IN (a Priority citation under item 16 with every
+  row IN). The observations are the record; an item the grid marks OUT that
+  they do not cite ships under its form title at the item's usual tier. No
+  score is published: each item once at its most severe printed tier, 100 -
+  5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`). A line is 'NN: <the
+  inspector's words>'; with none, the standard sentence, never one that
+  names pests or sewage (then the item's title, 38 and 52 in the registered
+  wording). The deadline clause ('Correct by next routine inspection',
+  often run into the finding with no capital) is cut, a repeat counter
+  reads "Repeat violation.", the administrative paragraphs
+  (`PHM_BOILER_RE`) and any sentence that may name someone (`_wda_clean`)
+  never ship. Comments ship as inspector's notes, the temperatures as one
+  note that is never counted. 'Full' and '30 Days Full Operational' visits
+  ship graded; a Re-inspection reprints the routine visit's items with
+  dated notes, a Partial is a memo ("No items were evaluated"), and
+  Complaint, Training, Opening, Pre-Opening and Closure visits report on
+  one thing: none ships. The Indiana name rules apply (`_vbh_name_out`);
+  schools, care homes and hospitals ship tagged. The record link is the
+  search page (`PHM_URL`, in `SEARCH_PAGES`): a report opens only by a
+  postback. A report that does not download holds its day; one whose date
+  or name is not the row's is logged, never held. Every run re-reads
+  `PHM_REREAD_DAYS` (9). No point (geocoded), `metro` ''. Andrews County TX
+  is on the same software (tx.phims.org/Andrews) with the Texas form and is
+  not read. Live week (2026-12-15 to 12-23, run 2026-12-24): 572 searches,
+  123 visits listed, 70 graded visits at 70 places and 108 earlier visits
+  of theirs, none unread, nine minutes; the week's visits A 55, B 10, C 4,
+  F 1 (a visit with sixteen items), all 178 A 146, B 24, C 7, F 1; 63
+  school, child care, care home and hospital kitchens. Tests:
+  `tests/test_mchenry.py` (a stand-in LIKE search and report entries in the
+  reader's shape, made-up places).
+- **Tacoma-Pierce County WA posts every inspection on a lookup page of its
+  Accela site; the report link is built by the page's own script, and the
+  facility pages slow to a crawl around midnight Pacific.**
+  `fetch_tacoma_pierce` (`TPC_`, group 'Tacoma-Pierce County WA', slugs
+  `tacoma` / `tacomapierce` / `piercecounty`, Thursdays, 2026-12-24) reads
+  the Health Department's "Search for a Restaurant Inspection" page
+  (aca-prod.accela.com/TPCHD, `GeneralProperty/PropertyLookUp.aspx?
+  isFoodFacility=Y`; no robots.txt). The county was logged twice as a dead
+  end ("no machine-readable source", then "per-inspection PDFs need an id no
+  public page shows"): the id IS on the facility page, as plain text in the
+  "Inspection Report" column, and the page's script turns it into
+  `GET_INSP_DOCHandler.ashx?AltId=<permit>&InspId=<id>`, which answers the
+  report PDF with no session (the official record link). The same built-in
+  page exists on every Accela site and is empty on Monterey's, Butte's and
+  Boise's. A search with every field empty lists every food permit (4,513)
+  and the grid's own CSV export answers them (name, program, permit number,
+  'street   City WA zip'); `FoodFacilityInspectionDetail.aspx?
+  LicenseeNumber=<permit>` lists a permit's visits, ten a page (the next
+  page is a postback of this one), each with date, type, result and
+  inspection id. No date filter: every run lists the permits and opens
+  every facility that ships (about 3,300). Like Denver, every session
+  opens the site's home page first and a challenge or 401 / 403 stops the
+  run as 'blocked', never retried around. **A facility page answers in
+  about a second at its best and in ten to thirty around midnight Pacific**
+  (2026-12-24; the report handler stays fast); the first history chunk
+  averaged ten seconds a facility and opened 1,980 of 3,270 in its 170
+  minutes. So the pass runs at `TPC_WORKERS` (2), stops at
+  `TPC_MAX_MINUTES` (170) and **the next run starts with the facilities it
+  did not reach** (`_round_order` / `_round_mark`: the source's freshness
+  entry keeps `round_at`, the first permit not reached). What the reader's
+  own clock leaves is a note on the report, never a hold or a failure (a
+  hold that never clears would widen the window, and the reports to
+  download with it, every week); the run's fetch deadline or an outage
+  still holds, not counted. Until 2026-12-24 a run started where the
+  calendar put it, so three history chunks dispatched on one day were cut
+  at the same 1,290 facilities. A history chunk (an until date) runs to
+  the run's own fetch deadline and is split with `facility_slice`: six
+  slices of the whole window (`since_date` 2025-01-01, `fetch_minutes`
+  280), one after another in one lane; a slice that still reports permits
+  not opened is run again another day (a chunk starts by the calendar).
+  `TPC_OUTAGE_MIN` (12) facilities in a row not
+  answered stop the run as an outage. The report is Washington's Food
+  Establishment Inspection Report (Crystal Reports, two layouts, one
+  reader), read with `_oc_pdf_text_rows(simple_tounicode=True,
+  carry_font=True)`: name, address, date, TOTAL POINTS, RED POINTS, the
+  form's 50 items (1-27 red, 28-50 blue) with a CDI (corrected during
+  inspection) and an R (repeat) box each, then "OBSERVATIONS AND CORRECTIVE
+  ACTIONS": an entry per cited item (its number, '1900' or '19', sometimes
+  drawn in two runs; its title, sometimes wrapped or missing; its points)
+  and the inspector's paragraphs (what was seen, the rule, what was done),
+  a 'TEMP' entry of temperatures, then "Inspection Comments". IN and OUT
+  are rectangles, not text, so the cited items come from the entries. A
+  report is read only when its entries' points add up to TOTAL POINTS and
+  the red ones to RED POINTS (155 of 159 sampled, the rest scans) and its
+  date is within `TPC_DATE_SLACK_DAYS` (3) of the listed visit's; else it
+  is logged by its reason, never held. One that does not download holds
+  its day; a visit whose report the site does not have (or holds a picture
+  for) ships nothing. Never read: the person in charge, the inspector, their
+  phone and e-mail, and everything from the "Compliance Schedule" page on.
+  The points are Washington's, shipped like King, Snohomish and Kitsap
+  counties': risk 100 - TOTAL POINTS, `original_score` the points
+  (`src/officialScore.js`), red priority and blue core as labels only
+  (`SOURCE_TIER_SOURCES`). The department's rating sign (Great / Okay /
+  Needs to improve: red points over four routine visits) is not shipped.
+  'A Reinspection is Required' (35+ red points) goes to `results` and caps
+  nothing. A result that says the place is closed ('FSE IS CLOSED UNTIL
+  APPROVED TO REOPEN BY TPCHD', 'FACILITY CLOSED') caps at 65 on any kind
+  of visit, unless the report names a fire or building work and no pest or
+  sewage (`CCEH_NOT_HEALTH_RE`: a routine visit then ships uncapped, any
+  other nothing). Routine inspections ship graded; a reinspection whose
+  report cites nothing is the `violations_corrected` follow-up; the first
+  pre-opening visit that meets standards within `CCEH_STILL_CLOSED_DAYS`
+  of a closure is the `cleared_to_reopen` follow-up (both link the lookup
+  page: `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js,
+  `SEARCH_PAGES`); other reinspections and complaint, compliance, change
+  of ownership, screening, training and 'Other' visits ship nothing, nor a
+  visit still 'Scheduled'. A line is '<item>: <what was seen> Corrective
+  action: <the rule and what was done>' plus "Corrected on site." /
+  "Repeat violation." from the boxes, so `finding_text()` keeps the rule's
+  sentences out of the chips and the text rule; an entry with no words
+  ships its title (the pest item 32 in the registered wording, sewage 45
+  as 'Wastewater properly disposed'); people become 'staff' and contact
+  clauses go (`_achd_words`); temperatures ship as one note that is never
+  counted, the inspector's notes as notes without the department's
+  standard sentences (`TPC_NOTE_BOILER_RE`). Scope is the permit's program
+  (`TPC_SHIP_PROGRAMS`: restaurants by seats, low-risk and no-seat
+  establishments, buffets, a restaurant's cocktail lounge, bakeries,
+  groceries, meat and fish markets; school kitchens tagged school, the
+  highly-susceptible-population kitchens by their kind); mobile units,
+  caterers, commissaries, mealsites, food banks, vending, kiosks, camps and
+  hotel breakfasts ship nothing; fuel, convenience and liquor stores,
+  pharmacies, hotels, stands and hall kitchens go by name
+  (`_achd_name_out`), but "Stadium" is a Tacoma neighbourhood (Stadium
+  Thriftway, Stadium High School) and the word alone leaves nothing out
+  (`TPC_STADIUM_PLACE_RE`). A store's department typed after a dash ('-
+  DELI', '- BAR') goes to the visit type ('Routine (Deli)') so the
+  departments share the store's id, and notes typed there ('- SIP 2027',
+  '- SEASONAL') are cut; '(THE)' moves to the front. The place is the
+  permit list's name and address. History from `TPC_HISTORY_START`
+  (2025-01-01); every run re-reads `TPC_REREAD_DAYS` (30). No point
+  (geocoded), `metro` ''. Tests: `tests/test_tacoma_pierce.py` (rows in
+  the PDF reader's shape and pages in the site's markup, made-up places).
+- **Lincoln County MO's reports are a flattened PDF form on InspectHub: the
+  entries are form objects, a ticked button is a filled dot, and the
+  county's robots.txt never closed it.** `fetch_lincoln_mo` (`LCMO_`:
+  `LNK_` is Lincoln NE; group 'Lincoln County MO', slugs `lincolnmo` /
+  `troymo` / `lincolncountymo`, never a bare `lincoln`; Sundays,
+  2026-12-24). The county was logged as "robots.txt names AI crawlers to
+  stay out": www.lchdmo.org serves Squarespace's standard file, ONE group
+  that names the AI crawlers and `*` together and disallows only /config,
+  /search, /api and the like. **Read a robots.txt by its groups before
+  calling a site closed**: the same file is on Audrain County MO's site
+  (which stays unbuilt for another reason: its reports give no address). The
+  county's page links a listing on InspectHub (app.inspecthub.com, no
+  robots.txt; Corpus Christi's vendor) by a link token, read from the page
+  each run (`LCMO_TOKEN` is the fallback): every inspection since January
+  2026, 'NAME - STREET' and 'Month YYYY' (no day), each linking `&i=<id>`,
+  a page that opens with no session (the official record link) and names
+  the report PDF in its viewer's `DEFAULT_URL`. The report is the county's
+  one-page form filled in as a PDF form and flattened: the page's own text
+  is the blank form and each entry is a form XObject, read where it sits
+  with McHenry County's `_phm_placements`; a radio button is an XObject
+  with no text, and a ticked one draws a filled black dot (`_lcmo_ticks`).
+  Read by position (`_lcmo_report`): name, date, 'street, Town, MO, zip',
+  establishment type and purpose buttons, the temperature table, eleven
+  violation rows (Food Code section, the inspector's words, COS / NRI / a
+  date), the comments box and the YOUR PERMIT IS HEREBY SUSPENDED /
+  REINSTATED buttons. The phone, e-mail, person in charge, "received by"
+  and inspector are other positions and never read. A two-page variant is
+  the temporary-event form (fair stands): not read. No score or tier is
+  published: a row takes the Food Code's tier for its section
+  (`_lcmo_tier`: `_pa_code_tier`, `LCMO_CODE_TIERS`, then Madison's and
+  Macomb's tables; a mistyped section or none takes the keyword tier),
+  each section once at its most severe, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SCORE_SOURCES`). `_lcmo_plan` decides what a report is:
+  routine visits ship graded, and a visit with no purpose ticked that lists
+  violations or says there were none; a routine visit with no row ships at
+  100 when its comment (or a row typed 'NO VIOLATIONS NOTED') says so, or
+  carries its comment as an inspector's note; no row and no comment ships
+  nothing, as does an attempted inspection. A routine visit that suspends
+  the permit is a closure, capped at 65, unless the comment names a permit
+  fee, a fire or building work and no pest or sewage
+  (`LCMO_NOT_HEALTH_RE`: five permits were suspended for the 2026 fee). A
+  reinspection (or 'Other: reopening') that reinstates the permit is the
+  `cleared_to_reopen` follow-up, one that lists nothing, or a visit whose
+  comment starts "Violations corrected", the `violations_corrected`
+  follow-up (they link the county's page: `FOLLOWUP_DATASET_URLS`,
+  functions/_lib/followups.js, `SEARCH_PAGES`); a reinspection with the
+  permit still suspended, complaint and emergency-response visits (boil
+  orders, fires, water outages), openings, renewals and fee closures ship
+  nothing. Types: Restaurant ships, School tagged school, Daycare
+  childcare; Mobile, Lodging and Seasonal nothing; fuel and convenience
+  stores, dollar stores, pharmacies, the jail and lodges go by name (the
+  Indiana rules). The town is typed by hand ('Winfeld', 'Troy rcvd fee')
+  and the id hashes it: `_lcmo_town` reads it as one of the county's
+  (`LCMO_TOWNS`, each with its one ZIP, which replaces a mistyped ZIP); an
+  address outside the county ships nothing; a school typed with its own
+  name for a street ships with no street. A line is '<section> <words>'
+  plus "Corrected on site." for COS; the comments ship as notes through
+  Wyoming's name filter (`_wda_clean`), the temperatures as one note that
+  is never counted. A run reads the listing and the reports of the months
+  its window reaches (`LCMO_REREAD_DAYS` 45, one request a second); a
+  report dated outside its listed month is unread; one that does not
+  download holds its month. No point (geocoded), `metro` ''. All of 2026
+  (2026-12-24): 447 listed, 24 temporary-event forms, 276 records at 149
+  places: 259 graded (A 216, B 33, C 9, F 1: a closure), 15 corrected
+  follow-ups, 2 reopenings; 42 school kitchen records. Tests:
+  `tests/test_lincoln_mo.py` (form entries in the reader's shape, made-up
+  places).
+- **San Joaquin County CA's inspection search is empty; its reports are in
+  the county's document archive, filed up to a year late, and a run's window
+  is the day a file last changed, not the day of a visit.**
+  `fetch_san_joaquin` (`SJQ_`, group 'San Joaquin County CA', slugs
+  `sanjoaquin` / `stockton` / `sanjoaquincounty`, Sundays, 2026-12-24). The
+  county was logged as "the public search answers no rows for any query":
+  that is the department's own lookup. Its reports are filed in the county's
+  public Laserfiche WebLink 9 archive (lfweb.sjgov.org/EHD, "Search
+  Facilities"; no robots.txt; Imperva in front, which answers the DineScores
+  user agent: a block page or 401 / 403 stops the run as 'blocked', never
+  worked around), found by searching the web for a report's own wording. **A
+  county's document archive can hold what its inspection search does not.**
+  One document per permit, file section and year ('COMPLIANCE INFO_2026'),
+  its pages every report filed for the permit that year (applications,
+  service-request reports and scanned copies among them), its fields the
+  permit number, program element, facility name, street and town.
+  `Search.aspx?dbid=0&searchcommand=` takes Laserfiche's search syntax
+  (`_sjq_command`: `{[EHD - Public]:[ProgramCode]="1600 - Food Program",
+  [File Section]="COMPLIANCE INFO", [PE]="16[1-2]*"} & {LF:Modified>=
+  "MM/DD/YYYY"}`; wildcards and character classes work in a field); 20
+  results a page, the next page a postback (`TheSearchResultsBrowser`,
+  `StartIndex:<n>`), about 6 s each. A result list can name one document
+  twice, so a search is complete when the rows read number the count it
+  states (`_sjq_listing`; read once more, then it raises).
+  `PageTextData.aspx?r=EnvironmentalHealth&i=<document>&p=<page>` answers a
+  page's text as a `<pre>` (UTF-8). A page of the department's electronic
+  "Food Program Official Inspection Report" prints its footer in one run
+  ('Page 1 of 2EHD 16-23  Rev. 09/16/2020 Food Program OIR', then the permit
+  and the day): `SJQ_FOOT_RE` is strict about that, so a scanned copy's
+  recognised text (about 3 pages in 100) never reads as a report. A report
+  is its pages 1..N in order (`_sjq_runs`), its permit the file's; it reads
+  only to the closing paragraph ("The person in charge is responsible ..."):
+  the inspector's and the recipient's names and phone come after it and are
+  never read, nor the telephone, the owner / operator or the food safety
+  certificate holder (printed among the temperatures). Each cited item of
+  California's form is '#7 <title>', 'OBSERVATIONS: <the inspector's
+  words>', 'CALCODE DESCRIPTION: <the rule>' (never shipped) and 'This is
+  (Major) Violation.' / '(Minor - Food)' / '(Minor)' or nothing; a new item
+  starts only after the one before reached its rule, so a line of the
+  inspector's words that starts '#2 door ...' stays words. No score is
+  published: Major is priority, any other citation on items 1-23 (the risk
+  factors; 23 is vermin) priority foundation, 24 on core, each item once,
+  100 - 5P - 2PF - C (Sonoma's and Santa Cruz's rule;
+  `SOURCE_TIER_SCORE_SOURCES`). A closure written in the present tense
+  ("shall remain closed until", `SJQ_CLOSED_RE`, `CCEH_CLOSED_RE`) caps at
+  65 unless it names only a fire or building work. Routine inspections ship
+  graded ('Routine', 'Routine Inspection', '001 - Routine'); a re-inspection
+  that cites nothing is the `violations_corrected` follow-up (it links the
+  search page: `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js,
+  `SEARCH_PAGES`), any other ships nothing, nor do plan checks and field
+  activity reports. A line is '<item>: <the words>'; a sentence that gives
+  an e-mail address or phone number (where to send a certificate: it names
+  the inspector) is left out, people become 'staff' (`_sjq_words`); a cited
+  item with no words ships its title (vermin in the registered wording). The
+  temperatures ship as one note that is never counted, the notes as
+  inspector's notes through Wyoming's name filter, without the department's
+  standard sentences (`SJQ_NOTE_BOILER_RE`). The place is the file's fields
+  (name, street parts, town, ZIP), never the report's own header. Program
+  elements choose what ships (`SJQ_SHIP_ELEMENTS`: restaurants and bars
+  1621-1626, food establishments without seating 1612-1614, markets with
+  food preparation 1616 / 1617 / 1619, licensed health care kitchens 1628
+  tagged; 1632, fee-exempt, only when the name names a kind); packaged-food
+  markets, vehicles and carts, home kitchens, temporary events and
+  commissaries ship nothing; a town outside the county ships nothing. **The
+  department files a visit's report weeks to a year later** (in December
+  2026 it was filing December 2025 and January 2026; 2025 has about 1,200
+  restaurant files, 2026 about 240), so the window is the day a file was
+  last modified: since_date, never later than `SJQ_REREAD_DAYS` (14) ago,
+  and every routine report in a file read ships when dated
+  `SJQ_HISTORY_START` (2025-01-01) or later, whatever its own date. The
+  county reads as late on every report and the site says so. About one file
+  in a hundred is kept as a PDF of its own ('COMPLIANCE INFO_2026 (2)', the
+  Crystal Reports original; the archive prepends a script tag to the
+  download): listed, not read yet. A file that does not read holds the
+  window start; `SJQ_OUTAGE_MIN` (12) in a row stop the run, not counted.
+  The record links the file at the report's first page
+  (`DocView.aspx?id=&dbid=0&page=`). No point (geocoded), `metro` ''. Live
+  five weeks of files (2026-11-15 on, run 2026-12-24): 310 files listed, 253
+  read, 227 reports, none unread, six minutes; 210 inspections (A 183, B 25,
+  C 1, F 1) and 2 corrected follow-ups, dated mostly November 2025 to
+  January 2026. Tests: `tests/test_san_joaquin.py` (text in the archive's
+  shape, made-up places and people).
+- **Solano County CA publishes each visit's major violations on its Accela
+  food facility page and nothing else; the roster with licence numbers is
+  the licensee lookup's export.** `fetch_solano` (`SLN_`, group 'Solano
+  County CA', slugs `solano` / `solanocounty` / `vallejo`, Sundays and
+  Thursdays, 2026-12-24). Logged as "Accela with no public inspections": a permit's
+  record page shows none, but aca-prod.accela.com/SOLANOCO (no robots.txt)
+  has the built-in food facility page Tacoma-Pierce's reader uses
+  (`FoodFacilityInspectionDetail.aspx?LicenseeNumber=<n>&LicenseeType=
+  Business`, opens with no session: the official record link). Solano
+  attaches no report: the page lists each visit's date, type and its MAJOR
+  violations, each the form item cited ('7 Proper hot & cold holding
+  temperatures') over the inspector's words and, as a paragraph of its own
+  before or after them, the rule's sentence with its section numbers (cut:
+  `SLN_RULE_TAIL_RE`). Minor violations are not published, so a grade rests
+  on majors alone and `src/sourceNotes.js` says so on every Solano place
+  (as it does for Suffolk and Monmouth). The food facility search's own CSV
+  has no licence number; the general licensee lookup (`isLicensee=Y`,
+  licence type 'Business', every other field empty) exports every
+  Environmental Health licence with its number, name and address (4,945:
+  food, pools, wells, body art, hotels, solid waste). A food facility is
+  '<n>-16F-<k>' or 'EH-FDP-<yy>-<n>' (`SLN_LICENCE_RE`; '16V' vehicles,
+  '16R' and 'EH-CTG' home kitchens, the rest other programs); the newer
+  numbers hold trucks and caterers too, which go by name (a plate number
+  typed into the name, `SLN_EXCLUDED_NAME_RE`) and by their page (a facility
+  with a 'Mobile Food Facility ...' visit ships nothing). Only Solano
+  County towns ship (`SLN_TOWNS`: a vendor based in Sacramento or Concord
+  does not; American Canyon is Napa County's). No date filter: every run
+  exports the roster and opens food facilities (about 1,900 in all), ten
+  visits a page, and ships the 'Routine Inspection' visits in the window;
+  follow-up and observational visits ship nothing. No score: 100 - 5 for
+  each form item with a major violation, each item once
+  (`SOURCE_TIER_SCORE_SOURCES`); a closure written in the present tense caps
+  at 65. A visit row that reads neither violations nor "No major violations
+  observed" leaves its page unread: a layout the reader does not know must
+  never read as clean. Like the other Accela sources a session opens the
+  site's home page first and a challenge or 401 / 403 is 'blocked'. **The
+  facility page is slow by the facility, not by the hour, and no weekly
+  run can open every one**: the server builds every listed visit's
+  violations before it answers, so a new licence's page (92 KB) takes 1 to
+  7 s and an established restaurant's (200 KB, ten visits) two to four
+  minutes (87 pages at 08:30 UTC and 8 at 18:20 UTC on 2026-12-24: 120 to
+  262 s for the big ones). The first history run asked each page three
+  times with a 90 s timeout: 57 such pages took the whole run and it
+  opened 80 of 1,930. So a page is asked ONCE with `SLN_PAGE_TIMEOUT`
+  (330 s; a read timeout is never retried, any other failure is), three
+  sessions (`SLN_WORKERS`), and a full round of the list is about 36 hours
+  of waiting between them. Each run reads as far round the list as
+  `SLN_MAX_MINUTES` (200) allows, starting where the last run stopped
+  (`_round_order`, the freshness entry's `round_at`), on Sundays and
+  Thursdays: a facility is read about every two weeks, and the window
+  reaches back `SLN_REREAD_DAYS` (75) so a visit is still in it when its
+  facility's turn comes. What the reader's own clock leaves for the next
+  run is a note ("N of M facilities reached this run"), never a hold or a
+  failure; the run's fetch deadline or `SLN_OUTAGE_MIN` facilities in a
+  row not answered still holds, not counted. A history chunk runs to the
+  run's own fetch deadline and is split with `facility_slice` (five
+  slices from 2025-01-01, `fetch_minutes` 290). **Before blaming the hour
+  for a slow site, time the same few pages at two hours of the day and
+  compare them by size.** **The same page on other Accela sites**: empty on Monterey's, no
+  food licence type on Butte's, Santa Barbara's, Humboldt's, Stanislaus's or
+  Boise's; DuPage County IL's opens by permit number through the licensee
+  lookup (type 'Food Facility') but every one of 554 sampled visits reads
+  score 0 and "No major violations observed", follow-ups too: dates and
+  types only, not built. Sample (58 facility pages, 41 places that ship):
+  74 routine visits since 2025, 16 with a major violation, A 70, B 3, F 1 (a
+  sewage backup that closed the place). Tests: `tests/test_solano.py`
+  (markup in the site's shape, made-up places).
+- **Stanislaus County CA replaced its scanned reports with an inspection
+  site whose pages read a small JSON API; a closed box with nothing cited
+  ships nothing, and only the facility closing is a closure.**
+  `fetch_stanislaus` (`STAN_`: `STN_` is Stone County MO; group 'Stanislaus
+  County CA', slugs `stanislaus` / `modesto` / `turlock`, Sundays,
+  2026-12-24). Logged as "scanned reports only": the Department of
+  Environmental Resources now has secure.stancounty.com/foodinspections (a
+  single-page app; the host serves no robots.txt and www.stancounty.com's
+  allows it), found by a web search on the dead end's name. **Search a dead
+  end's department again before calling it closed: counties replace their
+  sites.** `api/facilities?startDate=&endDate=&page=&pageSize=` lists every
+  inspection in a range of days (business id, name, street, town,
+  inspection id, day, type, closed?), at most 1,000 a search
+  (`isTruncated`): a window is read `STAN_WINDOW_DAYS` (14) at a time and a
+  cut range is halved. `api/inspections/<id>/detail` is one inspection: ZIP,
+  the form's own boxes (permit posted, sanitizer, certificates,
+  temperatures), the counts of major and minor violations, each violation
+  (`sViolDesc` the inspector's words, `sViolCorrAction` the department's
+  standard correction with the CalCode sections it cites, major?, corrected
+  on site?) and comments. It also carries the inspector's name, who received
+  the report and the signature image: dropped as soon as the answer is read,
+  never kept. Online from January 2024 (the site shows three years). No
+  score is published: a major violation is priority; a minor one priority
+  foundation when the section its correction cites belongs to one of the
+  state form's risk factor items (1-23), else core (`STAN_SECTION_ITEMS`:
+  the numeric rule Marin uses would call a permit not posted, 113978, and a
+  torn gasket, 113984, priority foundation and hot water, 114192, core; a
+  section the table does not know still takes it). One correction in four
+  is typed by hand with no section: a minor one is then read by its topic
+  (`STAN_RISK_TOPIC_RE`, which agrees with the form item on 161 of 176
+  minors that do cite a section) and counts on its own. Violations citing
+  one section count once at the most severe and ship as one line; 100 - 5P
+  - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`). A detail whose violations do not
+  number its two counts is unread (dropped, held). 'Routine' and
+  'Routine_Complaint' visits ship graded. One that cites nothing ships at
+  100 only when at least `STAN_FORM_MIN` (3) of the form's boxes are filled
+  in and its comments do not say the visit was attempted (the boxes are
+  empty on every "facility was closed" / "denied permission" visit); a
+  comment that approves a new business to operate makes it an opening
+  approval, which ships nothing. **Closures**: `bFacClosed`, or a comment or
+  correction that says the FACILITY closes ("Facility has opted to close on
+  its own due to the lack of hot water", "Facility is closed until this
+  violation is corrected"; `STAN_CLOSED_RE` needs the word: "the juice bar
+  will be voluntary closed until repairs" capped a supermarket at an F in
+  the first live read), caps at 65 on any kind of visit; one that names only
+  a missing permit, a fire or building work caps nothing; a closed box with
+  no violation ships nothing (two school kitchens had the box ticked on
+  clean visits). A reinspection that lists nothing (and whose own counts say
+  nothing is left) is the `violations_corrected` follow-up; 'Reopening
+  following DER closure', a reinspection that says the place may reopen and
+  the first clean reinspection within `CCEH_STILL_CLOSED_DAYS` of a closure
+  in the same run are `cleared_to_reopen` (they link the county's page:
+  `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js); openings, changes
+  of ownership, complaints, illness investigations, construction visits and
+  reinspections with items open ship nothing. A line is the inspector's
+  words plus "Corrected on site."; the standard correction ships only when
+  the inspector wrote nothing, never when it names pests or sewage.
+  Comments ship as inspector's notes without the department's standard
+  sentences, what a complaint alleged ("a reporting party alleging seeing
+  cockroaches" is not a finding; what the inspector then saw is a sentence
+  of its own) and sentences with a phone number or a possible name
+  (`STAN_NOTE_DROP_RE`, `_sjq_words`, `_wda_clean`). The pests of a NEGATED
+  clause are written 'pests' in lines and notes (`_stan_no_pests`, Monmouth's
+  helper): "no evidence of a cockroach infestation was observed" read as a
+  pest finding to the text rule on three records. The list has no facility
+  type: trucks, caterers, stands, fuel, liquor and tobacco shops, department
+  stores, charities and camps go by name (`STAN_EXCLUDED_NAME_RE`,
+  `STAN_CHARITY_NAME_RE`, the Indiana rules; Church's Chicken stays), a
+  person typed after the place ('<name> - <Given Surname>') is cut and a
+  permit filed under a person's name never ships; schools, senior meal sites
+  and hospitals ship tagged. Only the county's towns ship. `source_id` is
+  'stan_<business>_<inspection>'; the record links the county's page opened
+  on a search for the place and day (a search link: `SEARCH_PREFIXES`). An
+  unread detail holds its day; a 401 / 403 or challenge is 'blocked';
+  `STAN_OUTAGE_MIN` in a row stop the run, not counted. Every run re-reads
+  `STAN_REREAD_DAYS` (21). No point (geocoded), `metro` ''. Live read
+  (2026-09-15 to 12-23, run 2026-12-24): 736 inspections listed, 542 opened,
+  none unread, four minutes; 427 graded visits at 443 places (A 373, B 40,
+  C 9, F 5: four closures and one by score; two more by recorded live
+  cockroaches), 39 corrected follow-ups, 2 reopenings; 49 school kitchens.
+  Tests: `tests/test_stanislaus.py` (answers in the API's shape, made-up
+  places and people).
+- **Thurston County WA types its inspections onto one web page, half of
+  them with no town; the county's own address points give each its town,
+  ZIP, street spelling and pin.** `fetch_thurston` (`THUR_`, group 'Thurston
+  County WA', slugs `thurston` / `olympia` / `thurstoncounty`, Sundays,
+  2026-12-24). Logged on 2026-12-03 as stale (newest row 2026-09-30); three
+  weeks later the "Food Safety Inspection Lookup" page was current again
+  (it says weekly): **a "stale" row is worth one more look before its
+  recheck date.** One GET of the page (www.thurstoncountywa.gov; robots.txt
+  keeps crawlers out of /admin/, /search/ and the like only): about sixteen
+  weeks of inspections, newest first (348 on 2026-12-24), each a bold
+  paragraph '<name> - <street>[, <town>]' typed by hand (hyphen, en dash or
+  comma; some with 'WA 98597', a unit, a department) over a table: permit
+  type, date ('12/22/26', '9/2/2026', a slip like '12/22/826'), red, blue
+  and total points, deficiencies ('#21- Proper Cold Holding Temperatures',
+  Washington's form items) and inspection notes (the temperatures taken,
+  then the inspector's words under each item's '#21', often a
+  'Correction:'). A store's departments are rows of one table. The points
+  are Washington's and ship like King, Snohomish, Kitsap and Tacoma-Pierce
+  counties': risk 100 - total, `original_score` the points
+  (`src/officialScore.js`), items 1-27 red (priority), the rest blue (core),
+  labels only (`SOURCE_TIER_SOURCES`). The county re-inspects above 45 red
+  or 65 total points; on 100 - points a visit over 30 points is an F, as in
+  King County. A row whose red and blue points do not add up to its total
+  (5 of 350), or whose date does not read, is unread (logged; more than
+  `THUR_UNREAD_MAX` of the page raises, as do fewer than `THUR_MIN_ENTRIES`
+  tables). A line is 'NN: <the inspector's words for that item>'
+  ('Correction:' read as the advice label, 'CDI' as corrected during
+  inspection), else the item's title (the pest item in the registered
+  wording, sewage as 'Wastewater properly disposed'); the temperatures
+  ship as a note that is never counted when items are cited; words under
+  an item number the row does not cite, and 'Note:' remarks, ship as
+  inspector's notes. A '#' inside a store number ('Costco#64', 'store
+  #1503') is not an item. **Towns**: 194 of 348 entries give no town, and
+  the id hashes it. TCOMM 911's address points on the county's ArcGIS
+  server (`THUR_ADDRESS_LAYER`, no robots.txt) are asked for each house
+  number and one word of the street (`_thur_street_word`: a highway's
+  number, else the first word that is not a direction or a type; ordinals
+  typed apart are joined, 'E Street' is asked whole), twelve addresses a
+  query (`_thur_lookup`); the street whose words fit best wins, a typed
+  direction decides between 'Capitol Way N' and 'S', a typed town or ZIP
+  between two towns (`_thur_place_at`). An entry ships under the layer's
+  spelling of its street ('4514 Lacey Blvd SE', no unit), its postal town
+  and ZIP and the point (278 of 283 on the first read), so the next typing
+  of the place keeps its id; an address the layer does not settle ships
+  under its typed street when the entry names a town, else nothing (11
+  rows: a typo like 'Colombia St'). No visit type is published: every row
+  is an 'Inspection', a department in its type ('Inspection (Deli)'), and
+  the worse of two rows of one place, day and department ships. Mobile
+  units, caterers, concession stands and 'New FE' rows go by permit type,
+  market and event stalls by having no street, fuel, convenience and
+  liquor stores, pharmacies and hotels by name (the Indiana rules). The
+  record links the page (a search link: `SEARCH_PAGES`). The page is read
+  whole every run and rows dated in the window ship, never later than
+  `THUR_REREAD_DAYS` (45) ago; the first run ships the whole page; history
+  builds from the runs. The audit's allowlist says where a row ends (the
+  next bold line: `rows`). First read (2026-12-24): 350 rows, 283
+  inspections at 280 places in two minutes, A 187, B 36, C 19, F 41; Lacey
+  99, Olympia 95, Tumwater 58, Yelm 18. Tests: `tests/test_thurston.py`
+  (markup in the page's shape, made-up places).
+- **A statewide source can have silent county holes: count its rows per
+  county.** North Carolina's CDP site lists a county only while that county
+  uses CDP's software. On 2026-12-24 a 120-day read of all 100 counties
+  (`_nc_county_csv`) found five with no row, while `fetch_north_carolina`
+  reported healthy every week: Union (left in April 2024 for the
+  MyHealthDepartment portal), Buncombe (March 2025, its own Accela site),
+  Swain (about September 2026), Halifax and Alexander. Asheville, Monroe and
+  Indian Trail had no place on DineScores for that reason. Union and
+  Buncombe shipped the same day (below); the other three post nowhere
+  readable: the state's own lookup (ehids.eh.ncdhhs.gov/eh-lookup) sends
+  every search to a sign-in, never worked around, and its public Power BI
+  dashboards (dataportal.dph.ncdhhs.gov) name no establishment. Run the
+  per-county count again when rechecking the dead-ends list
+  (`docs/coverage-dead-ends.md`), and do the same for any state source
+  that is really a vendor's site (Kentucky, Illinois's CDP departments,
+  Pennsylvania's jurisdictions).
+- **Buncombe County NC (Asheville) files the state's report form as a PDF
+  per inspection on its Accela site; a report is read only when the
+  deductions ticked add up to its total and its score.** `fetch_buncombe`
+  (`BNC_`, group 'Buncombe County NC', slugs `buncombe` / `asheville` /
+  `buncombecounty`, Thursdays, 2026-12-24) reads
+  aca-prod.accela.com/BUNCOMBECONC (module EnvHealth, no robots.txt) with
+  Allegheny County's session class (`_AchdSession`, given this agency's
+  addresses): every session opens the search page first, and a challenge or
+  401 / 403 stops the run as 'blocked', never retried around. One record per
+  permit, listed by the search grid's own CSV export, one export per record
+  type (`BNC_TYPES`: Restaurant, Food Stand, Meat Market, school lunchrooms
+  tagged school, educational food service, elderly nutrition sites tagged
+  senior, institutional food service tagged care; Limited Food Service,
+  mobile units and pushcarts are not read: 1,279 permits on 2026-12-24,
+  under `BNC_MIN_RECORDS` raises; a type with one permit answers that
+  permit's page instead of a list and is logged). No date filter: every run
+  opens every permit (about forty minutes at `BNC_WORKERS` 4) and downloads
+  the attachments UPLOADED in the window: staff name the files by hand
+  ('10/6/26', '012603INSPECT', '02_25_26'), so a file is chosen by its
+  upload day, never its name (letters and image or Office files are skipped
+  by name, `BNC_SKIP_FILE_RE`). The report is North Carolina's "Food
+  Establishment Inspection Report" drawn by the state's software, read by
+  position (`_bnc_report`): Score, the establishment id (it must be the
+  permit's own number: "another permit's report" otherwise), the date, the
+  visit kind's check box, the form's 56 items, each with one of IN / OUT /
+  N/A / N/O, a deduction box (all, half or none of the item's points,
+  `BNC_POINTS`: the state form's own weights, 100 in all) and CDI / R / VR
+  marks, and TOTAL DEDUCTIONS. Then the "Comment Addendum": a temperature
+  table and "Observations and Corrective Actions", the inspector's words by
+  item number, the number centred on its block (Iowa SAFHER's `_sfh_rows`).
+  Three layout traps, each found on real files: the 2025 layout draws a
+  cell's third line over its second (same y, same x: a piece that starts
+  back at the line's left edge is the next line, `BNC_LINE_PITCH`); the
+  older layout runs the grid's last row onto page 2; and the "Additional
+  Notes" row sits in the item column (read as item 99, the inspector's
+  remarks). The signature block starts at 'Person in Charge (Print' at the
+  left margin (a sentence that starts "Person in charge stated ..." is the
+  inspector's words, not the block): the names, phone and REHS id after it,
+  the permittee and the telephone on page 1 are never read. A report is
+  read only when the grid has its 56 items, at least `BNC_MIN_MARKS` (50)
+  carry one status, the deductions ticked add up to TOTAL DEDUCTIONS and
+  the score is 100 less that total (119 of 119 sampled text reports); else
+  it is logged by its reason, never held (it reads the same next week;
+  `BNC_UNREAD_ERROR_MIN` unread that are most of a run raise). About one
+  file in four is a picture of a paper report, a letter or another
+  document, and every report filed before about March 2025 is a scan:
+  those have no text and ship nothing, so such a visit is missing here. A
+  file that does not download holds its day, a permit that does not open
+  the window start; `BNC_OUTAGE_MIN` permits in a row stop the run, not
+  counted. A report whose Date box is empty takes the date typed as its
+  file's name when that is on or within `BNC_DATE_SLACK_DAYS` (45) before
+  the upload day, else the upload day when its visit times are filled in
+  (`_bnc_undated`). The score is the state's, shipped floored like every
+  North Carolina county's (an 89.5 stays the B the card shows),
+  `original_score` the state's number, `results` 'Grade A / B / C'
+  (`SOURCE_TIER_SOURCES`, never re-scored). A line is 'NN: <what the
+  inspector saw>' through the statewide reader's `_nc_line` (citation,
+  rule text and tier mark cut; the tier is the printed mark, else the Food
+  Code's, else the item's usual one, a label only), plus "Repeat
+  violation." from the R box; an item marked OUT with no words ships its
+  title (pest and sewage items in the registered wording); words under an
+  item the grid does not mark OUT, and the remarks, ship as inspector's
+  notes (never the sentences that say who led or watched the inspection,
+  nor the grade card rule: `BNC_REMARK_DROP_RE`, then Wyoming's name
+  filter); the temperatures ship as one note that is never counted. People
+  an inspector names become 'staff' (`_mdn_unname`; Allegheny's word-list
+  cleaner mangled food words here and is not used). Inspections and
+  Re-Inspections ship graded (a re-inspection is a full, scored inspection
+  in North Carolina; `source_id` 'bnc_<permit>_<YYYYMMDD>', '_re' for a
+  re-inspection); a Visit, Verification, Name or Status Change, Pre-Opening
+  or Education Visit ships nothing. The place is the permit list's name and
+  address ('street, unit, TOWN NC zip'; ', THE' moves to the front), the
+  town one of the county's (`BNC_TOWNS`; 'BUNCOMBE' or a slip takes the
+  ZIP's town, `BNC_ZIP_TOWNS`). The record links the permit's page, which
+  lists the files (it opens in a browser; a script's cold request is
+  refused, as on Allegheny's and Denver's sites). Every run re-reads
+  `BNC_REREAD_DAYS` (30) of upload days; history from `BNC_HISTORY_START`
+  (2025-03-01). No point (geocoded), `metro` 'Asheville'. **An Accela
+  attachment over about 240 KB arrives with a `<script>` tag in front of
+  the file** (it hides the page's "downloading" overlay), so its bytes do
+  not start with '%PDF-': until 2026-12-24 the reader took such an answer
+  for "not downloaded". Buncombe's first load lost the same 102 of 3,700
+  reports on two runs, each 244 to 500 KB. `_accela_pdf` cuts the tag, in
+  this reader and in the other Accela readers that download attachments the
+  same way (Washoe, Denver, Davis, Allegheny, the Ohio districts: their
+  weekly runs of December reported no report not downloaded, their reports
+  being smaller, but the same check sat in each;
+  `tests/test_accela_download.py`). **aca-prod.accela.com is one host for
+  every agency**: on 2026-12-23/24 the Wednesday run (Denver, Allegheny and
+  the Ohio districts side by side in the pool) and other lanes' history
+  chunks left 9 to 11% of each list unopened (725 Allegheny permits, 526
+  Denver records, 2,267 Ohio licences), each a counted hold. Those three
+  readers now ask every record that did not open once more at the end, after
+  `ACCELA_REREAD_PAUSE` (120 s) with `ACCELA_REREAD_WORKERS` (2), and the
+  group's detail names the reasons ('TimeoutError 12, ConnectionError 3';
+  `_accela_read_again`, `_accela_whys`). Avoid running several Accela history
+  chunks in different lanes at the same time.
+  Sample (154 files):
+  119 text reports, all read, A 118, B 1; 587 cited lines.
+  Tests: `tests/test_buncombe.py` (rows in the PDF reader's shape, made-up
+  places and people).
+- **Erie County PA publishes a thirty-day table of counts and nothing
+  else it lets a crawler read.** `fetch_erie_pa` (`ERPA_`: `ERNY_` is Erie
+  County NY; group 'Erie County PA', slugs `eriepa` / `eriecountypa`,
+  Sundays, 2026-12-24). The county inspects its own 1,600 food facilities;
+  the PDA's statewide site names it and carries none of its places, and its
+  own search page answers an error. Its "Food Facility Inspection Reports"
+  page (eriecountypa.gov) is an OpenGov dashboard, read from the report's
+  own API (controlpanel.opengov.com/api/reporting_service/v2; robots.txt
+  allows it; no session): the saved view named "Last 30 Days" gives a
+  configuration, which is posted back for the table's rows
+  (`queries/detailTable`, `ERPA_PAGE_SIZE` a page) and for its row count,
+  which must be the rows read. A row is the date, the establishment,
+  'street, MUNICIPALITY, PA zip', IN or OUT of compliance, the number of
+  violations, the number of risk factor violations and the purpose. Each
+  inspection's full report is on the county's permitting site
+  (eriecountypa.viewpointcloud.com), whose robots.txt disallows every
+  robot: never read, so no finding ships and the card links that site
+  (`src/detailsRequest.js`, 'online'). No score is published: 100 - 5 per
+  risk factor violation - 1 per other violation
+  (`SOURCE_TIER_SCORE_SOURCES`; Maine's and Erie County NY's rule for a
+  source that publishes two kinds). OUT is not a verdict of its own (every
+  sampled visit with a risk factor violation is OUT and no other is), so it
+  caps nothing and goes to `results` with the counts. Regular inspections
+  ship graded; a Follow-Up that is IN with no violation left is the
+  `violations_corrected` follow-up (it links the county's page:
+  `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js, `SEARCH_PAGES`);
+  other follow-ups, Opening and complaint visits ship nothing. The town is
+  the ZIP's postal town (a 165xx ZIP is Erie: Millcreek, Summit and
+  Harborcreek townships are Erie addresses; `ERPA_ZIP_TOWNS`), else the
+  municipality without 'City', 'Twp' or 'Boro'. No facility type: fuel,
+  convenience and dollar stores go by name (`_achd_name_out`), schools,
+  hospitals and care homes ship tagged; the trade name after 'DBA' ships.
+  `source_id` hashes name, address, day and purpose; a visit listed twice
+  ships once, the worse row. The table holds thirty days and no more, so a
+  missed month is lost: every run reads it whole (`ERPA_REREAD_DAYS` 35)
+  and history builds from the runs. Nothing is held; a table under
+  `ERPA_MIN_ROWS`, a missing column, a count that is not the rows read or a
+  fifth of the rows unread raises; a 401 / 403 is 'blocked'. First read
+  (2026-12-24, 163 rows): 109 graded visits (A 106, B 1, C 1, F 1) and 14
+  corrected follow-ups; 9 openings, 6 open follow-ups and 24 stores by name
+  left out. Tests: `tests/test_erie_pa.py`.
+- **The six portal tenants of 2026-12-24 each sit on a reader an earlier
+  tenant uses, except Union County NC, whose line is North Carolina's
+  comment.** A search-only recheck of 35 MyHealthDepartment slugs
+  (`probe-sources.yml`, `mhd_details` 0) found six publishing; a detail
+  sample of 12 pages each (run 51565816147) gave their shapes. **Union
+  County NC** (`ucnc`, slug `unioncountync`, 'MHD metros (Thursday)',
+  `metro` 'Charlotte'): the state's official 0-100 score, shipped floored
+  like every North Carolina county's, on Inspections and Re-Inspections
+  alike; a few rows print it without its decimal point ('955' for 95.5):
+  `score_tenths` reads a score over 100 as tenths and keeps the half point
+  on `original_score` (`_mhd_tenths`). A line is 'NN: S-SSS.SS <the rule's
+  text> (P|Pf|C) <the inspector's words>', or, from other inspectors,
+  'NN: S-SSS.SS Priority - <the rule's text> // <the words>': the tier as a
+  word before the rule and '//' before the words, which the statewide
+  reader's sentence splitter does not take for a break (the first branch
+  audit caught the words of such lines being dropped and the item's title
+  shipping instead; `NCM_TIER_WORD_RE`, `NCM_SLASHES_RE`; the audit's
+  allowlist strips the rule's sentence, `strip` > `ucnc`, so a lost
+  observation still shows). `'line_rewrite': 'nc-form'`
+  (`_ncm_line`) ships 'NN: <section> (<the county's mark>) <what was
+  seen>' through the statewide reader's `_nc_comment`: the rule's text
+  never ships (6-501.111's names every pest; with nothing seen the pest
+  and sewage items ship in the registered wording), the section's
+  paragraph is printed glued to it ('2-102.12(A)') and the county's mark
+  in a bracket of its own, so `'tiers': 'nc-form'` (`_ncm_form_tier`) never
+  takes a paragraph '(P)' for a mark; with no mark the Food Code's tier
+  for the section, else the item's. Programs: 'Food Service' with the
+  'Food Code 2017' form only (the slug also carries institutions, child
+  care and school building sanitation forms in demerits, pools and tattoo
+  studios); mobile units, pushcarts, commissaries and limited food service
+  go by permit type, as on the statewide source. **Lenawee County MI**
+  (`lenawee-mi`, `lenaweemi`): no score, 'NN: S-SSS.SS (paragraphs) <words>
+  Corrective Actions: <what was done>' on the 2013 FDA form's numbers, so
+  Taney County's tier reader (`'tiers': 'mo13-form'`, no rewriter); nine of
+  twelve sampled reports cite nothing (`clean_share_max` 0.9); Routine
+  visits; 501(c)(3) kitchens, mobile and temporary units by permit type.
+  **South Plains TX** (`tx_southplains`, `southplainstx`: Lamesa, Seminole,
+  Brownfield): the Texas form's demerits (`'score_scale': 'tx-demerit'`),
+  'NN: <words or the item's title>' on the Texas form's 47 items
+  (`'tiers': 'tx-form'`, the first tenant of this table to use it). **Ledge
+  Light Health District CT** (`llcthd`, `ledgelightct`: New London, Groton,
+  Waterford, East Lyme, Old Lyme, Stonington, Ledyard): Chatham's shape, no
+  score, `'tiers': 'wv-form'`; 'Groton (City)' and 'Groton (Town)' are
+  Groton (`city_map`), a row with no state is Connecticut's, charitable
+  feeding sites go by permit type. **Jackson and Morgan counties OH**
+  (`jacksoncountyhd`, `morgancountyhd`) are ordinary `_mhd_oh_district`
+  entries in the Ohio group (44 districts then); 'Mcconnelsville' ships as
+  'McConnelsville' (`MHD_OH_CITY_MAP`). Wasatch County UT (`wchd`) showed
+  only lodging rows in its sample and is not configured. Tests:
+  `tests/test_small_portals_2026_12d.py`.
+- **A portal tenant that looks empty may only need a search string, and
+  one that ignores its date filter is read as a permit list; a search term
+  is trusted only after a cross-check.** (2026-12-24.) Every tenant logged
+  as "answers no rows" or "the date filter is ignored" was asked again WITH
+  a search string (`probe-sources.yml`, `mhd_find` 'a'): seventeen answered.
+  Three shapes. (1) **The date filter works once a search string is sent**
+  (Cleveland, `oh_cleveland`: a plain date search answers nothing, so every
+  recheck called it empty): bucket mode, `search_terms` ['441',
+  'Cleveland'] with one-day windows; each of those two terms answered every
+  row any of six terms found on five sampled days (`mhd_terms`), 7 to 17
+  rows a day, the purpose filter ignored. An ordinary Ohio district
+  otherwise (the state form, 'MHD Ohio counties', Thursdays). (2) **The
+  date filter is ignored and a search answers one row a permit, its latest
+  inspection** (Orange County CA, Toledo-Lucas County, St. Clair County
+  MI): config `'permit_list': [terms]` (`_mhd_permit_rows`, one listing
+  for the whole window in `_fetch_mhd_jurisdiction_api`; the rows dated in
+  the window are kept). A term is a ZIP prefix: when its ascending and
+  descending inspectionID answers share a row they are the whole set, else
+  it is split (`_mhd_permit_children`: a prefix by its next digit, a ZIP by
+  the next ZIP+4 digit where most rows carry one, else by a digit of the
+  street address, '3 43615', up to three digits); a term that cannot be
+  split and is still short is named in the log and the group's detail.
+  Toledo ('434 435 436'): 2,373 permits, 2,140 food, 47 searches, seven
+  minutes; St. Clair ('480'): 738 permits in 13 searches. (3) **A rolling
+  three weeks whose search does not match every ZIP** (Lake County OH:
+  '440' listed 51 permits of the 113 the names found; Geauga's ZIPs
+  matched none): `permit_list` of `MHD_PERMIT_NAME_TERMS`, the 36 letters
+  and digits, complete while no one of them fills both ends of the cap
+  (Lake 113 permits, Geauga 49). **Never trust a term scheme unmeasured:**
+  Virginia's statewide slug silently drops 40% of permits under a search
+  string, and Lake's ZIP dropped half. The dry run is `probe-sources.yml`
+  with `mhd_permit_list` (terms, or '@names') and `mhd_permit_check` ('a
+  e': the two ends of broad name searches, whose rows inside the listing's
+  ZIPs must all be in the listing; St. Clair 0 of 449 missing). It ships
+  nothing and prints counts only. A permit list shows each permit's LATEST
+  visit only, so a permit inspected twice between two runs keeps the later
+  one: the group ('MHD permit lists', slug `mhdpermits`: `oh_toledolucas`,
+  `oh_lake`, `oh_geauga`, `st-clair-county`) runs on Sundays AND Thursdays,
+  and history builds from the runs (Toledo's tenant holds visits since
+  about June 2026, St. Clair's permits back to 2020, Lake and Geauga three
+  weeks). An unread listing ships nothing for the tenant and holds its
+  window (never a partial list). Toledo's event stands are the permit type
+  'Temporary FSO' (excluded there); St. Clair types a township or 'Port
+  Huron City' as the city, so the town is the ZIP's postal town
+  (`'zip_towns'`, `MHD_ST_CLAIR_ZIP_TOWNS`), its lines are Lenawee's shape
+  (`'tiers': 'mo13-form'`), Routine visits only, charitable licences,
+  STFUs, mobile units and camps by permit type. Van Wert County OH
+  (`oh_vanwert`) and Hardy County WV (`wv:wv-hardy`) simply started
+  publishing in 2026 and are ordinary district entries (46 Ohio districts
+  with Cleveland, 23 West Virginia departments). Not built: Grays Harbor
+  County WA (its search matches names only and 'a' fills both ends: it
+  needs a two-letter name sweep), Columbia County WA (26 permits), Shelby
+  OH (nothing since June 2026); `gdph` is Cobb and Douglas counties GA,
+  which the Georgia source already reads. All of these are MyHealthDepartment
+  tenants: shared lane only, never a lettered lane. Tests:
+  `tests/test_mhd_permit_list.py` (a stand-in LIKE search).
+- **Uncas Health District CT, Bear River UT and Joplin MO (2026-12-24):
+  three tenants found by asking every tenant not yet read for a search
+  string, the last two with a line shape of their own.** After the
+  "empty" tenants, the rest of the portal's directory (343 tenants: 207
+  configured, 68 already asked) was asked the same way (`mhd_find` 'a'),
+  then six were sampled (thirty days, twelve reports each, run
+  51606739534). All three are in 'MHD metros (Thursday)' with no score
+  published, `clean_share_max` 0.9 and Routine visits only. **Uncas Health
+  District CT** (`uhd`, slug `uncasct`: Norwich, Montville / Uncasville,
+  Griswold, Lisbon, Bozrah, Lebanon, Voluntown): the 2022 FDA form, 'NN:
+  <the inspector's words or the portal's library sentence>' with no
+  section, so `'tiers': 'wv-form'` gives every line its form item's usual
+  tier (Jackson County IL's shape); a cited item sometimes prints only its
+  title and tier marks ('21: Proper Hot Holding Temperatures (P)'), which
+  ships as printed. Mobile units ('MFU') and seasonal classes go by permit
+  type. 11 of 12 sampled reports cite something: A 9, B 2, C 1. **Bear
+  River Health Department UT** (`brhdut`, slug `bearriverut`: Logan,
+  Brigham City, Tremonton, Smithfield; Cache, Box Elder and Rich counties):
+  left out on 2026-11-30 (17 of 25 routine reports empty). The portal
+  prints each finding AFTER the label 'Corrective Actions:' with only the
+  citation before it ('38: 6-202.15 Corrective Actions: Outer openings are
+  not protected ... back door propped open'), so `finding_text()` would
+  read the whole finding as advice: `'line_rewrite': 'brh'` (`_brh_line`)
+  drops the label when nothing but the citation precedes it, and writes
+  '(A)(2) & (B)' as '(A)(2),(B)' (the card reads a citation up to its
+  first word). The library sentence ships with the inspector's words
+  after it ("Pests are not eliminated within the facility." names no
+  pest, so only what an inspector adds can force anything). 6 of 12
+  sampled reports are empty; the lines there carry inspectors' own words,
+  so an empty report reads as a clean visit and `clean_share_max` watches
+  the share. Mobile units and catering commissaries go by permit type;
+  emissions stations, tanning and pools are other programs. **Joplin MO**
+  (`jhd`, slug `joplin`): a line is '<chapter>: <section> Type: <Corrected
+  On Site,Repeat,Violation> Violation Code: <section> – <Priority|Core> –
+  <the section's title> <the inspector's words> Comments: <the words
+  again> Corrective Actions: <advice>'. `_jhd_line` ships '<section>
+  (P|Pf|C) <the words> [Corrected on site.] [Repeat violation.] Corrective
+  Actions: <advice>': the words are the Comments box (the title runs into
+  them before it and never ships beside words: "Controlling Pests"); with
+  no Comments box the title and words ship as printed, a pest or sewage
+  title as 'Food Code <section>'. `'tiers': 'jhd-form'` reads the city's
+  own tier from the bracket `_jhd_line` writes last before the words (a
+  paragraph '(C)' before it is not a tier) and counts each SECTION once at
+  its most severe line (`_jhd_form_score`; three rusted things are three
+  lines under 4-501.11). The row's `InspectionOutcome` (Pass / Fail) goes
+  to `results` and a Fail is a C at best, a closure an F (`verdict_caps`,
+  Taney County's rule: the one sampled Fail was a single cold-holding
+  citation with a revisit due). 'Routine Re-Visit' is the follow-up and
+  ships nothing; mobile units and concession stands go by permit type, a
+  vendor's Kansas or Oklahoma address by state. 5 of 12 sampled reports
+  empty; the seven with lines score 91 to 98. Also sampled and NOT built
+  (docs/coverage-dead-ends.md): Fulton County IL (`fulton`: the rule's
+  sentence and the inspector's words run together), Lake County CA
+  (`ca-lakecounty`: one food visit in thirty days), Hampshire County WV
+  (`wv-hampshire-county`: 11 of 12 reports empty); and two leads for
+  places already covered, San Francisco's and Marin's own tenants. Tests:
+  `tests/test_small_portals_2026_12e.py`.
+- **Kankakee County IL moved to the MyHealthDepartment portal in December
+  2026; the portal reader ships each row under its place's stored spelling,
+  and the table that holds those spellings must be there.** The county's
+  Tyler site (`fetch_kankakee`, the invariant further up) holds nothing
+  dated after 2026-11-25 and nothing said so: found 2026-12-24 because the
+  portal tenant `il_kankakee`, one row in thirty days on 2026-12-02, showed
+  118 rows. The old reader is off the Sunday list (slug `kankakee`, kept for
+  history) and the tenant runs on Thursdays (slug `kankakeeportal`, 'MHD
+  metros (Thursday)', source label 'Kankakee County IL Health Dept'):
+  program 'RETAIL FOOD', 'Original Inspection' and 'Routine' visits as
+  before, lines 'NN: [section] <words>' on the 2017 FDA form's numbers with
+  no printed tier (`'tiers': 'wv-form'`: the old site printed the county's
+  P / PF / C, the portal does not, so a line takes the Food Code's tier for
+  its section, else its item's usual one). A restaurant id hashes name,
+  address and city, and the portal types some places another way ('739 S.
+  SANDBAR RD.' for '739 S SANDBAR RD', a suite left off, '<company> DBA
+  <trade name>'): `'place_rewrite': 'kankakee'` (`MHD_PLACE_REWRITERS`,
+  `_kkm_place`) gives a row the old reader's name (`KK_DBA_RE`, `_ok_name`),
+  address and city, leaves out what the old reader left out by name
+  (`_kk_ships`) and the portal's test rows, and where the row's key
+  (`_kkm_key`: the name's letters and digits, the house number, the town
+  with Saint read as St) is a stored place's, ships that place's own
+  spelling from `data/kankakee_places.json` (517 places;
+  `scripts/place_table.py --source 'Kankakee County IL Health Department'
+  --state IL --export <export-d1.yml artifact of that label> --out
+  data/kankakee_places.json --write` builds it from the export's ids and
+  the site's public API, keeping a place only when its spelling reproduces
+  its id). A
+  missing table, or one under `KKM_PLACES_MIN` (400), stops the tenant. On
+  118 sampled rows: 76 land on a stored id, 28 are places not stored before,
+  14 are left out by name. Rebuild the table only from an export that still
+  holds the old source's places. **When a county-run source goes quiet,
+  search the portal's tenants with a search string before waiting**
+  (`mhd_find` 'a' over the tenant list finds a tenant that started
+  publishing). Tests: `tests/test_kankakee_portal.py`.
 - **Allegheny County PA (Pittsburgh) files one report PDF per inspection on
   Accela; the county's High / Medium / Low risk marks are the tiers and its
   placard caps.** `fetch_allegheny` (`ACHD_`, group 'Allegheny County PA',
@@ -6944,7 +9012,13 @@ read yet. The ones worth building next:
   Blvd'), with the county's suffix abbreviations spelled out (AV Ave, BO
   Blvd, HI Hwy, PI Pike, WA Way, VI Vlg; `_achd_street`). The town is the
   postal City, never the Municipality. `metro` 'Pittsburgh', no point
-  (geocoded). Every run re-reads `ACHD_REREAD_DAYS` (30) of report stamps;
+  (geocoded). Some permits carry the county's older reports in the new
+  layout, filed after the move (one place's visits from 1992 to 2015): they
+  ship as history. Two of them are dated before 2000, which no records file
+  can hold, and the second history chunk's data.js re-merge after a conflict
+  failed on them (2026-12-23); since then `main()` drops any record whose
+  date `sane_inspection_date` refuses (before 2000, or not a date), as it
+  drops one dated after tomorrow. Every run re-reads `ACHD_REREAD_DAYS` (30) of report stamps;
   history from `ACHD_HISTORY_START` (2025-08-01). Sample (66 reports: 70
   random permits plus five reports the county posts on its alerts page,
   2025-08 to 2026-12): 38 shipped, A 19, B 8, C 8, F 3 (two by score, one
@@ -7015,7 +9089,10 @@ read yet. The ones worth building next:
   nothing, schools and care homes ship tagged. Records link the town page
   (`SEARCH_PREFIXES`). Every run reads the ten pages and ships ratings from
   `FVHD_REREAD_DAYS` (120) back, from 2025-01-01; nothing is held; under
-  `FVHD_MIN_PLACES` (300) places raises. `metro` 'Hartford'. First read
+  `FVHD_MIN_PLACES` (300) places raises. A page that does not answer is asked
+  twice more (`FVHD_RETRY_WAITS`, 15 and 60 s): the first history load timed
+  out on all ten pages at once (2026-12-23) while every runner type read
+  them minutes later. `metro` 'Hartford'. First read
   (2026-12-22): 526 places, 1,368 ratings, A 1,143, B 158, C 37, U 30.
   Tests: `tests/test_fvhd.py`.
 - **Grundy County MO (Trenton) publishes a Google Doc per establishment;
@@ -8500,7 +10577,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs`, `node tests/test_design_tokens.mjs`, `node tests/test_thin_pages.mjs`, `node tests/test_city_page.mjs`, `node tests/test_perfect_record.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_place_links.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs`, `node tests/test_design_tokens.mjs`, `node tests/test_thin_pages.mjs`, `node tests/test_city_page.mjs`, `node tests/test_perfect_record.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.

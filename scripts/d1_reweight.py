@@ -364,7 +364,7 @@ def load_judgments(rows, cache_dir):
                 need.add(jr.normalize_text(str(v[2])))
     if not need:
         return {}
-    cache = jr.JudgmentCache(cache_dir).load()
+    cache = jr.JudgmentCache(cache_dir).load(only={jr.judgment_key(nt) for nt in need})
     out = {}
     for nt in need:
         rec = cache.get(jr.judgment_key(nt))

@@ -124,8 +124,13 @@ class KankakeeCountyILTest(unittest.TestCase):
         self.assertIn(dp.KK_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
         with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
                                'refresh-data.yml')) as f:
-            sunday = next(l for l in f.read().splitlines() if l.strip().startswith('SUNDAY='))
-        self.assertIn('kankakee', sunday.replace('"', ' ').split())
+            lines = f.read().splitlines()
+        sunday = next(l for l in lines if l.strip().startswith('SUNDAY='))
+        thursday = next(l for l in lines if l.strip().startswith('THURSDAY='))
+        # the county left this site at the end of November 2026: the portal
+        # tenant is read on Thursdays, and this reader is kept for history
+        self.assertNotIn('kankakee', sunday.replace('"', ' ').split())
+        self.assertIn('kankakeeportal', thursday.replace('"', ' ').split())
 
 
 if __name__ == '__main__':

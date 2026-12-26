@@ -5,7 +5,7 @@
  *   GET /api/v1                              index of endpoints
  *   GET /api/v1/restaurants/search?name=&city=&state=&limit=
  *   GET /api/v1/restaurants/near?lat=&lng=|address=&radius_miles=&grade=&since_months=&limit=
- *   GET /api/v1/restaurants/lowest?city=&state=&limit=
+ *   GET /api/v1/restaurants/lowest?city=&state=&zip=&limit=
  *   GET /api/v1/restaurants/<id>             grade, violations, history
  *   GET /api/v1/coverage?state=
  *   GET /api/v1/openapi.json
@@ -52,7 +52,7 @@ export async function onRequestGet(context) {
 
 /** Edge-cached API handler without the rate limit (the MCP server's entry). */
 // Every parameter any /api/v1 route reads; the cache key keeps these alone.
-export const CACHE_PARAMS = ['address', 'city', 'grade', 'lat', 'limit', 'lng', 'name', 'q', 'radius_miles', 'since_months', 'state'];
+export const CACHE_PARAMS = ['address', 'city', 'grade', 'lat', 'limit', 'lng', 'name', 'q', 'radius_miles', 'since_months', 'state', 'zip'];
 export const handleApi = context => edgeCached(context, route, { params: CACHE_PARAMS });
 
 const ok = payload => jsonResponse({ ...payload, attribution: ATTRIBUTION });
@@ -82,7 +82,7 @@ export async function route(context) {
         endpoints: {
           search: '/api/v1/restaurants/search?name=&city=&state=',
           near: '/api/v1/restaurants/near?lat=&lng= (or address=)&radius_miles=&grade=',
-          lowest: '/api/v1/restaurants/lowest?city=&state=',
+          lowest: '/api/v1/restaurants/lowest?city=&state=&zip=',
           restaurant: '/api/v1/restaurants/{id}',
           coverage: '/api/v1/coverage?state=',
         },
@@ -130,7 +130,9 @@ export async function route(context) {
         return ok(out);
       }
       case 'lowest':
-        return ok(await lowestInCity(db, { city: p.get('city'), state: p.get('state'), limit: p.get('limit') }));
+        return ok(await lowestInCity(db, {
+          city: p.get('city'), state: p.get('state'), zip: p.get('zip'), limit: p.get('limit'),
+        }));
       default:
         return ok(await getRestaurant(db, parts[1]));
     }

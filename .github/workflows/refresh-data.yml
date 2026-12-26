@@ -94,10 +94,25 @@ on:
         default: ''
       lane:
         description: >-
-          Optional a, b or c: run this history backfill (until_date set) in
-          a lane of its own beside the shared one, instead of waiting behind
-          every other refresh. Not for MyHealthDepartment, Las Vegas or
+          Optional a, b, c, d or e: run this history backfill (until_date
+          set) in a lane of its own beside the shared one, instead of
+          waiting behind every other refresh. Not for MyHealthDepartment, Las Vegas or
           Orange County sources (shared limits), and one lane per source.
+        required: false
+        default: ''
+      nc_counties:
+        description: >-
+          Optional, North Carolina only: a comma-separated list of counties
+          to read ('Nash' or 'Nash,Cherokee'), for a history chunk that
+          re-reads one county instead of all hundred.
+        required: false
+        default: ''
+      facility_slice:
+        description: >-
+          Optional 'k/n' (0 <= k < n): a source whose history load opens
+          more pages than one run allows (Erie County NY, Tacoma-Pierce
+          County WA, Solano County CA) reads every n-th facility from the
+          k-th. Run the n slices one after another in one lane.
         required: false
         default: ''
 
@@ -108,17 +123,18 @@ on:
 # the scheduled Thursday refresh of 2026-12-04 was lost (a storefront-pins
 # apply job queued behind a manual backfill and replaced it).
 #
-# A history backfill may run beside them instead, in lane a, b or c (the
-# `lane` input, 2026-12-22): every run used to wait for every other, and on
-# 2026-12-22 21 backfills from several threads stood in one queue, days of
-# runner time, with the scheduled refreshes behind them. D1 writes go in
+# A history backfill may run beside them instead, in lane a to e (the
+# `lane` input, 2026-12-22; d and e since 2026-12-24): every run used to
+# wait for every other, and on 2026-12-22 21 backfills from several
+# threads stood in one queue, days of runner time, with the scheduled
+# refreshes behind them. D1 writes go in
 # small requests since 2026-12-18 and push_refresh_commit.sh merges data.js
 # and the freshness file when main moved, so runs of different sources need
 # not wait for each other. scripts/refresh_lane.py keeps the sources with
 # limits shared between runs (MyHealthDepartment, Las Vegas, Orange County)
 # out of the lanes. Each lane runs one job at a time; one lane per source.
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON('["a","b","c"]'), inputs.lane) && format('data-refresh-lane-{0}', inputs.lane) || 'data-refresh' }}
+  group: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON('["a","b","c","d","e"]'), inputs.lane) && format('data-refresh-lane-{0}', inputs.lane) || 'data-refresh' }}
   cancel-in-progress: false
   queue: max
 
@@ -196,7 +212,11 @@ jobs:
         # every run opens each of about 5,600 facility records (about 75
         # minutes, in the pool beside the MHD group), and so is Allegheny
         # County PA (`allegheny`, since 2026-12-22: no date filter either,
-        # about 7,300 permits opened, an hour or so). Thursday fetches the Ohio health
+        # about 7,300 permits opened, an hour or so), and so are the Ohio
+        # health districts on the state's Accela site (`ohioaccela`, since
+        # 2026-12-24: Franklin County outside Columbus, Warren, Clark,
+        # Washington, Erie, Crawford and Noble; about 5,500 licences opened,
+        # under an hour). Thursday fetches the Ohio health
         # districts ('MHD Ohio counties'; the `ohio` slug is all of them) and
         # West Virginia's county departments ('MHD West Virginia counties',
         # the `westvirginia` slug), each its own fetch group, then the
@@ -207,12 +227,26 @@ jobs:
         # `taneycountymo` and the small tenants of 2026-12-02: `santacruzaz`,
         # `chathamct`, `oakparkil`, `montgomerycountyil`, `tehama`,
         # `monroecountywi`, `centralutah`, `pikecountyil`, `hancockcountyil`,
-        # `clintoncountyil`, `jaspernewtontx`) and, since 2026-12-03, the
+        # `clintoncountyil`, `jaspernewtontx`, and since 2026-12-24
+        # `unioncountync`, `lenaweemi`, `southplainstx`, `ledgelightct`) and
+        # Buncombe County NC (`buncombe`, since 2026-12-24: Asheville, the
+        # county's Accela site, about 1,300 permits opened, some forty
+        # minutes) and, since 2026-12-03, the
         # Wisconsin local health departments on HealthSpace (`healthspacewi`,
         # 'HealthSpace Wisconsin': Milwaukee, Waukesha, Green Bay and fifty
         # more, about an hour of list pages and reports) and Springfield-
         # Greene County MO (`springfieldmo`, also on Sunday: its feed holds
-        # seven days, so it is read twice a week). Madison / Dane County WI
+        # seven days, so it is read twice a week) and, since 2026-12-24,
+        # Delaware County PA (`delcopa`: the Illinois departments' CDP site,
+        # beside `ilcdp`), and Kankakee County IL from the portal
+        # (`kankakeeportal`: the county left its Tyler site, the `kankakee`
+        # slug, at the end of November 2026; that reader is off the Sunday
+        # list and kept for history), and Cleveland, Van Wert County OH and
+        # Hardy County WV inside `ohio` and `westvirginia`. The permit-list
+        # tenants (`mhdpermits`, 'MHD permit lists': Toledo-Lucas, Lake and
+        # Geauga counties OH and St. Clair County MI, whose date filter is
+        # ignored, so each run lists every permit's latest inspection) run
+        # on Sunday AND Thursday. Madison / Dane County WI
         # (`madison`, since 2026-12-12; `madisonin` is Madison County IN) is
         # on Sunday: its site has no date filter either, so every run opens
         # each of about 2,200 licences (about 25 minutes, in the pool beside
@@ -223,9 +257,9 @@ jobs:
           REQUESTED: ${{ inputs.cities }}
           SCHEDULE: ${{ github.event.schedule }}
         run: |
-          SUNDAY="chicago nyc sf austin boston seattle florida nys wake vegas la louisville minneapolis cincinnati delaware montgomery detroit sacramento southcarolina fairfax portland coloradosprings larimer weld adams utahcounty yolo santaclara sandiego omaha orangecounty gwinnett nashville memphis knoxville chattanooga houston sanantonio dc dallas plano frisco fort-worth-texas tarrant arlington richardson georgia louisiana maricopa harris pima lubbock mesquite williamson mckinney lewisville denton fortbend arapahoe douglas garland elpaso waco corpuschristi wichitafalls abilene missoula bozeman kalispell kansascity platte clay napa sonoma alabama pennsylvania philadelphia montgomerypa northcarolina marin mississippi michigan snohomish anchorage lakeil camdennj madisonin cambridge berkeley boulder alameda annearundel siouxfalls mendocino columbiamo dhd10 monroemi nevadaca bloomingtonmn kentucky indianapolis arkansas rhodeisland maine vermont easternidaho swdhid southeasternidaho grandisland southdakota northdakota lincolnne sanbernardino ventura springfieldmo kankakee birmingham kentmi barryeaton calhounmi dhd4 jacksonmi bhsj albuquerque newhampshire fresno universitypark washoe merced beaumont bellcounty victoriacounty brazos sanmateo sugarland newbraunfels seguin rowlett nacogdoches contracosta burleson flowermound rockwall farmersbranch santacruz sanangelo midland anna longview rosenberg greenvilletx fredericksburg huntsvilletx midlothian celina prosper mountpleasanttx galveston princetontx grandprairie sanpatricio corinthtx hardincounty sealy mobileal madison webermorgan macomb jeffco pinal suffolk daviscounty tippecanoe vanderburgh monroecountyin monmouth portercounty hendricks floydcounty kitsap adair polkmo wyomingstate lacledemo stonemo perrymo grundymo safher mohave yuma tooele summitut morgancountyin yourfoodsafety fvhd columbus erieny fdacs"
-          MIDWEEK="cuyahoga virginia montana amarillo tyler orangecountytx wyoming minot stlouis jacksoncountymo coloradostate pueblo grandjunction broomfield hawaii akron placer saltlake oklahoma oregoncounties denver allegheny"
-          THURSDAY="ohio westvirginia wisconsin tricities washingtoncounties sanluisobispo yavapai dekalbil johnsoncountymo christiancountymo jacksoncountyil mcdonoughil bureauil somersetnj taneycountymo santacruzaz chathamct oakparkil montgomerycountyil tehama monroecountywi centralutah pikecountyil hancockcountyil clintoncountyil jaspernewtontx henrycountyil navajocountyaz healthspacewi tennesseerest springfieldmo baltimore ilcdp champaignil"
+          SUNDAY="chicago nyc sf austinportal boston seattle florida nys wake vegas la louisville minneapolis cincinnati delaware montgomery detroit sacramentoportal southcarolina fairfax portland coloradosprings larimer weld adams utahcounty yolo santaclara sandiego omaha orangecounty gwinnett nashville memphis knoxville chattanooga houston sanantonio dc dallas plano frisco fort-worth-texas tarrant arlington richardson georgia louisiana maricopa harris pima lubbock mesquite williamson mckinney lewisville denton fortbend arapahoe douglas garland elpaso waco corpuschristi wichitafalls abilene missoula bozeman kalispell kansascity platte clay napa sonoma alabama pennsylvania philadelphia montgomerypa northcarolina marin mississippi michigan snohomish anchorage lakeil camdennj madisonin cambridge berkeley boulder alameda annearundel siouxfalls mendocino columbiamo dhd10 monroemi nevadaca bloomingtonmn kentucky indianapolis arkansas rhodeisland maine vermont easternidaho swdhid southeasternidaho grandisland southdakota northdakota lincolnne sanbernardino ventura springfieldmo birmingham kentmi barryeaton calhounmi dhd4 jacksonmi bhsj albuquerque newhampshire fresno universitypark washoe merced beaumont bellcounty victoriacounty brazos sanmateo sugarland newbraunfels seguin rowlett nacogdoches contracosta burleson flowermound rockwall farmersbranch santacruz sanangelo midland anna longview rosenberg greenvilletx fredericksburg instantinspector spokane huntsvilletx midlothian celina prosper mountpleasanttx galveston princetontx grandprairie sanpatricio corinthtx hardincounty sealy mobileal madison webermorgan macomb jeffco pinal suffolk daviscounty tippecanoe vanderburgh monroecountyin monmouth portercounty hendricks floydcounty kitsap adair polkmo wyomingstate lacledemo stonemo perrymo grundymo safher mohave yuma tooele summitut morgancountyin yourfoodsafety fvhd columbus erieny fdacs alaskadec miag lincolnmo sanjoaquin solano stanislaus thurston eriepa mhdpermits"
+          MIDWEEK="cuyahoga virginia montana amarillo tyler orangecountytx wyoming minot stlouis jacksoncountymo coloradostate pueblo grandjunction broomfield hawaii akron placer saltlake oklahoma oregoncounties denver allegheny ohioaccela"
+          THURSDAY="ohio westvirginia wisconsin tricities washingtoncounties sanluisobispo yavapai dekalbil johnsoncountymo christiancountymo jacksoncountyil mcdonoughil bureauil somersetnj taneycountymo santacruzaz chathamct oakparkil montgomerycountyil tehama monroecountywi centralutah pikecountyil hancockcountyil clintoncountyil jaspernewtontx henrycountyil navajocountyaz healthspacewi tennesseerest springfieldmo baltimore ilcdp champaignil delcopa mchenry tacoma buncombe solano unioncountync lenaweemi southplainstx ledgelightct mhdpermits kankakeeportal uncasct bearriverut joplin"
           if [ -n "$REQUESTED" ] && [ "$REQUESTED" != "midweek" ] && [ "$REQUESTED" != "thursday" ]; then
             CITIES="$REQUESTED"; RUN_LABEL="manual"
           elif [ "$REQUESTED" = "thursday" ] || [ "$SCHEDULE" = "17 9 * * 4" ]; then
@@ -248,7 +282,7 @@ jobs:
           echo "This is the $RUN_LABEL run: --cities $CITIES"
 
       - name: Check the backfill lane
-        # A run in lane a, b or c goes beside the shared lane: only history
+        # A run in lane a to e goes beside the shared lane: only history
         # backfills of sources whose limits are not shared between runs
         # (scripts/refresh_lane.py). An empty lane is the shared lane.
         if: inputs.lane
@@ -302,6 +336,8 @@ jobs:
           MHD_ONLY_PURPOSES: ${{ inputs.mhd_purposes }}
           BACKFILL_KINDS_ONLY: ${{ inputs.kinds_only }}
           TP_HISTORY: ${{ inputs.tp_history }}
+          FACILITY_SLICE: ${{ inputs.facility_slice }}
+          NC_COUNTIES: ${{ inputs.nc_counties }}
           FETCH_MINUTES: ${{ inputs.fetch_minutes || '300' }}
           JEV_MINUTES: ${{ inputs.jev_minutes || '20' }}
           # Louisiana's notice budget (minutes); a manual catch-up may raise it.
@@ -315,6 +351,12 @@ jobs:
           if [ -n "$BACKFILL_UNTIL_DATE" ]; then
             [[ "$BACKFILL_UNTIL_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "until_date must be YYYY-MM-DD"; exit 1; }
             [ -n "$SINCE_DATE" ] || { echo "until_date needs since_date"; exit 1; }
+          fi
+          if [ -n "$FACILITY_SLICE" ]; then
+            [[ "$FACILITY_SLICE" =~ ^[0-9]+/[0-9]+$ ]] || { echo "facility_slice must be k/n"; exit 1; }
+          fi
+          if [ -n "$NC_COUNTIES" ]; then
+            [[ "$NC_COUNTIES" =~ ^[A-Za-z][A-Za-z\ ,]*$ ]] || { echo "nc_counties is county names and commas"; exit 1; }
           fi
           if [ -n "$MHD_ONLY_PURPOSES" ]; then
             [[ "$MHD_ONLY_PURPOSES" =~ ^[A-Za-z][A-Za-z\ ,-]*$ ]] || { echo "mhd_purposes is words, commas and hyphens"; exit 1; }
@@ -400,6 +442,7 @@ jobs:
 
           STALE_DAYS = 21
           today = date.today()
+          run_id = os.environ.get('GITHUB_RUN_ID', '')
           try:
               data = json.load(open('data/source_freshness.json'))
           except FileNotFoundError:
@@ -408,7 +451,9 @@ jobs:
           rows, warnings = [], []
           for group, g in sorted(data.get('groups', {}).items()):
               run = g.get('last_run') or {}
-              ran_today = run.get('at') == today.isoformat()
+              # This run's own outcomes only (the pipeline writes the run id):
+              # a group another run read today is "not run" here.
+              ran_today = (run.get('run') == run_id) if run_id else run.get('at') == today.isoformat()
               latest = g.get('latest') or ''
               age = (today - datetime.strptime(latest, '%Y-%m-%d').date()).days if latest else None
               status = run.get('status', '-') if ran_today else f"not run (last: {run.get('status', '-')} {run.get('at', '')})"
@@ -593,7 +638,13 @@ jobs:
         # failure of this job. Since 2026-11-30 a failing group turns the run
         # red only on its second failing run in a row and every sixth after
         # (`_fail_alert` in the pipeline): a county outage or an MHD ban
-        # window e-mailed the owner every run. The rest are warnings.
+        # window e-mailed the owner every run. A group that still shipped
+        # records alerts from its fourth failing run (its holds give up after
+        # three), and a history chunk (until_date) only when a source shipped
+        # nothing because it errored (`_backfill_alert`). The rest are warnings.
+        # Only THIS run's outcomes count (the run id the pipeline writes):
+        # until 2026-12-24 every outcome dated today did, and one source's
+        # failure made every later run that day red (63 of 79 red runs).
         env:
           D1_OUTCOME: ${{ steps.d1.outcome }}
         run: |
@@ -605,21 +656,29 @@ jobs:
           except (OSError, ValueError):
               data = {}
           today = date.today().isoformat()
+          run_id = os.environ.get('GITHUB_RUN_ID', '')
           bad, quiet = [], []
           if not data.get('groups'):
               bad.append('pipeline: no source outcomes recorded (it did not reach its output phase)')
           for group, g in sorted(data.get('groups', {}).items()):
               run = g.get('last_run') or {}
-              if run.get('at') == today and run.get('status') in ('error', 'blocked', 'skipped'):
+              mine = (run.get('run') == run_id) if run_id else run.get('at') == today
+              if mine and run.get('status') in ('error', 'blocked', 'skipped'):
                   line = f"{group}: {run['status']} - {run.get('detail') or 'no records shipped'}"
                   streak = run.get('fail_streak')
-                  # The pipeline decides (`_fail_alert`): red on the second
-                  # failing run in a row, then every sixth. An outcome with
-                  # no 'alert' (no freshness file) is red as before.
-                  if run.get('alert', True):
-                      bad.append(f"{line} (failing {streak} runs in a row)" if streak else line)
+                  if run.get('backfill'):
+                      why = f"history chunk, {run.get('records', 0)} records shipped"
+                  elif streak:
+                      why = f"failing {streak} run(s) in a row"
                   else:
-                      quiet.append(f"{line} (failing {streak} run(s) in a row; not alerting this run)")
+                      why = ''
+                  # The pipeline decides (`_fail_alert`, `_backfill_alert`).
+                  # An outcome with no 'alert' (no freshness file) is red.
+                  if run.get('alert', True):
+                      bad.append(f"{line} ({why})" if why else line)
+                  else:
+                      quiet.append(f"{line} ({why}; not alerting this run)" if why else
+                                   f"{line} (not alerting this run)")
           for q in quiet:
               print(f'::warning title=Source did not refresh (known)::{q}')
           if os.environ.get('D1_OUTCOME') == 'failure':

@@ -88,6 +88,12 @@ def probe_slug(session, slug, days, end_offset, row_ids=False):
     extra_samples, food_rows = {}, []
     extra_values = collections.defaultdict(collections.Counter)
     raw_scores = collections.Counter()
+    # Rows published with NO score (None or ''): what kind of visit they are.
+    # On a scored tenant ('100', 'tx-demerit', 'points', 'neg-points') such a
+    # row is a visit the department did not score (2026-12-25: the reader
+    # shipped them at a placeholder 70, or at 100 when the page listed nothing).
+    null_kinds = collections.Counter()
+    null_rows = []
     today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     for back in range(end_offset + days - 1, end_offset - 1, -1):
         day = today - timedelta(days=back)
@@ -132,6 +138,11 @@ def probe_slug(session, slug, days, end_offset, row_ids=False):
                 out.setdefault('date_mismatch', 0)
                 out['date_mismatch'] += 1
             label = ' '.join(str(r.get(k) or '') for k in ('programName', 'inspectionType', 'permitType'))
+            if r.get('score') is None or str(r.get('score')).strip() == '':
+                null_kinds[' | '.join(str(r.get(k) or '')[:50] for k in ('inspectionType', 'permitType'))
+                           + ' | ' + dp._mhd_row_purpose(r)[:40]] += 1
+                if FOOD_RE.search(label) and not SKIP_ROW_RE.search(label + ' ' + dp._mhd_row_purpose(r)):
+                    null_rows.append(r)
             if FOOD_RE.search(label):
                 food_scores[score_bucket(r.get('score'))] += 1
                 if not SKIP_ROW_RE.search(label + ' ' + dp._mhd_row_purpose(r)):
@@ -147,6 +158,9 @@ def probe_slug(session, slug, days, end_offset, row_ids=False):
     out['score'] = top(scores)
     out['food_score'] = top(food_scores)
     out['food_rows'] = len(food_rows)
+    out['null_score'] = top(null_kinds, 30)
+    out['null_food_rows'] = len(null_rows)
+    out['_null_rows'] = null_rows
     out['extra_fields'] = {k: [extra[k], extra_samples[k]] for k in extra}
     return out, food_rows
 
@@ -313,6 +327,170 @@ def probe_terms(session, slug, terms, purposes, days, end_offset):
     return out
 
 
+FIND_FIELDS = ('permitID', 'establishmentName', 'addressLine1', 'city', 'zip', 'inspectionDate', 'purpose',
+               'programName', 'permitType', 'inspectionType', 'score', 'inspectionID')
+
+
+def probe_find(session, slug, terms, since, purpose='', sort=None):
+    """Which permits a name, street or ZIP search finds, a calendar year at a
+    time from `since`. A window longer than a day answers one row per permit
+    (its latest inspection in the window), so each year's rows are the
+    permits inspected that year with their newest visit; a year at the cap
+    is marked. Business names and addresses only."""
+    out = {'slug': slug, 'find': {}}
+    start = datetime.strptime(since, '%Y-%m-%d')
+    today = datetime.now()
+    for term in terms:
+        years = {}
+        y = start
+        while y <= today:
+            end = min(datetime(y.year, 12, 31), today)
+            rng = f"{y:%Y-%m-%d} to {end:%Y-%m-%d}"
+            rows = dp._mhd_search_all_pages(session, dp._mhd_path(slug, {}), rng,
+                                            search_str='' if term == '*' else term,
+                                            purpose=purpose, sort=sort, label=slug)
+            if rows is None:
+                years[str(y.year)] = None
+            else:
+                keep = [{k: r.get(k) for k in FIND_FIELDS} for r in rows]
+                years[str(y.year)] = {'rows': keep, 'capped': len(rows) >= dp.MHD_QUERY_CAP}
+                out.setdefault('_raw', {}).setdefault(term, []).extend(rows)
+                print(f"{slug} '{term}' {y.year}: {len(rows)} rows"
+                      + (' (CAPPED)' if len(rows) >= dp.MHD_QUERY_CAP else ''), flush=True)
+                for r in keep[:60]:
+                    print(f"    {r.get('inspectionDate')} | {r.get('establishmentName')} | "
+                          f"{r.get('addressLine1')} | {r.get('city')} | {r.get('programName')} | "
+                          f"{r.get('permitType')} | {r.get('purpose')}", flush=True)
+            time.sleep(dp.MHD_DELAY)
+            if dp._MHD_PORTAL_BLOCKED:
+                out['find'][term] = years
+                return out
+            y = datetime(y.year + 1, 1, 1)
+        out['find'][term] = years
+    return out
+
+
+def probe_find_details(session, res, want, keep_lines):
+    """Detail pages of found rows: every row a named search found first, then
+    rows spread over a '*' search, `want` in all; with the page's placard."""
+    raw = res.pop('_raw', {})
+    named = [r for t, rows in raw.items() if t != '*' for r in rows]
+    spread = raw.get('*') or []
+    rest = max(0, want - len(named))
+    if spread and rest:
+        step = max(1, len(spread) // rest)
+        spread = spread[::step][:rest]
+    else:
+        spread = []
+    picked = (named + spread)[:want]
+    res['details'] = probe_details(session, res['slug'], picked, len(picked), keep_lines)
+    for d, r in zip(res['details'], picked):
+        d['name'] = str(r.get('establishmentName') or '')[:80]
+        d['placard'] = dp._MHD_PAGE_PLACARDS.get(str(r.get('inspectionID')))
+        print(f"  detail {d.get('date')} {d['name']} | {d.get('purpose')} | placard {d['placard']} | "
+              f"lines {d.get('lines')}", flush=True)
+        for line in d.get('sample') or []:
+            print(f"      {line[:300]}", flush=True)
+    return res
+
+
+def probe_oc_sweep(session, zips, printables):
+    """Orange County's permit sweep on a few ZIPs, shipping nothing: the
+    permits each ZIP lists (fetch_orange_county_sweep's own enumeration), the
+    month of each permit's latest inspection, and a sample of the printables
+    of permits the daily poll never saw, read with the poll's reader. Counts
+    only: no business is named."""
+    out = {}
+    for z in zips:
+        stats = collections.defaultdict(int)
+        started = time.time()
+        try:
+            rows, complete = dp._ocs_term_rows(session, z, stats)
+        except dp._OcsUnread as e:
+            print(f"oc-sweep {z}: unread ({e})", flush=True)
+            out[z] = {'unread': str(e)}
+            continue
+        recs = [r for r in (dp._oc_build_record(row) for row in rows.values()) if r]
+        months = collections.Counter(r['inspection_date'][:7] for r in recs)
+        old = sorted((r for r in recs if r['inspection_date'] < dp.OCS_POLL_FIRST_DAY),
+                     key=lambda r: r['inspection_date'])
+        half = printables // 2
+        sample = (old[:half] + old[len(old) - (printables - half):]) if printables and len(old) > printables else old[:printables]
+        for r in sample:
+            r['_pdf'] = 'pending'
+        ok = failed = skipped = 0
+        if sample:
+            ok, failed, skipped = dp._oc_fetch_pdfs_bulk(sample)
+        read = [{'date': r['inspection_date'], 'result': r.get('results'), 'lines': len(r.get('violations') or []),
+                 'tiers': dict(collections.Counter(v[1] for v in (r.get('violations') or []))),
+                 'read': r.get('_pdf') == 'ok'} for r in sample]
+        out[z] = {'permits': len(rows), 'complete': complete, 'searches': stats['searches'],
+                  'seconds': round(time.time() - started), 'months': sorted(months.items()),
+                  'before_poll': len(old), 'no_plus4': sum(1 for r in rows.values() if '-' not in str(r.get('zip') or '')),
+                  'printables': {'ok': ok, 'failed': failed, 'skipped': skipped}, 'sample': read}
+        print(f"oc-sweep {z}: {len(rows)} permits (complete={complete}, {stats['searches']} searches, "
+              f"{out[z]['seconds']}s), {len(old)} last inspected before {dp.OCS_POLL_FIRST_DAY}; "
+              f"printables {ok} read, {failed} failed, {skipped} skipped; "
+              f"lines {[x['lines'] for x in read]}", flush=True)
+    return out
+
+
+def probe_permit_list(session, slug, terms, check_terms=()):
+    """A permit-listing tenant's whole list (dp._mhd_permit_rows, the
+    'permit_list' config mode), shipping nothing: how many permits the terms
+    list, which terms may be short, and the rows counted by program, permit
+    type, purpose, town and the month of each permit's latest inspection.
+    Counts only: no business is named."""
+    started = time.time()
+    listed = dp._mhd_permit_rows(session, slug, terms, label=slug)
+    if listed is None:
+        print(f"permit-list {slug}: unread", flush=True)
+        return {'unread': True}
+    rows, short = listed
+    months = collections.Counter(dp._mhd_row_date(r)[:7] for r in rows)
+    food = [r for r in rows if 'food' in str(r.get('programName') or '').lower()]
+    out = {'permits': len(rows), 'short': short, 'seconds': round(time.time() - started),
+           'programs': top(collections.Counter(str(r.get('programName') or '') for r in rows)),
+           'food_permits': len(food),
+           'food_months': sorted(collections.Counter(dp._mhd_row_date(r)[:7] for r in food).items()),
+           'months': sorted(months.items()),
+           'permit_types': top(collections.Counter(str(r.get('permitType') or '') for r in food), 25),
+           'purposes': top(collections.Counter(str(r.get('purpose') or '') for r in food), 20),
+           'inspection_types': top(collections.Counter(str(r.get('inspectionType') or '') for r in food)),
+           'cities': top(collections.Counter(str(r.get('city') or '') for r in food), 30),
+           'no_zip': sum(1 for r in food if not re.search(r'\d{5}', str(r.get('zip') or ''))),
+           'plus4': sum(1 for r in food if '-' in str(r.get('zip') or '')),
+           'scores': top(collections.Counter(score_bucket(r.get('score')) for r in food))}
+    print(f"permit-list {slug}: {len(rows)} permits ({len(food)} food) in {out['seconds']}s; "
+          f"short terms {short or 'none'}", flush=True)
+    for key in ('programs', 'food_months', 'permit_types', 'purposes', 'inspection_types', 'cities', 'scores'):
+        print(f"    {key}: {out[key]}", flush=True)
+    print(f"    food rows with no ZIP {out['no_zip']}, with a ZIP+4 {out['plus4']}", flush=True)
+    # Cross-check: the two ends of a few broad name searches. Every row they
+    # show whose ZIP one of the listing's ZIP terms covers must be in the
+    # listing, or the tenant's search does not match the ZIP of every permit.
+    listed_ids = {str(r.get('inspectionID') or '') for r in rows}
+    zip_terms = [t for t in terms if t.isdigit()]
+    for term in check_terms:
+        seen = {}
+        try:
+            for sort in (dp.MHD_PERMIT_SORT_ASC, dp.MHD_PERMIT_SORT_DESC):
+                seen.update(dp._mhd_permit_query(session, slug, term, sort)[0])
+        except dp._MhdPermitUnread as e:
+            print(f"    check {term!r}: unread ({e})", flush=True)
+            continue
+        scope = {k: r for k, r in seen.items()
+                 if not zip_terms or any(str(r.get('zip') or '').strip().startswith(t) for t in zip_terms)}
+        missing = [r for k, r in scope.items() if k not in listed_ids]
+        out.setdefault('checks', {})[term] = {
+            'rows': len(seen), 'in_scope': len(scope), 'missing': len(missing),
+            'missing_zips': top(collections.Counter(str(r.get('zip') or '')[:5] for r in missing)),
+            'missing_months': sorted(collections.Counter(dp._mhd_row_date(r)[:7] for r in missing).items())[-6:]}
+        print(f"    check {term!r}: {len(seen)} rows at its two ends, {len(scope)} in the listing's ZIPs, "
+              f"{len(missing)} of them NOT in the listing {out['checks'][term]['missing_zips'][:8]}", flush=True)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--slugs', required=True, help='comma or space separated portal slugs')
@@ -328,12 +506,58 @@ def main(argv=None):
     ap.add_argument('--terms', default='',
                     help='bucket-mode search terms to measure instead of sampling (space separated)')
     ap.add_argument('--purposes', default='Routine,Follow-Up')
+    ap.add_argument('--find', default='',
+                    help="'|' separated name, street or ZIP searches: which permits each finds, "
+                         "a year at a time from --find-from")
+    ap.add_argument('--find-from', default='2024-01-01')
+    ap.add_argument('--find-purpose', default='', help='the purpose filter of the --find searches')
+    ap.add_argument('--find-sort', default='',
+                    help="sort of the --find searches, 'field:asc|desc' (empty = the portal's own order)")
     ap.add_argument('--row-ids', action='store_true',
                     help="also write every row's [inspectionID, date, purpose] (no names)")
+    ap.add_argument('--oc-sweep', default='',
+                    help="Orange County ZIPs to run the permit sweep's enumeration on (space separated)")
+    ap.add_argument('--oc-sweep-printables', type=int, default=6,
+                    help='printables to read per --oc-sweep ZIP, of permits the poll never saw')
+    ap.add_argument('--permit-list', default='',
+                    help="search terms (ZIPs or ZIP prefixes, space separated) to list every permit "
+                         "of each slug with, as the 'permit_list' config mode does; counts only")
+    ap.add_argument('--permit-check', default='',
+                    help='with --permit-list: broad name searches (space separated, e.g. "a e") whose '
+                         'rows are looked for in the listing')
+    ap.add_argument('--null-details', action='store_true',
+                    help='read the --details pages from food rows published with no score')
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
     session = dp._mhd_session()
+    if args.permit_list.strip():
+        terms = []
+        for t in args.permit_list.split():
+            terms.extend(dp.MHD_PERMIT_NAME_TERMS if t == '@names' else [t])
+        res = {slug: probe_permit_list(session, slug, terms, args.permit_check.split()) for slug in slugs}
+        with open(args.out, 'w', encoding='utf-8') as f:
+            json.dump(res, f, indent=1)
+        return 0
+    if args.oc_sweep.strip():
+        res = probe_oc_sweep(session, args.oc_sweep.split(), args.oc_sweep_printables)
+        with open(args.out, 'w', encoding='utf-8') as f:
+            json.dump({'oc_sweep': res}, f, separators=(",", ":"))
+        return 0
+    if args.find.strip():
+        terms = [t.strip() for t in args.find.split('|') if t.strip()]
+        sort = None
+        if args.find_sort.strip():
+            field, _, direction = args.find_sort.strip().partition(':')
+            sort = {'field': field, 'direction': direction or 'asc'}
+        res = [probe_find(session, slug, terms, args.find_from, args.find_purpose, sort) for slug in slugs]
+        for r in res:
+            if args.details:
+                probe_find_details(session, r, args.details, args.lines)
+            r.pop('_raw', None)
+        with open(args.out, 'w', encoding='utf-8') as f:
+            json.dump(res, f, separators=(",", ":"))
+        return 0
     if args.terms.strip():
         terms = [t for t in args.terms.split() if t]
         purposes = [p for p in args.purposes.split(',')] or ['']
@@ -352,11 +576,13 @@ def main(argv=None):
     results, food = [], {}
     for slug in slugs:
         res, food_rows = probe_slug(session, slug, args.days, args.end_offset, args.row_ids)
+        null_rows = res.pop('_null_rows', [])
         results.append(res)
-        food[slug] = food_rows
+        food[slug] = null_rows if args.null_details else food_rows
         print(f"{slug}: {res['rows']} rows in {len(res['days'])} days, {res['food_rows']} food; "
               f"programs {res['fields'].get('programName', [])[:6]}; score {res['score']}; "
-              f"food score {res['food_score']}; states {res['fields'].get('state', [])[:3]}; "
+              f"food score {res['food_score']}; no score {res['null_food_rows']} food "
+              f"{res['null_score'][:4]}; states {res['fields'].get('state', [])[:3]}; "
               f"cities {res['city_count']} {res['cities'][:5]}"
               + (f"; ERRORS {res['errors'][:2]}" if res['errors'] else ''), flush=True)
         if dp._MHD_PORTAL_BLOCKED:

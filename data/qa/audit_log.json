@@ -35,6 +35,15 @@
    "verdict": "review",
    "window": "2026-11-01..2026-11-03"
   },
+  "ca:sacramento": {
+   "audited": "2026-12-25",
+   "commit": "9bc62263dd76bf18df19a1e19eeb99f2a073e354",
+   "flags": {},
+   "records": 130,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/51842745376",
+   "verdict": "pass",
+   "window": "2026-12-14..2026-12-16"
+  },
   "chicago": {
    "audited": "2026-12-19",
    "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
@@ -299,5 +308,5 @@
    "window": "2026-12-02..2026-12-04"
   }
  },
- "updated": "2026-12-19"
+ "updated": "2026-12-25"
 }

@@ -47,6 +47,7 @@ import { closuresPath, WINDOW_DAYS } from '../_lib/closures.js';
 import { followFormHtml, areaAlertLink } from '../_lib/alerts_ui.js';
 import { perfectRecord } from '../../src/perfectRecord.js';
 import { perfectCardHtml } from '../_lib/perfect_badge.js';
+import { readPlaceLinks, placeLinksHtml } from '../_lib/place_links.js';
 
 const MAX_AGE = 21600; // six hours; data changes weekly
 const RETRY_AFTER = '300';
@@ -172,7 +173,7 @@ async function renderGet({ request, params, env }) {
     });
   }
 
-  const [{ results: history }, cities, followups, requested, nearby, town] = await Promise.all([
+  const [{ results: history }, cities, followups, requested, nearby, town, links] = await Promise.all([
     retryRead(() => db.prepare(
       `SELECT id, inspection_date, risk_score, original_score, inspection_type, results, source_url, violations
          FROM inspections WHERE restaurant_id = ?
@@ -183,13 +184,14 @@ async function renderGet({ request, params, env }) {
     focus ? retryRead(() => readFollowups(db, id, canonical, 1, focus)) : [],
     nearbyRestaurants(db, row),
     townStats(db, row),
+    readPlaceLinks(db, id),
   ]);
 
   if (focus && !requested.length) return notFound('That inspection follow-up could not be found.');
   const entries = [...new Map([...followups, ...requested].map(f => [f.id, f])).values()];
   const sameCity = nearby.length ? [] : await sameCityRestaurants(db, row);
   return html(withAnalytics(
-    renderRestaurant(row, history || [], cities, entries, nearby, sameCity, town), env.VITE_GA_MEASUREMENT_ID));
+    renderRestaurant(row, history || [], cities, entries, nearby, sameCity, town, links), env.VITE_GA_MEASUREMENT_ID));
 }
 
 /**
@@ -532,7 +534,7 @@ export function moreHtml(row, { city, state, sn, cityLink, town, recentLow, evp 
   return `<h2>${city ? `More in ${esc(city)}` : 'More nearby'}</h2>\n<ul class="more">${items.join('')}</ul>`;
 }
 
-export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = [], town = null, today = undefined) {
+export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = [], town = null, links = [], today = undefined) {
   // The links come from the health departments' data: only http(s) ones are
   // rendered (safeHref), whatever a source portal sent.
   row = { ...row, source_url: safeHref(row.source_url) };
@@ -601,7 +603,12 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const timeline = inspectionTimeline(history, followups);
   const historyList = visitsHtml(row, history, timeline, { gradeReport, official, evp });
 
-  const recentFollowup = timeline[0]?.ungraded && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
+  // Only a reopening clearance gets the box over the grade: a follow-up that
+  // found the cited items corrected checks only those items, and beside the
+  // grade it read like a clean bill of health (owner, 2026-12-24). It is
+  // still a row of "Every inspection".
+  const recentFollowup = timeline[0]?.ungraded && timeline[0].status === 'cleared_to_reopen'
+    && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
   // A C or F from the last month: point at the town's closures page, which
   // lists this place with the others (functions/_lib/closures.js).
   const recentLow = !!(cityLink && (grade === 'C' || grade === 'F') && row.inspection_date
@@ -631,6 +638,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const body = `
 <h1>${esc(name)} health inspection</h1>
 <p class="mut">${kindLabel ? `${esc(kindLabel)} kitchen &middot; ` : ''}${addressHtml(row, place, evp)}</p>
+${placeLinksHtml(row, links, l => evAttrs('select_restaurant', { ...restaurantEvParams({ ...row, id: l.id, name: l.name, vetted_grade: l.grade }), via: 'same_address' }))}
 ${recentFollowup ? `<aside class="card"><strong>${esc(recentFollowup.label)} on ${esc(formatDate(recentFollowup.date, row.source))}</strong>.
 This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_url)}" rel="nofollow noopener"${official('page_followup')}>View the official follow-up report</a>.</aside>` : ''}
 <div class="card hero">

@@ -245,6 +245,10 @@ class _Resp:
 
 class _Session:
     down = set()
+    mounted = []
+
+    def mount(self, prefix, adapter):
+        type(self).mounted.append((prefix, adapter))
 
     def get(self, url, headers=None, timeout=None):
         gid = url.rsplit('/', 1)[1][:-4]
@@ -265,6 +269,25 @@ class DetailsTest(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         _Session.down = set()
+        _Session.mounted = []
+        if hasattr(dp._SC_LOCAL, 'session'):
+            del dp._SC_LOCAL.session
+
+    def test_the_report_site_gets_the_cipher_suite_it_needs_and_nothing_weaker(self):
+        # the site has only RSA key exchange suites, which Python's own list leaves out
+        import ssl
+        dp._sc_details(self.recs())
+        self.assertEqual({prefix for prefix, _ in _Session.mounted}, {'https://pubdoc.dhec.sc.gov/'})
+        self.assertTrue(all(isinstance(a, dp._ScTLSAdapter) for _, a in _Session.mounted))
+        self.assertTrue(dp.SC_REPORT_URL.startswith(dp.SC_REPORT_HOST))
+        ctx = dp._ScTLSAdapter._context()
+        names = {c['name'] for c in ctx.get_ciphers()}
+        self.assertIn('AES256-GCM-SHA384', names)
+        self.assertIn('ECDHE-RSA-AES256-GCM-SHA384', names)
+        self.assertFalse({n for n in names if 'RC4' in n or 'NULL' in n or n.endswith('-SHA') or 'DES' in n})
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)       # the certificate is still verified
+        self.assertTrue(ctx.check_hostname)
+        self.assertNotIn('SECLEVEL', dp._ScTLSAdapter.CIPHERS)
 
     def recs(self):
         return [_rec('2026-11-20', 'B', 'routine_b'), _rec(dp._sc_report(_pdf('routine_a_88.pdf'))['date'],
@@ -306,6 +329,37 @@ class DetailsTest(unittest.TestCase):
         self.assertTrue(all(not counted for counted, _ in hold.values()))
         self.assertEqual(dp._GROUP_STATUS['South Carolina'][0], 'error')
         self.assertIn('not answering', dp._GROUP_STATUS['South Carolina'][1])
+
+    def test_reports_are_asked_one_at_a_time_with_a_pause_under_the_sites_own_name(self):
+        # the site drops a client that asks too fast (2026-12-24): one worker,
+        # one connection, a pause after every report, an honest user agent
+        self.assertEqual(dp.SC_DETAIL_WORKERS, 1)
+        self.assertGreaterEqual(dp.SC_DETAIL_DELAY, 0.4)
+        seen, made = [], []
+        get = _Session.get
+
+        class Counted(_Session):
+            def __init__(self):
+                made.append(self)
+
+        def recording_get(sess, url, headers=None, timeout=None):
+            seen.append(headers['User-Agent'])
+            return get(sess, url, headers, timeout)
+        with mock.patch.object(dp.requests, 'Session', Counted), mock.patch.object(_Session, 'get', recording_get):
+            dp._sc_details(self.recs())
+        self.assertEqual(len(made), 1)                                      # one kept-open connection
+        self.assertEqual(set(seen), {dp.SC_USER_AGENT})
+        self.assertIn('DineScores', dp.SC_USER_AGENT)
+        self.assertNotIn('Chrome', dp.SC_USER_AGENT)
+        self.assertEqual(dp.time.sleep.call_args_list.count(mock.call(dp.SC_DETAIL_DELAY)), 2)
+
+    def test_a_report_not_answered_is_asked_again_later_not_at_once(self):
+        _Session.down = {'routine_b'}
+        dp._sc_details(self.recs()[:1])
+        pauses = [c.args[0] for c in dp.time.sleep.call_args_list]
+        self.assertIn(dp.SC_RETRY_PAUSE, pauses)
+        self.assertGreaterEqual(dp.SC_RETRY_PAUSE, 20)
+        self.assertGreaterEqual(dp.SC_REREAD_PAUSE, 120)
 
     def test_a_few_failures_still_count(self):
         _Session.down = {'routine_b'}

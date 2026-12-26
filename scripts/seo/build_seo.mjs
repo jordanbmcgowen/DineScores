@@ -39,6 +39,9 @@ import {
   evAttrs, restaurantEvParams,
 } from '../../functions/_lib/seo.js';
 import { closuresPath, WINDOW_DAYS } from '../../functions/_lib/closures.js';
+import {
+  cityTitle, cityRowsTable, leadSentence, summarizeCity, CITY_FAQ_HTML, GRADE_FAQ_HTML,
+} from '../../functions/_lib/city_page.js';
 import { ALERTS_PAGE_BODY } from '../../functions/_lib/alerts_ui.js';
 import { contactFormHtml, CONTACT_SCRIPT } from '../../functions/_lib/contact.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
@@ -69,8 +72,8 @@ const LIST_ROWS = 15;
 // "Updated" most days on pages that had not changed; Google trusts a
 // sitemap's dates only while they are true.
 export const PAGE_UPDATED = {
-  about: '2026-12-22',
-  developers: '2026-12-22',
+  about: '2026-12-24',
+  developers: '2026-12-25',
   privacy: '2026-12-22',
   contact: '2026-12-22',
 };
@@ -155,7 +158,7 @@ export function loadCityAliases(file) {
   }
 }
 
-export function groupCities(records, sizes = {}, aliases = {}) {
+export function groupCities(records, sizes = {}, aliases = {}, today = new Date().toISOString().slice(0, 10)) {
   const states = new Map();
   for (const r of records) {
     const st = String(r.s || '').toUpperCase();
@@ -176,7 +179,8 @@ export function groupCities(records, sizes = {}, aliases = {}) {
       city.name = mostCommon(city.names)[0];
       delete city.names;
       city.records.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
-      city.latest = city.records[0]?.d || '';
+      // a date after today is a typing slip, never the city's newest
+      city.latest = city.records.find(r => r.d && r.d.slice(0, 10) <= today)?.d || '';
       city.indexed = city.records.length >= MIN_INDEXED_CITY;
       // spellings that slug alike, or that the alias table folds, are one
       // city here and may still be several in the sizes file
@@ -251,15 +255,11 @@ function recordEv(r, via) {
   });
 }
 
-function rowsTable(records, { showCity = false, via = 'city_page' } = {}) {
-  if (!records.length) return '<p class="mut">None in this set.</p>';
-  const rows = records.map(r => `<tr><td><a href="${esc(restaurantPath(r.i, r.n))}"${recordEv(r, via)}>${esc(displayName(r.n))}</a><br><span class="mut">${esc(r.a || '')}${showCity ? `, ${esc(r.c)}` : ''}</span></td><td>${gradeBadge(r.vg, score(r))}</td><td>${esc(formatDate(r.d, r.src))}</td></tr>`).join('\n');
-  return `<table><thead><tr><th>Restaurant</th><th>Grade</th><th>Inspected</th></tr></thead><tbody>\n${rows}\n</tbody></table>`;
-}
-
+// State and /inspections/ pages: the grade questions the city pages answer
+// too (functions/_lib/city_page.js), with the corrected F copy.
 const FAQ_HTML = `
 <h2>About these grades</h2>
-<p><strong>How is the grade worked out?</strong> Each inspection is scored 0 to 100 from what the inspector found, or from the health department's own score where it publishes one. The grade blends the last three inspections (60%, 30%, 10%): A is 90 or above, B 80 to 89, C 70 to 79 and F below 70. Live pests, droppings or sewage make it an F whatever the score, and dead or trapped pests cap it at C. <a href="/about/">More on the method</a>.</p>
+${GRADE_FAQ_HTML}
 <p><strong>Where does the data come from?</strong> Official inspection records published by the local health department, linked from every restaurant's page.</p>
 <p><strong>How current is it?</strong> DineScores refreshes every week. Some departments post their reports days or weeks after the visit.</p>`;
 
@@ -274,12 +274,34 @@ export function recentLows(city, generated) {
   return city.records.some(r => (r.vg === 'C' || r.vg === 'F') && String(r.d || '') >= since);
 }
 
+// A data.js record in the shape of a restaurants row, for the city page's
+// shared parts (functions/_lib/city_page.js). The sample drops the source
+// label from all but its newest records, so the official score's unit is
+// unknown there and the table points to the place's page instead.
+function cityRow(r) {
+  return {
+    id: r.i, name: r.n, address: r.a, zip: r.z, kind: r.k,
+    weighted_score: r.ws, risk_score: r.rs, vetted_grade: r.vg, inspection_date: r.d,
+    source: r.src || '', original_score: r.src ? r.os : null, officialUnknown: !r.src,
+  };
+}
+
+// What the reasons beside an F at 70 or more can read from the sample: its
+// summary phrases (kept only on its newest records). No results or lines.
+function sampleFacts(records) {
+  const facts = new Map();
+  for (const r of records) if (r.vg === 'F') facts.set(r.i, { summaries: r.vs || [], results: [], lines: [] });
+  return facts;
+}
+
 function cityPage(city, generated) {
-  const { name, state, records } = city;
+  const { name, state, records: all } = city;
   const sn = stateName(state);
-  const total = records.length;
-  const counts = gradeCounts(records);
-  const sources = mostCommon(records.map(r => r.src)).slice(0, 3);
+  // a date after the data's own day is a typing slip: never "newest"
+  const records = all.filter(r => !r.d || r.d.slice(0, 10) <= generated);
+  const total = all.length;
+  const counts = gradeCounts(all);
+  const sources = mostCommon(all.map(r => r.src)).slice(0, 3);
   const recent = records.slice(0, RECENT_ROWS);
   const rank = { F: 0, C: 1, B: 2, A: 3 };
   const lowest = records.filter(r => score(r) < 80 || r.vg === 'F')
@@ -290,23 +312,28 @@ function cityPage(city, generated) {
     .slice(0, LIST_ROWS);
   const oldest = records[records.length - 1]?.d || '';
   const path = cityPath(state, city.slug);
-  const title = `${name}, ${state} Restaurant Health Inspections and Grades | DineScores`;
-  const description = `Health inspection scores and grades for ${total} recently inspected restaurants in ${name}, ${sn}: ${pct(counts.A, total)}% grade A, ${pct(counts.F, total)}% F. Latest inspection ${formatDate(city.latest)}.`;
+  const title = cityTitle(name, state);
+  const description = `Health inspection scores and grades for ${total} recently inspected restaurants in ${name}, ${sn}: ${pct(counts.A, total)}% grade A, ${pct(counts.F, total)}% F. The lowest grades, with the reason for each F, and the newest results${city.latest ? `, to ${formatDate(city.latest)}` : ''}.`;
+  const facts = sampleFacts(all);
+  const rows = list => list.map(cityRow);
+  const table = (list, via) => cityRowsTable(rows(list), state, name, via, facts) || '<p class="mut">None in this set.</p>';
+  const summary = summarizeCity(rows(all), new Date(`${generated}T12:00:00Z`));
   const body = `
 <h1>${esc(name)}, ${esc(state)} restaurant health inspections</h1>
 <p class="mut">Newest inspection ${esc(formatDate(city.latest))}${sources.length ? ` &middot; Source: ${sources.map(esc).join(', ')}` : ''}</p>
+${leadSentence(summary, { name, st: state, facts })}
 <div class="card">
 <p>${city.size > total ? `DineScores holds ${city.size} restaurants and food kitchens in ${esc(name)}, ${esc(sn)}. This page lists the ${total} most recently inspected` : `DineScores has ${total} recently inspected restaurants in ${esc(name)}, ${esc(sn)}`}, inspected between ${esc(formatDate(oldest))} and ${esc(formatDate(city.latest))}. ${counts.A} (${pct(counts.A, total)}%) earned an A, ${counts.B + counts.C} (${pct(counts.B + counts.C, total)}%) a B or C, and ${counts.F} (${pct(counts.F, total)}%) an F.</p>
 <p><a href="/"${evAttrs('open_map', { via: 'city_page' })}>Open the map</a> to see every ${esc(name)} restaurant, including older inspections, and filter by grade.</p>
 ${recentLows(city, generated) ? `<p><a href="${esc(closuresPath(state, city.slug))}"${evAttrs('open_closures', { via: 'city_page', city: name, state })}>Restaurants closed or graded C or F in ${esc(name)} in the last ${WINDOW_DAYS} days</a></p>` : ''}
 </div>
 <h2>Lowest recent scores in ${esc(name)}</h2>
-${rowsTable(lowest, { via: 'city_lowest' })}
+${table(lowest, 'city_lowest')}
 <h2>Perfect recent scores in ${esc(name)}</h2>
-${rowsTable(best, { via: 'city_perfect' })}
+${table(best, 'city_perfect')}
 <h2>Most recent inspections in ${esc(name)}</h2>
-${rowsTable(recent, { via: 'city_recent' })}
-${FAQ_HTML}`;
+${table(recent, 'city_recent')}
+${CITY_FAQ_HTML}`;
   const structured = [{
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -411,7 +438,7 @@ function indexPage(states, generated, total, dbTotal = 0) {
   const body = `
 <h1>Restaurant health inspections by state and city</h1>
 <p class="mut">Updated ${esc(formatDate(generated))} &middot; ${total} recently inspected restaurants listed here, and ${aboutCount(dbTotal)} locations on the map</p>
-<p><a href="/closures/"${evAttrs('open_closures', { via: 'inspections_page' })}>Restaurant closures and failed inspections in the last ${WINDOW_DAYS} days</a></p>
+<p><a href="/closures/"${evAttrs('open_closures', { via: 'inspections_page' })}>Restaurant closures and low grades in the last ${WINDOW_DAYS} days</a></p>
 <h2>States</h2>
 <ul class="cols">${codes.map(st => `<li><a href="${esc(statePath(st))}">${esc(stateName(st))}</a> <span class="mut">(${states.get(st).size} cities)</span></li>`).join('')}</ul>
 <h2>Popular cities</h2>
@@ -487,6 +514,7 @@ ${TALLY_HTML}
 </ol>
 <h2 id="grade">The grade</h2>
 <p>The grade blends a restaurant's last three inspection days, 60% for the latest, 30% for the one before and 10% for the third, so one bad day does not define a place and a long record counts. When a department files several reports on one day, such as an inspection and a same-day follow-up, that day counts once, at its worst report.</p>
+<p>A follow-up or re-inspection checks only what an earlier visit found, not the whole kitchen, so it can lower a grade but never raise it. When a place fails and then passes its re-check, the re-check counts as a C until its next full inspection, the same as a reopening after a closure. The exceptions are departments whose re-inspection is a full inspection, such as New York City and North Carolina.</p>
 <table><thead><tr><th>Grade</th><th>Blended score</th><th>Meaning</th></tr></thead><tbody>
 <tr><td>${gradeBadge('A')} <strong>${GRADE_LABELS.A}</strong></td><td>90 to 100</td><td>Few or minor findings</td></tr>
 <tr><td>${gradeBadge('B')} <strong>${GRADE_LABELS.B}</strong></td><td>80 to 89</td><td>Some findings worth a look</td></tr>
@@ -524,7 +552,7 @@ ${CONTACT_SCRIPT}`;
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
       mainEntity: [
-        ['How does DineScores grade restaurants?', "Each inspection is scored 0 to 100: the health department's own score where it publishes one, otherwise computed from the cited findings (5 points per priority, 2 per priority foundation, 1 per core). Problems written only in the inspector's notes take the same points off, and a closure or failed inspection caps the score. The grade blends the last three inspections (60/30/10): A is 90+, B 80-89, C 70-79, F below 70. Live pests, droppings or sewage make it an F; dead or trapped pests cap it at C."],
+        ['How does DineScores grade restaurants?', "Each inspection is scored 0 to 100: the health department's own score where it publishes one, otherwise computed from the cited findings (5 points per priority, 2 per priority foundation, 1 per core). Problems written only in the inspector's notes take the same points off, and a closure or failed inspection caps the score. The grade blends the last three inspections (60/30/10), and a follow-up visit can lower it but never raise it: A is 90+, B 80-89, C 70-79, F below 70. Live pests, droppings or sewage make it an F; dead or trapped pests cap it at C."],
         ['What happens when a restaurant is cleared to reopen?', 'A closure that comes out of an inspection is an F, and the reopening after it counts as one of the three inspections, scored as a C when the department publishes no score for it. A place closed for a renovation, a new owner or the season keeps the grade it had.'],
         ['Where can I ask a question about a grade?', "Use the form at the end of the How grades work page. If the question is about one inspection, include the link to the health department's own report of it, and the grade is checked against that record."],
         ['Where does DineScores get its data?', 'From official public restaurant inspection records published by city, county and state health departments.'],
@@ -571,7 +599,7 @@ function developersPage(generated) {
 <tr><td><code>search_restaurants</code></td><td>A restaurant's grade by name, city and state</td></tr>
 <tr><td><code>get_restaurant</code></td><td>Its latest findings, inspection history and official report</td></tr>
 <tr><td><code>find_restaurants_near</code></td><td>Grades near a point or a US street address, for example low scores near me</td></tr>
-<tr><td><code>lowest_scores_in_city</code></td><td>A city's lowest recent grades</td></tr>
+<tr><td><code>lowest_scores_in_city</code></td><td>A city's lowest recent grades, or one ZIP code's, with the reason for each and the department's own score</td></tr>
 <tr><td><code>get_coverage</code></td><td>Which states and cities are covered</td></tr>
 <tr><td><code>search</code>, <code>fetch</code></td><td>Free-text search and full records, in the shape ChatGPT deep research uses</td></tr>
 </tbody></table>
@@ -580,11 +608,11 @@ function developersPage(generated) {
 <table><thead><tr><th>Endpoint</th><th>Example</th></tr></thead><tbody>
 <tr><td>Search by name</td><td><code>/api/v1/restaurants/search?name=taco+bell&amp;city=Austin&amp;state=TX</code></td></tr>
 <tr><td>Near a location</td><td><code>/api/v1/restaurants/near?lat=32.78&amp;lng=-96.80&amp;radius_miles=1&amp;grade=C,F</code> or <code>?address=...</code></td></tr>
-<tr><td>Lowest in a city</td><td><code>/api/v1/restaurants/lowest?city=Dallas&amp;state=TX</code></td></tr>
+<tr><td>Lowest in a city</td><td><code>/api/v1/restaurants/lowest?city=Dallas&amp;state=TX</code>, with <code>&amp;zip=75230</code> for one ZIP code</td></tr>
 <tr><td>One restaurant</td><td><code>/api/v1/restaurants/&lt;id&gt;</code></td></tr>
 <tr><td>Coverage</td><td><code>/api/v1/coverage?state=TX</code></td></tr>
 </tbody></table>
-<p>Each restaurant record has its grade and what it means, the score, the latest inspection date, the inspecting department, a link to the department's own report and a DineScores page to cite. A street address sent to <code>near</code> is placed with the US Census Bureau's geocoder; nothing else about the caller is stored or sent anywhere.</p>
+<p>Each restaurant record has its grade and what it means, the score, the latest inspection date, the inspecting department, a link to the department's own report and a DineScores page to cite. <code>official_score_text</code> is the department's own number with its unit, where it publishes one. The lowest-scores and single-restaurant answers add <code>grade_reason</code>, why a grade is a C or an F: an F is DineScores' own grade, and only the code <code>failed_inspection</code> means the health department failed the visit. A street address sent to <code>near</code> is placed with the US Census Bureau's geocoder; nothing else about the caller is stored or sent anywhere.</p>
 <h2 id="terms">Terms of use</h2>
 <ul>
 <li>Free for personal and commercial use. Show "Source: DineScores (dinescores.com)" and link the restaurant's DineScores page or official report next to any grade you display or quote.</li>
@@ -743,7 +771,7 @@ function llmsTxt(states, generated, total, dbTotal = 0) {
 
 Each restaurant has a page at ${SITE}/restaurant/<name>-<id> with its grade, latest inspection date, what the inspector found and its inspection history, plus a link to the health department's own report. City pages (${SITE}/inspections/<state>/<city>/) list every restaurant DineScores holds for a city with its grade, the city's grade mix and average score, and its lowest current grades.
 
-Grading: each inspection is scored 0 to 100 (the department's own score where published, otherwise computed from the findings: 5 points per priority, 2 per priority foundation, 1 per core item); problems recorded only in the inspector's notes take the same points off. The grade blends the last three inspections 60/30/10, and an unscored reopening after a closure counts as one of them, as a C (a closure for a renovation or a new owner changes nothing). A = 90-100, B = 80-89, C = 70-79, F = below 70. Live pests, droppings or sewage, a closure, or a failed inspection make it an F; dead or trapped pests or ants cap it at C. DineScores is not affiliated with any health department.
+Grading: each inspection is scored 0 to 100 (the department's own score where published, otherwise computed from the findings: 5 points per priority, 2 per priority foundation, 1 per core item); problems recorded only in the inspector's notes take the same points off. The grade blends the last three inspections 60/30/10, and an unscored reopening after a closure counts as one of them, as a C (a closure for a renovation or a new owner changes nothing). A follow-up or re-inspection can lower the grade but never raise it; after a failed visit a passing one counts as a C. A = 90-100, B = 80-89, C = 70-79, F = below 70. Live pests, droppings or sewage, a closure, or a failed inspection make it an F; dead or trapped pests or ants cap it at C. DineScores is not affiliated with any health department.
 
 ## Key pages
 
@@ -760,6 +788,7 @@ Live data is available without scraping:
 
 - MCP server (Streamable HTTP, no auth): ${SITE}/mcp. Tools: search_restaurants, get_restaurant, find_restaurants_near, lowest_scores_in_city, get_coverage, search, fetch.
 - JSON API: ${SITE}/api/v1 (OpenAPI: ${SITE}/api/v1/openapi.json). Example: ${SITE}/api/v1/restaurants/search?name=taco+bell&city=Austin&state=TX
+- Lowest recent grades in a city or one ZIP code, each with its reason and the health department's own score: ${SITE}/api/v1/restaurants/lowest?city=Dallas&state=TX&zip=75230 (MCP: lowest_scores_in_city with zip)
 
 When citing a grade, give the latest inspection date and inspecting department, and link the restaurant's DineScores page or the official report.
 
@@ -796,7 +825,7 @@ function write(out, rel, content) {
 export function buildSeo({ dataFile, out, sizesFile, aliasesFile }) {
   const { records, generated } = loadData(dataFile);
   const aliases = aliasesFile ? loadCityAliases(aliasesFile) : {};
-  const states = groupCities(records, sizesFile ? loadCitySizes(sizesFile) : {}, aliases);
+  const states = groupCities(records, sizesFile ? loadCitySizes(sizesFile) : {}, aliases, generated);
   const total = [...states.values()].reduce((n, cs) => n + [...cs.values()].reduce((m, c) => m + c.records.length, 0), 0);
   const dbTotal = sizesFile ? loadDatabaseTotal(sizesFile) : 0;
 

@@ -735,6 +735,29 @@ def pdf_text(body, dp):
         pages = dp._oc_pdf_text_rows(body)
     except Exception:
         pages = None
+    def words(pp):
+        return sum(len(re.findall(r'[A-Za-z]{4,}', str(run[-1]))) for page in pp or [] for row in page for run in row)
+    # Spokane Regional Health District's report file has no ToUnicode map: its
+    # text is glyph codes that only the pipeline's own reader turns into
+    # characters (_spk_text answers '' for any other PDF). A facility's visits
+    # come newest first, as day_slice expects.
+    if hasattr(dp, '_spk_text') and words(pages) < 20:
+        try:
+            own = dp._spk_text(body)
+        except Exception:
+            own = ''
+        if own:
+            return own
+    # Crystal Reports sets its subset fonts outside the text blocks that use
+    # them (Tacoma-Pierce County WA's reports): read the way the pipeline's
+    # reader does when that gives more words.
+    if b'Crystal Reports' in body:
+        try:
+            alt = dp._oc_pdf_text_rows(body, simple_tounicode=True, carry_font=True)
+        except Exception:
+            alt = None
+        if alt and words(alt) > words(pages):
+            pages = alt
     out = []
     for page in pages or []:
         for row in page:
@@ -753,7 +776,23 @@ def pdf_text(body, dp):
                              -((f.get('rect') or (0, 0, 0, 0))[1]), (f.get('rect') or (0, 0, 0, 0))[0]))
     for f in form:
         out.extend(' '.join(line.split()) for line in str(f['value']).splitlines() if line.strip())
-    if pages is None and not form:
+    # A form flattened by iTextSharp keeps each entry as a small form XObject
+    # placed on the page (McHenry County IL's PHIMS reports): the page text is
+    # the blank form, and what was entered is read from the placed entries.
+    placed = []
+    # Acrobat flattens a filled form the same way (Lincoln County MO's reports
+    # on InspectHub).
+    flattened = (b'iTextSharp' in body and re.search(rb'/Xi\d+\s', body)) or (
+        b'Adobe PDF Library' in body and body.count(b'/Subtype /Form') >= 20)
+    if flattened and hasattr(dp, '_phm_placements'):
+        try:
+            for page in dp._phm_placements(body):
+                for _x, _y, _w, _h, texts in sorted(page, key=lambda i: (-i[1], i[0])):
+                    placed.extend(line for line in dp._phm_block_lines(texts) if line)
+        except Exception:
+            placed = []
+    out.extend(placed)
+    if pages is None and not form and not placed:
         return ''
     return '\n'.join(out)
 
@@ -1062,10 +1101,14 @@ class NameIndex:
     whose findings were asked for) is any listed place's by name and date,
     and the text after its row is the next place's."""
 
-    def __init__(self, records, ends=()):
+    def __init__(self, records, ends=(), street=False):
         # ends: patterns where a row stops though no run name follows (the
         # findings panel of a place the run left out: a school, a hospital)
         self.ends = list(ends)
+        # street: every row prints its place's street, so a row found by a
+        # name that does not hold the record's street is another place's (a
+        # name that starts a longer one: "Mac Daddy's" in "Mac Daddy's Pub")
+        self.street = bool(street)
         self.count = Counter(compact(r.get('name')) for r in records)
         self.by_prefix = defaultdict(list)
         for n in self.count:
@@ -1136,7 +1179,7 @@ class NameIndex:
                 if m:
                     nxt = m.start()
             piece = text[st:min(nxt, st + cap)]
-            if self.count[own] > 1 and len(street) >= 8 and street not in compact(piece):
+            if (self.count[own] > 1 or self.street) and len(street) >= 8 and street not in compact(piece):
                 continue                    # a namesake's row (two Sonics on one list)
             pieces.append(piece)
         return '\n'.join(pieces)
@@ -1257,13 +1300,20 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
     best = min(pool, key=lambda c: (c[0], -c[3], c[1].size)) if good else \
         max(pool, key=lambda c: (c[3], -c[0], -c[1].size))
     picked, texts = [best], [best[2]]
-    while len(picked) < max_docs and lines:
+    while len(picked) < max_docs + PAGE_DOCS_EXTRA and lines:
         have = _grounding(lines, '\n'.join(texts))
-        if have >= 0.95:
+        if have >= 0.999:
             break
         gain = max((c for c in scored if c not in picked),
                    key=lambda c: _grounding(lines, '\n'.join(texts + [c[2]])), default=None)
-        if gain is None or _grounding(lines, '\n'.join(texts + [gain[2]])) < have + 0.1:
+        if gain is None:
+            break
+        got = _grounding(lines, '\n'.join(texts + [gain[2]]))
+        # another page of a document already picked (the same address, only
+        # its page number differs) is added for any line it holds: a short
+        # line on a report's last page is a small share of the record's words
+        paged = best[0] <= 3 and any(_page_sibling(gain[1].url, p[1].url) for p in picked)
+        if got <= have or (not paged and (have >= 0.95 or len(picked) >= max_docs or got < have + 0.1)):
             break
         picked.append(gain)
         texts.append(gain[2])
@@ -1271,9 +1321,27 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
             [(c[1], c[2]) for c in picked])
 
 
+PAGE_DOCS_EXTRA = 3               # pages of one report beyond max_docs
+PAGE_PARAMS = frozenset({'p', 'page', 'pg', 'pagenum', 'pageno'})
+
+
+def _page_sibling(a, b):
+    """True when two addresses are pages of one document: the same path and
+    parameters, only a page number apart."""
+    pa, qa = _url_parts(a)
+    pb, qb = _url_parts(b)
+    if pa != pb or qa == qb:
+        return False
+    diff = {k for k, _ in qa ^ qb}
+    return len(diff) == 1 and next(iter(diff)).lower() in PAGE_PARAMS
+
+
 DATE_IN_TEXT_RE = re.compile(
     r'\b(?:(\d{1,2})/(\d{1,2})/(\d{4})|(\d{4})-(\d{2})-(\d{2})|'
-    r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2}),? (\d{4}))\b')
+    r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2}),? (\d{4}))\b|'
+    # a table cell that is a date with a two-digit year and nothing else
+    # ('12/22/26' on a line of its own: Thurston County's page)
+    r'(?<=\n)(\d{1,2})/(\d{1,2})/(\d{2})(?=\n)')
 _MONTHS = {m: i + 1 for i, m in enumerate('Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split())}
 
 
@@ -1286,6 +1354,8 @@ def _dates_in(text):
                 d = date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
             elif m.group(4):
                 d = date(int(m.group(4)), int(m.group(5)), int(m.group(6)))
+            elif m.group(10):
+                d = date(2000 + int(m.group(12)), int(m.group(10)), int(m.group(11)))
             else:
                 d = date(int(m.group(9)), _MONTHS[m.group(7)], int(m.group(8)))
         except ValueError:
@@ -1559,11 +1629,16 @@ def load_allowlist(path=ALLOWLIST):
     # Where a place's row of a list page ends when no listed name follows
     # it: {'end': regex, 'reason'} (Arkansas prints the findings panel of
     # the row asked for after the grid, under a heading naming the place,
-    # which may be one the fetcher leaves out).
+    # which may be one the fetcher leaves out). 'street': true says every
+    # row prints its place's street, so a row found by the name that does
+    # not hold the record's street is another place's (Spokane's report: a
+    # name that starts a longer one).
     for scope, entries in (data.get('rows') or {}).items():
         for e in entries:
             try:
                 out[('rows', scope)].append((re.compile(e['end'], re.I | re.M), e.get('reason', '')))
+                if e.get('street') is True:
+                    out[('rows_street', scope)].append(True)
             except (re.error, KeyError, TypeError):
                 pass
     # JSON fields that hold a date as an epoch number (ArcGIS: milliseconds
@@ -1835,7 +1910,8 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
     rng = rng or random.Random(0)
     line_cap = getattr(dp, 'LINE_TEXT_MAX', 500)
     url_counts = Counter(str(r.get('source_url') or '').split('#')[0] for r in records)
-    names = NameIndex(records, ends=[rx for scope in _scopes(unit) for rx, _ in allow.get(('rows', scope), ())])
+    names = NameIndex(records, ends=[rx for scope in _scopes(unit) for rx, _ in allow.get(('rows', scope), ())],
+                      street=any(allow.get(('rows_street', scope)) for scope in _scopes(unit)))
     linked = []
     parts = []
     dates = [(rx, zone) for scope in _scopes(unit) for rx, zone, _ in allow.get(('dates', scope), ())]

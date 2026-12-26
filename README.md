@@ -120,9 +120,33 @@ before it is not an F follows a closure no inspection records (a renovation,
 a new owner, the off season) and changes no grade: it is shown as a
 "Reopened" tag only. A reopening visit with its own
 score or findings is an ordinary inspection. A follow-up that only confirms
-the cited items were corrected is shown ("Corrected" tag) and never graded.
+the cited items were corrected is shown in the visit history ("Findings
+corrected") and never graded.
 Until 2026-12-10 an unscored reopening was a tag only and the closure stayed
 the grade.
+
+**A follow-up or re-inspection can lower a grade but never raise it**
+(owner decision 2026-12-24, after comparing the method with Ecolab's Hazel
+Score, which never scores a re-inspection). A re-check looks only at what the
+earlier visit cited, so a clean one is not a clean kitchen: until then a
+place that failed on Monday and passed its re-check on Tuesday showed an A,
+and 87% of Boston's newest visits were such a 100. Now a follow-up that
+scores higher than the visit before it is left out of the blend; after an F
+it counts as a 70, a C, held in the C band while it is the newest visit,
+like a reopening. A follow-up that scores the same or lower counts like any
+visit. A visit is a follow-up when its type says so (follow-up,
+re-inspection, recheck, revisit, compliance; never a type that also names a
+routine or standard visit, a re-score or a reopening), or, where the
+department publishes no type (Boston, Houston, Oklahoma), when it scores
+higher than the visit before it within 21 days. Departments whose
+re-inspection is a full inspection keep counting it: New York City (its
+letter comes from the re-inspection), North Carolina, Wake, Union and
+Buncombe counties NC and Jefferson County CO. The rule lives in
+`followup_effective` / `mark_followups` (data.js, `h` entries flagged
+`'f'`) and `_d1_entries_sql` (D1), which must agree; the stored rows were
+re-weighted by `scripts/followup_regrade.py`
+(`data/d1_seed_2026-12-24_followups_never_lift.sql.gz`: about 26,100
+letters, almost all down one).
 
 ### 4. Pests and sewage
 
@@ -381,7 +405,7 @@ python dinescores_pipeline.py --mode test
 | San Diego County | County DEH public site (`sdfoodinfo.org`) JSON search, one form-encoded POST per 1,000 facilities for a date window; each facility carries its full inspection history with violations inline. OFFICIAL 0-100 score and A/B/C grade on routine inspections, the county's major/minor flag per violation, coordinates. Closures ("Ordered Closed"/"Self Closed") cap the grade at F; "No Access" visits are skipped. Routine and re-inspections only. |
 | Omaha / Douglas County | County ArcGIS layer (one row per inspection since Dec 2025, with coordinates and the county's A-F rating) plus each inspection's public PDF report, parsed with the standard library for the inspector's P / PF / C totals and the OUT items; `risk = 100 - 5P - 2PF - C`. An unreadable PDF drops the inspection rather than shipping it clean (the county's endpoint 500s on ~2% of reports). |
 | Orange County, CA (Anaheim, Santa Ana, Irvine, ...) | The county's MyHealthDepartment portal ignores every date filter and answers only its newest 225 inspections (about 1.7 days), so a separate workflow (`poll-orange-county.yml`) polls it every Monday-Saturday morning and keeps the last ten days in `data/orange_county_inspections.jsonl`; the Sunday refresh rebuilds data.js from that sidecar. The county publishes no numeric score, only Pass / Reinspection / Closed (mapped to 90 / 75 / 50); each inspection's printable PDF report is parsed with the standard library for its violations and the county's MAJ/MIN/OUT tags. An inspection ships once its printable has been read (after five days of failed retries it ships with the county's result alone). |
-| San Antonio (Metro Health) | Tyler `healthinspections.us` portal (a different template from Houston's): one-day searches list every facility inspected that day (100-result cap, partitioned by zip when hit); the facility page carries each inspection's OFFICIAL 0-100 score (100 minus demerits) and violation text in four layouts. Census-geocoded. |
+| San Antonio (Metro Health) | Tyler `healthinspections.us` portal (a different template from Houston's): one-day searches list every facility inspected that day (100-result cap, partitioned by zip when hit); the facility page carries each inspection's OFFICIAL 0-100 score (100 minus demerits) and violation text in four layouts. Census-geocoded. Metro Health left that portal on 2026-11-16: visits from then on come from the city's weekly "Restaurant Reports" spreadsheets on sa.gov and the report PDF each row links (the Texas 47-item form: the city's score, every item's mark and the inspector's words). The city's new search page is not read: it leaves out the low-scoring visits. |
 | Nashville, Memphis, Knoxville, Chattanooga | Tennessee Department of Health on the MyHealthDepartment portal, slug `tennessee`. Statewide queries exceed the portal's 225-row cap every weekday and its pagination is unstable, so each metro is fetched in "bucket mode": one-day windows x city-name search terms x purpose (Routine / Follow-Up), rows kept only when their city is in the metro's allowlist and the program is Food Service Establishment. OFFICIAL 100-point score in the search rows; observations from the detail pages. |
 | Gwinnett County, GA (Atlanta suburbs) | GNR Health (Gwinnett, Newton, Rockdale) on the MyHealthDepartment portal: OFFICIAL 0-100 score and A/B/C/U grade, detail-page observations. Atlanta proper (Fulton, DeKalb, Cobb) is not on that portal. |
 | Las Vegas (SNHD) | Southern Nevada Health District live JSON API (~18k permits across Clark County): official grade + demerits + coordinates per permit, violation descriptions with demerit values, and prior-inspection history. Demerit bands map exactly onto `risk = 100 - demerits` (A: 0-10, B: 11-20, C: 21-40). Permits with unreadable details are skipped, never recorded as clean. |

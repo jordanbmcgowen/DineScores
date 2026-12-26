@@ -39,11 +39,11 @@ const CORS = {
 
 const INSTRUCTIONS = `DineScores has restaurant health inspection grades from official US city, county and state health department records (over 750,000 restaurants and other food kitchens such as schools and hospitals, refreshed weekly).
 
-Grades: A 90-100 (${GRADE_LABELS.A}: few or minor violations), B 80-89 (${GRADE_LABELS.B}), C 70-79 (${GRADE_LABELS.C}), F below 70 (${GRADE_LABELS.F}). Active pests, sewage, a closure or a failed inspection make it an F whatever the score. The score blends the last three inspections 60/30/10.
+Grades: A 90-100 (${GRADE_LABELS.A}: few or minor violations), B 80-89 (${GRADE_LABELS.B}), C 70-79 (${GRADE_LABELS.C}), F below 70 (${GRADE_LABELS.F}). Live pests, sewage, a closure, a failed inspection or a latest inspection under 70 make it an F whatever the score. The score blends the last three inspections 60/30/10; a follow-up or re-inspection can lower it but never raise it.
 
-How to use: find a restaurant with search_restaurants (name plus city or state), then get_restaurant for its findings and history. find_restaurants_near takes coordinates or a US street address; pass grades ["C","F"] for low scores nearby. lowest_scores_in_city lists a city's worst recent grades. get_coverage says which places are covered; if a city is missing, say DineScores does not cover it rather than guessing.
+How to use: find a restaurant with search_restaurants (name plus city or state), then get_restaurant for its findings and history. find_restaurants_near takes coordinates or a US street address; pass grades ["C","F"] for low scores nearby. lowest_scores_in_city lists a city's worst recent grades, with the reason for each; add zip for one ZIP code. get_coverage says which places are covered; if a city is missing, say DineScores does not cover it rather than guessing.
 
-When answering: give the grade, the latest inspection date and the inspecting department, link the dinescores_url (and official_report_url when present), and say grades summarise what inspectors recorded on the days they visited; they are not an official rating or a review of the food.`;
+When answering: give the grade, the latest inspection date and the inspecting department, link the dinescores_url (and official_report_url when present), and say grades summarise what inspectors recorded on the days they visited; they are not an official rating or a review of the food. An F is DineScores' grade: say an inspection was failed only when grade_reason.code is failed_inspection. official_score_text is the department's own number.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
@@ -101,12 +101,13 @@ export const TOOLS = [
   {
     name: 'lowest_scores_in_city',
     title: 'Lowest health grades in a city',
-    description: 'The restaurants with the lowest recent health inspection grades (F first, then C, lowest score first) in a city, from inspections in the last 18 months.',
+    description: 'The restaurants with the lowest recent health inspection grades (F first, then C, lowest score first) in a city, from inspections in the last 18 months. Pass zip for one ZIP code of the city. Each has the reason for its grade (grade_reason) and the health department\'s own latest score where it publishes one (official_score_text).',
     inputSchema: {
       type: 'object',
       properties: {
         city: { type: 'string' },
         state: { type: 'string', description: 'US state name or two-letter code (recommended: many city names repeat)' },
+        zip: { type: 'string', description: 'Five-digit ZIP code in that city, e.g. "75230" (optional)' },
         limit: { type: 'integer', minimum: 1, maximum: 50, description: 'Max results (default 20)' },
       },
       required: ['city'],
@@ -337,7 +338,9 @@ export async function callTool(name, args, context) {
       return r.status === 200 ? toolResult(r.body) : toolError(failText(r));
     }
     case 'lowest_scores_in_city': {
-      const r = await apiGet(context, '/api/v1/restaurants/lowest', { city: args.city, state: args.state, limit: args.limit });
+      const r = await apiGet(context, '/api/v1/restaurants/lowest', {
+        city: args.city, state: args.state, zip: args.zip, limit: args.limit,
+      });
       return r.status === 200 ? toolResult(r.body) : toolError(failText(r));
     }
     case 'get_coverage': {
@@ -412,8 +415,9 @@ async function fetchRecord(id, context) {
     `${x.name}`,
     `${[x.address, x.city, x.state, x.zip].filter(Boolean).join(', ')}`,
     `DineScores grade: ${x.grade || 'not rated'}${x.score !== null ? ` (score ${x.score}/100)` : ''}. ${x.grade_meaning}.`,
-    x.grade_note || '',
+    x.grade_reason ? `Why: ${x.grade_reason.text}.` : (x.grade_note || ''),
     `Latest inspection: ${x.latest_inspection_date || 'unknown'}${x.inspection_date_precision === 'month' ? ' (the department publishes the month only)' : ''}${x.inspected_by ? ` by ${x.inspected_by}` : ''}. Inspections on file: ${x.inspections_on_file}.`,
+    x.official_score_text ? `The health department's own number for that inspection: ${x.official_score_text}.` : '',
     x.official_report_url ? `${x.official_report_kind === 'search' ? "Health department's search page" : 'Official report'}: ${x.official_report_url}` : '',
     '',
     x.violations.length ? 'Findings at the latest inspection:' : 'No findings recorded at the latest inspection.',

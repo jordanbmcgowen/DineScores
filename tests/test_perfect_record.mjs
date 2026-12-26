@@ -49,11 +49,25 @@ await test('a report is perfect at 100 with nothing cited; notes alone do not co
 });
 
 await test('follow-ups, rechecks and complaint visits are not full inspections', () => {
-  for (const t of ['Routine', 'Routine Inspection', 'Standard', 'Inspection', '', 'Comprehensive', 'Regular', 'Permitting', 'Retail Food 2025', 'Scheduled']) {
+  for (const t of ['Routine', 'Routine Inspection', 'Standard', 'Inspection', '', 'Comprehensive', 'Regular', 'Permitting', 'Retail Food 2025', 'Scheduled', 'Routine Compliance Inspection']) {
     assert.equal(isFullInspection({ inspection_type: t }), true, t);
   }
   for (const t of ['Follow-Up', 'Follow up', 'Routine (Follow-up)', 'Re-Inspection', 'Reinspection', 'Recheck', 'Re-score Grade Inspection', 'Complaint', 'Complaint Partial', 'Reopening', 'Pre-Opening', 'Preoperational', 'Food-Licensing Inspection', 'Opening Inspection']) {
     assert.equal(isFullInspection({ inspection_type: t }), false, t);
+  }
+  // The grading rule's other follow-up words (the pipeline's FOLLOWUP_TYPE_WORDS).
+  for (const t of ['Compliance', 'Compliance Inspection', 'COMPL', 'Revisit', 'Re-Visit', 'Re-Insp', 'Reinsp.']) {
+    assert.equal(isFullInspection({ inspection_type: t }), false, t);
+  }
+});
+
+await test('a clean follow-up months after a finding earns nothing', () => {
+  // The never-lift rule keeps the row's date and score on the follow-up while
+  // the grade comes from the visits before it: an A at 100 with a finding behind it.
+  const row = { ...ROW, inspection_date: '2026-12-14', risk_score: 100, vetted_grade: 'A' };
+  for (const type of ['Follow-Up', 'Compliance', 'Revisit']) {
+    const history = [visit('2026-12-14', 100, [], type), visit('2026-09-01', 96, CITED), visit('2026-03-01', 100)];
+    assert.equal(perfectRecord(row, history, TODAY), null, type);
   }
 });
 
@@ -251,14 +265,14 @@ await test('a score-only department: "scored 100 out of 100", never "nothing cit
 
 await test('the restaurant page shows the card only for a perfect record', () => {
   const history = [visit('2026-12-14', 100), visit('2026-06-02', 100), visit('2025-11-20', 94, CITED)];
-  const page = renderRestaurant(ROW, history, null, [], [], [], null, TODAY);
+  const page = renderRestaurant(ROW, history, null, [], [], [], null, [], TODAY);
   assert.ok(page.includes('id="perfect"'));
   assert.ok(page.includes('That makes 2 perfect inspections in a row'));
   assert.ok(page.includes('.pf-kit{'), 'styles ship with the page');
-  const cited = renderRestaurant({ ...ROW, risk_score: 96, weighted_score: 96 }, [visit('2026-12-14', 96, CITED)], null, [], [], [], null, TODAY);
+  const cited = renderRestaurant({ ...ROW, risk_score: 96, weighted_score: 96 }, [visit('2026-12-14', 96, CITED)], null, [], [], [], null, [], TODAY);
   assert.ok(!cited.includes('id="perfect"'));
   const reopened = renderRestaurant({ ...ROW, risk_score: 70, weighted_score: 70, vetted_grade: 'C' },
-    [visit('2026-12-14', 70, [], 'Reopening')], null, [], [], [], null, TODAY);
+    [visit('2026-12-14', 70, [], 'Reopening')], null, [], [], [], null, [], TODAY);
   assert.ok(!reopened.includes('id="perfect"'));
 });
 

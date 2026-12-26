@@ -151,7 +151,9 @@ jobs:
               data = json.load(open('/tmp/oc_freshness.json'))
           except (OSError, ValueError):
               data = {}
+          import os
           today = date.today().isoformat()
+          run_id = os.environ.get('GITHUB_RUN_ID', '')
           bad = []
           if 'Orange County' not in data.get('groups', {}):
               bad.append('Orange County: no outcome recorded (pipeline did not reach its output phase)')
@@ -159,11 +161,13 @@ jobs:
               if group != 'Orange County':
                   continue
               run = g.get('last_run') or {}
-              if run.get('at') == today and run.get('status') in ('error', 'blocked', 'skipped'):
+              # this poll's own outcome (the pipeline writes the run id), not
+              # a permit sweep's from earlier today
+              mine = (run.get('run') == run_id) if run_id else run.get('at') == today
+              if mine and run.get('status') in ('error', 'blocked', 'skipped'):
                   bad.append(f"{group}: {run['status']} - {run.get('detail') or 'no records shipped'}")
-              elif run.get('at') != today:
-                  bad.append(f"{group}: no outcome recorded today (pipeline did not reach its output phase)")
-          import os
+              elif not mine:
+                  bad.append(f"{group}: no outcome recorded this run (pipeline did not reach its output phase)")
           if os.environ.get('D1_OUTCOME') == 'failure':
               bad.append('D1 update failed (the committed sidecar re-upserts it on the next poll)')
           for b in bad:

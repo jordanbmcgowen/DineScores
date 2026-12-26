@@ -164,6 +164,14 @@ class DaySliceTest(unittest.TestCase):
         self.assertIn('Cold holding', text)
 
 
+class ShortYearCellTest(unittest.TestCase):
+    def test_a_cell_that_is_a_two_digit_year_date(self):
+        text = 'Taco Place\n|\n12/22/26\n|\nMilk at 45.\nLast service was on 10/22/26.\nTaco Place\n|\n9/2/26\n|\nClean.\n'
+        self.assertEqual([d for _, d in q._dates_in(text)], ['2026-12-22', '2026-09-02'])
+        self.assertIn('Milk at 45', q.day_slice(text, '2026-12-22'))
+        self.assertNotIn('Clean', q.day_slice(text, '2026-12-22'))
+
+
 class LinkTest(unittest.TestCase):
     def test_own_url_beats_name_and_date(self):
         own = doc('Taco Place 11/03/2026 Cold holding at 50F observed', url='https://a.example/insp?id=9')
@@ -286,6 +294,35 @@ class LinkTest(unittest.TestCase):
         self.assertIn('PLUMBING', part)
         self.assertNotIn('FOOD CONTACT', part)
         self.assertEqual(doc('one line, of prose\nand another', ctype='text/plain').kind, 'text')
+
+class PagedReportTest(unittest.TestCase):
+    """A report filed as one page of text per address: every page of it is
+    the record's, however short the line it holds."""
+
+    def test_a_short_line_on_another_page_is_still_linked(self):
+        base = 'https://archive.example/PageText.aspx?i=970951&dbid=0&p='
+        long_words = ('The soap dispenser behind the front counter has detached from the wall and the sanitizer test '
+                      'strips were not available at the facility while one wall panel is lacking above the walk-in '
+                      'freezer near the damaged north wall')
+        pages = [doc('<pre>Several food handler cards were expired. Page 1 of 3 PR0517361</pre>', url=base + '1'),
+                 doc(f'<pre>{long_words}. Page 2 of 3 PR0517361</pre>', url=base + '2'),
+                 doc('<pre>No re-inspection planned. Page 3 of 3 PR0517361</pre>', url=base + '3'),
+                 doc('<pre>Another permit entirely. Page 1 of 1 PR0999999</pre>',
+                     url='https://archive.example/PageText.aspx?i=970999&dbid=0&p=1')]
+        r = record(lines=['Several food handler cards were expired.', long_words, 'No re-inspection planned.'],
+                   source_id='sjq_PR0517361_20261103', url='https://archive.example/DocView.aspx?id=970951&page=1')
+        d, text, how, picked = q.link(r, pages, {})
+        self.assertEqual(sorted(p[0].url[-1] for p in picked), ['1', '2', '3'])
+        self.assertIn('food handler cards', text)
+        self.assertIn('No re-inspection planned', text)
+
+    def test_page_siblings(self):
+        a = 'https://archive.example/PageText.aspx?i=1&dbid=0&p=2'
+        self.assertTrue(q._page_sibling(a, a.replace('p=2', 'p=3')))
+        self.assertFalse(q._page_sibling(a, a.replace('i=1', 'i=2')))
+        self.assertFalse(q._page_sibling(a, a))
+        self.assertFalse(q._page_sibling(a, 'https://archive.example/Other.aspx?i=1&dbid=0&p=3'))
+
 
 class CoverageTest(unittest.TestCase):
     def test_form_words_and_item_numbers_do_not_count(self):
