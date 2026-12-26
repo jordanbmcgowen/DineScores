@@ -127,6 +127,42 @@ class LineTests(unittest.TestCase):
         self.assertIn('Sewage backing up from the floor drain', kept)
         self.assertTrue(dp.has_active_pest_or_sewage(dp.finding_text(kept)))
 
+    def test_the_sentence_with_a_slash_reads_as_dirty_water(self):
+        # three places stood as F's on 2026-12-26 for a leak under a sink
+        cases = (
+            ('52: 5-402.13 Observed sewage/leaking dirty water that was not conveyed to the point of disposal and '
+             'sewage system was not constructed, maintained and operated according to law: observed steady leak '
+             'underneath sink near dish pit area leaking. Corrective Actions: Repair affected plumbing fixture so '
+             'that it drains properly.',
+             'Observed leaking dirty water that was not conveyed to the point of disposal as the law requires: '
+             'observed steady leak underneath sink'),
+            ('52: 5-402.13 Observed sewage / dirty water leaking from drainpipe. Corrective Actions: Repair '
+             'affected plumbing fixture so that it drains properly.', 'Observed dirty water leaking from drainpipe.'),
+            ('52: 5-402.13 Observed sewage/leaking dirty water that was not disposed through an approved '
+             'facility-Dirty water leaking from drain pipe located underneath 3 compartment sink. Corrective '
+             'Actions: Repair affected plumbing fixture so that it drains properly.',
+             'Observed leaking dirty water that was not disposed through an approved facility-Dirty water leaking'),
+            ('52: 5-402.13 Observed sewage or leaking dirty water that was not conveyed to the point of disposal: '
+             'observed leaking water in and around area of drain pipe. Corrective Actions: Repair affected '
+             'plumbing fixture to dispose of sewage or dirty water properly.',
+             'Observed leaking dirty water that was not conveyed to the point of disposal: observed leaking water'),
+        )
+        for line, shipped in cases:
+            out = dp._aph_line(line)
+            self.assertIn(shipped, out)
+            self.assertNotIn('sewage', out.lower(), out)
+            self.assertFalse(dp.has_active_pest_or_sewage(dp.finding_text(out)), out)
+        # what an inspector types into the sentence stays, the sentence's second half does not
+        out = dp._aph_line('52: 5-402.13 Observed sewage from three bay sink that was not conveyed to the point of '
+                           'disposal and sewage system was not constructed, maintained and operated to be in good '
+                           'repair Corrective Actions: Repair affected plumbing fixture so that it drains properly.')
+        self.assertIn('Observed sewage from three bay sink that was not conveyed to the point of disposal as the '
+                      'law requires', out)
+        # sewage seen, after the slash sentence, is still sewage
+        out = dp._aph_line('52: 5-402.13 Observed sewage/leaking dirty water that was not conveyed to the point of '
+                           'disposal: sewage backing up from the floor drain onto the kitchen floor.')
+        self.assertTrue(dp.has_active_pest_or_sewage(dp.finding_text(out)))
+
     def test_what_an_inspector_wrote_about_sewage_or_pests_stays(self):
         sewage = dp._aph_line('52: 5-402.13 Observed sewage backing up from the floor drain in the kitchen. '
                               'Corrective Actions: [CORRECTIVE ACTION] Repair affected plumbing fixture to '
@@ -343,6 +379,26 @@ class NotesTests(unittest.TestCase):
         self.assertTrue(closed(['No hot water in the building.', 'Establishment must remain closed until hot water '
                                                                  'is restored and the inspector has verified it.']))
         self.assertTrue(closed(['Establishment is closed due to sewage backing up in the kitchen.']))
+        self.assertTrue(closed(['PIC placed establishment under self-closure due to multiple imminent health and '
+                                'safety issues. Establishment must remain closed until approved to re-open.']))
+        self.assertTrue(closed(['No hot water. Establishment must cease operations until hot water is restored.']))
+        self.assertTrue(closed(['Establishment must close immediately.']))
+        self.assertTrue(closed(['Establishment was closed by the inspector due to no water.']))
+        # an order that stops one thing, or the hour of the visit, is not a closure: the five comments that
+        # stood as closures on 2026-12-26 at places the department scored 75 to 93
+        for paragraphs in (['Walk-in cooler not maintaining temperature. Ambient temperature of the cooler was 56F. '
+                            'Establishment must cease using the walk-in cooler until it has been repaired and '
+                            'verified by a health officer.'],
+                           ['Establishment must cease reduced oxygen packaging of Swordfish.'],
+                           ['Establishment must cease using unpasteurized eggs for "eggs to order" (not fully '
+                            'cooked to FDA requirements - over easy, sunny side up).'],
+                           ['Observed no hand sink in food preparation area. Establishment must cease food '
+                            'preparation due to no kitchen facilities.'],
+                           ['Establishment was closed for service but prepping during time of inspection.'],
+                           ['Establishment was closed to the public at time of inspection.'],
+                           ['Establishment must close gaps under the rear door.'],
+                           ['Establishment is closed for the day on Mondays.']):
+            self.assertFalse(closed(paragraphs), paragraphs)
         # a warning, a condition, a lifted suspension, one cooler, a season or building work is not a closure
         for paragraphs in (['Failure to correct may result in permit suspension.'],
                            ['Permit will be suspended if a third failing score occurs within 36 months.'],

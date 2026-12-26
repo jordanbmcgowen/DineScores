@@ -32218,9 +32218,18 @@ _APH_PLACES = None
 APH_TAG_RE = re.compile(r'\s*\[\s*CORR\w*\s+ACTIONS?\s*\]\s*', re.I)
 APH_ITEM_LETTER_RE = re.compile(r'^(\s*\d{1,2})[a-z](\s*:)')
 APH_REWORDS = (
+    # some inspectors' copy of the sentence reads "sewage/leaking dirty
+    # water", "sewage or leaking dirty water", "sewage / dirty water": the
+    # slash covers both and what was seen follows it (a leak under a sink at
+    # three places that stood as F's on 2026-12-26). An inspector who saw
+    # sewage says so in the words after it.
+    (re.compile(r'\bsewage\s*(?:/|or)\s*((?:leaking\s+)?dirty water)\b', re.I), r'\1'),
     (re.compile(r'\bsewage that was not conveyed to the point of disposal and sewage system was not '
                 r'constructed,\s*maintained,?\s*and operated according to law', re.I),
      'waste water that was not conveyed to the point of disposal as the law requires'),
+    # the sentence's second half after words typed into its first
+    (re.compile(r'\b(not conveyed to the point of disposal) and sewage system was not constructed,\s*maintained,?\s*'
+                r'and operated (?:according to law|to be in good repair)', re.I), r'\1 as the law requires'),
     # the same sentence cut short by the inspector, and the section's other
     # one ("... not disposed through an approved facility", printed under a
     # leaking sink trap): Jev read both as sewage seen, eleven F's in Austin
@@ -32345,19 +32354,40 @@ APH_NOTE_HEADING_RE = re.compile(r'^[^.!?]{0,40}:$')
 # happen ("failure to comply may result in permit suspension", "will be
 # suspended if") is not a closure, nor is one that names only a fire or
 # building work (CCEH_NOT_HEALTH_RE).
+# The order must stop the PLACE (2026-12-26: five of the first seven
+# closures read from comments were not closures and stood as F's for half a
+# day, at places the department scored 75 to 93). "Establishment must cease
+# using the walk-in cooler until it has been repaired", "must cease reduced
+# oxygen packaging of Swordfish", "must cease using unpasteurized eggs" and
+# "must cease food preparation due to no kitchen facilities" (a hotel's
+# self-service breakfast room) stop one thing, and "Establishment was closed
+# for service but prepping during time of inspection" is the hour of the
+# visit. So "must cease" counts only with operations, operating or service
+# after it, "must close" only as an order of its own, and "is / was closed"
+# only by someone, due to something, or until it is approved, cleared or
+# re-inspected. **After a first load, read every visit a comment closed
+# (stored `results` 'Closed') beside the department's score.**
 APH_CLOSED_RE = re.compile(
     r"\bpermit(?:'s)? (?:is |has been |was |is being |is hereby |hereby )?(?:temporarily |immediately )?suspended\b"
     r'|\bsuspension of (?:the |your )?(?:food )?permit\b'
     r'|\bcease all (?:food )?(?:operations|service)\b|\bcease operations?\b'
-    r'|\b(?:establishment|facility|restaurant|business) (?:must|shall|is to|will|is ordered to) (?:remain closed|close\b|cease)'
+    r'|\b(?:establishment|facility|restaurant|business) (?:must|shall|is to|will|is ordered to) (?:'
+    r'remain closed'
+    r'|close(?=\W*$| (?:immediately|until|down\b|due to|pending|voluntarily|and (?:remain|cease)))'
+    r'|cease (?:all |any |its )?(?:food )?(?:operations?|operating|service)\b)'
     r'|\b(?:establishment|facility|restaurant|business) (?:is|was|has been) (?:hereby |immediately |voluntarily )?closed '
-    r'(?:by|due to|for|until|because)', re.I)
+    r'(?:by\b|due to\b|because\b'
+    r'|until (?:approv|clear|re-?inspect|further notice|complian|correct|repair|hot water|water|permit|pest|a |the |all ))',
+    re.I)
 APH_NOT_CLOSED_RE = re.compile(
     r'\b(?:may|might|could|can|would|will) (?:result in|lead to|be subject to|be|cause)\b'
     r'|\b(?:subject to|risk of|grounds for|result in|lead to|avoid|prevent) (?:a |the |possible |further )?'
     r'(?:permit )?(?:suspension|closure)\b'
     r'|\bif\b|\bunless\b|\bfailure to\b|\bno longer (?:suspended|closed)\b|\b(?:lifted|reinstated|rescinded)\b'
-    r'|\bpreviously\b|\bwas (?:suspended|closed) on\b', re.I)
+    r'|\bpreviously\b|\bwas (?:suspended|closed) on\b'
+    # the hour of the visit, not an order
+    r'|\bclosed (?:for (?:service|business|the (?:day|night|season|summer|winter|holidays?)|lunch|dinner|breakfast)'
+    r'|to (?:the )?(?:general )?(?:public|customers))\b', re.I)
 
 
 def _aph_closed(paragraphs):

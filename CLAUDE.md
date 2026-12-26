@@ -2873,7 +2873,14 @@ read yet. The ones worth building next:
   own words can read as sewage or a rodent. The last two sewage wordings
   shipped as printed until 2026-12-25: the regex never fired on them, but
   Jev read them as sewage seen, and twelve places held an F for a leak under
-  a sink (found by sampling the F's of the first history loads: 12 of 143).
+  a sink (found by sampling the F's of the first history loads: 12 of 143). A third
+  shape turned up when the rest of the year loaded (2026-12-26, three more
+  false F's): some inspectors' copy of the sentence reads "sewage/leaking
+  dirty water", "sewage or leaking dirty water" or "sewage / dirty water"
+  and is printed over a leak under a sink; the slash form ships as
+  "(leaking) dirty water", and the sentence's second half ("and sewage
+  system was not constructed ...") as "as the law requires" wherever it
+  follows typed-in words.
   **After a first load of a source with stock sentences, sample its F's and
   read the line that made each.** Stored rows were healed with
   `scripts/aph_sewage_heal.py` on a history export of the source
@@ -2910,7 +2917,20 @@ read yet. The ones worth building next:
   must stop is capped at 65 with `results` 'Closed' (`APH_CLOSED_RE`); a
   warning of what may happen, a condition ("if", "failure to") or a lifted
   suspension is not one (`APH_NOT_CLOSED_RE`), nor a closure for a fire or
-  building work with no pest or sewage in the comments. Only a tenant with
+  building work with no pest or sewage in the comments. **The order must
+  stop the place, not one thing in it** (2026-12-26: five of the first seven
+  comment closures were false and stood as F's for half a day at places the
+  department scored 75 to 93): "Establishment must cease using the walk-in
+  cooler until it has been repaired", "must cease reduced oxygen packaging
+  of Swordfish", "must cease using unpasteurized eggs", "must cease food
+  preparation due to no kitchen facilities" (a hotel's self-service
+  breakfast) and "Establishment was closed for service but prepping during
+  time of inspection" are not closures. "Must cease" counts only with
+  operations, operating or service after it, "must close" only as an order
+  of its own, "is / was closed" only by someone, due to something or until
+  it is approved, cleared or re-inspected. **After any load that turns a
+  closure rule on, list the visits it closed (stored `results` 'Closed')
+  and read each beside the department's score.** Only a tenant with
   a reader ships its comments (Austin alone so far): every other
   MyHealthDepartment tenant's "Additional Comments" are still read for the
   reopening verdict only. To add a tenant, sample its comments first (the
