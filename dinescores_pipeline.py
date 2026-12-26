@@ -3287,10 +3287,33 @@ def geocode_address(address, city, state, nominatim_session=None):
 
 # ─── RESTAURANT ID GENERATION ────────────────────────────────────────────────
 
+# One restaurant whose department typed it another way ("633   Folsom St" for
+# "633 Folsom St") hashed to a second id and stood on the site twice: 8,871
+# extra records of 8,652 restaurants on 2026-12-24. scripts/merge_places.py
+# folds them (Jordan's decision of 2026-12-25) and writes every folded id here
+# with the id it went into, so the next visit filed under the other spelling
+# reaches the record that was kept.
+PLACE_ALIASES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'place_aliases.json')
+_PLACE_ALIASES = None
+
+
+def place_aliases():
+    """{folded id: the id it went into}, read once."""
+    global _PLACE_ALIASES
+    if _PLACE_ALIASES is None:
+        try:
+            with open(PLACE_ALIASES_PATH, encoding='utf-8') as f:
+                _PLACE_ALIASES = dict(json.load(f).get('aliases') or {})
+        except FileNotFoundError:
+            _PLACE_ALIASES = {}
+    return _PLACE_ALIASES
+
+
 def make_restaurant_id(name, address, city):
     """Create a stable, unique ID for a restaurant that's consistent across runs."""
     key = f"{name.lower().strip()}|{address.lower().strip()}|{city.lower().strip()}"
-    return hashlib.md5(key.encode()).hexdigest()[:16]
+    rid = hashlib.md5(key.encode()).hexdigest()[:16]
+    return place_aliases().get(rid, rid)
 
 def make_inspection_id(restaurant_id, inspection_date):
     """Create a unique inspection ID."""
@@ -6151,6 +6174,17 @@ def _parse_florida_rows(reader, fname, since_date=None, limit=None, counties=Non
     return results
 
 
+def _fl_text(content):
+    """The extract's text: UTF-8 since about July 2026, Latin-1 before. Read as
+    Latin-1 throughout, "Caf\u00e9" came in as "Caf\u00c3\u0089" and the place
+    was filed a second time under the garbled name (344 stored names on
+    2026-12-24)."""
+    try:
+        return content.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        return content.decode('latin-1')
+
+
 def _fl_cell(row, idx, column):
     """A cell's text, '' when the file has no such column or the row stops short."""
     i = idx.get(column)
@@ -6524,7 +6558,7 @@ def fetch_florida(since_date=None, limit=None, district_files=None, counties=Non
         files = []                  # a backfill chunk that ends before this fiscal year
     for fname in files:
         r = _fl_download(fname)
-        reader = csv_mod.reader(io.StringIO(r.content.decode('latin-1')))
+        reader = csv_mod.reader(io.StringIO(_fl_text(r.content)))
         remaining = max(0, limit - len(results)) if limit else None
         results.extend(_parse_florida_rows(reader, fname, since_date, remaining, counties, rejected,
                                            recheck=set(known)))
@@ -78960,6 +78994,47 @@ def _load_existing_data_js(path):
         return []
 
 
+def fold_aliased_records(records, aliases=None):
+    """data.js records with each folded id (place_aliases) joined into the
+    record it went into: the newer visit's record (the worse one of a day),
+    both histories, both counts. (records, how many were folded)."""
+    aliases = place_aliases() if aliases is None else aliases
+    if not any(rec.get('i') in aliases for rec in records):
+        return records, 0
+    by_id, folded = {}, 0
+    for rec in records:
+        rid = rec.get('i')
+        if rid in aliases:
+            rec = dict(rec, i=aliases[rid])
+            folded += 1
+        prior = by_id.get(rec.get('i'))
+        if not rid or prior is None:
+            by_id[rec.get('i') or id(rec)] = rec
+            continue
+        keep, other = ((rec, prior) if ((rec.get('d') or ''), _compact_day_rank(rec))
+                       > ((prior.get('d') or ''), _compact_day_rank(prior)) else (prior, rec))
+        keep = dict(keep)
+        days = {}
+        for e in (keep.get('h') or [[keep.get('d', ''), keep.get('rs', 0)]]) + (
+                other.get('h') or [[other.get('d', ''), other.get('rs', 0)]]):
+            if e and e[0] and (_h_sort_key(e) not in days or (e[1] or 0) < (days[_h_sort_key(e)][1] or 0)):
+                days[_h_sort_key(e)] = list(e)
+        both = len(keep.get('h') or [0]) + len(other.get('h') or [0]) - len(days)
+        keep['h'] = sorted(days.values(), key=_h_sort_key, reverse=True)[:MAX_HISTORY]
+        keep['ic'] = max((keep.get('ic') or 1) + (other.get('ic') or 1) - max(both, 0), len(keep['h']))
+        if keep.get('lt') is None or keep.get('ln') is None:
+            keep['lt'], keep['ln'] = other.get('lt'), other.get('ln')
+        for k in ('ro', 'fx'):
+            tag = max(str(keep.get(k) or ''), str(other.get(k) or ''))
+            if tag and tag >= str(keep.get('d') or ''):
+                keep[k] = tag
+        if other.get('k') and not keep.get('k'):
+            keep['k'] = other['k']
+        _apply_grades(keep)
+        by_id[keep['i']] = keep
+    return list(by_id.values()), folded
+
+
 MAX_HISTORY = 6            # [date, risk_score] pairs kept per restaurant
 STALE_MONTHS = 30          # merged records older than this are pruned
 EMBED_BUDGET = 55000       # global cap on embedded records: Cloudflare Pages
@@ -85431,7 +85506,9 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
 
     # Merge with existing data.js if requested (restaurant-level overlay)
     if merge_from:
-        existing = _load_existing_data_js(merge_from)
+        existing, folded = fold_aliased_records(_load_existing_data_js(merge_from))
+        if folded:
+            log.info(f"Merge: {folded} embedded records joined to the place they were folded into")
         if existing:
             by_id = {rec['i']: rec for rec in existing if rec.get('i')}
             updated = added = 0

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } from '../api.js';
+import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi, fetchPlaceLinksFromApi } from '../api.js';
+import { describeLinks } from '../placeLinks.js';
 import { reopenedDate, reopenedLabel } from '../reopened.js';
 import { facilityKindLabel } from '../facilityKind.js';
 import { inspectionForGrade, inspectionTimeline, ungradedFollowups, recordHistory } from '../inspectionTimeline.js';
@@ -117,6 +118,18 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
     return () => { active = false; };
   }, [restaurantId, reloadKey]);
 
+  // Another record at this address under a close name: a restaurant that came
+  // back under a new permit or name, most often (src/placeLinks.js).
+  const [linkResult, setLinkResult] = useState(null);
+  useEffect(() => {
+    if (!restaurantId) return;
+    let active = true;
+    fetchPlaceLinksFromApi(restaurantId).then(items => {
+      if (active) setLinkResult({ restaurantId, items });
+    });
+    return () => { active = false; };
+  }, [restaurantId]);
+
   // Lite records (bulk-loaded from the API) omit the `vs` key entirely.
   // Fetch the full record before showing findings, so we never display
   // "no violations on file" for a restaurant whose details simply haven't
@@ -205,6 +218,17 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
   };
 
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const placeLinks = describeLinks(r.d, linkResult?.restaurantId === restaurantId ? linkResult.items : []);
+  const linkTo = l => (
+    <a
+      className="underline font-bold"
+      href={l.path}
+      onClick={() => track('select_restaurant', { ...restaurantParams({ ...r, i: l.id, n: l.name, vg: l.grade }), via: 'same_address' })}
+    >
+      {l.name}
+    </a>
+  );
+  const linkWhen = l => `last inspected ${formatDate(l.date)}${l.grade ? ` (grade ${l.grade})` : ''}`;
   const tiles = infractions.filter(cat => ISSUE_TILES[cat]);
   const inspections = r.ic || history.length || 1;
   const timeline = inspectionTimeline(history, followups);
@@ -358,6 +382,16 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                 {publishNote}
               </p>
             )}
+            {placeLinks.newer && (
+              <p className={NOTE_BOX}>
+                <strong>Earlier record at this address.</strong> The health department has a newer record here under a similar name: {linkTo(placeLinks.newer)}, {linkWhen(placeLinks.newer)}.
+              </p>
+            )}
+            {placeLinks.others.map(l => (
+              <p key={l.id} className={NOTE_BOX}>
+                Also at this address: {linkTo(l)}, {l.earlier ? 'an earlier record' : 'a separate record'} with a similar name, {linkWhen(l)}.
+              </p>
+            ))}
 
             {followups.length > 0 && (
               <Panel>

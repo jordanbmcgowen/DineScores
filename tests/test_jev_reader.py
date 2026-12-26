@@ -306,6 +306,11 @@ class CacheTests(unittest.TestCase):
         for nt, j in res2.items():
             self.assertEqual(j['hazard']['choice'], 'conditions_only')
             self.assertEqual(res[nt]['hazard']['choice'], j['hazard']['choice'])
+        # a tool that needs a few lines loads those alone
+        keys = [jr.judgment_key(nt) for nt in res]
+        one = jr.JudgmentCache(cache_dir).load(only={keys[0]})
+        self.assertEqual((len(one), one.get(keys[0]) is not None, one.get(keys[1])), (1, True, None))
+        self.assertEqual(one.get(keys[0]), jr.JudgmentCache(cache_dir).load().get(keys[0]))
 
     def test_key_is_over_model_and_question_set(self):
         k1 = jr.judgment_key('a  b', 'qs1', 'jev-1.13.0')
