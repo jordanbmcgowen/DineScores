@@ -525,14 +525,15 @@
    "fail_streak": 1,
    "last_run": {
     "alert": false,
-    "at": "2026-12-24",
-    "detail": "the site stopped answering (1002 facilities not read; HTTPError 504 x12; 0 slow-down pauses)",
-    "fail_streak": 1,
-    "latest": "2026-12-09",
-    "records": 52,
-    "status": "error"
+    "at": "2026-12-26",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-21",
+    "records": 2426,
+    "run": "51769207771",
+    "status": "ok"
    },
-   "latest": "2026-12-16"
+   "latest": "2026-12-21"
   },
   "Erie County PA": {
    "last_run": {
@@ -2226,7 +2227,7 @@
   }
  },
  "jev": {
-  "cache_file": null,
+  "cache_file": "jev_20261226T024259Z_weekly.jsonl.gz",
   "counted_notes": 1,
   "decide": [
    "hazard",
@@ -2238,51 +2239,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 401,
-    "regex": 1470
+    "jev": 693,
+    "regex": 3971
    },
    "summary": {
-    "jev": 1692,
-    "regex": 179
+    "jev": 4318,
+    "regex": 346
    }
   },
-  "distinct_texts": 1453,
-  "elapsed_s": 94.6,
+  "distinct_texts": 4409,
+  "elapsed_s": 106.4,
   "f_vs_regex": {
-   "agree": 314,
-   "jev_only": 0,
-   "regex_only": 3
+   "agree": 1253,
+   "jev_only": 12,
+   "regex_only": 0
   },
-  "lines": 1871,
-  "lines_with_judgment": 1871,
+  "lines": 4664,
+  "lines_with_judgment": 4664,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
-   "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 1453,
+   "hazard_not_asked": 337,
+   "hazard_verified_alone": 13,
+   "input_tokens": 612415,
+   "latency_max": 0.18297982215881348,
+   "latency_total": 6.202771425247192,
+   "lines_asked": 434,
+   "lines_cached": 3975,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 434,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 161572,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 97,
+    "summary": 434
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 50
   },
   "record_errors": 0,
-  "records": 368,
-  "records_with_violations": 317,
+  "records": 2426,
+  "records_with_violations": 1265,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4682,7 +4683,7 @@
   },
   "Erie County Department of Health (NY)": {
    "group": "Erie County NY",
-   "latest": "2026-12-16"
+   "latest": "2026-12-21"
   },
   "Erie County Department of Health (PA)": {
    "group": "Erie County PA",
