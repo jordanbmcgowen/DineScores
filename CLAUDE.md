@@ -2090,7 +2090,22 @@ read yet. The ones worth building next:
   'summary'): a 'note' counts when Jev's confident summary phrase names a
   problem no cited line or already-counted note names, at the tier of that
   phrase's level (`NOTE_TIER_BY_LEVEL`), off the source's own score too;
-  without Jev nothing is counted, only the text rules apply. A note never
+  without Jev nothing is counted, only the text rules apply. **A cited
+  line names its problem however it was read** (2026-12-26: 6 of the 7
+  notes counted in Austin's first load of comments repeated a citation,
+  five of them "the food permit was expired" under the cited item 1a, whose
+  stock sentence Jev gives no phrase): by Jev's phrase, by the regex's
+  phrase, by its own words for pests, a permit, a food manager's
+  certificate and a hand sink (`NOTE_CITED_TOPICS`: a note about roaches
+  under a cited pest item is that item's detail; the text rule still reads
+  it, so a live roach is an F all the same), and by pointing at the notes
+  ("See inspector notes on second page": no note of that visit counts,
+  `NOTE_CITED_REFERS_RE`). Hot and cold holding stay two problems. It errs
+  toward not counting: a second problem of a cited kind goes uncounted,
+  never a cited one twice. **After a source's notes first ship, list the
+  notes that were counted (history API lines tiered 'note-priority' /
+  'note-priority_foundation' / 'note-core') and read each beside the
+  visit's cited lines.** A note never
   counts when it reports an earlier problem fixed, points at a cited item
   ("see violation"), is advice alone with no reading or observation, or
   names nothing wrong (`note_states_defect`: a defect word or a pest seen,

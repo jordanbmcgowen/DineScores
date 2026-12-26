@@ -223,6 +223,83 @@ class CountProblemNotesTest(unittest.TestCase):
         self.assertEqual(jr.count_problem_notes(rec, lines, [_reading(self.warning)], dp), 1)
 
 
+class AlreadyCitedTest(unittest.TestCase):
+    """A note never counts for a problem a cited line names, however either
+    line was read (Austin's first load of comments, 2026-12-26: 6 of the 7
+    notes counted repeated a citation)."""
+
+    PERMIT = ('docs', 'priority_foundation',
+              '1a: 8-301.11 Observed establishment operating without a valid permit. Corrective Actions: Obtain '
+              'a valid operating permit within 10 business days, in order to avoid legal action.')
+    PESTS = ('pests', 'core', '38: 6-501.111 Establishment failed to eliminate the presence of pests. '
+                              'Corrective Actions: Eliminate pests; remove evidence of pests.')
+    COLD = ('temp', 'priority', '22: 3-501.16(A)(2) Observed improper cold hold of TCS foods. Observed sliced '
+                                'watermelon at 55 degrees. Corrective Actions: Immediately chill.')
+
+    def _count(self, lines, readings, rs=90):
+        rec = {'violations': [list(v) for v in lines], 'risk_score': rs}
+        return jr.count_problem_notes(rec, lines, readings, dp), rec
+
+    def test_a_cited_line_jev_gave_no_phrase_still_names_its_problem(self):
+        # Jev answers "none of these" for the department's stock sentence; the regex names it
+        lines = [self.PERMIT, ('note', 'note', 'It was observed today that the food permit was expired.')]
+        n, rec = self._count(lines, [_reading('1a: 8-301.11 Observed establishment operating...'),
+                                     _reading('Permit not posted')], rs=83)
+        self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (0, 83, 'note'))
+        # with no permit cited the same note counts, at its level (a core item)
+        lines = [self.COLD, lines[1]]
+        n, rec = self._count(lines, [_reading('Food not kept cold enough'), _reading('Permit not posted')], rs=83)
+        self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (1, 82, 'note-core'))
+
+    def test_a_pest_note_under_a_cited_pest_item_is_its_detail(self):
+        note = ('note', 'note', 'Inspector observed one live German roach and rodent droppings near glassware.')
+        lines = [self.PESTS, note]
+        n, rec = self._count(lines, [_reading('38: 6-501.111 Establishment failed to elimina...'),
+                                     _reading('Live roaches found')], rs=85)
+        self.assertEqual((n, rec['risk_score']), (0, 85))
+        # the text rule still reads the note: a live roach is an F whether or not it costs points
+        self.assertTrue(dp.has_active_pest_or_sewage(dp.build_violation_text(lines)))
+        # an entry gap cited, flies in the notes: the same topic, not counted
+        gap = ('pests', 'core', '38: 6-202.15 Observed outer openings not protected against the entry of pests.')
+        self.assertEqual(self._count([gap, ('note', 'note', 'Small flies observed in the mop room.')],
+                                     [_reading('Gaps/Openings (Risk of entry)'), _reading('Flies/Gnats present')])[0], 0)
+        # nothing about pests cited: the note counts
+        n, rec = self._count([self.COLD, note], [_reading('Food not kept cold enough'), _reading('Live roaches found')],
+                             rs=85)
+        self.assertEqual((n, rec['risk_score']), (1, 80))
+
+    def test_a_managers_certificate_and_a_hand_sink(self):
+        manager = ('docs', 'core', '2: 228.31(b) Observed food protection manager not present during hours or '
+                                   'operation. Corrective Actions: Certified food protection manager must be present.')
+        self.assertEqual(self._count([manager, ('note', 'note', 'No CFM on site.')],
+                                     [_reading('2: 228.31(b) Observed food protection manager...'),
+                                      _reading('No certified food manager', used='phrase_guard')])[0], 0)
+        sink = ('hygiene', 'priority_foundation', '10: 6-301.12 Observed handwashing sink within the establishment '
+                                                  'lacking readily available paper towels.')
+        hot = ('note', 'note', 'Both restroom hand sinks were not reaching hot water temperature.')
+        self.assertEqual(self._count([sink, hot], [_reading('10: 6-301.12 Observed handwashing sink w...'),
+                                                   _reading('Hand sink blocked/dirty')])[0], 0)
+        self.assertEqual(self._count([self.PERMIT, hot], [_reading('Permit not posted'),
+                                                          _reading('Hand sink blocked/dirty')])[0], 1)
+
+    def test_hot_and_cold_holding_are_two_problems(self):
+        lines = [self.COLD, ('note', 'note', 'Soup on the steam table at 120 F.')]
+        self.assertEqual(self._count(lines, [_reading('Food not kept cold enough'),
+                                             _reading('Food not kept hot enough')])[0], 1)
+
+    def test_a_citation_that_points_at_the_notes_makes_them_its_detail(self):
+        cited = ('pests', 'core', self.PESTS[2] + ' See inspector notes on second page.')
+        lines = [cited, ('note', 'note', 'Walk-in cooler at 48 F.'), ('note', 'note', 'Soup on the steam table at 120 F.')]
+        n, rec = self._count(lines, [_reading('none'), _reading('Food not kept cold enough'),
+                                     _reading('Food not kept hot enough')])
+        self.assertEqual((n, rec['risk_score']), (0, 90))
+        for said in ('See inspector notes on second page.', 'see comments', "See inspector's comments below",
+                     'See additional comments.'):
+            self.assertTrue(jr.NOTE_CITED_REFERS_RE.search(said), said)
+        for said in ('See attached notice of violation.', 'Seen in use.', 'See violation 22.'):
+            self.assertFalse(jr.NOTE_CITED_REFERS_RE.search(said), said)
+
+
 class FixedSinceTest(unittest.TestCase):
     """A note sentence reporting an earlier problem fixed is not a finding;
     one fixed during the inspection, or still open, is."""
