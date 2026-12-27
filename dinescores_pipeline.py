@@ -10837,6 +10837,17 @@ SNHD_BREAKER_TRIP = 3
 # unread permit so a cut run always moves forward by what it read.
 # Re-shipping a known date is harmless (both merges key on restaurant+date).
 SNHD_PREVIOUS_MARGIN_DAYS = 14
+# The district posts some inspections days after the visit, and a permit is
+# listed under its CURRENT inspection's date: a permit whose 12-09 visit was
+# posted after the 12-14 run read 12-09 was below the 12-20 run's window
+# (12-12) and never read (source QA of 2026-12-26: Noypitz, Barry's Downtown
+# Prime, Palazzo Cut Dessert Kitchen, Wetzel's Pretzels Henderson). A weekly
+# run also reads the permits whose current inspection falls in the last
+# SNHD_LATE_MARGIN_DAYS before its window, after the window's own permits; one
+# it cannot read is not held (the next run's margin reads it again), and one
+# whose current inspection is already stored (--skip-known-inspections) is
+# not read at all.
+SNHD_LATE_MARGIN_DAYS = 21
 _SNHD_BLOCKED = False
 _SNHD_PAUSED_TOTAL = 0.0
 _SNHD_EXHAUSTED_STREAK = 0
@@ -11015,20 +11026,42 @@ def fetch_vegas(since_date=None, limit=None, fetch_violations=True):
         time.sleep(SNHD_LIST_DELAY)
     log.info(f"  SNHD: {len(permits)} permits listed")
 
-    # Only permits inspected in the window need (re)fetching.
-    todo = []
+    # Only permits inspected in the window need (re)fetching, plus those of
+    # the late-posting margin before it (a weekly window only).
+    late_floor = None
+    if sd and SNHD_LATE_MARGIN_DAYS and not limit and not _backfill_until():
+        floor = (datetime.now() - timedelta(days=SNHD_LATE_MARGIN_DAYS)).strftime('%Y-%m-%d')
+        if floor < sd:
+            late_floor = floor
+    todo, margin, known = [], [], 0
     for pn, row in permits.items():
         d_cur = str(row.get('date_current') or '')[:10]
         if not d_cur:
             continue
         if sd and d_cur < sd:
+            if late_floor and d_cur >= late_floor:
+                name = (row.get('restaurant_name') or row.get('location_name') or '').strip()
+                rid = make_restaurant_id(name.title() if name.isupper() else name,
+                                         (row.get('address') or '').strip().title(),
+                                         (row.get('city_name') or 'Las Vegas').strip())
+                if (rid, d_cur) in SKIP_KNOWN_INSPECTIONS:
+                    known += 1
+                else:
+                    margin.append(pn)
             continue
         todo.append(pn)
     # Oldest first, so a breaker trip or a deadline cut leaves the newest
-    # permits unread; their hold makes the next run read them.
+    # permits unread; their hold makes the next run read them. The margin's
+    # permits come after the window's: a cut takes them first.
     todo.sort(key=lambda pn: str(permits[pn].get('date_current') or ''))
     if limit:
         todo = todo[:limit]
+    margin.sort(key=lambda pn: str(permits[pn].get('date_current') or ''))
+    in_margin = set(margin)
+    if late_floor:
+        log.info(f"  SNHD: {len(margin)} permits of the late-posting margin since {late_floor} "
+                 f"to read again ({known} already stored)")
+    todo = todo + margin
 
     def build(row, insp_date, grade, demerits, insp_type, violations):
         try:
@@ -11082,6 +11115,7 @@ def fetch_vegas(since_date=None, limit=None, fetch_violations=True):
 
         unread = {'failed': [], 'cut': []}
         permanent = 0
+        margin_unread = 0
         done = 0
         with ThreadPoolExecutor(max_workers=SNHD_DETAIL_WORKERS) as pool:
             for future in as_completed([pool.submit(work, pn) for pn in todo]):
@@ -11093,7 +11127,11 @@ def fetch_vegas(since_date=None, limit=None, fetch_violations=True):
                     # Unreadable permit: skip rather than record without
                     # violation context (same policy as the Tyler portals).
                     # A 400/404/410 is that permit's own and never reads;
-                    # anything else holds the freshness (below).
+                    # anything else holds the freshness (below). A permit of
+                    # the late-posting margin neither holds nor counts.
+                    if pn in in_margin:
+                        margin_unread += 1
+                        continue
                     skipped += 1
                     if why == 'permanent':
                         permanent += 1
@@ -11117,6 +11155,9 @@ def fetch_vegas(since_date=None, limit=None, fetch_violations=True):
                         prev.get('inspection_demerits'),
                         prev.get('inspection_type'),
                         _snhd_violations(prev.get('violations_resolved'))))
+        if margin_unread:
+            log.info(f"  SNHD: {margin_unread} permits of the late-posting margin not read "
+                     f"(the next run reads them again)")
     else:
         for pn in todo:
             row = permits[pn]
@@ -15905,6 +15946,14 @@ GA_PORTAL = 'https://ga.healthinspections.us/stateofgeorgia/'
 GA_GROUP = 'Georgia'
 GA_SOURCE = 'Georgia DPH'
 GA_HISTORY_START = '2023-11-01'     # earliest inspection seen: 2023-11-06
+# Counties enter a visit days after it (the inspection ids show 2026-12-08
+# and 12-09 visits in Walton and Bartow counties entered on 12-17 and 12-18),
+# and the list is filtered on the facility's LAST inspection, so a weekly
+# window that starts at the last shipped day never lists a visit entered
+# after the run that read its day: source QA of 2026-12-26 found 40 of 648
+# sampled visits missing that way (Retreat at Loganville, Dearing Elementary,
+# Duke's BBQ). A weekly window now lists the days back to this many days ago.
+GA_LISTING_MARGIN_DAYS = 21
 GA_PERMIT_TYPE = 'Food Service'     # the other permit types are Tourist Accommodation and Swimming Pool
 # Inspection purposes that are not a fixed food establishment: 'Temporary'
 # is a festival/event booth permit (the Renaissance Festival's stands all
@@ -16368,7 +16417,11 @@ def _tp_fetch(cfg, since_date, limit):
     api, portal, group, source, history_start, day_filters(day) and
     open_filters(start) -> search filter dicts, build(row, hist, ship_from,
     day) -> (records, hold_dates) for one facility, and optionally
-    excluded_ids(session, since) and enrich(session, records)."""
+    excluded_ids(session, since) and enrich(session, records), and
+    listing_margin_days: a weekly window (no until date, no history window)
+    lists the days back to that many days ago, for visits a county enters
+    late; a margin day that cannot be listed is skipped, never raised or
+    held."""
     group, source = cfg['group'], cfg['source']
     with _TP_STATS_LOCK:
         _TP_STATS[group] = {'requests': 0, 'seconds': 0.0}
@@ -16376,6 +16429,13 @@ def _tp_fetch(cfg, since_date, limit):
     since = str(since_date)[:10] if since_date else None
     if since and TP_LISTING_MARGIN_DAYS > 0:
         since = (datetime.strptime(since, '%Y-%m-%d') - timedelta(days=TP_LISTING_MARGIN_DAYS)).strftime('%Y-%m-%d')
+    margin_before = None       # listed days before this are the late-entry margin
+    margin_days = cfg.get('listing_margin_days') or 0
+    if (since and margin_days > 0 and not (TP_UNTIL_DATE or _backfill_until('TP'))
+            and not _tp_history_window()):
+        floor = (datetime.now() - timedelta(days=margin_days)).strftime('%Y-%m-%d')
+        if floor < since:
+            since, margin_before = floor, since
     start = since or cfg['history_start']
     # A facility read this run ships its inspections back to `ship_from`. The
     # list filter is on the facility's LAST inspection, so a facility a failed
@@ -16404,7 +16464,8 @@ def _tp_fetch(cfg, since_date, limit):
     if history and since:
         ship_from, before = history
     log.info(f"Fetching {group} data (since={since_date}, until={today}, limit={limit}"
-             f"{f', history {ship_from}..{before}' if before else ''})")
+             f"{f', history {ship_from}..{before}' if before else ''}"
+             f"{f', listing from {since} for late entries' if margin_before else ''})")
     local = threading.local()
 
     def session():
@@ -16422,6 +16483,14 @@ def _tp_fetch(cfg, since_date, limit):
                 for i in range((datetime.strptime(today, '%Y-%m-%d') - first).days + 1)]
         if not days:
             days = [start]
+        if margin_before:
+            # the requested window first; the late-entry margin after it is a
+            # second look that never raises, holds or cuts the window
+            window = [d for d in days if d >= margin_before]
+            margin = [d for d in days if d < margin_before]
+            days = window
+        else:
+            margin = []
         for i, day in enumerate(days):
             day_rows = None
             if not _past_deadline():
@@ -16441,6 +16510,27 @@ def _tp_fetch(cfg, since_date, limit):
             if limit and len(facilities) >= limit:
                 complete = False
                 break
+        late, unlisted = 0, []
+        for day in (margin if complete else []):
+            if _past_deadline():
+                unlisted.append(day)
+                continue
+            seen = []
+            try:
+                day_rows = _tp_day_rows(session(), cfg, day, seen)
+            except Exception as e:         # _TpDeadlineCut included: the next run lists it again
+                log.warning(f"  {group}: late-entry margin day {day} not listed ({e})")
+                unlisted.append(day)
+                continue
+            if seen:
+                log.warning(f"  {group}: late-entry margin day {day}: {len(seen)} search page(s) skipped")
+            for row in day_rows:
+                if row['id'] not in facilities:
+                    facilities[row['id']] = (row, day)
+                    late += 1
+        if margin_before:
+            log.info(f"  {group}: {late} facilities listed on the {len(margin)} late-entry margin days"
+                     f"{f' ({len(unlisted)} days not listed)' if unlisted else ''}")
     else:
         rows, ended = _tp_open_rows(session(), cfg, start, limit)
         for row in rows:
@@ -16478,8 +16568,12 @@ def _tp_fetch(cfg, since_date, limit):
             facilities.pop(fid)          # a restaurant: stored already (kinds-only backfill)
         log.info(f"  {group}: kinds-only backfill reads {len(facilities)} facilities")
 
-    # 3. Histories, oldest-listed first so a deadline cut drops the newest tail.
-    ordered = sorted(facilities, key=lambda fid: (facilities[fid][1] or '', _tp_facility_id(fid) or 0))
+    # 3. Histories, oldest-listed first so a deadline cut drops the newest
+    #    tail; the late-entry margin's facilities after the window's.
+    def in_margin(fid):
+        return bool(margin_before) and (facilities[fid][1] or '') < margin_before
+    ordered = sorted(facilities, key=lambda fid: (in_margin(fid), facilities[fid][1] or '',
+                                                  _tp_facility_id(fid) or 0))
 
     def work(fid):
         if _past_deadline():
@@ -16565,6 +16659,12 @@ def _tp_fetch(cfg, since_date, limit):
         row, day = facilities[fid]
         key = _tp_facility_id(fid) or fid
         kind, out = built[fid]
+        if in_margin(fid):
+            # a late-entry margin facility is never held (its held
+            # inspections are not shipped either): the next run lists it again
+            if kind != 'built':
+                continue
+            out = (out[0], [])
         if kind == 'deadline':
             cut += 1
             _hold_freshness(source, day, counted=False, key=key)
@@ -16827,6 +16927,7 @@ def fetch_georgia(since_date=None, limit=None):
         'open_filters': lambda start: {'permitType': GA_PERMIT_TYPE, 'from': start},
         'build': _ga_build,
         'excluded_ids': _ga_excluded_ids,
+        'listing_margin_days': GA_LISTING_MARGIN_DAYS,
     }
     return _tp_fetch(cfg, since_date, limit)
 
@@ -28249,6 +28350,17 @@ def geocode_missing_coords(records, nominatim_fallback_cap=None):
 # than the row promised, drops that inspection and holds the day (key = the
 # inspection's id); a day whose pages cannot be read completely raises (the
 # group ships nothing that run, the next re-reads).
+#
+# The department's list fills in for weeks after a visit: the 2026-12-07 list
+# held 154 inspections when the 2026-12-14 run read it and 181 on 2026-12-27;
+# 2026-12-10 went from 72 to 184 and 2026-12-17 from 72 (read 2026-12-20) to
+# 143. A weekly window that starts at the last shipped day never read those
+# again, so about a quarter of each week's inspections were lost (source QA
+# of 2026-12-26: Equis Pica Pollo, The Boat House, Foxburg Pizza, Randalls).
+# A weekly window now never starts later than PA_REREAD_DAYS ago. The days it
+# adds before the requested start are a second look: one that cannot be read
+# completely is left for the next run instead of sinking the whole group.
+# A history chunk (an until date) reads exactly its window.
 PA_URL = 'https://www.pafoodsafety.pa.gov/Web/Inspection/PublicInspectionSearch.aspx'
 PA_GROUP = 'Pennsylvania'
 PA_SOURCE = 'Pennsylvania Dept of Agriculture'
@@ -28261,6 +28373,7 @@ PA_RETRIES = 4
 PA_TIMEOUT = 120
 PA_TEST_WINDOW_DAYS = 3
 PA_HISTORY_DAYS = 400            # a first run with no window reads this far back
+PA_REREAD_DAYS = 21              # weekly windows never start later than this (late postings)
 PA_OUT_RISK_CAP = VERDICT_CONDITIONAL_RISK_CAP
 PA_UNREAD_ERROR_MIN = 25         # this many unread details in one run make it red
 # Inspection types that are not a visit to an operating place.
@@ -28656,13 +28769,24 @@ def fetch_pennsylvania(since_date=None, limit=None):
     since and no limit: PA_HISTORY_DAYS), PA_WORKERS days at a time, every
     inspection's violations read. A day that cannot be read raises (nothing
     ships); an inspection whose violations cannot be read drops and holds
-    its day.
+    its day. A weekly window (since_date, no until date) never starts later
+    than PA_REREAD_DAYS ago, for the inspections the department posts late;
+    a day of that margin that cannot be read is skipped, not raised.
     """
-    since = str(since_date)[:10] if since_date else (
+    requested = str(since_date)[:10] if since_date else None
+    since = requested or (
         (datetime.now() - timedelta(days=PA_TEST_WINDOW_DAYS if limit else PA_HISTORY_DAYS))
         .strftime('%Y-%m-%d'))
-    until = _backfill_until('PA') or datetime.now().strftime('%Y-%m-%d')
-    log.info(f"Fetching Pennsylvania data (since={since}, until={until}, limit={limit})")
+    backfill_until = _backfill_until('PA')
+    until = backfill_until or datetime.now().strftime('%Y-%m-%d')
+    margin_before = None                  # days before this are the re-read margin
+    if requested and PA_REREAD_DAYS and not backfill_until:
+        floor = (datetime.now() - timedelta(days=PA_REREAD_DAYS)).strftime('%Y-%m-%d')
+        if floor < since:
+            since, margin_before = floor, requested
+    log.info(f"Fetching Pennsylvania data (since={since}, until={until}, limit={limit}"
+             + (f", widened from {requested} by the {PA_REREAD_DAYS}-day re-read margin"
+                if margin_before else '') + ")")
     days = []
     d = datetime.strptime(since, '%Y-%m-%d')
     while d.strftime('%Y-%m-%d') <= until:
@@ -28672,14 +28796,27 @@ def fetch_pennsylvania(since_date=None, limit=None):
     cut = False
     with ThreadPoolExecutor(max_workers=PA_WORKERS) as pool:
         futures = {}
-        for day in days:
+        # the requested window first: under a fetch deadline the margin waits
+        for day in sorted(days, key=lambda x: (bool(margin_before) and x < margin_before, x)):
             futures[pool.submit(_pa_read_day, day)] = day
         done = {}
         for fut in as_completed(futures):
             day = futures[fut]
+            if margin_before and day < margin_before:
+                try:
+                    done[day] = fut.result()
+                except Exception as e:        # a margin day is a second look: the next run reads it
+                    log.warning(f"  Pennsylvania {day}: re-read margin day not read ({e}); skipped")
+                continue
             done[day] = fut.result()          # a day that cannot be read raises: nothing ships
     for day in days:
+        if day not in done:
+            continue
         rows, unread = done[day]
+        if margin_before and day < margin_before and unread:
+            # a margin day is not held: the next run's margin reads it again
+            log.info(f"  Pennsylvania {day}: {len(unread)} inspection(s) of the re-read margin unread")
+            unread = []
         for row, why in unread:
             if why == 'deadline':
                 cut = True
