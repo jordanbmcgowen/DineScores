@@ -1246,8 +1246,10 @@ export default function App() {
     </select>
   );
 
+  // One landmark around the whole map app, so a screen reader's "skip to
+  // main" lands on it and nothing sits outside every region (axe, 2026-12-27)
   return (
-    <div className="h-dvh relative overflow-hidden font-sans text-ink">
+    <main className="h-dvh relative overflow-hidden font-sans text-ink">
       {/* Map canvas */}
       <div className="absolute inset-0">
         <RestaurantMap
@@ -1487,7 +1489,7 @@ export default function App() {
           <p className="text-sm font-semibold text-ink">{error}</p>
         </div>
       )}
-    </div>
+    </main>
   );
 }
 

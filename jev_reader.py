@@ -2088,6 +2088,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # state's critical mark / the severity each citation states.
     'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
     'Lincoln-Lancaster County Health Department', 'Kent County Health Department (MI)',
+    # Houston's Hedgerow portal (2026-12-27): no score; the department's
+    # Priority / Priority Foundation / Core on each citation.
+    'Houston Health Department',
     'Barry-Eaton District Health Department (MI)', 'Calhoun County Public Health Department (MI)',
     'District Health Department #4 (MI)', 'Jackson County Health Department (MI)',
     'Branch-Hillsdale-St. Joseph Community Health Agency (MI)',
@@ -2466,6 +2469,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # state's critical mark / the severity each citation states.
     'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
     'Lincoln-Lancaster County Health Department', 'Kent County Health Department (MI)',
+    # Houston's Hedgerow portal (2026-12-27): no score; the department's
+    # Priority / Priority Foundation / Core on each citation.
+    'Houston Health Department',
     'Barry-Eaton District Health Department (MI)', 'Calhoun County Public Health Department (MI)',
     'District Health Department #4 (MI)', 'Jackson County Health Department (MI)',
     'Branch-Hillsdale-St. Joseph Community Health Agency (MI)',

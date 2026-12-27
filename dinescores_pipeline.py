@@ -19422,7 +19422,7 @@ def _hh_facility(cfg, row, skipped):
     if ships and not ships(name):
         skipped['left out by name'] += 1
         return None
-    parts = _hh_split_address(row.get('siteAddress'), cfg)
+    parts = (cfg.get('address_fn') or _hh_split_address)(row.get('siteAddress'), cfg)
     if parts is None:
         skipped['no address'] += 1
         return None
@@ -19431,14 +19431,34 @@ def _hh_facility(cfg, row, skipped):
         skipped['outside ' + cfg['state']] += 1
         return None
     city = (cfg.get('city_fixes') or {}).get(city, city)     # a town the agency mistyped
-    return {
+    lat, lng = _hh_coord(row.get('latitude')), _hh_coord(row.get('longitude'))
+    if cfg.get('coord_min_decimals') and min(_hh_decimals(row.get('latitude')),
+                                             _hh_decimals(row.get('longitude'))) < cfg['coord_min_decimals']:
+        # a point rounded to a kilometre or so (Houston: 3,200 of 13,500
+        # rows at one or two decimals) would replace a stored pin; the
+        # geocoder places the address instead
+        lat = lng = None
+    fac = {
         'id': fid, 'name': name, 'street': street, 'city': city, 'zip': zip5,
-        'lat': _hh_coord(row.get('latitude')), 'lng': _hh_coord(row.get('longitude')),
+        'lat': lat, 'lng': lng,
         'last': str(row.get('lastInspectionDate') or '')[:10],
         'rating': ' '.join(str(row.get('hazardRating') or '').split()),
         'score': _hh_score(row.get('hazardScore')),
         'type': ftype,
     }
+    if cfg.get('place_fn'):
+        # the name, street and town the place is stored under (a source that
+        # moved here from another feed keeps its restaurant ids: Houston)
+        fac = cfg['place_fn'](fac, row)
+        if fac is None:
+            skipped['left out by name'] += 1
+    return fac
+
+
+def _hh_decimals(v):
+    """Decimal places a coordinate was published with (0 for none)."""
+    text = repr(v) if isinstance(v, float) else str(v or '')
+    return len(text.split('.', 1)[1]) if '.' in text and 'e' not in text.lower() else 0
 
 
 def _hh_score(v):
@@ -19666,7 +19686,11 @@ def _hh_clean_is_believable(cfg, cand, items):
         # carry no flag or count (Kent County MI): the empty list is the
         # clean visit, unless a follow-up came within 'followup_days' (a
         # visit whose findings were not published); the run's share of
-        # empty checklists is checked after the read.
+        # empty checklists is checked after the read. 'empty_needs_zero_score':
+        # the visit's own points must be 0 too (Houston: a hazardScore over 0
+        # with no cited item is a report not filled in).
+        if cfg.get('empty_needs_zero_score') and (cand.get('score') or 0) > 0:
+            return False
         return not cand.get('followup_soon')
     if cfg['official_score']:
         return True
@@ -19739,6 +19763,9 @@ def _hh_record(cfg, fac, cand, violations):
         'source_id': f"{cfg['prefix']}_{cand['key']}",
         'metro': cfg['metro'],
         'facility_type': fac.get('type', ''),
+        # the department's older feed's copy of this visit goes from D1 when
+        # this one is written (_d1_supersede_sql; Houston's 'hou_' rows)
+        **({'supersedes_source_id': cfg['supersedes']} if cfg.get('supersedes') else {}),
     }
 
 
@@ -19793,7 +19820,9 @@ def _hh_candidates(cfg, fac, inspections, since, skipped):
         # nonCriticalInfractionCount.
         flag = insp.get('hasInfractions')
         count = None
-        for field in cfg.get('count_fields') or ('criticalInfractionCount',):
+        # () names no field: Houston's criticalInfractionCount is 0 on visits
+        # citing Priority items, so it proves nothing about an empty list
+        for field in cfg['count_fields'] if 'count_fields' in cfg else ('criticalInfractionCount',):
             try:
                 count = (count or 0) + int(insp.get(field))
             except (TypeError, ValueError):
@@ -54996,6 +55025,138 @@ def fetch_kent_mi(since_date=None, limit=None):
     return _fetch_hedgehog('kentmi', since_date, limit)
 
 
+# ─── HOUSTON ON THE HEALTH DEPARTMENT'S NEW PORTAL ───────────────────────────
+# The Houston Health Department left its Tyler search (fetch_houston,
+# houston-tx.healthinspections.us: newest visit 2026-11-24, empty since) for
+# a Hedgerow portal, hhd-portal-prod.hedgerowsoftware.com (found 2026-12-27;
+# the vendor's food program GUID, Lubbock's). Read the same way as the
+# family's other tenants, with these differences (sampled 2026-12-27: 24,670
+# list rows, 50 checklists):
+#   * The list holds every permit since 2021 and each grease trap as a row of
+#     its own ('JETERO MARKET - Grease Trap', 11,195 rows): left out by name,
+#     with 'ILLEGAL ESTABLISHMENT OPERATION' / 'ILLEGAL MFU' (enforcement
+#     files, no kitchen). No facility type is published.
+#   * Only visits of the new system ship (from 2026-11-17): 'Routine',
+#     'Re-inspection', 'Complaint', 'Change of Ownership'. Visits migrated
+#     from the old system ('Routine Inspection (001)', 'Reinspection (002)'
+#     ... and 'Change of Owner-Re-inspection', 'Preopening Re-inspection',
+#     'Inspection Request') carry a score and an EMPTY checklist: their
+#     findings are the 'hou_' rows already stored. 'Visit' (a site call,
+#     mostly empty), 'Pre-opening' and consultations do not ship.
+#   * The checklist lists cited items only, each citation with the
+#     department's Priority / Priority Foundation / Core: risk is 100 - 5P -
+#     2PF - C over them, as the old reader computed it (the department
+#     publishes no score; its hazardScore reads 0 on visits citing 13 items).
+#     criticalInfractionCount is 0 on visits citing Priority items, so an
+#     empty checklist is clean only when the visit's hazardScore is 0 and no
+#     re-inspection followed within 14 days ('empty_needs_zero_score').
+#   * The place: the old reader's name (_dfw_hole_title), street (.title())
+#     and town (always 'Houston': the department inspects inside the city,
+#     Kingwood and the city's Humble, Friendswood and Webster addresses
+#     included), and where the row's key (_kkm_key) is a stored place's, that
+#     place's own spelling (data/houston_places.json, scripts/place_table.py
+#     with --bbox). The old feed's copy of a visit ('hou_<facility>_<visit>')
+#     is replaced in D1 when this one is written ('supersedes').
+#   * A point published with under four decimals (3,200 rows round to a
+#     kilometre) ships no pin; the geocoder places the address.
+HOU_PLACES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               'data', 'houston_places.json')
+HOU_PLACES_MIN = 15000                 # 19,190 stored places on 2026-12-27
+_HOU_PLACES = None
+HOU_NOT_FOOD_RE = re.compile(r'\bgrease\s*trap\b|^illegal\b', re.I)
+HOU_STATE_TAIL_RE = re.compile(r',?\s+TX\b.*$', re.I)
+# the towns typed before 'TX' on the list (the department's own addresses)
+HOU_TOWN_TAIL_RE = re.compile(r'(?<!mount)\s+(?:(?:south |east )?houston|king ?wood|humble|friendswood|webster|huffman'
+                              r'|missouri city|stafford|sugar ?land|pasadena|baytown|hockley|richmond'
+                              r'|league city|new caney)$', re.I)
+
+
+def _hou_places(path=None):
+    """{key: [name, address, city]} of the stored Houston places. Raises when
+    the table is missing or short."""
+    global _HOU_PLACES
+    if _HOU_PLACES is None or path:
+        with open(path or HOU_PLACES_PATH, encoding='utf-8') as f:
+            places = json.load(f).get('places') or {}
+        if len(places) < HOU_PLACES_MIN:
+            raise RuntimeError(f"Houston's place table holds {len(places)} places "
+                               f"(expected {HOU_PLACES_MIN}+): nothing fetched")
+        if path:
+            return places
+        _HOU_PLACES = places
+    return _HOU_PLACES
+
+
+def _hou_split_address(addr, cfg=None):
+    """'3500 N TERMINAL RD D-West, HOUSTON TX 77032' -> (street, 'Houston',
+    'TX', zip). The street is what comes before the first comma (a suite
+    typed after it, 'B3A HOUISTON TX', is left off), with a town typed at
+    its end cut when only 'TX' follows the comma; else the text before the
+    town and 'TX'. '3760 RICHMOND, HOUSTON TX' keeps its Richmond and 'W
+    MOUNT HOUSTON' its Houston."""
+    addr = ' '.join(str(addr or '').split())
+    if not addr:
+        return None
+    zm = re.search(r'\b(\d{5})(?:-\d{4})?\s*$', addr)
+    if ',' in addr:
+        street, rest = addr.split(',', 1)
+        if re.match(r'\s*TX\b', rest, re.I):
+            street = HOU_TOWN_TAIL_RE.sub('', street)      # 'STREET HOUSTON, TX 77006'
+    else:
+        street = HOU_TOWN_TAIL_RE.sub('', HOU_STATE_TAIL_RE.sub('', addr))
+    street = street.strip(' ,.')
+    if not re.search(r'\d', street) or not re.search(r'[A-Za-z]', street):
+        return None
+    return street, 'Houston', 'TX', zm.group(1) if zm else ''
+
+
+def _hou_name_ships(name):
+    return not HOU_NOT_FOOD_RE.search(name or '')
+
+
+def _hou_place(fac, row):
+    """A portal row's facility under the name, street and town the old
+    reader shipped its place with (see the section notes)."""
+    raw = ' '.join(str(row.get('facilityName') or '').split())
+    if not raw or HOU_NOT_FOOD_RE.search(raw):
+        return None
+    name = _dfw_hole_title(raw)
+    address = re.sub(r"'S\b", "'s", fac['street'].title())
+    city = 'Houston'
+    stored = _hou_places().get(_kkm_key(name, address, city))
+    if stored:
+        name, address, city = stored
+    return dict(fac, name=name, street=address, city=city)
+
+
+HH_PORTALS['houstonhh'] = {
+    'group': 'Houston Portal', 'source': 'Houston Health Department', 'prefix': 'hhd',
+    'base': 'https://hhd-portal-prod.hedgerowsoftware.com/api/v0/portal/',
+    'site': 'https://hhd-portal-prod.hedgerowsoftware.com/',
+    'program': 'd88b111d-edad-49f8-83a8-8c1d7931f99b',
+    'state': 'TX', 'default_city': 'Houston', 'metro': '',
+    'history_start': '2026-11-10',      # the new system's first visits are dated 2026-11-17
+    'list': 'paged', 'list_sort': 'lastInspectionDate', 'list_min_rows': 1,
+    'dated_list': True, 'official_score': False, 'results': '',
+    'title_caps': True, 'lag_margin_days': 7,
+    'ship_type_re': re.compile(r'^(?:routine|re-inspection|complaint|change of ownership)$', re.I),
+    'count_fields': (), 'empty_is_clean': True, 'empty_needs_zero_score': True, 'empty_share_max': 0.3,
+    'followup_re': re.compile(r'\bre-?inspection\b', re.I), 'followup_days': 14,
+    'require_severity': True, 'title_rewrites': HH2_TITLE_REWRITES,
+    'name_ships': _hou_name_ships,
+    'address_fn': _hou_split_address, 'place_fn': _hou_place, 'coord_min_decimals': 4,
+    'supersedes': 'hou_',
+}
+
+
+def fetch_houston_portal(since_date=None, limit=None):
+    """City of Houston (Houston Health Department): the department's Hedgerow
+    portal since 2026-11-17, every cited item with its stated severity; no
+    score is published, so risk is computed from the severities."""
+    _hou_places()                        # a missing or short table stops the group
+    return _fetch_hedgehog('houstonhh', since_date, limit)
+
+
 # Four more Michigan Hedgehog tenants with Kent County's shape (sampled
 # 2026-12-06: checklists list cited items only, rows carry no flag or count;
 # none of 50 sampled facilities per tenant had an empty routine visit
@@ -88525,6 +88686,7 @@ def main():
             (('swdhid', 'nampa'), HH_PORTALS['swdhid']['group'], fetch_swdh_id),
             (('lincolnne',), HH_PORTALS['lincoln']['group'], fetch_lincoln_ne),
             (('kentmi', 'grandrapids'), HH_PORTALS['kentmi']['group'], fetch_kent_mi),
+            (('houstonportal', 'houstonhh'), HH_PORTALS['houstonhh']['group'], fetch_houston_portal),
             (('barryeaton',), HH_PORTALS['bedhd']['group'], fetch_barry_eaton_mi),
             (('calhounmi', 'battlecreek'), HH_PORTALS['calhounmi']['group'], fetch_calhoun_mi),
             (('dhd4',), HH_PORTALS['dhd4']['group'], fetch_dhd4_mi),

@@ -3,6 +3,8 @@
  * have pre-computed vetted fields. Also used for display helpers.
  */
 
+import { displayName } from './displayName.js';
+
 // Automatic-F trigger: ACTIVE pest evidence or sewage problems. A port of
 // the pipeline's has_active_pest_or_sewage (dinescores_pipeline.py, the
 // source of truth: change both together). An evidence word must precede the
@@ -358,6 +360,9 @@ export function coordsPlausible(lat, lng, state) {
  * and violations.
  */
 export function ensureVettedFields(rec) {
+  // The name as people write it ("Puck's", not .title()'s "Puck'S")
+  const name = rec.n ? displayName(rec.n) : rec.n;
+  if (name !== rec.n) rec = { ...rec, n: name };
   if (rec.lt && rec.ln && !coordsPlausible(rec.lt, rec.ln, rec.s)) {
     rec = { ...rec, lt: 0, ln: 0 };
   }
