@@ -78966,6 +78966,618 @@ def canonical_city(city, state):
     return _city_aliases().get(state_code(state), {}).get(city, city)
 
 
+# ─── PEOPLE'S NAMES ──────────────────────────────────────────────────────────
+#
+# A person's name never ships (owner's rule, CLAUDE.md "People's names"):
+# not on the site, not in the database, not in the Jev cache committed to the
+# public repo. A few readers took names out themselves (San Mateo, Medina,
+# Hendricks, Wyoming), but inspectors write them into findings and notes
+# everywhere: the person in charge ("PIC Maria stated"), a certificate's
+# holder ("certificate for Daniel Okafor expired"), the inspector ("EHS Jane
+# Doe"), a list of food handlers, an inspector's e-mail address. On
+# 2026-12-27 about 5,900 distinct stored lines of the newest visits named
+# someone, in 153 sources (Florida's DBPR reports 2,900 of them).
+#
+# unname_people() takes the person out and keeps every other word of the
+# note (the owner's 2026-12-09 rule: notes ship in full): 'PIC Maria stated'
+# -> 'PIC stated', 'spoke with Maria' -> 'spoke with staff', 'Maria stated'
+# -> 'Staff stated', 'employees: Ana G, Rosa H' -> 'employees: [name],
+# [name]', 'jsmith@county.gov' -> '[email]'. A capitalised word counts as a
+# name only beside a clue (a role before it, a verb of speech after it, an
+# honorific, a label, a verb like "spoke with") or as a first-and-last pair
+# from the Census name lists (data/person_names.txt); firms, brands, places,
+# streets and equipment ('Hobart', 'Garland Oven', 'Santa Ana', 'Bain
+# Marie') stay. It changes no grade: the text rules that cap a grade read the
+# same on every one of those 5,900 lines before and after (2026-12-27).
+#
+# main() runs unname_records() on every record before Jev reads it, so Jev's
+# new cache lines hold no names; jev_reader.TEXT_ALIASES maps each changed
+# line back to the text it was cached under, so a line read before keeps its
+# answer and costs no request.
+
+PN_NAMES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'person_names.txt')
+PN_FIRST_MIN = 4000             # the Census lists hold 5,163 first names and 88,799 surnames
+PN_ABBREV = set(WDA_ABBREV) | set('''LV LVL GM KM AM PM MOD DM MGT MGMT MGNT MNGT MNGR MGR MGRS CPH DBPR DHHS DOH DPH EHI
+EHSI EHSIT REHS RS PIC CFM CFPM CFSM CPFM FSM AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO
+MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC HR TPHC COVID LLC INC CO CORP DBA ID USA
+US DSHS TFER TDA ODA MDARD MDA OPQ FSE SOP CCP TCS PHF'''.split())
+# Read once, on first use (_pn_load): the Census first names and surnames,
+# the plain words inspectors write (_wda_vocab), and the towns' words.
+PN_VOCAB = PN_FIRST = PN_LAST = PN_PLACE_WORDS = PN_PLACE_PAIRS = None
+
+
+def _pn_load():
+    global PN_VOCAB, PN_FIRST, PN_LAST, PN_PLACE_WORDS, PN_PLACE_PAIRS
+    if PN_VOCAB is not None:
+        return
+    first, last, cur = set(), set(), None
+    with open(PN_NAMES_PATH, encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if line == '# first':
+                cur = first
+            elif line == '# last':
+                cur = last
+            elif line and not line.startswith('#') and cur is not None:
+                cur.add(line)
+    if len(first) < PN_FIRST_MIN:
+        raise RuntimeError(f'{PN_NAMES_PATH} is missing or short ({len(first)} first names)')
+    words, pairs = set(), set()     # 'santa ana', 'el paso': a town's words, pair by pair
+    try:
+        with open(EMBED_CITY_SIZES_FILE, encoding='utf-8') as fh:
+            towns = json.load(fh).get('sizes') or {}
+    except (OSError, ValueError):
+        towns = {}
+    for key in towns:
+        ws = re.findall(r"[a-z]+", str(key).split('|')[0].lower())
+        words.update(w for w in ws if len(w) >= 4)
+        pairs.update(f'{a} {b}' for a, b in zip(ws, ws[1:]))
+    PN_FIRST, PN_LAST, PN_PLACE_WORDS, PN_PLACE_PAIRS = first, last, words, pairs
+    PN_VOCAB = _wda_vocab()
+
+
+# Capitalised words that are no one's name here: months and days, states,
+# firms an inspector cites, brands.
+PN_NOT_NAME = set('''dominos domino mcdonalds mcdonald wendys starbucks chipotle popeyes arbys dennys ihop applebees chilis culvers zaxbys raising canes whataburger braums hardees kfc sbarro qdoba jimmyjohns firehouse wingstop papajohns ecolab sysco impinger meta bane bain barback busser lye phila philly bojangles bluetooth gentrol kool airpods fitbit tylenol advil motrin ibuprofen nyquil dayquil january february march april may june july august september october november december
+monday tuesday wednesday thursday friday saturday sunday
+alabama alaska arizona arkansas california colorado connecticut delaware florida georgia hawaii idaho illinois
+indiana iowa kansas kentucky louisiana maine maryland massachusetts michigan minnesota mississippi missouri
+montana nebraska nevada ohio oklahoma oregon pennsylvania tennessee texas utah vermont virginia washington
+wisconsin wyoming carolina dakota hampshire jersey york mexico
+ecolab sysco orkin terminix rentokil hobart servsafe prometric nrfsp usfoods gordon aramark sodexo compass
+cintas rollins nolen aptive ehrlich
+coca cola pepsi pepsico keurig frito nestle tyson kraft heinz pillsbury quaker hormel
+walmart kroger costco safeway publix meijer albertsons aldi
+thunder pepper flippy
+jan feb mar apr jun jul aug sep sept oct nov dec mon tue tues wed thu thur thurs fri sat sun
+powerpoint excel google microsoft facebook instagram gmail outlook zoom youtube amazon venmo
+calcode tfer learn2serve statefoodsafety mio alani stanley yeti
+vietnamese chinese mexican italian korean japanese thai indian french greek spanish cajun creole american asian
+hispanic filipino cuban peruvian salvadoran honduran guatemalan colombian venezuelan brazilian ethiopian somali
+lebanese turkish persian halal kosher caribbean jamaican haitian polish german russian ukrainian african
+mediterranean hawaiian cantonese szechuan sichuan hunan taiwanese burmese nepali pakistani afghan mongolian
+laotian cambodian english irish scottish dutch swiss belgian portuguese moroccan egyptian syrian israeli
+nigerian ghanaian kenyan dominican puerto rican latin latino tex mex
+chief committee commissioner chairman chairperson chairwoman secretary treasurer superintendent coordinator
+reverend professor lieutenant firefighter paramedic trustee governor senator councilmember'''.split())
+
+PN_ROLE = (r"(?:PICs?|P\.I\.C\.?|persons?[- ]in[- ]charge|manager[s']*|mgr|GM|KM|MOD|owners?|co-owners?|proprietors?|"
+        r"operators?|(?:head |sous |executive |line |prep )?(?:chef|cook)s?|supervisors?|employees?|staff(?: member)?|"
+        r"workers?|servers?|cashiers?|dishwashers?|bartenders?|baristas?|barbacks?|bussers?|busboys?|hosts?|landlord|tenant|partner|president|"
+        r"CEO|COO|CFO|CFPMs?|CFMs?|CFSMs?|CPFMs?|FSMs?|"
+        r"directors?|shift (?:lead(?:er)?|supervisor|manager)|team lead(?:er)?|"
+        r"EHS|EHSI|EHI|EHSIT|REHS|R\.E\.H\.S\.?|RS|R\.S\.|sanitarian|inspectors?|specialists?|"
+        r"technician|rep(?:resentative)?|trainee|intern|contractor|plumber|"
+        r"chief|captain|lieutenant|sergeant|officer|deputy|sheriff|marshal|mayor|commissioner|chair(?:man|person|woman)|"
+        r"secretary|treasurer|superintendent|coordinator|administrator|reverend|pastor|professor|trustee|"
+        r"firefighter|paramedic|nurse|"
+        r"son|daughter|wife|husband|brother|sister|mother|father|"
+        r"(?:certificate|card) holder)")
+# verbs and prepositions after which a capitalised word is someone spoken to
+PN_VERB_BEFORE_RE = re.compile(
+    r"(?i:\b(?:spoke|speaking|spoken|talked|talking|met|conversed)\s+(?:with|to)"
+    r"|\b(?:discussed|reviewed|went over|explained|demonstrated|shown|showed|verified|confirmed)\b(?:\s+[\w'/-]+){0,4}?\s+(?:with|to)"
+    r"|\b(?:accompanied|assisted|escorted|informed|told|reported|received|signed|completed|conducted|performed|done|"
+    r"approved|reviewed|trained|observed|witnessed|cleaned|corrected|discarded|moved|removed)\s+by"
+    r"|\baccording to|\b(?:as )?per|\bwith the help of|\b(?:given|sent|handed|forwarded|e-?mailed|left|delivered)\s+to"
+    r"|\b(?:contacted|e-?mailed|texted|informed|educated|instructed|advised|notified|told|asked|trained|reminded|"
+    r"warned|interviewed|thanked))\s*$")
+PN_LABEL_RE = re.compile(
+    r"(?i:\b(?:PIC|person in charge|manager|owner|operator|inspector|inspected by|received by|signed by|contact(?: person)?|"
+    r"CFPM|CFM|CFSM|certified (?:food )?(?:protection |safety )?manager|certificate holder|food manager|employee|"
+    r"name|chef|cook|food (?:handler|safety|manager)s? cert\w*|food safety certificate|food handler card))\s*(?:name)?\s*"
+    r"(?:\([A-Za-z ]{2,12}\)\s*)?[:#]\s*$")
+PN_SPEECH_AFTER_RE = re.compile(
+    r"^(?:\s*\([^)]{1,30}\))?\s*,?\s+(?i:stated|states|said|says|indicated|indicates|explained|explains|reported|reports|"
+    r"advised|agreed|agrees|mentioned|confirmed|confirms|claimed|claims|verbalized|acknowledged|admitted|answered|"
+    r"replied|responded|asserted|informed|told|notified|showed|demonstrated|provided|"
+    r"was (?:informed|advised|educated|instructed|told|notified|asked|shown|unable|able|not able|not aware|not present)|"
+    r"has been (?:informed|advised|educated|instructed|told|notified)|will be (?:informed|advised|notified))\b")
+PN_SOFT_SPEECH_RE = re.compile(r"^(?:\s*\([^)]{1,30}\))?\s*,?\s+(?i:provided|showed|demonstrated)\b")
+PN_HUMAN_AFTER_RE = re.compile(r"\s*(?:,\s*)?(?:(?:was|were|has been|had been|got)\s+)?(?:hired|re-?hired|employed\s+(?:here|for|since)|"
+                            r"started\s+(?:working|work|on)|arrived\b|has been (?:working|employed)|"
+                            r"is (?:not )?(?:certified|the only|currently (?:working|employed)))\b")
+PN_WEAK_AFTER_RE = re.compile(
+    r"^\s*,?\s+(?i:was hired|has been hired|hired|who|is (?:the|a|an|currently|not)|was (?:the|a|not)|has (?:a|no|not|been)|"
+    r"does not|did not|doesn't|didn't|could not|couldn't|can not|cannot|works|worked|arrived|left|"
+    r"voluntarily|discarded|removed|moved|corrected|washed|cleaned|will)\b")
+PN_ROLE_AFTER_RE = re.compile(r"^\s*(?:\(\s*(?:the\s+)?" + PN_ROLE + r"\b[^)]{0,20}\)|,\s+(?:the\s+)?" + PN_ROLE + r"\b)", re.I)
+PN_ORG_AFTER_RE = re.compile(
+    r"^\s*(?:'s\s+)?(?:County|City|Public|Health|Department|Dept|Division|District|Fire|Police|Pest|Exterminat\w*|Services?|"
+    r"Inc|LLC|Co|Company|Corp|Corporation|Plumbing|Electric|Refrigeration|Restaurant|Cafe|Market|Store|Grill|School|"
+    r"University|College|Hospital|Center|Centre|Labs?|Laboratory|Foods?|Farms?|Bakery|Brewing|Brewery|Distributing|"
+    r"Distribution|Supply|Systems?|Solutions|Group|Management|Hood|Cleaning|Sanitation|Waste|Water|Utilities|Kitchen|"
+    r"Blvd|Ave|Avenue|Street|St|Rd|Road|Dr|Drive|Hwy|Highway|Pkwy|Parkway|Way|Lane|Ln|Jr\.?\s+Blvd|Mall|Plaza|Park|"
+    r"Brand|Brands|Machine|Sauce|Seasoning|Juice|Tea|Soda|Cola|Beer|Wine|Law|Act|Code|Rules?|Labeling|"
+    r"drinks?|cups?|bottles?|tumblers?|beverages?|energy|coffee|soda|cans?|mugs?|thermos|"
+    r"Ovens?|Fryers?|Range|Equipment|Coolers?|Freezers?|Refrigerators?|Grills?|Mixers?|Slicers?|Steamers?|"
+    r"Brothers|Bros|Culinary|Catering|Kitchens?|Products?|Distributors?|Wholesale|Produce|Meats?|Dairy|"
+    r"mayonnaise|sauce|style|cuisine|restaurant|building|hall|campus|facility|store|location|school|church|center|"
+    r"thermometers?|probes?|Temp|Impinger|speaker|speakers|phone|Church|Chapel|Temple|Mosque|Synagogue|Elementary|Middle|High|Academy|Hall|Union|Building|Tower|Hotel|Inn|Motel|Bar|Pub|Tavern|Lounge|Deli|Pizza|Pizzeria|Tacos?|Taqueria|Bistro|Diner|Memorial|Library|Arena|Stadium|Field|Center|Collection|Foundation|Museum|Club|Camp|Ranch|Winery|Vineyards?|Creamery|Sandwich(?:es)?|Biscuits?|Sausage|Whiskey|Bourbon|Vodka|Tequila|Rum|Ice\s+Cream|Cookies?|Coleslaw|Chips|Seasoning|Spices?|phones|cellphone|headphones|earbuds|charger|vape|cigarettes?|medications?|medicine|pills|vitamins|lotion|purse|wallet|lunch|snacks?|brand|Beach)\b")
+PN_ORG_TAIL_RE = re.compile(r"^(?:\s+(?:&\s+)?[A-Z][\w'’&.-]*){1,3}\s*,?\s+(?:Inc|LLC|L\.L\.C|Corp|Ltd|Co\b|Company|"
+                         r"Ventures|Enterprises|Holdings|Hospitality|Concepts|Restaurants|Group|Foods|Services|"
+                         r"Hotel|Inn|Church|School|Elementary|Academy|Market|Kitchen|Cafe|Bakery|Restaurant|Bar|Grill)\b")
+# words that make a run of capitalised words a firm, a place or a thing
+# wherever they stand in it ('Daisy Field ham', 'Hope Church kitchen')
+PN_ORG_WORDS = frozenset('''academy act arena ave avenue bakery bar beach beer beverages biscuits bistro blvd bottles bourbon brand
+brands brewery brewing bros brothers building cafe camp campus cans catering cellphone center centre chapel
+charger chips church cigarettes city cleaning club code coffee cola coleslaw collection college company
+cookies coolers corp corporation county cream creamery cuisine culinary cups dairy deli department dept
+diner distributing distribution distributors district division drinks drive earbuds electric elementary
+energy equipment exterminat facility farms field fire foods foundation freezers fryers grill grills group
+hall headphones health high highway hood hospital hotel hwy ice impinger inc inn juice kitchen kitchens
+labeling laboratory labs lane law library llc location lotion lounge lunch machine mall management market
+mayonnaise meats medications medicine memorial middle mixers mosque motel mugs museum national oven ovens
+park parkway pest phone phones pills pizza pizzeria pkwy plaza plumbing police probes produce products pub
+public purse ranch range refrigeration refrigerators restaurant road rules rum sandwich sanitation sauce
+sausage school seasoning services slicers snacks soda solutions speaker speakers spices stadium state
+steamers store street style supply synagogue systems tacos taqueria tavern tea temp temple tequila
+thermometers thermos tower tumblers union university utilities vape vineyards vitamins vodka wallet waste
+water way whiskey wholesale wine winery'''.split())
+PN_WORD_NAMES = set(WDA_NAME_WORDS) | set('''mary marie sean scott johnson clayton alfredo damien refugio
+margarita graham colby cole mason tim matt max ben dan don ed joe al chuck hank sal kim tom pat sue bill mark rose
+dawn grace pearl ruby amber jasmine ginger heather holly ivy lily daisy iris violet robin penny sandy terry
+marion vera viola luz flor dulce mai li lin min han'''.split()) - {'will', 'may', 'art', 'rich', 'guy', 'page', 'lane',
+    'chance', 'grant', 'chase', 'hunter', 'summer', 'autumn', 'skip', 'buck', 'bud', 'cookie', 'candy', 'honey',
+    'sugar', 'cherry', 'angel', 'destiny', 'harmony', 'reed', 'wolf', 'stormy', 'misty', 'rocky', 'rusty', 'sunny',
+    'dusty', 'brandy', 'sky', 'joy', 'hope', 'faith', 'crystal', 'jade', 'olive', 'sage', 'basil', 'clay', 'drew',
+    'gene', 'jean', 'les', 'lou', 'mo', 'nick', 'norm', 'pete', 'rob', 'ron', 'stan', 'ted', 'val', 'vic', 'walt',
+    'wes', 'willy', 'carl', 'dean', 'earl', 'gale', 'gil', 'jo', 'ken', 'kit', 'liz', 'marsh', 'nat', 'neil',
+    'rex', 'roger', 'rod', 'roy', 'sid', 'sonny', 'barb', 'cliff', 'dale', 'glen', 'wade', 'ray', 'frank', 'jack',
+    'victor', 'warren', 'tucker', 'wren', 'paige', 'kelly', 'lindsay', 'tony', 'jerry', 'jim', 'jay', 'hank'}
+# first-and-last pairs that are brands, products or places, not people
+PN_BRAND_PAIRS = set("""jimmy dean|johnnie walker|monte cristo|sara lee|betty crocker|duncan hines|marie callender|
+tony chachere|jack daniel|jim beam|jose cuervo|ronald mcdonald|wolfgang puck|john deere|bob evans|papa john|
+papa murphy|jimmy john|famous dave|aunt jemima|uncle ben|chef boyardee|little debbie|mrs smith|marie callenders|
+martin luther|luther king|george washington|thomas jefferson|abraham lincoln|john wayne|ben franklin|
+benjamin franklin|robert mondavi|kendall jackson|sam adams|samuel adams|jameson irish|captain morgan|
+tommy bahama|ruth chris|dave buster|arthur treacher|bob marley|willie nelson|elvis presley|pepe lopez|
+emeril lagasse|rachael ray|paula deen|bobby flay|guy fieri|james beard|julia child|hector garcia|
+william pitt|alice springs|lincoln impinger|taylor temp|bradford white|jimmy johns|bain marie|bane marie|benny blanco|vida sana|walt disney|carl junior|charlie brown|andy capp|frank thomas|marie antoinette|vera wang|
+calvin klein|ralph lauren|tommy hilfiger|kenneth cole|michael kors|kate spade|lou malnati|giordano|
+oscar mayer|hormel|tyson|kraft|kellogg|nathan famous|hebrew national|ballpark|boar head|sabrett""".replace('\n', '').split('|'))
+PN_HONORIFICS = {'mr', 'mrs', 'ms', 'mx', 'dr', 'miss', 'sir', 'madam', 'mister'}
+# a word just before a capitalised word that makes it a place or a thing
+PN_PRE_NOT = {'bain', 'bane', 'baine', 'st', 'saint', 'san', 'santa', 'fort', 'ft', 'lake', 'mount', 'mt', 'port',
+           'glen', 'point', 'new', 'north', 'south', 'east', 'west', 'upper', 'lower', 'little', 'big', 'old'}
+PN_HONOR_BRANDS = {'hero', 'gerry', 'gerrys', 'fields', 'pepper', 'thunder', 'clean', 'coffee', 'pibb', 'goodbar', 'flippy', 'pig', 'g', 'b'}
+PN_TOKEN_RE = re.compile(r"[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’]*(?:-[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’]*)*")
+_PN_DEL1 = None
+
+
+def _pn_deletes(w):
+    return {w[:i] + w[i + 1:] for i in range(len(w))}
+
+
+def _pn_misspelt(lw):
+    """True when a word nobody uses is an edit or two from a word inspectors
+    use ('Certifation', 'Reloacted'): a typing slip, not a name."""
+    global _PN_DEL1
+    if _PN_DEL1 is None:
+        _PN_DEL1 = set()
+        for w in PN_VOCAB:
+            if len(w) >= 5:
+                _PN_DEL1.add(w)
+                _PN_DEL1 |= _pn_deletes(w)
+    d = _pn_deletes(lw)
+    if lw in _PN_DEL1 or d & _PN_DEL1:
+        return True
+    if len(lw) >= 8:
+        return any(_pn_deletes(x) & _PN_DEL1 for x in d)
+    return False
+
+
+def _pn_kind(tok):
+    """'name' (a first name or surname inspectors do not use as a word),
+    'word-name' (a first name that is also a word: Mark, Rose), 'surname-word'
+    (a surname that is also a word: Fields, Cook), 'unknown', 'initial', or
+    None (a word, an abbreviation, a brand)."""
+    core = re.sub(r"['’]s?$", '', tok)
+    if re.fullmatch(r'[A-Z]', core):
+        return 'initial'
+    if len(core) < 2 or core.upper() in PN_ABBREV or core.lower() in PN_HONORIFICS:
+        return None
+    if core.endswith('s') and core[:-1].upper() in PN_ABBREV:
+        return None             # 'PICs', 'PHFs'
+    lw = core.lower()
+    if not core.isupper() and re.search(r"[A-Z]", core[1:]) and not re.fullmatch(
+            r"(?:Mc|Mac|O['’]|D['’]|De|Di|Da|Du|La|Le|Van|Von|St)?[A-Z][a-zà-öø-ÿ'’]+(?:-[A-Z][a-zà-öø-ÿ'’]+)?", core):
+        return None             # 'UcR', 'PziC': typing, not a name
+    if lw[:1] == 'i' and len(lw) > 2 and 'l' + lw[1:] in PN_VOCAB:
+        return None             # 'Iine', a typed 'line'
+    parts = [p for p in lw.split('-') if p]
+    if lw in PN_NOT_NAME or any(p in PN_NOT_NAME for p in parts):
+        return None
+    if len(parts) > 1 and any(p in PN_VOCAB and p not in PN_FIRST for p in parts):
+        return None             # 'On-Duty', 'Walk-In'
+    caps = core.isupper()
+    if lw in PN_VOCAB:
+        if caps:
+            return None
+        if lw in PN_WORD_NAMES:
+            return 'word-name'
+        if lw in PN_LAST:
+            return 'surname-word'
+        return None
+    if all(p in PN_FIRST or p in PN_LAST for p in parts):
+        if caps and not (len(lw) >= 3 and all(p in PN_FIRST for p in parts)):
+            return 'caps-surname' if len(lw) >= 3 else None
+        return 'name'
+    if any(p in PN_VOCAB for p in parts) or caps:
+        return None             # capitals the vocabulary does not know: mostly typing slips
+    if lw in PN_PLACE_WORDS:
+        return None
+    if len(lw) >= 6 and _pn_misspelt(lw):
+        return None
+    return 'unknown'
+
+
+def _pn_span_at(text, i):
+    """[(start, end, token, kind)] of a run of name tokens starting at i
+    ('Maria', 'Ana R Lopez', 'Maria and Jose'), or None."""
+    toks = []
+    pos = i
+    while True:
+        m = PN_TOKEN_RE.match(text, pos)
+        if not m:
+            break
+        tok, k = m.group(0), _pn_kind(m.group(0))
+        if k is None or (toks and k == 'word-name' and toks[-1][3] == 'initial'):
+            break
+        if not toks and k in ('surname-word', 'caps-surname'):
+            return None
+        if toks and k == 'surname-word' and (tok.isupper() or toks[-1][3] not in ('name', 'unknown', 'word-name', 'initial')):
+            break
+        if k == 'word-name' and toks:
+            k = 'surname-word'
+        end = m.end()
+        if k == 'initial' and text[end:end + 1] == '.' and re.match(r"\.\s+[A-Z][a-z]", text[end:end + 4]) \
+                and _pn_kind(PN_TOKEN_RE.match(text, end + 2).group(0) if PN_TOKEN_RE.match(text, end + 2) else 'X') in ('name', 'unknown', 'surname-word', 'word-name'):
+            end += 1            # 'J. Smith'
+        nick = re.match(r"\s*[\"“]([A-Z][a-z]+)[\"”]", text[end:]) if k in ('name', 'unknown', 'word-name') else None
+        if nick and _pn_kind(nick.group(1)) in ('name', 'unknown', 'word-name', 'surname-word'):
+            end += nick.end()   # 'William "Bill"'
+        toks.append((m.start(), end, tok, k))
+        if tok.endswith(("'s", "’s")) or len(toks) >= 4:
+            break
+        nxt = re.match(r"\s+(?:(?i:de|del|la|van|von|da|di|le|du|dos|das)\s+(?=[A-Z]))?(?=[A-Z])", text[end:])
+        conj = re.match(r"\s*(?:,\s*)?(?:and|&)\s+(?=[A-Z])", text[end:])
+        if conj and toks[0][3] in ('name', 'unknown', 'word-name'):
+            m2 = PN_TOKEN_RE.match(text, end + conj.end())
+            if m2 and _pn_kind(m2.group(0)) in ('name', 'unknown', 'word-name') and m2.group(0).isupper() == tok.isupper():
+                pos = end + conj.end()
+                continue
+        if not nxt or '\n' in nxt.group(0):
+            break
+        pos = end + nxt.end()
+    while len(toks) > 1 and toks[-1][3] == 'surname-word' and toks[-2][3] == 'initial':
+        toks.pop()
+        a, b, t, kk = toks[-1]
+        if text[b - 1:b] == '.':
+            toks[-1] = (a, b - 1, t, kk)     # the period ends the sentence ('Maria D. Warning')
+    if not toks or toks[0][3] in ('surname-word', 'caps-surname'):
+        return None
+    if toks[0][3] == 'initial':
+        rest = [t for t in toks[1:] if t[3] != 'initial']
+        if not rest or rest[0][3] not in ('name', 'unknown', 'surname-word'):
+            return None
+    return toks
+
+
+PN_EMAIL_RE = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
+PN_URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.I)
+PN_LIST_SEP_RE = re.compile(r"(?:\s*\([^)]{0,25}\))?(?:\s*,\s*(?:and\s+|&\s+)?|\s+(?:and|&)\s+)(?=[A-Z])")
+_PN_PREFIXES = None
+
+
+def _pn_vocab_prefix(lw):
+    global _PN_PREFIXES
+    if _PN_PREFIXES is None:
+        _PN_PREFIXES = {w[:i] for w in PN_VOCAB for i in range(3, len(w))}
+    return lw in _PN_PREFIXES
+
+
+def _pn_personal_email(addr):
+    """An address whose local part names someone ('first.last@', 'jsmith@')."""
+    local = addr.split('@')[0]
+    parts = [p for p in re.split(r"[._+'\d-]+", local.lower()) if p]
+    if len(parts) >= 2 and any(p in PN_FIRST or p in PN_LAST for p in parts) and not all(p in PN_VOCAB for p in parts):
+        return True
+    return len(parts) == 1 and len(parts[0]) >= 4 and parts[0] not in PN_VOCAB and (
+        parts[0] in PN_LAST or parts[0][1:] in PN_LAST or parts[0] in PN_FIRST)
+
+
+def _unname_uncached(text):
+    """The text with the people it names taken out: 'PIC Maria stated' ->
+    'PIC stated', 'spoke with Maria' -> 'spoke with staff', 'Maria stated'
+    -> 'Staff stated', 'employees: Ana G, Rosa H' -> 'employees: [name],
+    [name]', a personal e-mail address -> '[email]'. Roles, firms, places
+    and everything else stay."""
+    if not text or not re.search(r'[A-Z][a-z]|[A-Z]{2}|@', text):
+        return text
+    edits = []                      # (start, end, replacement)
+    masked = []
+    for m in PN_EMAIL_RE.finditer(text):
+        masked.append((m.start(), m.end()))
+        if _pn_personal_email(m.group(0)):
+            edits.append((m.start(), m.end(), '[email]'))
+    for m in PN_URL_RE.finditer(text):
+        masked.append((m.start(), m.end()))
+
+    def in_mask(i):
+        return any(a <= i < b for a, b in masked)
+    pos = 0
+    for m in PN_TOKEN_RE.finditer(text):
+        if m.start() < pos or in_mask(m.start()):
+            continue
+        if m.start() > 0 and (text[m.start() - 1].isalnum() or text[m.start() - 1] in "'’-_/@."):
+            continue
+        toks = _pn_span_at(text, m.start())
+        if not toks:
+            continue
+        s, e = toks[0][0], toks[-1][1]
+        pos = e                     # a span read once, whatever it is
+        before = text[max(0, s - 80):s]
+        after = text[e:e + 80]
+        if PN_ORG_AFTER_RE.match(after) or PN_ORG_AFTER_RE.match(re.sub(r"^[\"”’')]+", '', after)) \
+                or (after[:12].strip().isupper() and PN_ORG_AFTER_RE.match(after[:40].title())) \
+                or PN_ORG_TAIL_RE.match(after) or re.match(r"[-@_]\w", text[e:e + 2]) or in_mask(e - 1):
+            continue
+        if any(re.sub(r"['’]s?$", '', t[2]).lower() in PN_ORG_WORDS for t in toks):
+            continue
+        if len(toks) == 1 and e == len(text) and (toks[0][3] == 'unknown' or toks[0][2].isupper()) \
+                and _pn_vocab_prefix(toks[0][2].lower()):
+            continue                # a word cut off at the end ('Employee Healt', 'INSTRUCTED MANA')
+        if toks[-1][2].endswith(("s'", "s’")) and toks[-1][3] == 'unknown':
+            continue                # 'Per Bojangles' written policy'
+        if re.search(r"[\"“]\s*(?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s*)?$", before):
+            # '"Mr. Giles Coleslaw"', '"Benny Blanco" tortillas': a product's name;
+            # '("Ana Lopez" expires 9/15/2026)' is a name
+            if not re.match(r"[\"”]\s*(?:[),.;:]|$|(?i:expire|is |was |has |had |stated|said|\())", after):
+                continue
+        pair = ' '.join(re.sub(r"['’]s?$", '', t[2]).lower() for t in toks[:2])
+        if pair in PN_BRAND_PAIRS or pair in PN_PLACE_PAIRS or pair.rstrip('s') in PN_BRAND_PAIRS:
+            continue
+        prev_w = re.search(r"([A-Za-z]+)\.?\s+$", before)
+        if prev_w and prev_w.group(1).lower() in PN_PRE_NOT:
+            continue                # 'Bain Marie', 'St. Bernard', 'Fort Worth'
+        honor_m = re.search(r"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr)\.?\s*$", before)
+        if honor_m and re.sub(r"['’]s?$", '', toks[0][2].lower()) in PN_HONOR_BRANDS:
+            continue
+        if honor_m and re.search(r"(?i:\b(?:of|bottles?|cans?|cases?|boxes?|bags?|jars?|containers?)\s*)$", before[:honor_m.start()]):
+            continue                # 'containers of Mrs Gerrys', a brand
+        nw = re.match(r"\s+([A-Z][a-z]+)\b", after)
+        if honor_m and nw and _pn_kind(nw.group(1)) is None and not re.match(PN_ROLE + r"$", nw.group(1), re.I):
+            continue                # 'Mrs Smith Cookies', a product's name
+        lead = before[:honor_m.start()] if honor_m else before
+        role_m = re.search(r"\b(" + PN_ROLE + r")(\s*(?:,|:|-|–|\bnamed\b|\bis\b)?\s*)$", lead, re.I)
+        if role_m and re.search(r"\bis\s*$", role_m.group(2)) and toks[0][3] != 'name':
+            role_m = None           # 'New owner is Canteen', a company
+        if role_m and re.fullmatch(r"(?i:son|daughter|wife|husband|brother|sister|mother|father)", role_m.group(1)) \
+                and re.search(r"(?i:\b(?:from|at|of|in)\s+)$", lead[:role_m.start()]):
+            continue                # 'catered from Sister Mae's kitchen'
+        label_m = PN_LABEL_RE.search(lead)
+        verb_m = PN_VERB_BEFORE_RE.search(lead)
+        speech = bool(PN_SPEECH_AFTER_RE.match(after)) or bool(PN_ROLE_AFTER_RE.match(after)) \
+            or bool(PN_HUMAN_AFTER_RE.match(after))
+        weak = bool(PN_WEAK_AFTER_RE.match(after))
+        # a whole name, first and last ('certificate for Daniel Okafor expired')
+        fullname = (len(toks) >= 2 and toks[0][3] == 'name' and not toks[0][2].isupper()
+                    and not text[toks[0][1]:toks[1][0]].strip()
+                    and toks[0][2].lower() in PN_FIRST and toks[1][3] in ('name', 'unknown', 'surname-word')
+                    and not toks[1][2].isupper())
+        if fullname and not (role_m or honor_m or label_m or verb_m) and toks[-1][2].endswith(("'s", "’s")) \
+                and not re.match(r"\s*\)?\s*(?i:food|manager|certificate|certification|certified|card|handler|training|course|servsafe|license|permit|name|cfm|cfpm|cfsm)", after):
+            fullname = False        # 'Lucy Mae's hand sinks', a business
+        if fullname and not (role_m or honor_m or label_m or verb_m):
+            nw2 = re.match(r"\s+([A-Z][a-z]+)\b", after)
+            if nw2 and _pn_kind(nw2.group(1)) is None and not re.match(PN_ROLE + r"$", nw2.group(1), re.I):
+                fullname = False    # 'Kay Sink Sanitizer', a product
+        strong = bool(role_m or honor_m or label_m or verb_m or fullname)
+        k0, t0 = toks[0][3], toks[0][2]
+        if not (role_m or honor_m or label_m or verb_m) and re.search(r"(?:(?i:\b(?:at|in|inside|from|of|on|into|near|behind|under|above|for|the|this|that|our|their|its))|\ba|\ban)\s*$", lead):
+            if not (fullname and re.search(r"(?i:\b(?:of|for|under)\s*)$", lead) and toks[1][3] != 'surname-word'):
+                continue            # 'at Hy-Chi'; but 'certificate for Daniel Okafor'
+        if k0 == 'initial' and not strong:
+            continue
+        if k0 == 'word-name':
+            # 'PIC Mark stated', 'Ms. Rose', 'spoke with Mark.' but not 'PIC Will discard'
+            closed = re.match(r"^\s*(?:[.,;:)!?]|$)", after) or len(toks) > 1
+            if t0.isupper() or not (speech or honor_m or ((role_m or verb_m) and closed)):
+                continue
+        if not (strong or speech or (weak and k0 in ('name', 'unknown') and not t0.isupper())):
+            continue
+        if k0 in ('unknown', 'word-name') and speech and not strong and PN_SOFT_SPEECH_RE.match(after) \
+                and not PN_SPEECH_AFTER_RE.match(PN_SOFT_SPEECH_RE.sub('', after, count=1)):
+            continue                # 'Additionalhandsink provided', 'Ecolab showed'
+        if k0 == 'unknown' and not (strong or speech):
+            continue
+        # a list of names ('employees: Ana G (Expired), Rosa H and Jose')
+        listed = []
+        q = e
+        while strong:
+            sep = PN_LIST_SEP_RE.match(text, q)
+            if not sep:
+                break
+            nxt = _pn_span_at(text, sep.end())
+            if not nxt or nxt[0][3] not in ('name', 'unknown', 'word-name') or nxt[0][2].isupper() != t0.isupper():
+                break
+            if any(re.sub(r"['’]s?$", '', t[2]).lower() in PN_ORG_WORDS for t in nxt):
+                break
+            listed.append(nxt)
+            q = nxt[-1][1]
+        possessive = toks[-1][2].endswith(("'s", "’s"))
+        base = s - len(before)
+        if listed:
+            edits.append((s, e, '[name]'))
+            for nx in listed:
+                edits.append((nx[0][0], nx[-1][1], '[name]'))
+            pos = q
+            continue
+        tail = text[e:e + 1]
+        if role_m:
+            sep = role_m.group(2)
+            cut = base + role_m.end(1)
+            if ',' in sep and tail and tail not in '.,;:)!?':
+                rep = ', staff'       # 'is a cook, Maria hired ...'
+            else:
+                rep = "'s" if possessive else ''
+                if ',' in sep and tail == ',':
+                    e += 1            # 'Owner, Juan, was informed' -> 'Owner was informed'
+        else:
+            cut = base + honor_m.start() if honor_m else s
+            prev = text[:cut].rstrip()
+            word = 'Staff' if (not prev or prev[-1] in '.!?:;("') else 'staff'
+            if label_m and not verb_m and not honor_m:
+                word = '[name]'
+            rep = word + ("'s" if possessive else '')
+        edits.append((cut, e, rep))
+        pos = e
+    if not edits:
+        return text
+    edits.sort()
+    out, last = [], 0
+    for a, b, r in edits:
+        if a < last:
+            continue
+        head = text[last:a]
+        nxt = text[b:b + 1]
+        if not r:
+            # dropping a name: one space between what is left
+            if head.endswith(' ') and (not nxt or nxt in ' ,.;:)!?'):
+                head = head.rstrip(' ')
+        elif nxt and nxt not in ' ,.;:)!?\n\'’"”-':
+            r += ' '
+        out.append(head)
+        out.append(r)
+        last = b
+    out.append(text[last:])
+    t = ''.join(out)
+    return re.sub(r'\b([Ss]taff)(?:\s*(?:,|and|&)\s*staff)+\b', r'\1', t)
+
+
+_PN_CACHE = {}
+PN_MAX_PASSES = 8
+_PN_CACHE_MAX = 400000
+
+
+def unname_people(text):
+    """The text with the people it names taken out (see PEOPLE'S NAMES):
+    'PIC Maria stated' -> 'PIC stated', 'spoke with Maria' -> 'spoke with
+    staff', 'certificate for Daniel Okafor expired' -> 'certificate for staff
+    expired', 'jsmith@county.gov' -> '[email]'. Every other word stays.
+    Running it twice changes nothing more."""
+    if not text or not isinstance(text, str) or not re.search(r'[A-Z][a-z]|[A-Z]{2}|@', text):
+        return text
+    hit = _PN_CACHE.get(text)
+    if hit is None:
+        _pn_load()
+        # again until nothing changes: 'Ana, Ruth L, Joe hired in May' loses one
+        # name a pass, the last one first ('Ana, Ruth L, staff hired' cues Ruth)
+        hit = text
+        for _ in range(PN_MAX_PASSES):
+            nxt = _unname_uncached(hit)
+            if nxt == hit:
+                break
+            hit = nxt
+        if len(_PN_CACHE) >= _PN_CACHE_MAX:
+            _PN_CACHE.clear()
+        _PN_CACHE[text] = hit
+    return hit
+
+
+def unname_summaries(summaries):
+    """Summary items ({'text', 'verbatim', ...}) with the names taken out of
+    their words, in place; returns how many changed."""
+    changed = 0
+    for s in summaries or []:
+        if not isinstance(s, dict):
+            continue
+        for key in ('verbatim', 'text'):
+            v = s.get(key)
+            if isinstance(v, str):
+                w = unname_people(v)
+                if w != v:
+                    s[key] = w
+                    changed += 1
+    return changed
+
+
+def _unname_violation(v):
+    """One finding (a (category, tier, text) tuple or list, or a dict) with
+    the names taken out of its text, and the text before and after."""
+    if isinstance(v, (list, tuple)) and len(v) > 2 and isinstance(v[2], str):
+        new = unname_people(v[2])
+        if new != v[2]:
+            out = list(v)
+            out[2] = new
+            return (tuple(out) if isinstance(v, tuple) else out), v[2], new
+    elif isinstance(v, dict):
+        for key in ('description', 'text'):
+            if isinstance(v.get(key), str):
+                new = unname_people(v[key])
+                if new != v[key]:
+                    out = dict(v)
+                    out[key] = new
+                    return out, v[key], new
+    return v, None, None
+
+
+def unname_records(records):
+    """Take the names out of every finding of every record, in place, before
+    Jev reads them (main()). Each changed line is told to Jev
+    (jev_reader.TEXT_ALIASES), so a line it judged with the name in keeps
+    that answer. Returns how many lines changed."""
+    import jev_reader
+    changed = 0
+    by_source = collections_Counter()
+    for rec in records:
+        if not isinstance(rec, dict):
+            continue
+        viol = rec.get('violations')
+        if viol:
+            new_list = None
+            for i, v in enumerate(viol):
+                nv, old, new = _unname_violation(v)
+                if old is None:
+                    continue
+                if new_list is None:
+                    new_list = list(viol)
+                new_list[i] = nv
+                jev_reader.alias_text(new, old)
+                changed += 1
+                by_source[rec.get('source') or '?'] += 1
+            if new_list is not None:
+                rec['violations'] = new_list
+        jev = rec.get('_jev')
+        if isinstance(jev, dict) and jev.get('summaries'):
+            unname_summaries(jev['summaries'])
+    if changed:
+        log.info(f"People's names: took names out of {changed} lines "
+                 f"({', '.join(f'{s} {n}' for s, n in by_source.most_common(8))})")
+    return changed
+
+
 def write_records_json(all_inspections, output_path):
     """Dump every inspection of this run (the full fetcher dicts, Jev reading
     included) so a backfill can be split across runs or machines and put
@@ -85339,6 +85951,7 @@ def _apply_grades(rec):
             summaries = [dict(s) for s in jev['summaries']]
         else:
             summaries = summarize_violations(cited_text)
+        unname_summaries(summaries)       # a record read back from an older run (PEOPLE'S NAMES)
         for s in summaries:
             s['verbatim'] = s['verbatim'][:200]
         rec['vs'] = summaries
@@ -85694,6 +86307,7 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
         for s in rec.get('vs') or []:          # records kept from earlier runs too
             if isinstance(s, dict) and s.get('text'):
                 s['text'] = display_summary_text(s['text'])
+        unname_summaries(rec.get('vs'))        # and their findings hold no one's name (PEOPLE'S NAMES)
 
     from datetime import datetime as _dt
     header = f"/* DineScores embedded data — auto-generated {_dt.now().strftime('%Y-%m-%d')} */\n"
@@ -86508,6 +87122,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             summaries = [dict(s) for s in jev['summaries']]
         else:
             summaries = summarize_violations(cited_text)
+        unname_summaries(summaries)       # a record read back from an older run (PEOPLE'S NAMES)
         for s in summaries:
             s['verbatim'] = s['verbatim'][:200]
         infractions = jev['chips'] if jev.get('chips') is not None else detect_infractions(cited_text)
@@ -88010,6 +88625,10 @@ def main():
         log.info(f"Kinds-only backfill: shipping {len(kept)} of {len(all_inspections)} inspections "
                  f"(schools, child care, hospitals, care homes, senior sites)")
         all_inspections[:] = kept
+
+    # People's names come out of every finding before anything reads or
+    # writes them (PEOPLE'S NAMES): Jev's cache, the records file, D1, data.js.
+    unname_records(all_inspections)
 
     # Jev violation reading (JEV_MODE=shadow|decide; off by default). Runs
     # after the fetch phase on its own budget and can only ever leave a line
