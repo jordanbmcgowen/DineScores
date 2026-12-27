@@ -39,6 +39,12 @@ TAKEN_OUT = [
     # a list loses every name, the last one first
     ('Training not available for employees. Graciela, Ruth L, Teodoro hired over 60 days ago.',
      'Training not available for employees. Staff hired over 60 days ago.'),
+    # a list longer than the passes, and its first entry after 'for'
+    ('No proof of training for Graciela, Marisol, Teodoro, Lucinda, Rosalba, Herminia, Eustacia, '
+     'Florinda, Clotilde, Benita, Okafor hired more than 60 days ago.',
+     'No proof of training for staff hired more than 60 days ago.'),
+    ('Training expired for Marisol Okafor, Teodoro K, and Lucinda Mensah.',
+     'Training expired for [name], [name], and [name].'),
 ]
 
 # firms, brands, places, equipment and words: never touched
@@ -60,6 +66,9 @@ KEPT = [
     'Captain Morgan rum stored above the prep table.',
     'Spoke with the Fire Marshal about the exit sign.',
     'Reviewed by the Variance Committee in 2025.',
+    '13: can of Wei Chuan pineapple stored on the floor.',
+    '19: Pad Ka Prao meal contains undercooked egg.',
+    'Observed Chicken, Rice, staff did not wash hands.',
 ]
 
 
