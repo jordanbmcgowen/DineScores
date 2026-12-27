@@ -28,11 +28,14 @@ graded routine visit. Checked on the reports themselves through the relay
 
 The words alone do not tell them apart: a satellite food facility (a church
 food closet, a school's test kitchen, an arena's stands) has no placard and
-its food reports carry the same words. So a day counts as having no kitchen
-report only when none of the layer's reports of that facility and day is on
-the county portal's food list (its day search lists only the FOOD PROTECTION
-program; the report id is the layer's printable key), and only on a day the
-portal list covers whole (every placard report of the day is on it).
+its food reports carry the same words. The layer's report id is the county
+portal's inspection id, and the portal's day search lists the food (FOOD
+PROTECTION) and pool (RECREATIONAL HEALTH) reports, never a stormwater
+report. So a facility and day with no placard report counts as having no
+kitchen report when the portal lists one of its reports as a pool's and none
+as food, or, the portal listing none as food, when the facility is of a kind
+that gets a placard and every report of the day is a routine or follow-up
+with other words and no food violation named (`classify`).
 
 `classify` builds that table from the layer and the portal's ids (probe runs
 with mhd_row_ids); it is committed as data/sacramento_not_kitchen.json:
@@ -114,26 +117,53 @@ def _title(text):
 
 # ─── CLASSIFY: the layer against the portal's food list ─────────────────────
 
-def classify(layer_rows, portal_rows, portal_days):
+# The facility kinds that get a placard: a report there with none of the
+# placard words is the county's stormwater or pool report. Satellite food
+# facilities, school meal programs, mobile food, farm stands, farmers' markets,
+# veterans' halls and restricted food services file food reports with no
+# placard, and are never judged by their words.
+PLACARD_KINDS_RE = re.compile(
+    r'^(RESTAURANT|RESTAURANT WITH BAR|BAR|FOOD PREP ESTAB|SEASONAL RESTAURANT|RETAIL MARKET\b.*|'
+    r'BAKERY\b.*|COMMISSARY|LICENSED HEALTH CARE FACILITY)$')
+# report types a stormwater or pool visit is filed under (a complaint, a
+# permit or opening visit and an attempt are left alone)
+OTHER_REPORT_TYPES = frozenset({'ROUTINE', 'FOLLOW-UP'})
+# results that are no report's findings at all
+NOT_A_RESULT_RE = re.compile(r'NOT APPLICABLE|NOT APPROVED|BUSINESS PLAN')
+
+
+def classify(layer_rows, portal_rows, portal_days=()):
     """The table (see the module notes) from the layer's rows (ArcGIS
-    attribute dicts) and the portal's [id, date, purpose, program, permit]
-    rows of the days in `portal_days`."""
-    food = {_upper(r[0]) for r in portal_rows if r and FOOD_PROGRAM_RE.search(str(r[3] if len(r) > 3 else 'food'))}
+    attribute dicts with Description and Violation_Description) and the
+    portal's [id, date, purpose, program, permit] rows.
+
+    A facility and day with no placard report is not the kitchen's when the
+    portal lists one of its reports as a pool inspection (RECREATIONAL
+    HEALTH) and none as food, or when the portal lists none as food and
+    every report of it is a ROUTINE or FOLLOW-UP with words that are not a
+    placard's (not NOT APPLICABLE), names no food violation, and the facility
+    is of a kind that gets a placard (PLACARD_KINDS_RE). The portal's day
+    search does not list every report of older days (42% of 2024's placard
+    reports), so the absence of a report from it proves nothing; measured on
+    the reports it does list (2024-01 to 2025-06), 3 in 400 restaurant
+    reports the rule takes out were food reports."""
+    program = {}
+    for r in portal_rows:
+        if r:
+            program[_upper(r[0])] = _upper(r[3] if len(r) > 3 else 'FOOD PROTECTION')
+    food = {k for k, v in program.items() if FOOD_PROGRAM_RE.search(v)}
+    pools = {k for k, v in program.items() if 'RECREATIONAL' in v}
     days = defaultdict(list)
+    kinds = {}
     for a in layer_rows:
         fid = str(a.get('Facility_ID') or '').strip()
         day = _day_of(a.get('Inspection_Date'))
         if not fid or not day:
             continue
+        kinds[fid] = _upper(a.get('Description'))
         days[(fid, day)].append((dp._sacp_report_key(a.get('Inspection_Report')),
-                                 _upper(a.get('Inspection_Type')), _upper(a.get('Inspection_Result'))))
-    # a day the portal list holds whole: every placard report of it is there
-    whole = defaultdict(lambda: True)
-    for (fid, day), reps in days.items():
-        for key, _kind, result in reps:
-            if result in PLACARD and key not in food:
-                whole[day] = False
-    covered = set(portal_days)
+                                 _upper(a.get('Inspection_Type')), _upper(a.get('Inspection_Result')),
+                                 bool(str(a.get('Violation_Description') or '').strip())))
     table = {'not_kitchen': {}, 'placard': {}, 'own': {}}
     stats = Counter()
     for (fid, day), reps in sorted(days.items()):
@@ -142,30 +172,36 @@ def classify(layer_rows, portal_rows, portal_days):
         if placard:
             stats['days with a placard report'] += 1
             if others:
-                lead = max(placard, key=lambda r: (dp._sacp_visit_rank(r[1:]), r[1:]))
+                lead = max(placard, key=lambda r: (dp._sacp_visit_rank(r[1:3]), r[1:3]))
                 table['placard'][f'{fid}_{day}'] = [lead[1], lead[2]]
                 stats['  and another report'] += 1
         elif any(r[0] in food for r in reps):
-            stats['days with no placard, a food report (satellite facility)'] += 1
-        elif day not in covered:
-            stats['days with no placard, outside the portal list (not judged)'] += 1
-        elif not whole[day] or any(not r[0] for r in reps):
-            stats['days with no placard, portal list not whole that day (not judged)'] += 1
+            stats['no placard: a report on the portal food list (kept)'] += 1
+        elif any(r[0] in pools for r in reps):
+            table['not_kitchen'][f'{fid}_{day}'] = sorted({r[2] for r in reps}) + ['pool (portal)']
+            stats['no placard: a pool report on the portal list'] += 1
+        elif not PLACARD_KINDS_RE.match(kinds.get(fid, '')):
+            stats['no placard: a facility kind with no placard (kept)'] += 1
+        elif not all(r[1] in OTHER_REPORT_TYPES for r in reps):
+            stats['no placard: a complaint, permit or attempted visit (kept)'] += 1
+        elif any(NOT_A_RESULT_RE.search(r[2]) or not r[2] for r in reps):
+            stats['no placard: a report with no result (kept)'] += 1
+        elif any(r[3] for r in reps):
+            stats['no placard: a report that names a food violation (kept)'] += 1
         else:
             table['not_kitchen'][f'{fid}_{day}'] = sorted({r[2] for r in reps})
-            stats['days with no kitchen report'] += 1
+            stats['no placard: stormwater or pool at a placard facility'] += 1
         # a food report the portal reader gave another report's type or result:
         # the day's lead over every report was not this one
         mine = [r for r in reps if r[0] in food]
         if len(reps) > 1 and mine:
-            lead = max((r[1:] for r in reps), key=lambda v: (dp._sacp_visit_rank(v), v))
+            lead = max((r[1:3] for r in reps), key=lambda v: (dp._sacp_visit_rank(v), v))
             for r in mine:
-                if r[1:] != lead:
+                if r[1:3] != lead:
                     table['own'][r[0]] = [r[1], r[2]]
                     stats['food reports led by another report of their day'] += 1
     stats['portal food ids'] = len(food)
-    stats['portal days'] = len(covered)
-    stats['portal days not whole'] = sum(1 for d in covered if not whole[d])
+    stats['portal pool ids'] = len(pools)
     return table, stats
 
 

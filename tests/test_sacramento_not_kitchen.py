@@ -23,37 +23,51 @@ def ms(day):
     return int(datetime.strptime(day, '%Y-%m-%d').replace(tzinfo=timezone.utc).timestamp() * 1000) + 8 * 3_600_000
 
 
-def layer(fid, day, kind, result, guid):
-    return {'Facility_ID': fid, 'Inspection_Date': ms(day), 'Inspection_Type': kind,
-            'Inspection_Result': result,
+KINDS = {'FA1': 'RESTAURANT', 'FA2': 'FOOD PREP ESTAB', 'FA3': 'SATELLITE FOOD DISTRIBUTION FACILITY',
+         'FA4': 'RESTAURANT', 'FA5': 'RESTAURANT', 'FA6': 'RESTAURANT WITH BAR', 'FA7': 'RESTAURANT',
+         'FA8': 'FOOD PREP ESTAB', 'FA9': 'RESTAURANT', 'FA10': 'RETAIL MARKET (LESS THAN 6000 SQ FT)',
+         'FA11': 'RESTAURANT'}
+
+
+def layer(fid, day, kind, result, guid, said=None):
+    return {'Facility_ID': fid, 'Description': KINDS[fid] + ' ', 'Inspection_Date': ms(day),
+            'Inspection_Type': kind, 'Inspection_Result': result, 'Violation_Description': said,
             'Inspection_Report': f'https://inspections.myhealthdepartment.com/sacramento/print/'
                                  f'?task=getPrintable&path=sacramento&pKey={guid}'}
 
 
-G = {k: f'{k * 8}-AAAA-BBBB-CCCC-{k * 12}' for k in 'ABCDEFGHJK'}
+G = {k: f'{n:08X}-AAAA-BBBB-CCCC-{n:012X}' for n, k in enumerate('ABCDEFGHJKLMN', 1)}
 
 LAYER_ROWS = [
     # a restaurant's routine and its stormwater report the same day
     layer('FA1', '2025-03-04', 'ROUTINE', 'PASS', G['A']),
     layer('FA1', '2025-03-04', 'ROUTINE', 'IN COMPLIANCE', G['B']),
-    # a gym's pool inspection, nothing else that day
+    # a gym's pool inspection, nothing else that day (the portal lists it)
     layer('FA2', '2025-03-04', 'ROUTINE', 'MINOR VIOLATIONS', G['C']),
-    # a church food closet: no placard, but a food report
+    # a church food closet: no placard, its own food report
     layer('FA3', '2025-03-04', 'ROUTINE', 'MINOR VIOLATIONS', G['D']),
     # a food follow-up beside a stormwater routine
     layer('FA4', '2025-03-05', 'FOLLOW-UP', 'PASS', G['E']),
     layer('FA4', '2025-03-05', 'ROUTINE', 'IN COMPLIANCE', G['F']),
-    # a day the portal list does not hold whole (a placard report is missing)
-    layer('FA5', '2025-03-06', 'ROUTINE', 'PASS', G['G']),
-    layer('FA6', '2025-03-06', 'ROUTINE', 'CRITICAL VIOLATIONS', G['H']),
-    # outside the portal list's days
-    layer('FA7', '2023-12-29', 'ROUTINE', 'IN COMPLIANCE', G['J']),
+    # a restaurant's stormwater report alone, not on the portal list
+    layer('FA5', '2025-03-06', 'ROUTINE', 'CRITICAL VIOLATIONS', G['G']),
+    # a restaurant report that names a food violation is the kitchen's
+    layer('FA6', '2025-03-06', 'ROUTINE', 'MINOR VIOLATIONS', G['H'], said='COOLING METHODS'),
+    # a complaint visit is left alone
+    layer('FA7', '2025-03-07', 'COMPLAINT', 'MINOR VIOLATIONS', G['J']),
     # a hotel's pool suspension
     layer('FA8', '2025-03-05', 'ROUTINE', 'SUSPENSION OF PERMIT TO OPERATE', G['K']),
+    # a restaurant report on the portal's food list despite its words
+    layer('FA9', '2025-03-08', 'ROUTINE', 'IN COMPLIANCE', G['L']),
+    # a routine the county left with no result, beside a stormwater report
+    layer('FA11', '2025-03-09', 'ROUTINE', 'NOT APPLICABLE', G['M']),
+    layer('FA11', '2025-03-09', 'ROUTINE', 'IN COMPLIANCE', G['N']),
 ]
 PORTAL_ROWS = [[G['A'], '2025-03-04', 'Routine', 'FOOD PROTECTION', 'RESTAURANT'],
+               [G['C'], '2025-03-04', 'Routine', 'RECREATIONAL HEALTH', 'SPA'],
                [G['D'], '2025-03-04', 'Routine', 'FOOD PROTECTION', 'SATELLITE FOOD'],
-               [G['E'], '2025-03-05', 'Follow Up', 'FOOD PROTECTION', 'RESTAURANT']]
+               [G['E'], '2025-03-05', 'Follow Up', 'FOOD PROTECTION', 'RESTAURANT'],
+               [G['L'], '2025-03-08', 'Routine', 'FOOD PROTECTION', 'RESTAURANT']]
 PORTAL_DAYS = {'2025-03-04', '2025-03-05', '2025-03-06'}
 
 
@@ -65,16 +79,20 @@ def table():
 class ClassifyTests(unittest.TestCase):
     def test_days(self):
         t = table()
-        self.assertEqual(t['not_kitchen'], {'FA2_2025-03-04': ['MINOR VIOLATIONS'],
-                                            'FA8_2025-03-05': ['SUSPENSION OF PERMIT TO OPERATE']})
+        self.assertEqual(t['not_kitchen'], {
+            'FA2_2025-03-04': ['MINOR VIOLATIONS', 'pool (portal)'],
+            'FA5_2025-03-06': ['CRITICAL VIOLATIONS'],
+            'FA8_2025-03-05': ['SUSPENSION OF PERMIT TO OPERATE']})
         self.assertEqual(t['placard'], {'FA1_2025-03-04': ['ROUTINE', 'PASS'],
                                         'FA4_2025-03-05': ['FOLLOW-UP', 'PASS']})
         # the follow-up the stormwater routine led in the portal reader
         self.assertEqual(t['own'], {G['E']: ['FOLLOW-UP', 'PASS']})
 
-    def test_not_judged(self):
+    def test_kept(self):
         t = table()
-        for key in ('FA3_2025-03-04', 'FA6_2025-03-06', 'FA7_2023-12-29'):
+        # a satellite facility, a named food violation, a complaint, a report
+        # on the food list, a routine with no result
+        for key in ('FA3_2025-03-04', 'FA6_2025-03-06', 'FA7_2025-03-07', 'FA9_2025-03-08', 'FA11_2025-03-09'):
             self.assertNotIn(key, t['not_kitchen'])
 
 
