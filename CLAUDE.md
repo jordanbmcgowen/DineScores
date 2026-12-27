@@ -3563,7 +3563,46 @@ read yet. The ones worth building next:
   the compact field `tc`: 1). It errs toward the F: a live word, droppings,
   un-negated "activity", sewage, or a flagged line naming no pest at all (a
   failing septic system read as minor before the last check) stay F.
-  `src/grading.js` mirrors it. (2) Fort Worth and Frisco are `tx-demerit`
+  `src/grading.js` mirrors it. **A live word the inspector denies is not a
+  live word** (2026-12-27; the "Grade them a C" side of the owner's decision
+  card "Stop a 'no live pests seen' remark from forcing an F?"): "2 dead
+  cockroaches on a glue board. No live activity observed." was an F and the
+  same finding without its second sentence a C; 146 of 26,905 F's rested on
+  nothing else (read-only count over the 2026-12-25 grades export; 101 in
+  California, 95 with a department score of 90+; every one read by hand).
+  `_pest_word_denied`: a denial counts only in the word's own sentence and
+  ON the word ("no" / "none" / "without" / "free of" before it; "not" only
+  on a verb of seeing; "... was not observed" after it); "and", "but",
+  "other than" and a comma that opens a new clause end it; "except ..."
+  after the word and a denial of the denial ("none of the traps were free
+  of live roaches") undo it; "NO LESS THAN 20 LIVE ROACHES" (Suffolk
+  County) is a count; there is no "prevent" exemption (the stock "at a
+  frequency that prevents ..." sentence precedes real droppings); and
+  between the denial and a live-evidence word only the words such remarks
+  are made of may stand (`PEST_DENIAL_GAP_RE`: every gap in the 142 counted
+  findings fits), so "No screens on the windows allowing live roaches in"
+  denies nothing. Add a word to that list only with a stored finding that
+  needs it.
+  `_found_only_dead_or_trapped` then keeps the F unless what the line
+  reports found is dead or trapped pests alone: a dead or trap word outside
+  the denial, no eggs, chewing or pellets, no pest seen or counted in a
+  sentence without such a word (list items take their header's). The guards
+  run only where a denial would lift the F, so the rule only ever adds
+  minor lines (`tests/test_grading_rules.py` `PestDenialTests`: the 142
+  stored F's it turns into C's, the 4 it leaves and the 11 findings looser
+  versions softened are `tests/fixtures/pest_denials.json`, which `node
+  tests/test_grading.mjs` reads too). A refresh keeps a stored text F it
+  does not re-read, so stored rows move only with
+  `scripts/pest_denial_regrade.py` (grades export in; a guarded seed,
+  `moved.csv` and `undo.sql.gz` out; rows whose stored text may be cut, 20
+  lines or a line of exactly 400 characters, keep the F until their next
+  visit; `python3 -m unittest tests.test_pest_denial_regrade`). A stored
+  grade that moves e-mails its followers both ways: load that seed once,
+  never to try it. Not changed, known: Vermont's code title "... prevented
+  from entering, living, or breeding ..." makes a lone dead mouse an F at
+  two places, and "one cockroach on the shelf, two dead on the floor" with
+  no live word was minor before this rule and still is.
+  (2) Fort Worth and Frisco are `tx-demerit`
   with `tiers: 'tx-form'`: the city's demerit total is the score and the
   form item number gives each line its tier; keyword scoring made 15% of
   Fort Worth F's. (3) An agency verdict caps the inspection:

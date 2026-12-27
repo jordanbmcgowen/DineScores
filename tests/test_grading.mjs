@@ -8,6 +8,7 @@ const MINOR = [
   'Small dead mouse noted on a glue board deep in the basement',
   '38: 6-501.111 OBSERVED ANTS BY 3 COMP SINK. SHALL CONTROL PEST',
   'Observed one dead cockroach on floor of pantry. Saw no other signs of pest activity.',
+  'Observed dead roaches in the trap; no live roaches seen',
 ];
 const SERIOUS = [
   "Evidence of mice or live mice in establishment's food or non-food areas.",
@@ -29,6 +30,19 @@ for (const line of SERIOUS) {
   assert.equal(calculateGrade(99, line), 'F', line);
 }
 assert.equal(textCap([MINOR[0], 'Floors dirty', SERIOUS[1]].join('|||')), 'F');
+// A live-evidence word the inspector denies is not evidence (mirrors
+// tests/test_grading_rules.py PestDenialTests, from the same file).
+const DENIALS = JSON.parse(readFileSync(new URL('./fixtures/pest_denials.json', import.meta.url), 'utf8'));
+for (const line of DENIALS.units.minor) {
+  assert.equal(pestFindingIsMinor(line), true, line);
+  assert.equal(textCap(line), 'C', line);
+  assert.equal(calculateGrade(96, line), 'C', line);
+}
+for (const line of DENIALS.units.serious) assert.equal(pestFindingIsMinor(line), false, line);
+assert.equal(DENIALS.real.minor.length, 142);
+for (const c of DENIALS.real.minor) assert.equal(pestFindingIsMinor(c.text), true, c.text.slice(0, 200));
+assert.equal(DENIALS.real.serious.length, 15);
+for (const c of DENIALS.real.serious) assert.equal(pestFindingIsMinor(c.text), false, c.why);
 assert.equal(textCap('Floors dirty'), null);
 assert.deepEqual([95, 85, 75, 65].map(s => calculateGrade(s)), ['A', 'B', 'C', 'F']);
 // an inspector's note: sentences reporting an earlier problem fixed are not

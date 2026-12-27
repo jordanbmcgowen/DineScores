@@ -1,0 +1,703 @@
+{
+ "_about": "Lines for the rule that a live-evidence word the inspector denies is not evidence (dinescores_pipeline._pest_word_denied, src/grading.js pestWordDenied). units: sentences written for the tests. real: stored findings, as the departments published them, from the read-only count of 2026-12-27 over every F that rested on the words alone: minor holds every line that made one of the 142 F's the rule turns into a C (each read by hand), serious the findings that must keep the F: four the count turned up and eleven that looser versions of the rule softened. Python and JavaScript both read this file, so the two stay in step.",
+ "units": {
+  "minor": [
+   "Observed dead roaches in the trap; no live roaches seen",
+   "Observed 2 dead cockroaches in the sticky pad. No sign of an active infestation observed.",
+   "Two dead roaches on glue board under the sink. Did not observe any live roaches or droppings.",
+   "Dead mouse in snap trap in the storage room. Live activity was not observed.",
+   "Observed dead cockroaches on monitoring stations (not live pests observed).",
+   "Dead roach in trap. No live roaches, droppings, or gnaw marks observed.",
+   "Observed dead cockroaches in the following areas: - 2 cockroaches on the floor by the mop sink. - 1 cockroach on the floor by the back door. No live cockroaches observed.",
+   "Observed one dead cockroach on a glue board. No live cockroaches, rodent droppings or other evidence of vermin observed at the time of inspection.",
+   "Observed dead cockroaches inside the monitoring traps. Operator stated the facility has not seen any live cockroaches. Pest control services the facility monthly.",
+   "Observed a dead mouse on a glue trap. Rodent droppings were not observed.",
+   "Dead roaches in traps. Live roaches have not been observed since the last treatment.",
+   "Dead roach found in storage closet. No evidence of active infestation, no live roaches seen, no splatter markings, etc.",
+   "Observed a dead cockroach in a glue trap. There were no other observed vermin, observed droppings, or any signs of an active infestation.",
+   "Dead roaches in traps. The kitchen is free of live roaches.",
+   "Observed 1 dead mouse in a trap under the sink. Observed no gnaw marking on packaging and no droppings observed in the kitchen area."
+  ],
+  "serious": [
+   "NO LESS THAN 20 LIVE ROACHES WERE OBSERVED ON GLUE BOARDS IN THE KITCHEN",
+   "No fewer than five live roaches seen on the glue boards",
+   "Hand sink not in service. Observed two live roaches crawl across dead roaches in trap.",
+   "Dead roaches not removed from traps, live roaches seen at the cook line",
+   "No pest control service, mouse droppings on shelf beside dead mouse in trap",
+   "No dead roaches found in traps. Observed 3 live roaches by the sink.",
+   "Observed dead roaches in trap. No live roaches seen but fresh droppings on the shelf.",
+   "Observed dead roaches in the trap, however live roaches were seen under the sink",
+   "Observed one cockroach on the shelf. Two dead cockroaches on the floor. No live activity observed elsewhere.",
+   "No live or dead cockroaches were observed, and none in the sticky traps. Observed hatched cockroach eggs on the floor.",
+   "Dead cockroaches on sticky traps. No live cockroaches seen. Staff reported a mouse chewing the door sweep.",
+   "No live roaches seen in traps",
+   "Dead roach on glue board. Not all live roaches were removed.",
+   "Rodent droppings observed. No live rodents. Dead mouse in trap.",
+   "Dead mouse in trap and live mouse seen running along the wall. No droppings.",
+   "Observed dead roaches on glue board. No live roaches observed and rodent droppings on the floor of dry storage.",
+   "Dead roaches in trap. Unable to verify no live roaches; live roach seen by manager this morning.",
+   "Observed rodent pellets on the shelf beside a dead mouse. No live rodents seen.",
+   "Several dead roaches noted under the dish machine; facility is free of live roaches and droppings.",
+   "Observed dead rodent in trap. There were no signs of live rodents other than droppings in the storage room",
+   "Observed dead roaches. No droppings or live roaches seen except under the dishwasher.",
+   "Dead mouse in trap, no live mice or droppings observed, gnaw marks on boxes",
+   "Dead mouse in trap, no live mice were observed at this time, gnaw marks on boxes or shelves",
+   "Dead roaches on glue board. No screens on the windows allowing live roaches in.",
+   "Dead roach in trap. Inspector did not observe the manager remove the live roach by the sink.",
+   "Dead roach in trap. Live roaches under the sink that the manager reported were not observed before.",
+   "Dead roaches in traps. None of the traps were free of live roaches.",
+   "Dead roaches in traps. The kitchen is not without live roaches.",
+   "Dead roach in trap. No pest control service on site, live roaches or mice seen in the kitchen.",
+   "Dead roach in trap. No longer seeing live roaches per manager."
+  ]
+ },
+ "real": {
+  "minor": [
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: One dead German cockroach observed on sticky monitoring trap behind the espresso machine. One dead German cockroach observed on sticky trap behind the electrical box across from the three-compartment sink. Numerous dead cockroach nymphs observed on the sticky monitoring trap at the corner of the corner by the self-order kiosks. No other live or dead activity"
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: 1. 5+ dead cockroaches observed on the floor under the dry storage racks at the back of the facility. 3+ dead cockroaches observed on the floor in the dishwashing area. *No live activity observed* Facility provided the most recent pest control service report from 3/12/2026, conducted by Ecolab, which noted no vermin activity."
+   },
+   {
+    "source": "Napa County Environmental Health",
+    "text": "No rodents, insects, birds, or animals: Observed multiple dead cockroaches throughout the facility. There were no other observed vermin or observed droppings. PIC was able to provide the last pest control report, however, the facility is treated and monitored regularly. for rodents not cockroaches. PIC was instructed to contact a pest control provider to replace said traps and assess any potential entry points in the facility."
+   },
+   {
+    "source": "North Carolina county health departments",
+    "text": "Removing Dead or Trapped Birds, Insects, Rodents and other Pests-C: Several dead roaches were observed in the chemical storage area. Dead or trapped birds, insects, rodents, and other pests shall be removed from control devices and the premises at a frequency that prevents their accumulation, decomposition, or the attraction of pests. left at zero points due to no live insects observed during the visit and a small amount of dead insects observed."
+   },
+   {
+    "source": "Orange County Health Care Agency",
+    "text": "24. No rodents, insects, birds, or animals (MIN): Observed a dead cockroach on the floor in the following areas: -under the soda shelving -adjacent to the mixer in the back A thorough inspection for vermin activity was conducted. No active infestation observed. Clean and sanitize all affected surfaces. Eliminate dead cockroaches from the food facility by using only approved methods."
+   },
+   {
+    "source": "Contra Costa Environmental Health",
+    "text": "22: One dead cockroach observed on floor below dish machine. Two dead cockroaches observed in glue trap box at bar. No live cockroaches observed throughout facility at the time of inspection. No other dead cockroaches observed throughout facility at the time of inspection. Per operator, she has monthly pets control services from Clark Pest Control. Facility was last serviced on 5/27/2026. No activity noted on report. - Discussed with operator remove noted dead cockroaches and have facility serviced again by Clark Pest Control. -- Maintain facility free from vermin and pests. Note: - Please ensure to have pest control reports on site for review available upon request. Operator had to call Clark for them to send the reports at the time of inspection. - Maintain diligent pest control services. Have more frequent services if necessary."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed about 3 american cockroaches in glue trap inside the small utility room where mop sink is located. No live vermin activity observed during inspection."
+   },
+   {
+    "source": "North Carolina county health departments",
+    "text": "Observed a dead cockroach in the can wash and another in the dining room cabinet. However, there were no signs of live cockroaches in the facility. Contact your pest control operator for investigation and monitoring."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed dead cockroaches in a monitoring trap next to the walk-n freezer. No live cockroaches were observed at this time. Per owner, the trap was left there for a long time and forgot to remove. [corrective action] Remove the dead cockroaches. Ensure there are no cockroaches in this facility. Recommend setting another monitoring trap to observe for any new "
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed 2 dead medium sized cockroaches in the corner of floor. No live cockroaches observed."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "33: Observed 2 dead cockroaches on the floor below the dishwasher. Remove and maintain clean. No evidence of live activity was observed and active pest control is available."
+   },
+   {
+    "source": "Chicago Open Data",
+    "text": "INSECTS, RODENTS, & ANIMALS NOT PRESENT: OBSERVED APPROXIMATELY 10 TO 15 DEAD COCKROACHES ON THE FLOOR BENEATH AND BEHIND EQUIPMENT THROUGHOUT THE WAREWASHING AREA (3-COMPARTMENT SINK, HIGH-TEMPERATURE DISH MACHINE, WATER HEATER). NO LIVE PEST ACTIVITY OR EVIDENCE OF LIVE PEST ACTIVITY OBSERVED ON-SITE. INSTRUCTED TO REMOVE DEAD COCKROACHES AND CLEAN AND SANITIZE AFFECTED AREA(S) AND MAINTAIN PREMISES FREE FROM DEAD OR TRAPPED INSECTS AND OTHER PESTS TO PREVENT DECOMPOSURE AND BECOMING AN ATTRACTANT TO OTHER PESTS."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: A single dead German cockroach was observed on the floor of the rear storage area near the restroom entrance. No live cockroaches of any kind were observed at the time of inspection. No direct contamination of food or food contact surfaces was observed. Clean and sanitize all affected areas immediately. Contact licensed pest control company for immediate service, and continue regular service visits until no pest/vermin activity is observed. Eliminate ongoing cockroach activity from the facility. Maintain facility free of pests and vermin."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed 2 dead German nymph cockroaches on the floor by the mop sink. No sign of an active infestation observed. Remove and clean areas today."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: A dead cockroach was observed in the hinge of the left cabinet door across the three compartment sink. No other evidence of an infestation observed. Numerous monitoring traps were all empty."
+   },
+   {
+    "source": "Napa County Environmental Health",
+    "text": "No rodents, insects, birds, or animals: Observed three dead cockroaches beneath shelves in the dry storage area. There were no other observed vermin or observed droppings. PIC was able to provide the last pest control report which indicated no recent pest activity on the exterior of the building. PIC was instructed to contact a pest control provider to assess potential entry points in the interior"
+   },
+   {
+    "source": "Contra Costa Environmental Health",
+    "text": "22: Two dead Oriental cockroaches on kitchen floor below the tilt skillet unit and one carcass on floor below the rack in the dry food storage room. Facility currently has pest control. No live activity seen. Clean affected areas. Continue with pest control and monitoring area."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Observed dead cockroaches located on the bait stations, on the floor underneath the hot holding unit and prep table. No signs of active infestation observed. Immediately remove the cockroaches and clean the affected areas. Continue to monitor for pest activity; if observed, immediately contact pest controls services."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: One dead cockroach observed on floor in the dry storage room next to the chest freezer. One dead cockroach observed on floor underneath the three-compartment sink. Per owner, facility is serviced monthly. Pest control reports were provided for review. Latest treatment was conducted on 12/2/2025. No live or dead activity was observed. No contamination of food"
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed multiple dead insects and a few dead cockroaches in the sticky traps located throughout the facility. No live activity or contamination of food observed during inspection."
+   },
+   {
+    "source": "Allegheny County Health Department",
+    "text": "19: One dead American cockroach observed on the floor behind the chest freezer at the cookline. No live activity observed."
+   },
+   {
+    "source": "North Carolina county health departments",
+    "text": "Several dead roaches observed in establishment. Establishment needs to clean to prevent attracting pests. Kept at half credit due to there being no live roaches observed during inspection."
+   },
+   {
+    "source": "Northern Nevada Public Health (Washoe County)",
+    "text": "27: Observed a dead cockroach on the floor underneath the dry storage shelving in the dry storage room and in the metal drain tray for the grills. Operator stated facility is working with licensed pest control and facility is serviced routinely. Ensure facility is routinely cleaned to prevent build up of dead pests to prevent cross contamination and to continue to work with licensed pest control to mitigate pest issue. No live pest activity observed in facility during inspection and no contamination of food or food contact surfaces observed. Email next service report to inspector. Manager stated facility is scheduled to be serviced tomorrow. Correct by 10/20/25 ."
+   },
+   {
+    "source": "Hawaii Health Dept",
+    "text": "38: 11-50-74(l) At time of inspection, observed 2 dead roaches within drain by 3-comp sink. Dead insects are not removed promptly. No live roaches observed within establishment at time of inspection."
+   },
+   {
+    "source": "Hawaii Health Dept",
+    "text": "38: 11-50-74(l) Observed dead cockroaches throughout the facility. Corrective Action: Dead roaches are to be removed from the facility immediately. No live cockroaches observed during this inspection. The last pest control service was last month. A service for this month is to be scheduled."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed dead cockroach in monitoring trap and 8 flies in food facility. No sign of live cockroaches elsewhere. Reviewed most recent pest control report."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed 2 dead American cockroaches in the kitchen at the following locations: - behind the cook-line - under the hand washing sink No live cockroach activity observed."
+   },
+   {
+    "source": "Contra Costa Environmental Health",
+    "text": "22: Observed two dead cockroaches inside cabinet below front service area hand wash sink and two dead cockroaches on floor between proofer and 1 door standing freezer in kitchen. Did not see any live cockroaches throughout the front kitchen, back kitchen, and restroom. Person in Charge (PIC) stated the facility receives pest control services once a month. - Remove dead cockroaches and clean and sanitize the affected areas. Contact certified pest control company to provide additional service as soon as possible. Maintain pest control service reports on site for review. Maintain all food covered and protected. - A re-inspection will occur on or before 4-21-2026 to ensure the facility has obtained pest control services from a certified pest control service company and is free from vermin."
+   },
+   {
+    "source": "Erie County Department of Health (NY)",
+    "text": "14-1.160 Pests and animals: Dead mouse observed in glue trap in green room at time of inspection. Does not appear to be an active infestation, mouse is very old."
+   },
+   {
+    "source": "Solano County Environmental Health",
+    "text": "23: Dead roaches were observed throughout the entire mop sinks hot water room. Recent pest report occurred ar 1/28/26 noted no activity. All parts of the facility shall be kept free of vermin, whether it is dead or alive. A re-inspection will be conducted on or after Friday, 2/27/26 to inspect if food facility is free of vermin."
+   },
+   {
+    "source": "Solano County Environmental Health",
+    "text": "23: A few dead cockroaches were observed by 3 compartment sink and behind/under cooking range. Clean and sanitize any areas where evidence of pests are found. Work with a professional pest management service to eliminate pests. Note: No live cockroaches observed at time of inspection. Per PIC a treatment had been conducted in the past week. School Facility is currently serviced by a professional pest management service."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Eight dead Turkestan cockroaches were observed on a glue trap underneath the prep table, and nine dead Turkestan cockroaches were observed on a glue trap against the wall next to the cold-top unit at the cook's line. Remove and dispose of the glue traps containing cockroaches today. The last pest control service was conducted on 10/02/26. The pest control report was provided during the inspection. Continue good vermin monitoring practices. Glue traps have been placed throughout the facility and shall be maintained at all times to monitor for any pest activity. No other signs of active pest infestation were observed during the inspection."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Dead cockroaches observed surrounding tea dispensing unit. Maintain facility free of vermin at all times. No live vermin was found in facility at this time. Per person in charge staff, facility is provided with pest control services but could not provide pest control receipts as it is with the owner of the facility. Person in charge could not identify the pest control provider at this time but indicates that last pest control service was provided last week. Provide pest control invoices and ensure facility remains \"vermin-proof\" at all times."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed approximately 15 dead Oriental cockroaches in the sticky pad on the floor by the water heater. No sign of an active infestation observed. Remove and clean areas today."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: In the dry storage room, observed a couple of dead cockroaches inside a sticky trap underneath the shelving. No live activity or active contamination of food observed. Per PIC, facility receives monthly pest control services. Pest control report unavailable for review."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed 2 dead nymphs and 1 dead adult German cockroaches each in a sticky pad underneath the ware washing machine. No sign of an active infestation observed. Last pest control service on 11/05/206. Remove and clean area today."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed two dead cockroaches in an old sticky trap underneath the preparation sink. No live activity or contamination of food observed during inspection."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Two dead cockroaches observed on the underside of the three-door upright freezer in the back area by the dry storage racks. One dead cockroach observed inside the crevice behind the shelf of the dry toppings display. No other live or dead activity was observed."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: A single dead German cockroach was observed on the floor in the bar area near the right-most handwash sink. No live cockroaches were observed at the time of inspection. Clean and sanitize all affected areas. Eliminate any possible pest entry points. Maintain facility free of pests."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Observed 4 dead adult cockroaches on the floor of the second floor storage room. After a thorough vermin inspection, no further evidence of a vermin infestation was observed Corrective Action: Remove dead cockroaches. Wash, rinse, and sanitize the area of dead cockroaches."
+   },
+   {
+    "source": "Michigan Department of Agriculture and Rural Development",
+    "text": "Food Code 6-501.112: 3/15/24: A dead mouse was observed near the water heater. Ensure that the mouse is removed from the premises. No other evidence of pest activity was observed. Corrective action: No live or dead rodents observed. Corrected on site. Repeat violation."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: 1 dead cockroach observed on floor near dish machine. No direct contamination observed. No live cockroaches observed after thorough inspection of the facility. No pest control report provided during inspection."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed numerous dead cockroaches in different life stages throughout facility in the following areas. No live activity was observed. 1. under storage racks and behind door in dry storage room 2. on wall behind two door upright freezer 3. in four sticky traps under water heater 4. in one sticky trap under two door upright cooler"
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed dead adult german cockroaches in the following locations: - 1 on the floor below the preparation sink in the kitchen - 1 on side of the upright cooler and freezer between the units - 2 on the floor below the stairwell to the side of the reach in cold top unit at the hallway cooler line No evidence of live cockroach activity was observed at this time"
+   },
+   {
+    "source": "Pima County Health Department",
+    "text": "Pests and animals: Observed multiple dead insects and one dead cockroach. Did not observe any live insects. The PIC stated that the dead bugs are removed every morning and that they receive routine pest control services monthly (Storage Area, Office Entrance, Entrance to the Building, Entrance to Refrigerator)"
+   },
+   {
+    "source": "Ventura County Environmental Health Division",
+    "text": "Pests and animals: Observed one dead Oriental cockroach inside the sticky trap under the prep sink at the Deli. Remove the trap from the facility. Immediately clean and sanitize the area of the trap and all surrounding area. Have pest control visit the site immediately to locate the point of entry, and apply treatment, if needed, to address the issue. No live cockroaches were observed at the time "
+   },
+   {
+    "source": "Placer County Health Dept",
+    "text": "23: 114259, 114259.1, 114259.2, 114259.3 Observed two deceased cockroaches in a sticky trap by the office. No live cockroaches observed on this day and all other traps observed were empty at the time of inspection. Continue with routine pest control and follow all recommendations provided."
+   },
+   {
+    "source": "VDH Chesapeake Health Dept",
+    "text": "38: 12VAC5-421-3280 Observed dead cockroaches in all pest control traps throughout the facility. No live insects were observed during inspection. Corrective Actions: PIC is to remove and replace the affected traps and ensure that pest control devices are routinely monitored and maintained."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed 2 dead adult Turkestan cockroaches in the floor glue pad underneath the back hand washing sink. No sign of an active infestation observed. Remove and clean today."
+   },
+   {
+    "source": "Greene County Public Health (OH)",
+    "text": "3717-1-06.4(L) Observed several dead cockroaches in the facility. In order to reduce the risk of contamination, ensure that the dead insects are cleaned up. PIC stated they have been having a pest control company come weekly to treat the problem. Observed no alive bugs."
+   },
+   {
+    "source": "Washington County OR Health Dept",
+    "text": "6-501.111(A)(B)(D) VIOLATION OF SECTION 6-501.111(A)(B)(D) The presence of insects, rodents, and other pests is not controlled to minimize their presence, specifically: OBSERVED LESS THAN 5 DEAD COCKROACHES LOCATED ON SHELVING AND FLOORS NEAR THE DISH PIT AND EXPO AREA ACROSS FROM MAIN COOK/MAKE LINE. NO VISIBLE LIVE PESTS LOCATED ONSITE. DISCUSSED CLEANING USING DUSTLESS METHODS TO PREVENT CONTAMINATION OF FOOD CONTACT SURFACES AND DISINFECTING WITH A DILUTED BLEACH SOLUTION. DISCUSSED USING GLOVES AND PPE. Corrective Actions: REQUIRED CORRECTION: CORRECT IMMEDIATELY. The premises shall be maintained free of insects, rodents, and other pests. Their presence shall be eliminated by routinely inspecting incoming shipments of food and supplies, routinely inspecting the premises for evidence of pests, and eliminating harborage conditions."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: OBSERVATION: DEAD VERMIN ON FLOOR AND CEILING IN KITCHEN CLEANING AREA; CORRECTIVE ACTION: ELIMINATE ALL DEAD VERMIN AND CLEAN AND SANITIZE THE AREA / OPERATOR CLEANED UP ALL DEAD VERMIN AT TIME OF INSPECTION; NO LIVE VERMIN OR ADULTERATED FOOD/CONTAMINATED FOOD CONTACT SURFACES DUE TO VERMIN OBSERVED AT TIME OF INSPECTION; PEST CONTROL RECORDS AVAILABLE FOR REVIEW AT TIME OF INSPECTION; CORRECTED ON SITE"
+   },
+   {
+    "source": "Boulder County Public Health",
+    "text": "38. Insect, rodents, & animals not present. Dead roach found in storage closet. No evidence of active infestation, no live roaches seen, no splatter markings, etc. 6-501.111 Controlling Pests. The premises shall be maintained free of insects, rodents, and other pests. The presence of insects, rodents, and other pests shall be controlled to eliminate their presence on the premises by routinely insp"
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "Two German cockroaches were observed in the sticky panel trap on the floor of the hallway between the dry storage area and the warewash area. No live or dead cockroaches were observed in any other area of the facility. No other evidence of cockroach activity was observed at the time of inspection. The most recent pest control report available, dated 10/6/26, stated that the pest control technician \"found possible cockroach activity\". Operators stated that they were planning on closing the facility in the \"first or second week\" of December to perform a full fumigation."
+   },
+   {
+    "source": "Hawaii Health Dept",
+    "text": "38: 11-50-74(k) A few dead roaches were observed on storage shelving and behind equipment at time of inspection. No live activity observed at time of inspection. Dead roaches were observed around areas with grease and food debris, showing potential attractant. Establishment to remove the dead roaches and fully clean areas around and on kitchen equipment removing grease and buildup eliminating potential pest attractant. District inspector will follow-up to recheck establishment's progress at follow-up inspection."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: 1 German cockroach nymph on glue trap at water heater. No live activity noted. Remove glue trap and replace with new glue trap to continue good vermin monitoring practice. Correct today."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Dead cockroaches noted in sticky trap behind second cook line. No live activity noted at the time of inspection."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: 2-3 dead cockroaches observed on cobwebs between the wall of the three-door upright refrigerator and wall of the entrance into the kitchen. No other live or dead activity was observed throughout the facility."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Observed 1 dead mouse in a trap under the 3-compartment sink. Observed no gnaw marking on packaging and no droppings observed in the kitchen area. Remove vermin immediately. Food facility shall be kept vermin free. Facility removes vermin during the inspection."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Observed fruit flies inside the facility by the dishwasher and 3-compartment sink. Eliminate the fruit flies from the facility and address the causes for the fruit flies. Observed dead cockroach in the food debris build-up inside the upright reach in cooler. No contamination of food observed. No other dead or live cockroaches observed. Immediately clean and sanitize any affected surfaces. See violation #30. Ensure the facility is free of pests, vermin, and flying insects at all times."
+   },
+   {
+    "source": "Allegheny County Health Department",
+    "text": "19: More than five dead cockroaches observed in kitchen. No live roaches observed during inspection."
+   },
+   {
+    "source": "Pima County Health Department",
+    "text": "Pests and animals: Observed dead cockroaches in the back storage room, employee break room and the men's bathroom. During inspection, did not observe any signs of live pest activity. PIC stated that they have a contract with a pest control company and that the company comes out frequently to spray pesticide and set up traps (Back storage room, Men's bathroom, Employee Break Room)"
+   },
+   {
+    "source": "Orange County Health Care Agency",
+    "text": "24. No rodents, insects, birds, or animals (MIN): Observed one dead cockroach on the floor by the water heater. Corrective action: the operator immediately removed the dead cockroaches. There is no other evidence of infestation in the kitchen."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Dead cockroaches were observed in the following areas: - On the gasket of the left door of the 3 door undercounter cooler. - In the wall mounted soap dispenser. (There was a pump bottle of soap available for use). - On the floor of the walk in cooler. No other evidence of vermin infestation observed."
+   },
+   {
+    "source": "Orange County Health Care Agency",
+    "text": "24. No rodents, insects, birds, or animals (MIN): Observed dead cockroaches on the floor in the following areas: -under one door reach in cooler at the bar -on the floor adjacent to the prep table in the back A thorough inspection for vermin activity was conducted. No active infestation observed. Clean and sanitize all affected surfaces. Eliminate dead cockroaches from the food facility by using only approved methods."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: 5+ dead cockroaches observed on the floor underneath the racks for the soda syrup. No live activity was observed. Manager stated that the facility is treated monthly. Pest control reports were unavailable for review."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: One dead cockroach observed on the floor underneath salad bar at service area. No other evidence of cockroaches (live or dead) observed after thorough inspection of the facility. One large fly observed in kitchen. No direct contamination observed."
+   },
+   {
+    "source": "Marion County Public Health (IN)",
+    "text": "Section 451: A few dead roaches observed in the back of the kitchen and on glue boards (not live pests observed)."
+   },
+   {
+    "source": "Lubbock Environmental Health",
+    "text": "Pests and animals: Dead roaches were found on the floor under the dry storage racks. PIC stated that building had received recent pest control. No live pests or evidence of live pests found (Dry storage)"
+   },
+   {
+    "source": "Michigan Department of Agriculture and Rural Development",
+    "text": "A complaint was received regarding conditions of the bottle return area of the store. I met with the firm manager and explained the nature of the complaint. She did not indicate that she was familiar with the complaint. We looked at the customer accessible area of the bottle return space. The area did not show any excessive soil residue, spillage, debris, etc. We looked at the back portion of the bottle return room. The firm has pest monitoring traps in place and there was 1 cockroach observed dead on a trap. Other dead insects including flies and stink bugs were observed on top of the bottle return equipment. The floor wall junction of the back bottle return room was observed to have an accumulation of old dried on spills, stained brown and black. The interiors of the bottle return equipment was observed to have an accumulation of soil residue, debris and dried on spills. The firm needs to conduct increased cleaning within the equipment to ensure they do not act as harborage or attractant to pests. No rodents were observed during the inspection. No live insects were observed during the inspection. The complaint was made anonymously, and I am unable to gather any additional information, nor can I report observations from the investigation."
+   },
+   {
+    "source": "Napa County Environmental Health",
+    "text": "No rodents, insects, birds, or animals: Observed a dead cockroach beneath the handwashing sink located adjacent to the vent/hood. There were no other observed vermin or observed droppings. PIC was able to provide the last pest control report which indicated no recent pest activity. The facility is sprayed and monitored regularly."
+   },
+   {
+    "source": "Columbus Public Health",
+    "text": "Pests and animals: Observed approximately 30-40 dead cockroaches on floor throughout basement of facility. PIC stated facility is continuing to receive bi-weekly pest control. PIC provided most recent pest control report at time of inspection. Inspector did not observed any live activity at time of inspection."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Dead cockroaches observed on floor in the hallway leading in to the restrooms and janitorial mop sink. Owner stated that the facility is serviced every two weeks, with the last treatment, last Tuesdays. No other live or dead activity was observed."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: 1 adult (dead) cockroach observed in the janitorial sink. No other evidence of a vermin infestation observed. Pest control reports available for review."
+   },
+   {
+    "source": "Napa County Environmental Health",
+    "text": "No rodents, insects, birds, or animals: Observed two dead cockroaches in a glue trap beneath a dry storage shelf adjacent to the vent/hood. There were no other observed vermin or observed droppings. PIC was instructed to provide a pest control report to show facility is sprayed and monitored regularly. Facility is directed to remove all evidence of vermin and clean/sanitize all contaminated areas."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed 2 dead nymph Turkestan cockroaches in the floor traps by the ware washing machine and back door and 1 dead adult and 1 dead nymph German cockroaches in the floor traps by the walk in refrigerator. No sign of an active infestation observed. Remove and clean areas today."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed 10 adult and nymph Turkestan cockroaches on the sticky pad on the floor underneath the spray nozzle sink at the ware washing station and 30 adult and nymph Turkestan cockroaches on the sticky pad on the floor underneath the ware washing station's drain board. No sign of an active infestation observed. Remove and clean areas today. 5TH REPEAT VIOLATION."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed Turkestan cockroaches in the following areas: - 6 dead adults/nymphs in the floor trap by the True chest refrigerator near the kitchen entrance. - 3 dead nymphs in the floor trap underneath the prep sink. No sign of an active infestation observed. Remove and clean areas today."
+   },
+   {
+    "source": "North Carolina county health departments",
+    "text": "Observed several dead roached throughout the facility. EHS observed significant improvement and did not observe any live pests during the inspection."
+   },
+   {
+    "source": "North Carolina county health departments",
+    "text": "Removing Dead or Trapped Birds, Insects, Rodents and other Pests. Dead roaches found in lobby and inside drink cabinet housing BIB sodas. Reach out to pest management if needed. No live roaches seen during inspection. Door sweep at back door damage. Light can be seen from outside."
+   },
+   {
+    "source": "North Carolina county health departments",
+    "text": "Removing Dead or Trapped Birds, Insects, Rodents and other Pests. Observed dead cockroach in food container and on top of hood system above grill. No live insects observed during inspection."
+   },
+   {
+    "source": "Lorain County OH Health Dept",
+    "text": "45: 3717-1-06.4(L) Presence of dead pests or insects. -Observed 1 dead mouse stuck to glue board trap under shelves in back of house near beverage storage area. No other pest activity such as droppings or nesting observed. -PIC had an employee discard of glue trap with mouse -Facility receives routine preventative maintenance from Terminix -12/18/2026: Observed dead mouse in mechanical rodent trap between back door and walk in cooler. No other pest activity observed. PIC threw away dead mouse."
+   },
+   {
+    "source": "Butler County OH Health Dept",
+    "text": "45: 3717-1-06.4(L) Observed a dead mouse in a trap in the dry storage room. Remove all dead pests from the facility. Monitor to ensure no active infestation exists. Treat facility if needed."
+   },
+   {
+    "source": "Contra Costa Environmental Health",
+    "text": "22: OBSERVED IN BACK STORAGE AREA PEST CONTROL GLUE PAD WITH SEVERAL DEAD COCKROACHES. DISCARD THE GLUE PAD. NO EVIDENCE OF LIVE INSECTS/RODENTS AT TIME OF INSPECTION."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed dead cockroaches below dry storage shelfs within the side storage room. No live vermin observed."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed 2 dead cockroaches in the sticky pad trap underneath the employee restroom's sink. No sign of an active infestation observed. Remove and clean area today."
+   },
+   {
+    "source": "North Carolina county health departments",
+    "text": "1 point. No live cockroaches observed, but need to remove dead cockroaches on counter by beverage stations and signs that have been taped to the walls."
+   },
+   {
+    "source": "Napa County Environmental Health",
+    "text": "No rodents, insects, birds, or animals: Observed two dead cockroaches in the floor sink associated with three compartment sink. There were no other observed vermin or observed droppings. The facility is sprayed and monitored regularly. PIC was instructed to remove vermin and ensure there are no points of entry in the facility."
+   },
+   {
+    "source": "Allegheny County Health Department",
+    "text": "19: Too many to count dead roaches observed underneath the back left corner cabinet on the floor and on glue traps, and on a glue trap under the three-bowl sink. No live roaches were observed, and bait and traps are present and appear to be effective. Continue cleaning out this cabinet to monitor for new activity."
+   },
+   {
+    "source": "Florida Department of Agriculture and Consumer Services",
+    "text": "36: Warewashing Area: Several large dead roaches and dead lizards in glue trap under 3-compartment sink. COS: Glue trap removed. No evidence of live infestation observed. Corrected on site."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Observed one dead roach at the monitoring bait underneath the kitchen hand sink and did not lead to contamination of food or food contact surfaces. After a thorough vermin inspection, no further evidence of a vermin infestation was observed. Corrective Action: Remove dead cockroaches. Wash, rinse, and sanitize the area of dead cockroaches."
+   },
+   {
+    "source": "Placer County Health Dept",
+    "text": "44: 114123, 114143 (a, b), 114256, 114256.1, 114256.2, 114256.4, 114257, 114257.1, 114259, 114259.2, 114259.3, 114279, 114281, 114282 Observed several sticky traps with dead moths on them. No live moths were in facility and no other presence of vermin was found. All vermin-proofing must be done by a licensed pest control company. Remove all domestic sticky traps from facility."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Observed multiple dead roaches and insects in back kitchen area within built up grease and food debris on floor behind ware washing area. No live pest activity observed at time of inspection. Corrective Action: Clean area of all dead cockroaches."
+   },
+   {
+    "source": "Pennsylvania Dept of Agriculture",
+    "text": "Controlling Pests: Back food prep area by the water heaters- observed 2 dead cockroaches on undated glue boards. No live activity observed at time of inspection. Pest Control reports from the last 90 days provided to EHS on site. Pest Control is on a biweekly basis, with no notes of cockroach activity. Utilize integrated pest management through creating an environment inhospitable to cockroaches: "
+   },
+   {
+    "source": "Allegheny County Health Department",
+    "text": "19: Freshly dead rodent on glue trap in dry storage area. Maintenance person replaced the glue trap during the inspection. No droppings, adulterated foods, chew marks, or other signs of activity observed during inspection."
+   },
+   {
+    "source": "Ventura County Environmental Health Division",
+    "text": "Pests and animals: Observed approximately 3 dead cockroaches inside the machine compartment/condensing unit housing at the right side of 4-drawer low boy refrigerator located at cooks line. No further evidence of live activity or dead cockroaches observed through out food facility. Clean and sanitize all areas affected by dead cockroaches. Provide routine pest elimination services that are conduct"
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed one dead German cockroach inside a sticky trap underneath the preparation unit. Per PIC, sticky trap was placed a week ago. No other live activity or evidence of vermin observed. Facility receives pest control services monthly."
+   },
+   {
+    "source": "Sonoma County Environmental Health",
+    "text": "No rodents, insects, birds, or animals inside the facility: Observed three dead Oriental-like cockroaches on glue boards in room adjacent to service area. No live activity observed. Ensure any affected areas are cleaned and sanitized. Continue to follow recommendations from pest control company."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: OBSERVED 1 DEAD COCKROACH ON THE WATER HEATER AND 2 DEAD COCKROACHES IN THE FLOOR CORNERS UNDER THE DINING TABLES IN THE BACK AREA, 1 DEAD COCKROACH IN THE BACK HALLWAY NEAR THE DOLLY AND GREASE CONTAINER. NO ACTIVE INFESTATION OBSERVED DURING THE INSPECTION. REMOVE THE DEAD COCKROACHES. ENSURE THE FOOD FACILITY IS KEPT FREE OF PESTS, COCKROACHES, AND FLYING INSECTS PER OWNER, PEST CONTROL IS PROVIDED 2 TIMES A MONTH. PEST CONTROL REPORT PROVIDED FROM 4/14/2026."
+   },
+   {
+    "source": "Napa County Environmental Health",
+    "text": "No rodents, insects, birds, or animals: Observed a dead cockroach beneath the cold holding unit located in the closet adjacent to the dining area. There were no other observed vermin or observed droppings. PIC was able to provide the last pest control report which indicated no recent pest activity. The facility is sprayed and monitored regularly."
+   },
+   {
+    "source": "Napa County Environmental Health",
+    "text": "No rodents, insects, birds, or animals: Observed a dead cockroach beneath a dry storage shelf adjacent to the walk in refrigeration unit. There were no other observed vermin or observed droppings. PIC was able to provide the last pest control report which indicated no recent pest activity. The facility is sprayed and monitored regularly. Facility is directed to remove all evidence of vermin and cl"
+   },
+   {
+    "source": "Pima County Health Department",
+    "text": "Pests and animals: While no evidence of pest droppings were found (a few glue traps in the server area observed to have trapped insects, including german cockroach), facility observed to have several areas still in need of deep cleaning and maintaining clean. Areas to note are floors, plumbing, surfaces under the main stove/wok area, grounds surrounding the exterior dumpster, and floors of the wal"
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: One dead cockroach observed on floor behind the merchandiser refrigerator in the back. PIC stated that facility is serviced monthly, and that a new company was just contracted. No other live or dead activity was observed."
+   },
+   {
+    "source": "Pima County Health Department",
+    "text": "Pests and animals: Observed areas throughout the facility where there were dead roach carcasses on the floor. Did not observe any live pests or rodents during routine inspection. Observed dead roaches in the walk-in fridge and near the customer/employee bathrooms (Walk-in Fridge, Area near bathrooms and emergency exit)"
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: 1 dead cockroach observed on floor of dog food/bbq supplies aisle. No other evidence of a vermin infestation observed. Note: Manager state that they receive biweekly pest control services. Pest control reports were available for review."
+   },
+   {
+    "source": "Menard County Health Department (IL)",
+    "text": "There were no alive roaches observed throughout the facility. There were multiple dead ones behind the can rack. The PIC stated that the pest control operator had recently sprayed behind it and told them to not clean it to allow the chemical to work. Continue with pest control and cleaning. No further follow ups or spot checks are needed regarding pests. High Risk Verified- Facility cools and reheats potentially hazardous foods. Norovirus cleanup policy is posted in server area- Facility possesses bleach to effectively complete the procedure. No special processes- No Time as Control- No variances. Last done in 8/2026. Waste Hauler: A Team. Notes: - The right preparation cooler on the cook-line is not functioning and TCS foods are being cold-held on ice baths during busy periods. The temperature of the foods were all within the proper cold holding range. The PIC stated that they move the food into the walk-in cooler when not busy. The PIC stated that they have a technician coming to fix the cooler today. The inspector will spot check the preparation cooler and to ensure that dishes are being properly warewashed on 12/10/2026."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: 1 old, dead cockroach observed on walk in cooler floor. No other evidence of a vermin infestation observed."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Observed one dead adult German cockroach on the floor underneath the cookline oven. After a thorough vermin inspection, no further evidence of a vermin infestation was observed Corrective Action: Wash, rinse, and sanitize the area of dead cockroach."
+   },
+   {
+    "source": "Napa County Environmental Health",
+    "text": "No rodents, insects, birds, or animals: Observed a dead cockroach in a glue trap beneath a dry storage shelf located in the upstairs food storage area. There were no other observed vermin, observed droppings, or any signs of an active infestation. PIC was able to provide the last pest control report which indicated no recent pest activity. The facility is sprayed and monitored regularly."
+   },
+   {
+    "source": "Sonoma County Environmental Health",
+    "text": "No rodents, insects, birds, or animals inside the facility: Observed a dead cockroach nymph wedged within the health permit display in dining area. Ensure to clean and sanitize affected area. Facility has no signs of live activity. Facility has regular monthly pest control service."
+   },
+   {
+    "source": "Wayne County Public Health Division",
+    "text": "During routine inspection a dead roach was observed near the back door of the facility. The inspector informed the person-in-charge and inquired about pesticide services the facility has used. The person-in-charge informed the inspector that a pesticide service was used the day before the inspection. The inspector observed no other dead or alive pests in the facility. The dead roach was swept up by the person-in-charge. A pesticide service was used the day before the inspection. Violation corrected at the time of the inspection."
+   },
+   {
+    "source": "Napa County Environmental Health",
+    "text": "No rodents, insects, birds, or animals: Observed multiple dead cockroaches in a monitoring trap adjacent to the food prep area. There were no other observed vermin or observed droppings. PIC was able to provide the last pest control report; the facility is sprayed and monitored regularly. PIC was instructed to contact a pest control provider to replace said traps and assess any potential entry poi"
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Dead cockroaches observed in the following areas: - On floor between the wall and preparation refrigerator at the front service area. - On floor underneath the three-compartment sink. No live activity was observed at time of follow-up."
+   },
+   {
+    "source": "San Antonio Metro Health",
+    "text": "Remove presence of dead roaches along floor and three compartment sink. No live roaches observed."
+   },
+   {
+    "source": "Plano Health Dept",
+    "text": "39: §9-54(a)(11)(D) **Observation:** Observed two dead insects appearing to be American cockroaches on the floor near the cooking equipment. No live pest activity was observed during the inspection. Corrective Actions: Short-term correction (within 72 hours): Management shall have a licensed pest control operator conduct a pest treatment and inspection of the facility. All areas affected by pest a"
+   },
+   {
+    "source": "Pennsylvania Dept of Agriculture",
+    "text": "Controlling Pests: 6 dead adult roaches and 4 dead juvenile roaches observed on sticky traps in the kitchen area. Facility has a contract with monthly pest control. No live insects observed during inspection"
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Observed multiple dead cockroaches covered in dust on multiple traps at the dry storage area and did not lead to contamination of food or food contact surfaces. After a thorough vermin inspection, no further evidence of a vermin infestation was observed. Corrective Action: Remove old traps. Wash, rinse, and sanitize the area of dead cockroaches."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Observed multiple dead cockroaches on glue traps on floor and above back doorway. No pests observed on food contact areas or food prep areas. No live pests observed at time of inspection. Clean and sanitize affected areas to remove all pests from facility. Continue to monitor facility to prevent any pest activity."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: By the back of the facility, observed one dead cockroach on the floor. Observed two dead cockroaches on the wall by the washing machine. No live activity was observed."
+   },
+   {
+    "source": "Napa County Environmental Health",
+    "text": "No rodents, insects, birds, or animals: Observed a dead cockroach located adjacent to the stairs and mop sink. There were no other observed vermin or droppings. PIC was able to provide the last pest control report which indicated no recent pest activity. The facility is sprayed and monitored regularly."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed two dead cockroaches in a sticky trap nearby the soda kegs. No live activity or active contamination of food observed during inspection."
+   },
+   {
+    "source": "North Carolina county health departments",
+    "text": "Removing Dead or Trapped Birds, Insects, Rodents and other Pests. A sticky trap under the 3 comp sink is occupied with dead roaches and needs to be replaced. Several dead roaches observed, but no live ones today."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Observed one dead adult cockroach captured on the glue trap at the dry storage area. After a thorough vermin inspection, no further evidence of a vermin infestation was observed. Corrective Action: Remove dead cockroach(es)."
+   },
+   {
+    "source": "Washington County OR Health Dept",
+    "text": "6-501.112 VIOLATION OF SECTION 6-501.112 Dead or trapped birds, insects, rodents or other pests are not removed from the establishment at a proper frequency, specifically: OBSERVED GREATER THAN 10 DEAD COCKROACHES LOCATED ON TOP OF THE HOT WATER HEATER NEXT TO THE 3-COMP SINK AND ON THE FLOOR NEXT TO THE 3-COMP SINK. NO LIVE PESTS OBSERVED DURING TIME OF VISIT. DISCUSSED CLEANING USING DUSTLESS ME"
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Dead cockroaches observed inside the condenser area of the food preparation refrigerator. One dead cockroach observed on floor between the burners at the cook line. No live activity was observed. No contamination of food or food contact surfaces observed. Per manager, facility is treated monthly by mall provided pest control company."
+   },
+   {
+    "source": "North Carolina county health departments",
+    "text": "Observed dead roaches and flies on sill next to meat market display cooler. Observed a number of roach traps with a large number of roaches on them under equipment, needing replacing with new traps. Observed a large number of dead roaches in kitchen light fixture above prep cooler, needs cleaning of dead insects. Did not observe any live pests at time of visit."
+   },
+   {
+    "source": "Santa Clara County Open Data",
+    "text": "No rodents, insects, birds, or animals: Observed two dead adult oriental cockroaches on the floor below the coolers in the back storage area. No live activity or other evidence of cockroach activity was observed at this time."
+   },
+   {
+    "source": "SC DPH Food Grades",
+    "text": "Several dead roaches observed in down stairs kitchen. No live ones observed."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "text": "23: Observed dead cockroaches on the glue traps throughout the fryer area. After a thorough vermin inspection, no further evidence of a vermin infestation was observed. Corrective Action: Remove dead roaches. Wash, rinse, and sanitize the area of dead cockroaches."
+   },
+   {
+    "source": "Orange County Health Care Agency",
+    "text": "24. No rodents, insects, birds, or animals (MIN): Observed dead cockroaches in the following areas: - Under the ice cream freezer - Under the preparation table adjacent to the ice machines - Under the dry food storage racks in the rear hallway - Under the upright freezer and cooler in the rear hallway A thorough vermin check was conducted throughout the facility, and no other evidence of vermin infestation was found at the time of inspection. Remove the dead cockroaches from the facility and wash and sanitize the affected areas. A reinspection has been scheduled for on or about 12/31/26 to verify elimination of cockroach activity from the facility."
+   },
+   {
+    "source": "Contra Costa Environmental Health",
+    "text": "22: One dead adult cockroach on glue trap on floor in storage room. Did not observe any other evidence of dead or live vermin throughout the facility. - Continue to receive pest control services from a licensed pest control service company and maintain facility free of vermin. Continue to maintain foods covered and protected from possible contamination."
+   },
+   {
+    "source": "Oakland County Health Division",
+    "text": "1) Deceased cockroach on pest monitoring glue board in basement back storage area near furnace. 2) Deceased cockroach on pest monitoring glue board below table in basement prep area of facility. Facility continues to work with a certified pest control operator twice per week, with the last date of service. No live active observed at time of inspection."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed 3 dead oriental cockroaches on the floor in the corner between the dry storage racks in the downstairs dry storage area. No sign of an active infestation observed. Remove and clean area today."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Dead cockroach in dry storage closet of kitchen. Clean and maintain immediately. NOTE: Most recent pest control report states no live activity at last treatment."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Found various (about six) dead roaches on the floor at warehouse area especially near unused restroom. No live activity observed. Remove today."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: 3 dead cockroaches observed inside cabinet shelves in bar. Discard, clean and sanitize affected areas today. No other signs of infestation observed."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: One dead German cockroach in dry storage outside of water room. No activity found on traps, and no live activity noted. Pest control report for 5/12 Tuesday service provided at time of inspection. Clean today."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Traps with dead/dying German cockroaches observed. Remove traps and implement an effective integrated pest management program including increased monitoring, eliminating food and moisture sources, and ensuring professional pest control service. CORRECT IMMEDIATELY. No live activity was observed."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed multiple dead cockroaches on floor behind reachin freezer next to grill. No live cockroaches observed. Deep clean whole facility in 3 days."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed 5 dead adult Turkestan cockroaches inside the sticky pad trap by the ice cream freezer and 2 dead adult Turkestan cockroaches in the sticky pad trap in the back hallway. No sign of an active infestation observed. Remove and clean area today. REPEAT VIOLATION."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: The following glue traps need replacement: -turkestan cockroach in trap by water heater -many cockroaches in trap under shelving in dry storage room No live activity noted. Clean and replace to maintain good vermin monitoring habits."
+   },
+   {
+    "source": "Sacramento County Health Dept",
+    "text": "23: Observed dead adult Turkestan cockroaches in the following areas: - 1 cockroach on the floor by the walk in refrigerator. - 2 cockroaches on the floor by the mop sink. - 4 cockroaches on the floor by the back exit door. - 3 cockroaches on the floor in the fire closet room. - 1 cockroach on the floor by the e-panel area. No sign of an active infestation observed. Remove and clean areas today."
+   }
+  ],
+  "serious": [
+   {
+    "source": "Santa Clara County Open Data",
+    "why": "dead egg sacks: eggs keep the F",
+    "text": "No rodents, insects, birds, or animals: Numerous dead cockroaches observed in glue boards in the back area; near delivery door, near cardboard compressor, numerous dead egg sacks observed below rinsing sink. No live activity observed."
+   },
+   {
+    "source": "VDH Virginia Beach Health Dept",
+    "why": "staff reported a mouse chewing a door sweep",
+    "text": "38: 12VAC5-421-3280 Observed sticky traps with dead American cockroaches . Some were full. Did not observe any live cockroaches at time of inspection nor any rodents. Did not observe any droppings or entrance ways. Corrective Actions: 12VAC%-421-3280: Inspector was informed that the traps were put out since a mouse was seen inside the cafeteria chewing on door sweep. They mouse has not been caught but cockroaches have. Inspector informed the PIC that the full sticky pads needed to be discarded and new ones put out. This was done during time of inspection."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "why": "hatched cockroach eggs; dead and traps appear only inside the denial",
+    "text": "23: Observed in excess of ten cockroach eggs on the floor of the facility at the rear corner furthest from the booth entrance. Cockroach eggs appeared to have already hatched at the time of inspection. No live or dead cockroaches were observed in any part of the facility, and no cockroaches were observed in the sticky monitoring traps spread throughout the facility. Operators were observed removing the eggs and cleaning the surrounding areas at the close of the inspection. Corrected on site. Clean and sanitize all affected areas immediately. Contact licensed pest control company for cockroach treatment to eliminate any remaining cockroaches in the facility. Maintain facility free of pests."
+   },
+   {
+    "source": "San Mateo County Environmental Health",
+    "why": "one cockroach on the shelf not called dead, beside two dead ones",
+    "text": "23: Major - Observed one (1) adult German cockroach on the shelf above the 2-compartment prep sink. Observed two (2) dead adult German cockroach on the floor underneath the same prep sink. No direct contamination of food or food contact surfaces observed at the time of the inspection. After a thorough vermin inspection, no further evidence of a vermin infestation was observed Corrective Action: Wash, rinse, and sanitize the area of dead cockroaches."
+   },
+   {
+    "source": "Vermont Department of Health",
+    "why": "a looser rule softened it: rodent pellets and gnaw marks under the same title",
+    "text": "35: 5-214.35(a) Insects, rodents and vermin inadequately prevented from entering, living, or breeding in establishment - observed rodent pellets on plate near fryers and gnar marks on wall. PIC washed plates and installed metal mesh in access hole. Recommend setting up non-poison style traps and evaluate for rodent intrusion."
+   },
+   {
+    "source": "Suffolk County Department of Health Services",
+    "why": "a looser rule softened it: \"NO LESS THAN 30 LIVE ... ROACHES\"",
+    "text": "NO LESS THAN 30 LIVE NYMPH AND ADULT ROACHES WERE OBSERVED ON GLUE BOARDS IN THE KITCHEN AROUND THE WATER HEATER/3-COMPARTMENT SINK AREA."
+   },
+   {
+    "source": "Suffolk County Department of Health Services",
+    "why": "a looser rule softened it: \"ONE LIVE ROACH WAS OBSERVED CRAWLING\"",
+    "text": "NO LESS THAN 10 ROACHES WERE FOUND ON GLUE BOARDS AT THE FRONT COUNTER AREA, ONE LIVE ROACH WAS OBSERVED CRAWLING ON THE FLOOR OF THE FRONT COUNTER AREA, AND TWO DEAD ROACHES WERE OBSERVED ON THE FLOOR BY THE BAGEL OVEN AREA."
+   },
+   {
+    "source": "Suffolk County Department of Health Services",
+    "why": "a looser rule softened it: \"ONE LIVE NYMPH ROACH ... CRAWLING\" after \"NO LESS THAN 5 ROACHES\"",
+    "text": "NO LESS THAN 5 ROACHES WERE OBSERVED ON GLUE BOARDS UNDER THE FRONT COUNTER AND IN THE KITCHEN, ONE LIVE NYMPH ROACH WAS OBSERVED CRAWLING UNDER THE 3-COMPARTMENT SINK."
+   },
+   {
+    "source": "Hawaii Health Dept",
+    "why": "a looser rule softened it: \"not in service ... two lives roaches crawl\"",
+    "text": "38: 11-50-74(k) Observed roach wing in sugar container. In deli unit that is not in service, observed dead roach on container lid and two lives roaches crawl around on unit."
+   },
+   {
+    "source": "Suffolk County Department of Health Services",
+    "why": "a looser rule softened it: \"NO LESS THAN 15 MOUSE DROPPINGS\"",
+    "text": "TWO DEAD MICE ON SNAP TRAPS AND NO LESS THAN 15 MOUSE DROPPINGS WERE OBSERVED IN THE CABINET UNDERNEATH THE COUNTER ACROSS FROM THE FRONT DISPLAY CASE."
+   },
+   {
+    "source": "Vermont Department of Health",
+    "why": "a looser rule softened it: \"One live mice\" under a code title with \"prevented ... living\"",
+    "text": "35: 5-214.35(a) Insects, rodents and vermin inadequately prevented from entering, living, or breeding in establishment- One live mice and many dead rodents were noted in three traps, some traps has three dead mice. Close deli area until pest control company is contacted and remove all filled traps."
+   },
+   {
+    "source": "Suffolk County Department of Health Services",
+    "why": "a looser rule softened it: \"NO LESS THAN 40 LIVE ROACHES\"",
+    "text": "NO LESS THAN 40 LIVE ROACHES WERE OBSERVED ON GLUE BOARDS THROUGHOUT THE FACILITY SPECIFICALLY AT THE COFFEE STATION, ON THE FLOOR UNDER THE KITCHEN HAND WASH SINK, AND IN THE BASEMENT."
+   },
+   {
+    "source": "North Carolina county health departments",
+    "why": "a looser rule softened it: mouse droppings after \"to prevent pest\"",
+    "text": "Keep the premises free of insects, rodents, and other pests. containers in dry storage to prevent pest but observed dead bug and mouse droppings in container."
+   },
+   {
+    "source": "Suffolk County Department of Health Services",
+    "why": "a looser rule softened it: \"NO LESS THAN 20 LIVE ROACHES\" read as a denial",
+    "text": "NO LESS THAN 20 LIVE ROACHES WERE OBSERVED ON TWO STICKY TRAPS IN THE CREVIS ABOVE THE DISHWASHER ALONG THE AIR CONDITIONING DUCT."
+   },
+   {
+    "source": "Austin-Travis County Health Dept",
+    "why": "a looser rule softened it: rodent droppings after a stock sentence with \"prevented\"",
+    "text": "38: 6-501.112 Establishment failed to remove dead or trapped pests from the premises at a frequency that prevented the accumulation, decomposition, or the attraction of pests - - observed rodent droppings on shelf under soda machine. - area behind ice machine. Corrective Actions: Eliminate pests; remove evidence of pests."
+   }
+  ]
+ }
+}
