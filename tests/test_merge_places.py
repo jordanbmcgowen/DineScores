@@ -449,6 +449,22 @@ class AcrossFeeds(unittest.TestCase):
 
     def setUp(self):
         self.b = Book()
+        hold = mock.patch.object(mp, 'FOLD_REFILED', True)
+        hold.start()
+        self.addCleanup(hold.stop)
+
+    def test_refiled_pairs_wait_for_the_switch_and_respellings_do_not(self):
+        old, new = self.twins([('2026-11-20', 95)], [('2026-11-20', 95)])
+        same_old = self.b.add("Jeni's Splendid Ice Creams", '4616 Triangle Ave Ste 200',
+                              [('2025-12-23', 95, {'source_id': 'atx_11002_2025-12-23'})], source=self.OLD)
+        same_new = self.b.add('Jenis Splendid Ice Creams', '4616 Triangle Ave Ste 200',
+                              [('2025-12-23', 97, {'source_id': '7A1C-2025-12-23'})], source=self.NEW)
+        with mock.patch.object(mp, 'FOLD_REFILED', False):
+            plan = self.b.plan()
+            self.assertEqual(mp.find_merges(self.b.places(), {}), [(same_new, [same_old])])
+        self.assertEqual([(g['keep'], g['old']) for g in plan['groups']], [(same_new, [same_old])],
+                         'the respelling folds, Pleasant Hill waits')
+        self.assertIn((new, [old]), [(g['keep'], g['old']) for g in self.b.plan()['groups']])
 
     def twins(self, old_visits, new_visits, old_grade='A', new_grade='F', new_lines=PEST, **kw):
         old = self.b.add('Pleasant Hill Elementary School', '6405 S 1st St',

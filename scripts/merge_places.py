@@ -194,15 +194,26 @@ def same_visit(old, new):
     return any(superseding(x, source, theirs) for x in old['inspections'])
 
 
+# Refiled pairs (one visit published in a replaced feed and its successor,
+# names that differ by more than spelling) wait for Jordan's answer on the
+# 2026-12-27 card: his 2026-12-25 pick merges respellings only. Respelled
+# pairs across the two feeds fold under that rule meanwhile. Turn on once he
+# says so (scripts and tests both read this).
+FOLD_REFILED = False
+
+
 def find_merges(places, aliases, recs=None):
     """[(keeper id, [folded ids])] of the respelled and refiled records. A
     refiled pair needs the saved rows (`recs`) to agree that it is one visit;
-    without them (choosing what to read) every refiled pair is a candidate."""
+    without them (choosing what to read) every refiled pair is a candidate.
+    Refiled pairs fold only while FOLD_REFILED is on."""
     def one_place(rel, a, b):
         if rel == 'respelled':
             return True
-        if rel != 'refiled' or recs is None:
-            return rel == 'refiled'
+        if rel != 'refiled' or not FOLD_REFILED:
+            return False
+        if recs is None:
+            return True
         old, new = du.cross_feed(a, b)
         return old['id'] in recs and new['id'] in recs and same_visit(recs[old['id']], recs[new['id']])
     out = []

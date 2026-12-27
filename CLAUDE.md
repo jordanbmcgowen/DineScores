@@ -2806,7 +2806,11 @@ read yet. The ones worth building next:
   School and its student store, Randalls #1850 and Randall's Shady Hollow).
   The new feed's record is kept (`choose`), and the old feed's copy of a
   shared visit goes as `'supersedes'` would have taken it under one id; its
-  other visits move. Within one feed a shared day is still two permits side by side. A
+  other visits move. **Refiled pairs are held** (`merge_places.FOLD_REFILED`,
+  off): Jordan's 2026-12-25 pick merges respellings only, and he asked on
+  2026-12-24 that nothing else be merged without his OK, so the 174 refiled
+  pairs of 2026-12-27 wait for his answer on the card of that day; the 36
+  respelled ones across the two feeds fold on Saturdays meanwhile. Within one feed a shared day is still two permits side by side. A
   source that moves to another feed goes into `SUCCESSORS` with its
   supersedes prefix. **A merge e-mails no follower**: a letter that moves
   because records were joined is not news, so a follow with nothing waiting
