@@ -441,5 +441,99 @@ class DataJs(unittest.TestCase):
             self.assertIsNone(row(db, old))
 
 
+class AcrossFeeds(unittest.TestCase):
+    """Austin moved from the city's open dataset to the health department's
+    portal (2026-12-24); a place the two spell differently had a record of
+    each (231 on 2026-12-27). Made-up visits at the kinds of pair found."""
+    OLD, NEW = 'Austin Open Data', 'Austin-Travis County Health Dept'
+
+    def setUp(self):
+        self.b = Book()
+
+    def twins(self, old_visits, new_visits, old_grade='A', new_grade='F', new_lines=PEST, **kw):
+        old = self.b.add('Pleasant Hill Elementary School', '6405 S 1st St',
+                         [(d, sc, {'source_id': f'atx_2800387_{d}', 'type': 'Routine Inspection'}) for d, sc in old_visits],
+                         old_grade, source=self.OLD, **kw)
+        new = self.b.add('Pleasant Hill Elementary', '6405 S 1st St',
+                         [(d, sc, {'source_id': f'35E6-{d}', 'type': '2017 FDA Food Inspection', 'lines': new_lines})
+                          for d, sc in new_visits], new_grade, source=self.NEW)
+        return old, new
+
+    def test_one_visit_read_from_both_feeds_folds_into_the_portal_record(self):
+        old, new = self.twins([('2026-11-20', 95), ('2025-04-02', 97)], [('2026-11-20', 95), ('2026-06-01', 96)])
+        plan = self.b.plan()
+        g, = plan['groups']
+        self.assertEqual((g['keep'], g['old'], g['superseded']), (new, [old], 1))
+        self.assertEqual(plan['feeds'], {'folded': 1, 'superseded': 1})
+        self.assertEqual(plan['caps'], {new: 'F'}, 'the live cockroaches in the portal report')
+        changes, problems = mp.rehearse(plan['groups'], self.b.recs, statements(plan)[:-2])
+        self.assertEqual(problems, [])
+        db = self.b.db()
+        run(db, plan)
+        self.assertIsNone(row(db, old))
+        self.assertEqual(visits(db, new), [('2026-11-20', 95), ('2026-06-01', 96), ('2025-04-02', 97)],
+                         "the dataset's copy of Nov 20 goes, its older visit stays")
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM inspections WHERE source_id LIKE 'atx_%' "
+                                    "AND inspection_date = '2026-11-20'").fetchone()[0], 0)
+        k = row(db, new)
+        self.assertEqual((k['source'], k['name'], k['vetted_grade'], k['inspection_count']),
+                         (self.NEW, 'Pleasant Hill Elementary', 'F', 3))
+        self.assertEqual(db.execute('SELECT new_id FROM restaurant_redirects WHERE old_id = ?', (old,)).fetchone()[0], new)
+
+    def test_the_portal_record_is_kept_and_shown_even_when_the_dataset_row_looks_newer(self):
+        new = self.b.add('Pleasant Hill Elementary', '6405 S 1st St',
+                         [('2026-11-20', 95, {'source_id': '35E6', 'lines': FLOOR})], source=self.NEW)
+        old = self.b.add('Pleasant Hill Elementary School', '6405 S 1st St',   # a dataset row that would sort first
+                         [('2026-11-20', 95, {'source_id': 'atx_2800387_2026-11-20', 'risk_score': 90})],
+                         source=self.OLD)
+        plan = self.b.plan()
+        self.assertEqual((plan['groups'][0]['keep'], plan['groups'][0]['stale']), (new, [(old, '2026-11-20', 90, new)]))
+        db = self.b.db()
+        run(db, plan)
+        self.assertEqual((row(db, new)['source'], visits(db, new)), (self.NEW, [('2026-11-20', 95)]))
+
+    def test_a_day_in_common_with_another_score_is_not_one_visit(self):
+        old, new = self.twins([('2026-11-20', 88)], [('2026-11-20', 95)])
+        plan = self.b.plan()
+        self.assertEqual(plan['groups'], [])
+        self.assertEqual(mp.find_merges(self.b.places(), {}), [(new, [old])], 'read before it is checked')
+
+    def test_sacramento_made_its_scores_up_so_a_day_is_enough(self):
+        old = self.b.add('Jersey Mikes', '1500 K St', [('2026-03-02', 100, {'source_id': 'sac_PR0012_2026-03-02'}),
+                                                         ('2025-09-09', 100, {'source_id': 'sac_PR0012_2025-09-09'})],
+                         source='Sacramento County Open Data')
+        new = self.b.add('Jersey Mikes Subs', '1500 K St', [('2026-03-02', 91, {'source_id': 'DA11-2026-03-02',
+                                                                                'lines': FLOOR})],
+                         source='Sacramento County Health Dept')
+        plan = self.b.plan()
+        self.assertEqual([(g['keep'], g['old'], g['superseded']) for g in plan['groups']], [(new, [old], 1)])
+        db = self.b.db()
+        run(db, plan)
+        self.assertEqual(visits(db, new), [('2026-03-02', 91), ('2025-09-09', 100)])
+
+    def test_a_letter_that_moves_with_the_merge_e_mails_no_one(self):
+        old, new = self.twins([('2026-11-20', 95), ('2025-04-02', 97)], [('2026-11-20', 95)], old_grade='A',
+                              new_grade='B', new_lines=FLOOR)
+        self.b.recs[new]['row']['weighted_score'] = 85
+        for rid, grade in ((old, 'A'), (new, 'B')):
+            self.b.recs[rid]['follows'] = [{'status': 'active', 'last_grade': grade}]
+        db = self.b.db()
+        db.executemany('INSERT INTO alert_follows (id, address_id, restaurant_id, status, created_at, last_grade) '
+                       'VALUES (?,?,?,?,?,?)', [('f1', 'one', old, 'active', NOW, 'A'),
+                                                ('f2', 'two', new, 'active', NOW, 'B'),
+                                                ('f3', 'three', new, 'active', NOW, 'C')])
+        plan = self.b.plan()
+        for _ in range(2):
+            run(db, plan)
+            grade = row(db, new)['vetted_grade']
+            self.assertEqual(grade, 'A', '95 then 97: the joined history')
+            self.assertEqual(sorted(tuple(r) for r in db.execute('SELECT id, restaurant_id, last_grade FROM alert_follows')),
+                             [('f1', new, 'A'), ('f2', new, 'A'), ('f3', new, 'C')],
+                             'told no one of the merge; a change waiting to be sent still is')
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM merge_quiet_follows').fetchone()[0], 0)
+        changes, _ = mp.rehearse(plan['groups'], self.b.recs, statements(plan)[:-2])
+        self.assertEqual(mp.follow_counts(plan['groups'], self.b.recs, changes), {'follows': 2, 'quieted': 1})
+
+
 if __name__ == '__main__':
     unittest.main()
