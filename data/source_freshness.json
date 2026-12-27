@@ -902,11 +902,13 @@
   },
   "Jefferson County AL": {
    "last_run": {
+    "alert": false,
     "at": "2026-12-27",
+    "backfill": true,
     "detail": "",
     "latest": "2026-12-22",
-    "records": 143,
-    "run": "52135390252",
+    "records": 240,
+    "run": "52187505505",
     "status": "ok"
    },
    "latest": "2026-12-22"
@@ -2384,7 +2386,7 @@
   }
  },
  "jev": {
-  "cache_file": null,
+  "cache_file": "jev_20261227T232953Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2395,52 +2397,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 30,
-    "regex": 1
+    "jev": 242,
+    "regex": 541
    },
    "summary": {
-    "jev": 27,
-    "regex": 4
+    "jev": 674,
+    "regex": 109
    }
   },
-  "distinct_texts": 24,
-  "elapsed_s": 106.7,
+  "distinct_texts": 714,
+  "elapsed_s": 111.5,
   "f_vs_regex": {
-   "agree": 12,
-   "jev_only": 0,
+   "agree": 201,
+   "jev_only": 1,
    "regex_only": 0
   },
-  "lines": 31,
-  "lines_with_judgment": 31,
+  "lines": 783,
+  "lines_with_judgment": 783,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
+   "hazard_not_asked": 1,
    "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 24,
+   "input_tokens": 1341,
+   "latency_max": 0.26250791549682617,
+   "latency_total": 0.26250791549682617,
+   "lines_asked": 1,
+   "lines_cached": 713,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 1,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 343,
    "questions_asked": {
     "category": 0,
     "hazard": 0,
-    "summary": 0
+    "summary": 1
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 1
   },
   "record_errors": 0,
-  "records": 22,
-  "records_with_violations": 12,
+  "records": 240,
+  "records_with_violations": 202,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
