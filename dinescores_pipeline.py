@@ -7745,6 +7745,69 @@ CINCINNATI_OUT_OF_BUSINESS = frozenset({'closed - out of business'})
 # stale Cincinnati carries this note instead of a bare STALE flag.
 CINCINNATI_MOVED_NOTE = ("the Health Department moved its inspections to its ezTrak permit site about "
                          "2026-11-23, which shows none to the public yet")
+# One inspection record (recordnum_insp) holds every visit of its case, each
+# an action with its own day: the inspection itself, then the re-inspections
+# until the items are corrected. CIN-HEFD-000005-26IN2 (White Castle #16):
+# 2026-11-05 'Not In Compliance' with seven items, 2026-11-10 'Approved -
+# Violations Abated' with none. Until 2026-12-27 the reader made one record
+# of the whole case, dated at the newest action read, with every action's
+# items: the site showed the abatement visit of 11-10 as a 78 with the 11-05
+# items (and 11-05 again, from an earlier window), and a case whose
+# re-inspection listed the items still open (26IN1: 03-25, 04-08, 04-22)
+# was one visit on its last day with the items counted twice. 1,400 of the
+# 11,664 records since 2024 span more than one day. Now each day of a case
+# is its own visit; the first keeps the record's type and every later one is
+# a 'Follow-up' (FOLLOW-UPS: it can lower the grade, never raise it). The
+# source_id stays the record's, so a stored merged row on the newest day is
+# rewritten by that day's own visit when the case is read again. A window
+# that reads only a case's later actions asks the dataset for the whole case
+# (`_cincinnati_whole_cases`), or the abatement visit would read as a
+# routine 100.
+CINCINNATI_FOLLOWUP_TYPE = 'Follow-up'
+CINCINNATI_CANCELLED = frozenset({'cancelled'})
+# The old system (CFSI records, 2024 to mid-2025) wrote a status row for each
+# item found corrected at a later check, the item's own words and this
+# comment: a status, not a finding (987 rows since 2024).
+CINCINNATI_ABATED_RE = re.compile(r'^\W*violation has been abated\W*$', re.I)
+CINCINNATI_CASE_CHUNK = 80
+
+
+def _cincinnati_whole_cases(rows):
+    """Every row of the inspection records `rows` touch, from the dataset:
+    a window that starts inside a case reads only its later actions. A
+    record the dataset does not answer for keeps the rows in hand."""
+    ids = sorted({r.get('recordnum_insp') for r in rows if r.get('recordnum_insp')})
+    whole = defaultdict(list)
+    for start in range(0, len(ids), CINCINNATI_CASE_CHUNK):
+        chunk = ids[start:start + CINCINNATI_CASE_CHUNK]
+        quoted = ','.join("'" + str(i).replace("'", "''") + "'" for i in chunk)
+        params = {'$where': f'recordnum_insp in ({quoted})', '$order': 'action_date DESC',
+                  '$limit': 50000, '$offset': 0}
+        for rec in _socrata_fetch_pages(CINCINNATI_URL, params, None):
+            if rec.get('recordnum_insp') in chunk:
+                whole[rec['recordnum_insp']].append(rec)
+    out = [r for r in rows if r.get('recordnum_insp') and r['recordnum_insp'] not in whole]
+    for key in ids:
+        out += whole.get(key, [])
+    return out
+
+
+def _cincinnati_seq(rec):
+    s = str(rec.get('action_sequence') or '')
+    return (len(s), s)
+
+
+def _cincinnati_visits(group):
+    """{day: rows} for one inspection record, a day per visit; a day of
+    cancelled actions alone is left out when the record has another day."""
+    days = defaultdict(list)
+    for rec in group:
+        day = sane_inspection_date(str(rec.get('action_date', ''))[:10])
+        if day:
+            days[day].append(rec)
+    held = {d: rs for d, rs in days.items()
+            if not all((r.get('action_status') or '').strip().lower() in CINCINNATI_CANCELLED for r in rs)}
+    return held or dict(days)
 
 
 def _cincinnati_newest(rows):
@@ -7779,6 +7842,8 @@ def fetch_cincinnati(since_date=None, limit=None):
         if 'Cincinnati' in _GROUP_NOTES:
             _GROUP_NOTES['Cincinnati'] += '; ' + CINCINNATI_MOVED_NOTE
 
+    if rows:
+        rows = _cincinnati_whole_cases(rows)
     by_insp = defaultdict(list)
     for rec in rows:
         key = rec.get('recordnum_insp')
@@ -7786,26 +7851,47 @@ def fetch_cincinnati(since_date=None, limit=None):
             by_insp[key].append(rec)
 
     results = []
+    visits = []
     for insp_id, group in by_insp.items():
-        rec = group[0]
-        insp_date = sane_inspection_date(str(rec.get('action_date', ''))[:10])
-        name = _strip_wrapping_quotes(rec.get('business_name'))
-        if not insp_date or not name:
+        # an out-of-business case is skipped whole, whichever action says so
+        if any((r.get('action_status') or '').strip().lower() in CINCINNATI_OUT_OF_BUSINESS for r in group):
             continue
-        if (rec.get('action_status') or '').strip().lower() in CINCINNATI_OUT_OF_BUSINESS:
+        days = _cincinnati_visits(group)
+        first = min(days, default=None)
+        # every visit of a case is filed under the place its newest action
+        # names (a renamed business keeps its case together), as before
+        place = max(group, key=lambda r: (str(r.get('action_date') or '')[:10], _cincinnati_seq(r)))
+        for day, day_rows in days.items():
+            visits.append((insp_id, day, day == first, day_rows, place))
+    visits.sort(key=lambda v: (v[1], v[0]), reverse=True)
+
+    for insp_id, insp_date, is_first, day_rows, rec in visits:
+        # the day's last action names its result (a same-day re-check after
+        # the inspection: 'Approved - Minor Violations')
+        action = max(day_rows, key=_cincinnati_seq)
+        name = _strip_wrapping_quotes(rec.get('business_name'))
+        if not name:
             continue
 
         violations = []
-        for v in group:
+        seen = set()
+        for v in day_rows:
             desc = _strip_wrapping_quotes(v.get('violation_description'))
             comments = _strip_wrapping_quotes(v.get('violation_comments'))
+            if CINCINNATI_ABATED_RE.match(comments):
+                continue  # an old-system status row: the item was corrected
             # Drop the leading Ohio code citation ("3717-1-04.8(F) - Violation - ")
             desc = re.sub(r'^[\d.()\-A-Za-z]+\s*-\s*Violation\s*-\s*', '', desc)
             desc = ' '.join(x for x in [desc.replace('\n', ' ').strip(), comments] if x)
             if not desc:
                 continue  # clean inspection row
-            violations.append(classify_violation(desc[:LINE_TEXT_MAX]))
+            line = desc[:LINE_TEXT_MAX]
+            if line in seen:
+                continue  # the same item at two actions of one day
+            seen.add(line)
+            violations.append(classify_violation(line))
         risk_score, pv, pfv, cv = calc_risk_score(violations)
+        insp_type = (action.get('insp_type') or '').strip() if is_first else CINCINNATI_FOLLOWUP_TYPE
 
         results.append({
             'name': name.title() if name.isupper() else name,
@@ -7823,8 +7909,8 @@ def fetch_cincinnati(since_date=None, limit=None):
             'core_violations': cv,
             'total_violations': len(violations),
             'violations': [list(v) for v in violations],
-            'inspection_type': (rec.get('insp_type') or '').strip(),
-            'results': (rec.get('action_status') or '').strip(),
+            'inspection_type': insp_type,
+            'results': (action.get('action_status') or '').strip(),
             'source': 'Cincinnati Open Data',
             'source_url': soda_record_url(CINCINNATI_URL, recordnum_insp=insp_id),
             'source_id': f'cin_{insp_id}',
