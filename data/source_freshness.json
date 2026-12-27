@@ -965,11 +965,13 @@
   },
   "LA County": {
    "last_run": {
+    "alert": false,
     "at": "2026-12-27",
-    "detail": "source's own newest row is 2026-09-30 (88d old); nothing newer published",
-    "latest": "2026-09-30",
-    "records": 159,
-    "run": "52135390252",
+    "backfill": true,
+    "detail": "",
+    "latest": "2024-12-31",
+    "records": 31393,
+    "run": "52186944195",
     "status": "ok"
    },
    "latest": "2026-09-30"
@@ -2365,8 +2367,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261227T203103Z_weekly.jsonl.gz",
-  "counted_notes": 154,
+  "cache_file": "jev_20261227T232159Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2377,52 +2378,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 66521,
-    "regex": 93203
+    "jev": 110017,
+    "regex": 13587
    },
    "summary": {
-    "jev": 139998,
-    "regex": 19726
+    "jev": 82704,
+    "regex": 40900
    }
   },
-  "distinct_texts": 97956,
-  "elapsed_s": 413.6,
+  "distinct_texts": 59,
+  "elapsed_s": 190.2,
   "f_vs_regex": {
-   "agree": 37556,
-   "jev_only": 142,
-   "regex_only": 436
+   "agree": 30408,
+   "jev_only": 0,
+   "regex_only": 23
   },
-  "lines": 159724,
-  "lines_with_judgment": 159724,
+  "lines": 123604,
+  "lines_with_judgment": 123604,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 26,
-   "hazard_not_asked": 12923,
-   "hazard_verified_alone": 563,
-   "input_tokens": 23777281,
-   "latency_max": 1.0875616073608398,
-   "latency_total": 193.25624346733093,
-   "lines_asked": 16765,
-   "lines_cached": 81191,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 2,
+   "hazard_verified_alone": 0,
+   "input_tokens": 4356,
+   "latency_max": 0.14101886749267578,
+   "latency_total": 0.14101886749267578,
+   "lines_asked": 3,
+   "lines_cached": 56,
    "lines_fallback": 0,
-   "lines_judged": 16765,
+   "lines_judged": 3,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 6274683,
+   "output_tokens": 1104,
    "questions_asked": {
     "category": 0,
-    "hazard": 3842,
-    "summary": 16765
+    "hazard": 1,
+    "summary": 3
    },
    "request_failures": 0,
-   "requests": 1961
+   "requests": 1
   },
   "record_errors": 0,
-  "records": 63063,
-  "records_with_violations": 38134,
+  "records": 31393,
+  "records_with_violations": 30431,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
