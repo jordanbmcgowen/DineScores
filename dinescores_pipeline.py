@@ -79354,11 +79354,13 @@ tommy bahama|ruth chris|dave buster|arthur treacher|bob marley|willie nelson|elv
 emeril lagasse|rachael ray|paula deen|bobby flay|guy fieri|james beard|julia child|hector garcia|
 william pitt|alice springs|lincoln impinger|taylor temp|bradford white|jimmy johns|bain marie|bane marie|benny blanco|vida sana|walt disney|carl junior|charlie brown|andy capp|frank thomas|marie antoinette|vera wang|
 calvin klein|ralph lauren|tommy hilfiger|kenneth cole|michael kors|kate spade|lou malnati|giordano|
-oscar mayer|hormel|tyson|kraft|kellogg|nathan famous|hebrew national|ballpark|boar head|sabrett""".replace('\n', '').split('|'))
+oscar mayer|hormel|tyson|kraft|kellogg|nathan famous|hebrew national|ballpark|boar head|sabrett|
+wei chuan|lee kum|kum kee|ka prao|kra pao|ka pao""".replace('\n', '').split('|'))
 PN_HONORIFICS = {'mr', 'mrs', 'ms', 'mx', 'dr', 'miss', 'sir', 'madam', 'mister'}
 # a word just before a capitalised word that makes it a place or a thing
 PN_PRE_NOT = {'bain', 'bane', 'baine', 'st', 'saint', 'san', 'santa', 'fort', 'ft', 'lake', 'mount', 'mt', 'port',
-           'glen', 'point', 'new', 'north', 'south', 'east', 'west', 'upper', 'lower', 'little', 'big', 'old'}
+           'glen', 'point', 'new', 'north', 'south', 'east', 'west', 'upper', 'lower', 'little', 'big', 'old',
+           'pad'}   # 'Pad' before a word: a Thai dish (Pad Ka Prao, Pad See Ew)
 PN_HONOR_BRANDS = {'hero', 'gerry', 'gerrys', 'fields', 'pepper', 'thunder', 'clean', 'coffee', 'pibb', 'goodbar', 'flippy', 'pig', 'g', 'b'}
 PN_TOKEN_RE = re.compile(r"[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’]*(?:-[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’]*)*")
 _PN_DEL1 = None
@@ -79678,6 +79680,45 @@ def _unname_uncached(text):
 _PN_CACHE = {}
 PN_MAX_PASSES = 8
 _PN_CACHE_MAX = 400000
+# the names left in a comma list whose last entry is already out: 'for Ana,
+# Rosa, staff hired' -> 'for staff hired' (a pass takes one entry a time, the
+# last first, and the first entry after 'for' had no cue of its own)
+PN_LIST_TAIL_RE = re.compile(
+    r"((?:[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’-]*(?:\s+[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’-]*)?(?:\s+[A-Z]\.?)?"
+    r"\s*,\s*(?:and\s+|&\s+)?)+)(Staff|staff|\[name\])\b")
+PN_LIST_WORD_RE = re.compile(r"[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’-]*")
+
+
+def _pn_list_tail(text):
+    """The names of a comma list taken out where its last entry already is.
+    Words go from the right while each is a first name, a surname, an
+    initial or a word no dictionary has; the first other word stops it
+    ('Observed Ana, staff' -> 'Observed staff'). Initials at the front of
+    what goes stay. What goes must hold a first name or surname of the
+    Census lists, or be two entries or more: a lone word no dictionary has
+    ('in Pavilion, staff dish area') stays."""
+    def fix(m):
+        if m.start() and (text[m.start() - 1].isalnum() or text[m.start() - 1] in "-'’"):
+            return m.group(0)
+        run = m.group(1)
+        words = list(PN_LIST_WORD_RE.finditer(run))
+        kinds = [_pn_kind(w.group(0)) for w in words]
+        cut = len(words)
+        while cut and kinds[cut - 1] in ('name', 'unknown', 'word-name', 'initial'):
+            cut -= 1
+        while cut < len(words) and kinds[cut] == 'initial':
+            cut += 1
+        if cut == len(words):
+            return m.group(0)
+        head = run[:words[cut].start()]
+        if not any(k in ('name', 'word-name') for k in kinds[cut:]) and run[words[cut].start():].count(',') < 2:
+            return m.group(0)
+        tail = m.group(2)
+        if tail != '[name]':
+            before = (text[:m.start()] + head).rstrip()
+            tail = 'Staff' if not before or before[-1] in '.!?:;("' else 'staff'
+        return head + tail
+    return PN_LIST_TAIL_RE.sub(fix, text)
 
 
 def unname_people(text):
@@ -79699,6 +79740,8 @@ def unname_people(text):
             if nxt == hit:
                 break
             hit = nxt
+        if hit != text:
+            hit = _pn_list_tail(hit)
         if len(_PN_CACHE) >= _PN_CACHE_MAX:
             _PN_CACHE.clear()
         _PN_CACHE[text] = hit
