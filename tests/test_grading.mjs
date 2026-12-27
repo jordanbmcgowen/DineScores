@@ -39,7 +39,7 @@ for (const line of DENIALS.units.minor) {
   assert.equal(calculateGrade(96, line), 'C', line);
 }
 for (const line of DENIALS.units.serious) assert.equal(pestFindingIsMinor(line), false, line);
-assert.equal(DENIALS.real.minor.length, 142);
+assert.equal(DENIALS.real.minor.length, 159);
 for (const c of DENIALS.real.minor) assert.equal(pestFindingIsMinor(c.text), true, c.text.slice(0, 200));
 assert.equal(DENIALS.real.serious.length, 15);
 for (const c of DENIALS.real.serious) assert.equal(pestFindingIsMinor(c.text), false, c.why);

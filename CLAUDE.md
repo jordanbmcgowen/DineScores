@@ -3642,16 +3642,44 @@ read yet. The ones worth building next:
   sentence without such a word (list items take their header's). The guards
   run only where a denial would lift the F, so the rule only ever adds
   minor lines (`tests/test_grading_rules.py` `PestDenialTests`: the 142
-  stored F's it turns into C's, the 4 it leaves and the 11 findings looser
-  versions softened are `tests/fixtures/pest_denials.json`, which `node
-  tests/test_grading.mjs` reads too). A refresh keeps a stored text F it
-  does not re-read, so stored rows move only with
-  `scripts/pest_denial_regrade.py` (grades export in; a guarded seed,
-  `moved.csv` and `undo.sql.gz` out; rows whose stored text may be cut, 20
-  lines or a line of exactly 400 characters, keep the F until their next
-  visit; `python3 -m unittest tests.test_pest_denial_regrade`). A stored
-  grade that moves e-mails its followers both ways: load that seed once,
-  never to try it. Not changed, known: Vermont's code title "... prevented
+  stored F's it turns into C's, 17 more lines read while the stored grades
+  were moved, the 4 it leaves and the 11 findings looser versions softened
+  are `tests/fixtures/pest_denials.json`, which `node tests/test_grading.mjs`
+  reads too). A refresh keeps a stored text F it does not re-read, so stored
+  rows move only with `scripts/pest_denial_regrade.py` (grades export in; a
+  guarded seed, `moved.csv` and `undo.sql.gz` out; `python3 -m unittest
+  tests.test_pest_denial_regrade`). **Loaded 2026-12-27**
+  (`data/d1_seed_2026-12-27_pest_denials.sql.gz`, from the export taken
+  after that Sunday's weekly refresh): 142 stored F's became C's, every one
+  read by hand on its current visit; no blended score moved. A row whose
+  stored text may be cut (20 lines, or a line of exactly 400 characters:
+  before 2026-12-09 the database kept 400 a line) keeps the F unless the
+  whole line is on hand, three ways: `--recover-cut` reads it from the Jev
+  cache (a cached text that starts with the cut line and is not itself at
+  the readers' old 500 or 600 limit; 10 rows), `--whole-lines FILE`
+  ({restaurant id: [lines]}) takes lines read again from the department's
+  own record, matched within that restaurant only and with people's names
+  taken out (13 rows: Santa Clara and Boulder open data, Napa report pages,
+  Pima's portal), and a one-day refresh re-reads the visit (Pennsylvania,
+  Plano; a same-day re-read rewrites the restaurant row only where its
+  source URL is unchanged). Two rows were still held at the load (Placer
+  and Washington County OR, their days queued); one keeps its F on its
+  whole text (House Of Bagels, San Jose: the advice sentence "If
+  cockroaches are observed, contact pest control" trips the pest-seen
+  guard; known, not changed). `--cut-reference EXPORT` names an export
+  taken before the names cleanups of 2026-12-27 (PRs 415 and 421), which
+  rewrote stored lines that named someone: a cut line is then no longer
+  exactly 400 long and would read as whole (14 lines), so any line that is
+  that export's cut line rewritten still counts as cut. Any later cleanup
+  that rewrites stored lines needs the same guard. **Before loading a seed
+  that moves stored letters, wait out any refresh that checked out main
+  before the rule merged** (the jobs API's "Checkout repository" time): the
+  restaurant upsert rewrites a re-read visit's row when its own letter is F
+  and the stored one is not, so the seed would be undone and followers
+  e-mailed each way (that Sunday's weekly run made two new F's of this kind,
+  both in the 142). A stored grade that moves e-mails its followers both
+  ways: load that seed once, never to try it. Not changed, known: Vermont's
+  code title "... prevented
   from entering, living, or breeding ..." makes a lone dead mouse an F at
   two places, and "one cockroach on the shelf, two dead on the floor" with
   no live word was minor before this rule and still is.
