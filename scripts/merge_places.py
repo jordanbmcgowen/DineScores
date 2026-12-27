@@ -195,11 +195,10 @@ def same_visit(old, new):
 
 
 # Refiled pairs (one visit published in a replaced feed and its successor,
-# names that differ by more than spelling) wait for Jordan's answer on the
-# 2026-12-27 card: his 2026-12-25 pick merges respellings only. Respelled
-# pairs across the two feeds fold under that rule meanwhile. Turn on once he
-# says so (scripts and tests both read this).
-FOLD_REFILED = False
+# names that differ by more than spelling) fold: Jordan's card pick "Merge
+# all 210" of 2026-12-27 (his 2026-12-25 pick covered respellings only).
+# Off holds them again; tests read it too.
+FOLD_REFILED = True
 
 
 def find_merges(places, aliases, recs=None):
