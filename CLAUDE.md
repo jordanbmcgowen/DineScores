@@ -738,6 +738,15 @@ Cloudflare Pages builds on deploy, serves public/
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.
+  **Taps answer before the work they start** (2026-12-27, measured with a
+  4x CPU slowdown, a mid-range phone): the grade chips set `gradeFilter`
+  and the list, pins and donuts read `gradeShown` (`useDeferredValue`), so
+  a chip shows pressed in 40 ms, not 0.4-0.5 s. The search box's restaurant
+  and city scans run on the deferred query, and each record's lower-cased
+  name and address (`matchKind`, a WeakMap) and each city's folded name
+  (`formsOf`) are kept between keys: median key 140 ms to 40 ms. The list
+  sort runs on every area load: work a distance out once per record and
+  compare ISO dates as strings, never localeCompare (294 ms to 96 ms).
   **Opening a restaurant never resets the map, and Back closes it**
   (owner, 2026-12-14: "whenever you click into one of the restaurants, it
   goes back to the default page"). A list pick no longer flies to street
