@@ -139,7 +139,7 @@ def classify(layer_rows, portal_rows, portal_days=()):
 
     A facility and day with no placard report is not the kitchen's when the
     portal lists one of its reports as a pool inspection (RECREATIONAL
-    HEALTH) and none as food, or when the portal lists none as food and
+    HEALTH) or a stormwater one (STORM WATER) and none as food, or when the portal lists none as food and
     every report of it is a ROUTINE or FOLLOW-UP with words that are not a
     placard's (not NOT APPLICABLE), names no food violation, and the facility
     is of a kind that gets a placard (PLACARD_KINDS_RE). The portal's day
@@ -152,7 +152,8 @@ def classify(layer_rows, portal_rows, portal_days=()):
         if r:
             program[_upper(r[0])] = _upper(r[3] if len(r) > 3 else 'FOOD PROTECTION')
     food = {k for k, v in program.items() if FOOD_PROGRAM_RE.search(v)}
-    pools = {k for k, v in program.items() if 'RECREATIONAL' in v}
+    # pool and spa reports, and the rare stormwater report the day search lists
+    pools = {k for k, v in program.items() if 'RECREATIONAL' in v or 'STORM' in v}
     days = defaultdict(list)
     kinds = {}
     for a in layer_rows:
@@ -178,8 +179,8 @@ def classify(layer_rows, portal_rows, portal_days=()):
         elif any(r[0] in food for r in reps):
             stats['no placard: a report on the portal food list (kept)'] += 1
         elif any(r[0] in pools for r in reps):
-            table['not_kitchen'][f'{fid}_{day}'] = sorted({r[2] for r in reps}) + ['pool (portal)']
-            stats['no placard: a pool report on the portal list'] += 1
+            table['not_kitchen'][f'{fid}_{day}'] = sorted({r[2] for r in reps}) + ['pool or stormwater (portal)']
+            stats['no placard: a pool or stormwater report on the portal list'] += 1
         elif not PLACARD_KINDS_RE.match(kinds.get(fid, '')):
             stats['no placard: a facility kind with no placard (kept)'] += 1
         elif not all(r[1] in OTHER_REPORT_TYPES for r in reps):

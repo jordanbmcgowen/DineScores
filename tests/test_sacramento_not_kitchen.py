@@ -80,7 +80,7 @@ class ClassifyTests(unittest.TestCase):
     def test_days(self):
         t = table()
         self.assertEqual(t['not_kitchen'], {
-            'FA2_2025-03-04': ['MINOR VIOLATIONS', 'pool (portal)'],
+            'FA2_2025-03-04': ['MINOR VIOLATIONS', 'pool or stormwater (portal)'],
             'FA5_2025-03-06': ['CRITICAL VIOLATIONS'],
             'FA8_2025-03-05': ['SUSPENSION OF PERMIT TO OPERATE']})
         self.assertEqual(t['placard'], {'FA1_2025-03-04': ['ROUTINE', 'PASS'],
