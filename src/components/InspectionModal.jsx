@@ -15,6 +15,7 @@ import { officialScoreText } from '../officialScore.js';
 import { isSearchPage, officialLinkText } from '../officialLink.js';
 import { track, restaurantParams } from '../analytics.js';
 import FollowAlerts from './FollowAlerts.jsx';
+import { displayName } from '../displayName.js';
 
 // Issue-type tiles on the card, keyed by the record's `inf` categories.
 const ISSUE_TILES = {
@@ -225,7 +226,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
       href={l.path}
       onClick={() => track('select_restaurant', { ...restaurantParams({ ...r, i: l.id, n: l.name, vg: l.grade }), via: 'same_address' })}
     >
-      {l.name}
+      {displayName(l.name)}
     </a>
   );
   const linkWhen = l => `last inspected ${formatDate(l.date)}${l.grade ? ` (grade ${l.grade})` : ''}`;

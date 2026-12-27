@@ -1039,6 +1039,7 @@ export default function RestaurantMap({
       .setLngLat([userPos.lng, userPos.lat])
       .addTo(map);
     // addTo() stamps a generic "Map marker" aria-label — replace it
+    el.setAttribute('role', 'img'); // a label needs a role to be read
     el.setAttribute('aria-label', 'Your current location');
     el.title = 'Your current location';
   }, [userPos, mapLoaded]);

@@ -51,7 +51,7 @@ jobs:
                    design_tokens details_request facility_kind finding_text findings grading \
                    letter_centering locate_follow map_cells map_session near_me \
                    official_link official_score pin_density places record_pool \
-                   reopened search_rank source_lag source_notes visit_grade; do
+                   reopened search_rank source_lag source_notes visit_grade display_name; do
             node "tests/test_$t.mjs"
           done
           node --test tests/test_card_fallback.mjs

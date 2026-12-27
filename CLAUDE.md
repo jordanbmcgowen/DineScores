@@ -725,7 +725,16 @@ Cloudflare Pages builds on deploy, serves public/
   and a bar's letter sits in the middle of its bar. Body text is the
   self-hosted Inter only since 2026-12-15: the Tailwind stack named
   'InterVariable', which nothing registers (fontsource's family is 'Inter
-  Variable'), so phones and PCs drew SF Pro or Segoe UI. Search suggestions rank nearest to the map's centre
+  Variable'), so phones and PCs drew SF Pro or Segoe UI. **Names read as people write them** (2026-12-27): departments' capitals
+  go through Python's str.title() ("Wolfgang Puck'S", "Mcdonald'S", "Llc",
+  "Bbq"; 2,500 and 3,000 of the embedded names), so the map, the search box
+  and the built pages show every name through `src/displayName.js`
+  (`ensureVettedFields` tidies each record as it comes in; `seo.js`
+  re-exports it): display only, stored names, ids and the lower-cased URL
+  slugs stay. `node tests/test_display_name.mjs`. **The map credit sits out
+  of the button column's flow** (`src/index.css`, a fixed 44 px band):
+  it fills in after the style loads and pushed the zoom and GPS buttons up
+  44 px, the phone's biggest layout shift (0.13 of 0.19). Search suggestions rank nearest to the map's centre
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.
