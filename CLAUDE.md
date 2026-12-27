@@ -1962,10 +1962,16 @@ read yet. The ones worth building next:
   all 5,900 lines before and after, and nothing changes a score or a
   result. Jev keeps its answers: `jev_reader.TEXT_ALIASES` maps a cleaned
   line to the text it was cached under, and the answer is stored again
-  under the clean text (`lines_unnamed_alias`). Stored rows were cleaned by
-  a seed from `scripts/unname_d1.py` (export-d1.yml `unname`: read-only,
-  writes UPDATEs holding the new text alone, each guarded by the stored
-  text's length). A new reader needs nothing of its own, but a field that
+  under the clean text (`lines_unnamed_alias`); a line's own earlier answer
+  wins over one cached under its clean text, and
+  `scripts/unname_jev_cache.py` copied the cache's answers under the
+  cleaned lines (`jev_20261227T132016Z_unname.jsonl.gz`, 18,720 lines).
+  Stored rows were cleaned by `data/d1_seed_2026-12-27_unname.sql.gz`
+  (18,609 inspections, 20,045 lines, and 1,848 places' summaries) from
+  `scripts/unname_d1.py` (export-d1.yml `unname`: read-only, about 50
+  minutes over 3.4M inspections, writes UPDATEs holding the new text alone,
+  each guarded by the stored text's length, so a row a refresh rewrote in
+  between is left alone). A new reader needs nothing of its own, but a field that
   is only a name (an inspector, a "received by") is still left out at the
   reader. The Jev cache files and seeds committed before 2026-12-27 still
   hold the old text in git history. Tests: `python3 -m unittest
