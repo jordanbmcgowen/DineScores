@@ -2622,9 +2622,18 @@ PEST_EVIDENCE_RE = re.compile(
     r'|\b(?:ants?|roach(?:es)?|maggots?)\b[^.]{0,40}?'
     r'(?:crawling|in(?:side)? (?:the |of )?(?:food|ice|soda|drink|prep|machine|container))',
     re.I)
+# "Non-sewage" is the opposite of sewage: the Food Code's 5-403.12 reads
+# "Condensate drainage and other non-sewage liquids shall be drained from
+# point of discharge to disposal according to law", which Nebraska's reports
+# print on every such citation (a mop bucket emptied outside, an ice bin
+# dripping into a pail). Read as sewage it forced the F on 2 of 305 sampled
+# Nebraska reports and made 15 of the 17 regex F's among the lines in the Jev
+# caches that hold the word, where Jev had answered "conditions only" on 390
+# of the 392 distinct ones (2026-12-28). The same lookbehinds are in
+# src/grading.js.
 SEWAGE_ISSUE_RE = re.compile(
-    r'sewage[^.]{0,40}(?:back|overflow|leak|expos|floor|discharg)|'
-    r'(?:back|overflow|leak)[^.]{0,40}sewage',
+    r'(?<!non-)(?<!non )(?<!non)sewage[^.]{0,40}(?:back|overflow|leak|expos|floor|discharg)|'
+    r'(?:back|overflow|leak)[^.]{0,40}(?<!non-)(?<!non )(?<!non)sewage',
     re.I)
 # The Food Code's dead-pest item names its pests as a list: "Dead or trapped
 # birds, insects, rodents, and other pests shall be removed ..." (6-501.112,
@@ -78284,6 +78293,988 @@ def fetch_alaska_dec(since_date=None, limit=None):
     log.info(f"{ADEC_GROUP}: {len(results)} inspections (newest {max((r['inspection_date'] for r in results), default='none')})")
     return results
 
+
+# ---------------------------------------------------------------------------
+# Nebraska Department of Agriculture (the retail food inspections the state
+# makes itself: every county but Douglas, Lancaster and Hall / Hamilton /
+# Merrick, whose own departments have their own sources, plus the stores the
+# state inspects inside them). See the CLAUDE.md invariant.
+# ---------------------------------------------------------------------------
+# Food Safety & Consumer Protection posts each retail inspection report in an
+# OnBase public viewer (ecmp.nebraska.gov/agr-fspav/, no robots.txt). Its JSON
+# search (`_nda_search`: custom query 711 by keyword 1333, the inspection
+# date) lists date, firm name, owner (NEVER read: often a person), street and
+# city; a row's document is a PDF holding ONE IMAGE A PAGE (1700 x 2200, no
+# text layer), the department's 'RETAIL INSPECTION REPORT'. Until 2026-12-27
+# this was a dead end ("scanned images"): the report is a printed form, not
+# handwriting, so it is read as an image, by structure first and words second
+# (`_nda_scan`, needs Pillow and the tesseract program; a run without them
+# reports the group skipped):
+#   - the form's items each carry four answer circles (Y, N, N/O, N/A), one
+#     filled: the filled marks are found as solid dark blobs in the right
+#     edge (`_nda_dots`) and counted, 55 on the form numbered like the 2013
+#     FDA form (item 55 'Other violations') and 56 on the form numbered like
+#     the 2017 one. Mark k is item k: no words are read to number an item. A
+#     report with another count, or a mark outside the four columns, is not
+#     read (the 2021 layouts);
+#   - what was cited sits in gray boxes under an item's row: rows with no
+#     white from margin to margin (`_nda_bands`). Each box is cut out and read
+#     on its own (read with the whole page, the image reader dropped lines
+#     inside the gray), and belongs to the item whose mark is the last above
+#     it. A box split by the page break is white at the foot of the first
+#     page, which is read too;
+#   - a box holds one finding or several: '<code section> <the inspector's
+#     words> - (R) - (COS) - (Core|PF|P)'. A finding ends at its tier mark,
+#     and a line that opens on a code section starts the next (`_nda_chunks`).
+#     'Comment: ...' boxes are the inspector's notes on an item;
+#   - the last page prints a totals table (Priority / Priority Foundation /
+#     Core / Total by count, corrected on site, repeat). EVERY REPORT IS
+#     CHECKED AGAINST IT: a report ships only when the findings read number
+#     exactly the table's priority, priority foundation and core counts
+#     (`_nda_parse`; each column must add up to its total, or the table did
+#     not read). The form cuts a mark off at the box's edge now and then
+#     ('- (P' for (P) or (PF)): such a finding takes the one tier the table
+#     still misses, and with two tiers open the report is not read. An unread
+#     report is logged and counted, never guessed and never held (it reads
+#     the same next week).
+# The header gives the date (it must be the listed one), the purpose
+# ('Regular' ships as Routine, 'FOLLOW-UP' as Follow-up, which the sitewide
+# rule keeps from lifting a grade; any other purpose ships nothing) and the
+# ZIP. The inspector, the owner, the corporation, the telephone, the e-mail
+# and the person in charge are never parsed out: the header and the foot are
+# searched for those three fields and the totals rows only, and nothing else
+# of them is kept. Name, street and town are the listing's own text.
+# No score is published: each item once at its worst printed tier,
+# 100 - 5P - 2PF - C. A line is 'NN: <code> <the inspector's words>' plus
+# "Corrected on site." / "Repeat violation." from the marks; item comments,
+# what was placed off sale and the additional comments ship as notes. Words
+# are read from an image: a letter can be wrong ("Asign" for "A sign"), which
+# is why the counts are checked against the table and why the card links the
+# state's viewer. `metro` ''. Every run re-reads `NDA_REREAD_DAYS`; history
+# from `NDA_HISTORY_START`.
+NDA_URL = 'https://ecmp.nebraska.gov/agr-fspav/'
+NDA_API = NDA_URL + 'api'
+NDA_GROUP = 'Nebraska Dept of Agriculture'
+NDA_SOURCE = 'Nebraska Department of Agriculture'
+NDA_UA = 'DineScores/1.0 (+https://dinescores.com)'
+NDA_QUERY_ID = 711
+NDA_DATE_KEYWORD = 1333
+NDA_COLUMNS = ('Inspection Date', 'Firm Name', 'Street', 'City')    # 'Owner Name' is never read
+NDA_HISTORY_START = '2025-01-01'
+NDA_REREAD_DAYS = 21                    # reports reach the viewer one to two weeks after the visit
+NDA_CHUNK_DAYS = 7                      # about 100 reports
+NDA_WORKERS = int(os.environ.get('NDA_WORKERS', '4'))
+NDA_TIMEOUT = 120
+NDA_TRIES = 4
+NDA_TEST_DAYS = 24
+NDA_TEST_REPORTS = 25
+NDA_UNREAD_ERROR_MIN = 20
+NDA_PAGE_W = 1700                       # the page image the measurements below are for (200 ppi letter)
+NDA_BAND_MIN = 20                       # rows: a one-line finding box is about 60, a heading 40
+NDA_MARK_OFFSETS = (0, 56, 121, 184)    # Y, N, N/O, N/A: the four answer columns, left to right
+NDA_MARK_TOL = 8
+NDA_STATUS = ('Y', 'N', 'N/O', 'N/A')
+NDA_ITEM_COUNTS = (55, 56)              # the 2013-numbered form and the 2017-numbered one
+NDA_OCR_SCALE = 1.5
+NDA_OCR_CUT = 170                       # a fixed cut: the default one loses the text on the gray boxes
+NDA_OCR_TIMEOUT = 240
+NDA_PURPOSES = {'regular': 'Routine', 'follow-up': 'Follow-up', 'followup': 'Follow-up', 'follow up': 'Follow-up'}
+NDA_TOWNS = {'S SIOUX CITY': 'South Sioux City', 'SO SIOUX CITY': 'South Sioux City', 'MC COOK': 'McCook',
+             'MCCOOK': 'McCook', 'MC COOL JCT': 'McCool Junction', 'MCCOOL JCT': 'McCool Junction',
+             'MC COOL JUNCTION': 'McCool Junction', 'O NEILL': "O'Neill", 'ONEILL': "O'Neill", "O'NEILL": "O'Neill",
+             'FT CALHOUN': 'Fort Calhoun', 'ST PAUL': 'St. Paul', 'ST EDWARD': 'St. Edward', 'ST LIBORY': 'St. Libory',
+             'MC GREW': 'McGrew', 'MC LEAN': 'McLean'}
+
+_NDA_IMG_RE = re.compile(rb'(\d+) 0 obj\s*<<((?:(?!>>\s*stream|endobj).)*?/Subtype\s*/Image'
+                         rb'(?:(?!>>\s*stream|endobj).)*?)>>\s*stream\r?\n', re.S)
+_NDA_PAGE_RE = re.compile(rb'(\d+) 0 obj\s*<<((?:(?!endobj).)*?/Type\s*/Page\b(?:(?!endobj).)*?)>>\s*endobj', re.S)
+_NDA_OBJSTM_RE = re.compile(rb'<<((?:(?!>>\s*stream).)*?/Type\s*/ObjStm(?:(?!>>\s*stream).)*?)>>\s*stream\r?\n', re.S)
+NDA_COMMENTS_RE = re.compile(r'^\W*ADDITIONAL\s+COMMENTS\b', re.I)
+NDA_HEADING_RE = re.compile(
+    r'^\W*(?:GOOD RETAIL PRACTICES|FOODBORNE ILLNESS RISK FACTORS|RISK FACTORS AND|OTHER VIOLATIONS?|'
+    r'TEMPERATURE OBSERVATIONS|VIOLATIONS|INSPECTION INFORMATION|ADDITIONAL COMMENTS)\b.{0,30}$', re.I)
+NDA_CODE_RE = re.compile(r'^(\d{1,2}-\d{1,3}(?:[.,]\d{1,3}){0,3}(?:\s?\([A-Za-z0-9]{1,3}\)){0,4})[\s:;.]+(?=\S)')
+NDA_BARE_CODE_RE = re.compile(r'^(\d{1,2}-\d{1,3}(?:[.,]\d{1,3}){1,3}(?:\s?\([A-Za-z0-9]{1,3}\)){0,4})[\s:;.]*$')
+NDA_TAGS_RE = re.compile(r'(?:\s*[-~\u2014\u2013=_]+\s*[\(\{\[]\s*(?:Core|PF|P|R|COS)\s*[\)\}\]])+', re.I)
+NDA_TAG_RE = re.compile(r'[\(\{\[]\s*(Core|PF|P|R|COS)\s*[\)\}\]]', re.I)
+NDA_END_TAG_RE = re.compile(r'\s*[\(\{\[]\s*(Core|PF|P|R|COS)\s*[\)\}\]][\s.]*$', re.I)      # no dash read before it
+NDA_CUT_TAG_RE = re.compile(r'\s*[-~\u2014\u2013=_]+\s*[\(\{\[]\s*([A-Za-z]{0,4})[\s.]*$')            # cut by the box's edge
+NDA_SIDE_TAG_RE = re.compile(r'\s*[-~\u2014\u2013=_]+\s*[\(\{\[]\s*(R|COS)\s*[\)\}\]]', re.I)
+NDA_TIERS = {'core': 'core', 'pf': 'priority_foundation', 'p': 'priority'}
+NDA_COMMENT_RE = re.compile(r'^Comments?\s*[:;]\s*', re.I)
+NDA_DATE_RE = re.compile(r'\bDate[:;]\s*(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})\b')
+NDA_PURPOSE_RE = re.compile(r'\bPurpose[:;]\s*(Regular|Follow[- ]?up|[A-Za-z][A-Za-z-]+(?: [A-Za-z][a-z-]+)?)', re.I)
+NDA_ZIP_RE = re.compile(r'\bZip[:;]\s*(6[89]\d{3})\b')
+NDA_TOTAL_ROWS = (('priority', re.compile(r'^\W*Priority\s+[Il1]tem\b(.*)$', re.I)),
+                  ('priority_foundation', re.compile(r'^\W*Priority\s+Foundation\s+[Il1]tem\b(.*)$', re.I)),
+                  ('core', re.compile(r'^\W*Core\s+[Il1]tem\b(.*)$', re.I)),
+                  ('total', re.compile(r'^\W*Tota[l1I!|]\s+Violations\b(.*)$', re.I)))
+NDA_PIC_RE = re.compile(r'Person\s+[Il1|]n\s+Charge', re.I)
+NDA_OFFSALE_RE = re.compile(r'^\W*Off\s+Sale\s*\??\s*(.*)$', re.I)
+NDA_FOLLOW_RE = re.compile(r'Follow-?\s?up', re.I)
+# A closure in the inspector's own words: "has agreed to stay closed until
+# ...", "were asked to voluntarily close until the plumber ...", "the truck
+# will remain closed until ...". The shared closure words are not used here:
+# their 'remain closed' made a closure of "Dumpster lids must remain closed
+# at all times" (1 of 305 sampled records). A sentence about a lid, a door or
+# the season, or one that says what would happen ("if ...") is no closure,
+# nor is "Firm was closed at the time of inspection".
+NDA_CLOSED_RE = re.compile(
+    r"\bvoluntar(?:y|ily)\s+clos(?:e|ed|ing|ure)\b|"
+    r"\b(?:asked|agreed|told|required|ordered|directed|instructed|chose|chosen|decided|elected)\s+to\s+"
+    r"(?:voluntarily\s+)?(?:(?:stay|remain|be)\s+)?clos(?:e|ed)\b|"
+    r"\b(?:will|must|shall|to)\s+(?:remain|stay|be)\s+closed\s+until\b|"
+    r"\bhereby (?:ordered to )?clos|\bordered (?:to )?(?:cease|close)\b|\bcease and desist\b|"
+    r"\bclosed (?:by|per) (?:the )?(?:department|nda|inspector|state)\b|"
+    r"\bpermit (?:is |has been |was )?(?:hereby )?(?:temporarily )?suspended", re.I)
+NDA_NOT_CLOSURE_RE = re.compile(
+    r"\blids?\b|\bdoors?\b|\bdumpster|\bcontainer|\bwindow|\bvalve|\bseason|\bcooler|\bfreezer|\bbeverage|"
+    r"\bif\b|\bfailure to\b|\bmay be\b|\bcould\b|\bwould\b", re.I)
+
+
+def _nda_closed(said):
+    """True when the inspector's words (a list of texts) record a closure."""
+    for text in said:
+        for sentence in re.split(r'(?<=[.!?;])\s+', text):
+            if NDA_CLOSED_RE.search(sentence) and not NDA_NOT_CLOSURE_RE.search(sentence):
+                return True
+    return False
+
+
+class _NdaUnread(RuntimeError):
+    """A search, a document or a report that did not answer or does not read."""
+
+
+def _nda_tools_missing():
+    """What a run lacks to read an image ('' when nothing)."""
+    try:
+        import PIL                         # noqa: F401
+    except ImportError:
+        return 'Pillow'
+    from shutil import which
+    return '' if which('tesseract') else 'tesseract'
+
+
+def _nda_pages(pdf):
+    """The JPEG of each page, in page order, or None when the file is not
+    one image a page (the page tree sits in an object stream, so the kids
+    are looked for there too)."""
+    images = {}
+    for m in _NDA_IMG_RE.finditer(pdf):
+        head = m.group(2)
+        ln = re.search(rb'/Length\s+(\d+)', head)
+        if b'/DCTDecode' in head and ln:
+            images[int(m.group(1))] = pdf[m.end():m.end() + int(ln.group(1))]
+    pages = {}
+    for m in _NDA_PAGE_RE.finditer(pdf):
+        x = re.findall(rb'/XObject\s*<<\s*/\w+\s+(\d+)\s+0\s+R\s*>>', m.group(2))
+        if len(x) == 1:
+            pages[int(m.group(1))] = int(x[0])
+    bodies = [pdf]
+    for m in _NDA_OBJSTM_RE.finditer(pdf):
+        ln = re.search(rb'/Length\s+(\d+)', m.group(1))
+        try:
+            bodies.append(zlib.decompress(pdf[m.end():m.end() + int(ln.group(1))]))
+        except (zlib.error, AttributeError, ValueError):
+            continue
+    kids = None
+    for body in bodies:
+        for m in re.finditer(rb'/Kids\s*\[([^\]]*)\]', body):
+            k = [int(x) for x in re.findall(rb'(\d+)\s+0\s+R', m.group(1))]
+            if k and all(p in pages for p in k):
+                kids = k
+    if not kids or len(kids) != len(pages):
+        return None
+    out = [images.get(pages[p]) for p in kids]
+    return None if any(j is None for j in out) else out
+
+
+def _nda_runs(flags, min_len):
+    out, start = [], None
+    for i, f in enumerate(list(flags) + [False]):
+        if f and start is None:
+            start = i
+        elif not f and start is not None:
+            if i - start >= min_len:
+                out.append((start, i))
+            start = None
+    return out
+
+
+def _nda_bands(im):
+    """Gray bands [(y0, y1)] of a page (a grayscale Pillow image): rows with
+    next to no white from 4% to 94% of the width (a finding box, a section
+    heading, the information block)."""
+    from PIL import Image
+    strip = im.crop((int(im.width * 0.04), 0, int(im.width * 0.94), im.height)).point(lambda v: 255 if v > 238 else 0)
+    col = strip.resize((1, im.height), Image.BOX).tobytes()
+    return _nda_runs([v < 20 for v in col], NDA_BAND_MIN)
+
+
+def _nda_dots(im):
+    """Filled answer marks [(y, x)] of a page: solid dark blobs 6 to 15 px
+    across and tall in the right 22% of the page."""
+    x0 = int(im.width * 0.78)
+    sub = im.crop((x0, 0, im.width, im.height)).point(lambda v: 255 if v < 100 else 0)
+    w, h = sub.size
+    data = sub.tobytes()
+    cand = {}
+    six = b'\xff' * 6
+    for y in range(h):
+        row = data[y * w:(y + 1) * w]
+        i = row.find(six)
+        while i >= 0:
+            j = i
+            while j < w and row[j] == 255:
+                j += 1
+            if j - i <= 15:
+                cand.setdefault(y, []).append((i + j) // 2)
+            i = row.find(six, j)
+    out, used = [], set()
+    for y in sorted(cand):
+        for x in cand[y]:
+            if (y, x) in used:
+                continue
+            n, yy, last, xs = 0, y, x, []
+            while yy in cand:
+                hit = [c for c in cand[yy] if abs(c - last) <= 3]
+                if not hit:
+                    break
+                used.add((yy, hit[0]))
+                last = hit[0]
+                xs.append(last)
+                n += 1
+                yy += 1
+            if 6 <= n <= 15:
+                out.append((y + n // 2, x0 + sorted(xs)[len(xs) // 2]))
+    return sorted(out)
+
+
+def _nda_statuses(xs, width):
+    """'Y' / 'N' / 'N/O' / 'N/A' per mark, from the one left edge that puts
+    every mark's x in one of the four answer columns; None when none does."""
+    k = width / NDA_PAGE_W
+    best = None
+    for base in sorted({x - o * k for x in xs for o in NDA_MARK_OFFSETS}):
+        cols, err = [], 0.0
+        for x in xs:
+            d = [abs(x - base - o * k) for o in NDA_MARK_OFFSETS]
+            if min(d) > NDA_MARK_TOL * k:
+                break
+            cols.append(d.index(min(d)))
+            err += min(d)
+        else:
+            if best is None or err < best[0]:
+                best = (err, cols)
+    return [NDA_STATUS[c] for c in best[1]] if best else None
+
+
+def _nda_unrule(im, min_len=40):
+    """The crop without its ruled lines: dark runs of `min_len` pixels or
+    more, across or down, painted white. The totals table's cell borders
+    read as ')', '|' and '6)' beside its numbers ("Priority Item | 1 0 )"),
+    and one read as a digit ("Total Violations 20 0 . 0" for 2 0 0); no
+    letter has a stroke that long."""
+    from PIL import Image
+
+    def across(img):
+        w, h = img.size
+        mask = img.point(lambda v: 255 if v < 200 else 0).tobytes()
+        data = bytearray(img.tobytes())
+        run = b'\xff' * min_len
+        for y in range(h):
+            row = mask[y * w:(y + 1) * w]
+            i = row.find(run)
+            while i >= 0:
+                j = i + min_len
+                while j < w and row[j] == 255:
+                    j += 1
+                data[y * w + i:y * w + j] = b'\xff' * (j - i)
+                i = row.find(run, j)
+        return Image.frombytes('L', (w, h), bytes(data))
+    return across(across(im).transpose(Image.TRANSPOSE)).transpose(Image.TRANSPOSE)
+
+
+def _nda_ocr(crops):
+    """The text of each image (grayscale Pillow images), read in one
+    tesseract run: enlarged, cut to black and white at a fixed level and
+    given a white border, one image a page."""
+    import subprocess
+    import tempfile
+    from PIL import Image, ImageOps
+    if not crops:
+        return []
+    with tempfile.TemporaryDirectory(prefix='nda') as tmp:
+        names = []
+        for i, im in enumerate(crops):
+            im = im.resize((max(1, int(im.width * NDA_OCR_SCALE)), max(1, int(im.height * NDA_OCR_SCALE))), Image.LANCZOS)
+            im = ImageOps.expand(im.point(lambda v: 0 if v < NDA_OCR_CUT else 255), border=24, fill=255)
+            path = os.path.join(tmp, f'{i:03d}.png')
+            im.save(path, format='PNG')
+            names.append(path)
+        listing = os.path.join(tmp, 'pages.txt')
+        with open(listing, 'w') as fh:
+            fh.write('\n'.join(names) + '\n')
+        # one thread a run: the reader's own threads fight each other when
+        # several reports are read at once
+        env = dict(os.environ, OMP_THREAD_LIMIT='1')
+        try:
+            out = subprocess.run(['tesseract', listing, 'stdout', '--psm', '6'], capture_output=True,
+                                 timeout=NDA_OCR_TIMEOUT, env=env)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise _NdaUnread(f'the image reader did not run ({type(e).__name__})')
+    if out.returncode != 0:
+        raise _NdaUnread('the image reader failed')
+    texts = out.stdout.decode('utf-8', 'replace').split('\f')
+    if len(texts) < len(crops):
+        raise _NdaUnread('the image reader lost a crop')
+    return texts[:len(crops)]
+
+
+def _nda_scan(pdf):
+    """What one report's images hold, before any parsing: {'marks': [status
+    per item], 'head': the header's text, 'boxes': [{'after': items above
+    it, 'text'[, 'foot': True]}] (every gray band below the first item, and
+    the white foot of a page the next page's box goes on from), 'gap': the
+    text between the last item or box and the comments heading, 'tail': the
+    text below that heading}. RAISES _NdaUnread."""
+    import io as _io
+    from PIL import Image
+    jpegs = _nda_pages(pdf)
+    if not jpegs:
+        raise _NdaUnread('not one image a page')
+    try:
+        pages = [Image.open(_io.BytesIO(j)).convert('L') for j in jpegs]
+    except Exception:
+        raise _NdaUnread('a page image that does not open')
+    if any(im.size != pages[0].size for im in pages):
+        raise _NdaUnread('page images of another size')
+    if 800 <= pages[0].width < 1000:
+        # a report saved at half the usual size (one in a few hundred)
+        pages = [im.resize((im.width * 2, im.height * 2), Image.LANCZOS) for im in pages]
+    if pages[0].width < 1500:
+        raise _NdaUnread('page images of another size')
+    events, first_band = [], None
+    for pi, im in enumerate(pages):
+        for y, x in _nda_dots(im):
+            events.append((pi, y, 'mark', x))
+        for y0, y1 in _nda_bands(im):
+            events.append((pi, y0, 'band', y1))
+            if pi == 0 and first_band is None:
+                first_band = y0
+    events.sort()
+    marks = [(pi, y, x) for pi, y, kind, x in events if kind == 'mark']
+    if len(marks) not in NDA_ITEM_COUNTS:
+        raise _NdaUnread(f'{len(marks)} answer marks, not a form the reader knows')
+    w, h = pages[0].size
+    statuses = _nda_statuses([x for _, _, x in marks], w)
+    if not statuses:
+        raise _NdaUnread('answer marks outside the four columns')
+    if first_band is None or first_band < 200:
+        raise _NdaUnread('no header on the first page')
+    left, right = int(w * 0.025), int(w * 0.975)
+    # (some reports draw a box round every header field: without the lines
+    # the fields read)
+    crops = [_nda_unrule(pages[0].crop((0, 0, w, first_band)))]
+    boxes, seen = [], 0
+    for i, (pi, y, kind, v) in enumerate(events):
+        if kind == 'mark':
+            seen += 1
+        elif seen:
+            if i and events[i - 1][0] == pi - 1:
+                # the page opens on a band: the box began at the foot of the
+                # page before, where the form leaves it white
+                ppi, py, pkind, pv = events[i - 1]
+                top = (py + 14) if pkind == 'mark' else pv + 2
+                if h - top >= 24:
+                    foot = pages[ppi].crop((left, top, right, h))
+                    if foot.getextrema()[0] < 100:
+                        boxes.append({'page': ppi, 'y0': top, 'y1': h, 'after': seen, 'foot': True})
+                        crops.append(foot)
+            boxes.append({'page': pi, 'y0': y, 'y1': v, 'after': seen})
+            crops.append(pages[pi].crop((left, y, right, v)))
+    texts = _nda_ocr(crops)
+    for b, t in zip(boxes, texts[1:]):
+        b['text'] = t
+    # the comments heading is the last gray band of the report
+    tail_at = None
+    for b in reversed(boxes):
+        if b['after'] == len(marks) and not b.get('foot') and NDA_COMMENTS_RE.match(' '.join(b['text'].split())):
+            tail_at = b
+            break
+    if tail_at is None:
+        raise _NdaUnread('no comments heading after the last item')
+    # the white gap above it, from the last mark or box before it
+    prev = (marks[-1][0], marks[-1][1] + 14)
+    for b in boxes:
+        if b is tail_at:
+            break
+        if not b.get('foot') and (b['page'], b['y1']) > prev:
+            prev = (b['page'], b['y1'])
+    gap = []
+    if prev[0] == tail_at['page']:
+        if tail_at['y0'] - prev[1] > 12:
+            gap.append(pages[prev[0]].crop((0, prev[1], w, tail_at['y0'])))
+    else:
+        if h - prev[1] > 12:
+            gap.append(pages[prev[0]].crop((0, prev[1], w, h)))
+        gap.extend(pages[prev[0] + 1:tail_at['page']])
+        if tail_at['y0'] > 12:
+            gap.append(pages[tail_at['page']].crop((0, 0, w, tail_at['y0'])))
+    after = []
+    if h - tail_at['y1'] > 12:
+        after.append(pages[tail_at['page']].crop((0, tail_at['y1'], w, h)))
+    after.extend(pages[tail_at['page'] + 1:])
+    more = _nda_ocr(gap + [_nda_unrule(im) for im in after])
+    return {'marks': statuses, 'head': texts[0],
+            'boxes': [dict({'after': b['after'], 'text': b['text']}, **({'foot': True} if b.get('foot') else {}))
+                      for b in boxes if b is not tail_at],
+            'gap': '\n'.join(more[:len(gap)]), 'tail': '\n'.join(more[len(gap):])}
+
+
+def _nda_number(tok):
+    """A count cell of the totals table: the image reader gives a zero as
+    '0', 'O', '6)', '0)', '10)', 'e)' or 'te)' (49 of 209 sampled tables had
+    a '6)'). Read as 0, which is safe only because every column must then
+    add up to its total and the findings must number the counts."""
+    tok = tok.strip('|[]{}:;.,!')
+    if re.fullmatch(r'\d{1,2}', tok):
+        return int(tok)
+    if tok in ('O', 'o', 'Q', 'D') or re.fullmatch(r'\S{0,2}\)', tok):
+        return 0
+    return None
+
+
+def _nda_totals(tail):
+    """{'priority': (count, corrected, repeat), 'priority_foundation', 'core',
+    'total'} from the totals table, or None unless every column adds up to
+    its total. One row the image reader lost is the total less the others."""
+    rows = {}
+    for line in tail.split('\n'):
+        for key, rx in NDA_TOTAL_ROWS:
+            m = rx.match(line.strip())
+            if m:
+                nums = [_nda_number(t) for t in m.group(1).split() if t.strip('|[]{}:;.,!')]
+                if len(nums) == 3 and None not in nums:
+                    rows[key] = tuple(nums)
+                break
+    tiers = ('priority', 'priority_foundation', 'core')
+    if len(rows) == 3 and 'total' in rows:
+        missing = [k for k in tiers if k not in rows][0]
+        parts = [rows[k] for k in tiers if k in rows]
+        got = tuple(rows['total'][i] - parts[0][i] - parts[1][i] for i in range(3))
+        if min(got) < 0:
+            return None
+        rows[missing] = got
+    if not all(k in rows for k, _ in NDA_TOTAL_ROWS):
+        return None
+    if any(sum(rows[k][i] for k in tiers) != rows['total'][i] for i in range(3)):
+        return None
+    return rows
+
+
+def _nda_chunks(text):
+    """One gray band's text as [(words, tier, repeat, corrected)]: a finding
+    ends at its marks ('- (R) - (COS) - (Core)'), and a line that opens on a
+    code section starts the next one. The tier is None where no mark closes
+    the words (the box goes on in the next band, or the mark was cut)."""
+    t = text.replace('|', ' ')
+    pieces, pos = [], 0
+    for m in NDA_TAGS_RE.finditer(t):
+        tags = [x.lower() for x in NDA_TAG_RE.findall(m.group(0))]
+        if not any(x in NDA_TIERS for x in tags):
+            continue                       # '- (R)' alone: the tier follows, or was cut
+        pieces.append((t[pos:m.start()], tags))
+        pos = m.end()
+    rest = t[pos:]
+    if rest.strip(' .\n'):
+        tags = []
+        m = NDA_END_TAG_RE.search(rest)
+        if m:
+            tags = [m.group(1).lower()]
+            rest = rest[:m.start()]
+        else:
+            m = NDA_CUT_TAG_RE.search(rest)
+            if m:
+                cut = m.group(1).lower()
+                tags = ['core'] if cut in ('cor', 'core') else ['pf'] if cut == 'pf' else []
+                rest = rest[:m.start()]
+        pieces.append((rest, tags))
+    out = []
+    for words, tags in pieces:
+        side = [x.lower() for x in NDA_SIDE_TAG_RE.findall(words)]
+        if side:
+            words = NDA_SIDE_TAG_RE.sub(' ', words)
+        parts, cur = [], []
+        for line in (ln.strip() for ln in words.split('\n')):
+            if not line:
+                continue
+            if cur and NDA_CODE_RE.match(line):
+                parts.append(cur)
+                cur = []
+            cur.append(line)
+        if cur:
+            parts.append(cur)
+        for i, part in enumerate(parts):
+            last = i == len(parts) - 1
+            tier = next((NDA_TIERS[x] for x in tags if x in NDA_TIERS), None) if last else None
+            out.append((' '.join(' '.join(part).split()).strip(' -~=_'), tier,
+                        last and ('r' in tags or 'r' in side), last and ('cos' in tags or 'cos' in side)))
+    return out
+
+
+def _nda_parse(scan):
+    """The report a scan holds: {'day', 'purpose', 'zip', 'form' (55 or 56),
+    'marks', 'findings': [{'item', 'code', 'words', 'tier', 'repeat',
+    'cos'}], 'comments': [(item, words)], 'off_sale', 'remarks', 'totals'}.
+    RAISES _NdaUnread unless the findings are the ones the report's own
+    totals table counts."""
+    head = scan['head']
+    m = NDA_DATE_RE.search(head)
+    if not m:
+        raise _NdaUnread('no date in the header')
+    day = f'{int(m.group(3)):04d}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+    m = NDA_PURPOSE_RE.search(head)
+    purpose = ' '.join(m.group(1).split()) if m else ''
+    m = NDA_ZIP_RE.search(head)
+    zip5 = m.group(1) if m else ''
+    findings, comments = [], []
+    cur = None                             # the finding or comment still open
+    boxes = scan['boxes']
+    for i, b in enumerate(boxes):
+        flat = ' '.join(b['text'].replace('|', ' ').split())
+        if not flat or NDA_HEADING_RE.match(flat):
+            continue
+        if b.get('foot'):
+            # the white foot of a page counts only as the start of the box
+            # the next page goes on with
+            nxt = ' '.join(boxes[i + 1]['text'].split()) if i + 1 < len(boxes) else ''
+            if not NDA_CODE_RE.match(flat) or NDA_CODE_RE.match(nxt) or NDA_COMMENT_RE.match(nxt):
+                continue
+        if cur and cur['item'] != b['after']:
+            cur = None
+        for words, tier, repeat, cos in _nda_chunks(b['text']):
+            if not words and tier is None:
+                continue
+            m = NDA_COMMENT_RE.match(words)
+            code = NDA_BARE_CODE_RE.match(words) or NDA_CODE_RE.match(words)      # a code section and no words, first
+            if m and tier is None:
+                cur = {'kind': 'comment', 'item': b['after'], 'words': words[m.end():].strip()}
+                comments.append(cur)
+                continue
+            if code or cur is None or (cur['kind'] == 'comment' and tier is not None):
+                cur = {'kind': 'finding', 'item': b['after'], 'code': code.group(1) if code else '',
+                       'words': words[code.end():] if code else words, 'tier': None, 'repeat': False, 'cos': False}
+                findings.append(cur)
+            else:
+                cur['words'] = f"{cur['words']} {words}".strip()
+            if cur['kind'] == 'finding':
+                cur['repeat'] = cur['repeat'] or bool(repeat)
+                cur['cos'] = cur['cos'] or bool(cos)
+                if tier is not None:
+                    cur['tier'] = tier
+                    cur = None
+    comments = [(c['item'], c['words']) for c in comments if c['words']]
+    for f in findings:
+        f.pop('kind', None)
+    totals = _nda_totals(scan['tail'])
+    if not totals:
+        raise _NdaUnread('a totals table that does not read')
+    # each finding's tier is printed after it; one the form cut off is the
+    # tier the totals table still misses, when that is one tier only
+    want = {k: totals[k][0] for k in ('priority', 'priority_foundation', 'core')}
+    short = {k: want[k] - sum(1 for f in findings if f['tier'] == k) for k in want}
+    if min(short.values()) < 0:
+        raise _NdaUnread('more findings of a tier than the totals table counts')
+    untagged = [f for f in findings if f['tier'] is None]
+    if untagged:
+        open_tiers = [k for k, n in short.items() if n]
+        if len(open_tiers) != 1 or short[open_tiers[0]] != len(untagged):
+            raise _NdaUnread('a finding with no tier the totals table cannot settle')
+        for f in untagged:
+            f['tier'] = open_tiers[0]
+    elif sum(short.values()):
+        raise _NdaUnread('fewer findings than the totals table counts')
+    # the lines under the last item: what was placed off sale, then the comments
+    off_sale = ''
+    lines = [ln.strip() for ln in scan['gap'].split('\n')]
+    for i, line in enumerate(lines):
+        m = NDA_OFFSALE_RE.match(line)
+        if m:
+            parts = [m.group(1)]
+            for nxt in lines[i + 1:]:
+                if NDA_FOLLOW_RE.search(nxt):
+                    break
+                parts.append(nxt)
+            off_sale = ' '.join(' '.join(parts).split()).strip(' |_[](){}')
+    # the additional comments end at the signature block, which is never
+    # read: without its label nothing of the foot ships
+    remarks = ''
+    tl = scan['tail'].split('\n')
+    stop = next((i for i, line in enumerate(tl) if NDA_PIC_RE.search(line)), None)
+    if stop is not None:
+        remarks = ' '.join(' '.join(tl[:stop]).split())
+    return {'day': day, 'purpose': purpose, 'zip': zip5, 'form': len(scan['marks']), 'marks': scan['marks'],
+            'findings': findings, 'comments': comments, 'off_sale': off_sale, 'remarks': remarks, 'totals': totals}
+
+
+def _nda_title(form, item):
+    """The item's plain title on its form, the pest and sewage items in the
+    registered wording (never an F from a title)."""
+    if form == 56:
+        return TIPP_SAFE_TITLES.get(item) or TIPP_FORM_TITLES.get(item) or f'Item {item}'
+    return 'Other violations' if item == 55 else _wda_title(item)
+
+
+# A sentence that opens on a first name and goes on with something only a
+# person does ("<first name> has taken manager ServSafe", "<first name> added
+# a second unit permit"). The sitewide scrub (unname_people) asks for a role
+# or a speech verb beside a lone first name and left these two in the 305
+# sampled reports; a town that is also a first name ("Lincoln office",
+# "Columbus on September 15th") is not followed by one of these.
+NDA_LEAD_NAME_RE = re.compile(
+    r"(^|[.!?;:]\s+)([A-Z][a-z]{2,})((?:\s+[A-Z][a-z'’-]+)?)(?=\s+(?:"
+    r"(?:has|had)\s+(?:taken|completed|passed|obtained|received|attended|been|his|her|their)\b|"
+    r"(?:took|completed|passed|obtained|added|said|stated|says|plans|owns|runs|manages|attended|called|told|"
+    r"asked|agreed|explained|showed|washed|handled|touched)\b|"
+    r"did(?:n['’]?t|\s+not)\b|"
+    r"is\s+(?:the|a|an|now|certified|registered|taking|planning|going|working|aware)\b|"
+    r"was\s+(?:present|not|the|told|informed|given|shown|sent|observed|seen|working|unable|able)\b|"
+    r"will\s+(?:be\s+)?(?:tak|complet|attend|send|email|call|get|have|fix|repair|clean|contact|order|look)\w*))")
+
+
+# A person's training certificate or verification number, typed into the
+# remarks beside their name: the label stays, the number goes.
+NDA_CERT_NO_RE = re.compile(
+    r"\b((?:cert(?:ificate|ification)?|verification)\s*(?:number|num\.?|no\.?|#)?)\s*[:#]?\s*"
+    r"(?=(?:[A-Za-z-]*\d){4})[A-Za-z0-9][A-Za-z0-9-]{4,}", re.I)
+
+
+def _nda_lead_names(text):
+    """`text` with 'Staff' in place of a person's name that opens a sentence
+    (NDA_LEAD_NAME_RE); the Census first names decide what is a name."""
+    if not NDA_LEAD_NAME_RE.search(text):
+        return text
+    _pn_load()
+
+    def staff(m):
+        kind = _pn_kind(m.group(2))
+        if kind == 'name' or (m.group(3) and kind in ('unknown', 'word-name')):
+            return m.group(1) + 'Staff'
+        return m.group(0)
+
+    return NDA_LEAD_NAME_RE.sub(staff, text)
+
+
+def _nda_words(text):
+    """An inspector's words as they ship: the asterisks inspectors set their
+    own remarks off with and the telephone numbers and e-mail addresses gone,
+    with a person's certificate number and a name that opens a sentence (the
+    rest of the names go out in main(), with every other source's)."""
+    t = ' '.join(str(text or '').replace('*', ' ').split())
+    t = re.sub(r'[\s\-~=_|{}\[\]]+$|\s*\($', '', t)     # what is left of a mark the image reader half read
+    t = NDA_CERT_NO_RE.sub(r'\1', t)
+    return _nda_lead_names(re.sub(r'\s+([.,;:])', r'\1', _tp_strip_contacts(t)).strip(' -'))
+
+
+def _nda_place(row):
+    """(name, street, town) from a listed row, typed in capitals there."""
+    name = ' '.join(row['name'].split())
+    m = re.match(r'^(.*?),\s*THE$', name, re.I)
+    if m:
+        name = f'THE {m.group(1)}' if name.isupper() else f'The {m.group(1)}'
+    if name and not re.search(r'[a-z]', name):
+        name = _dvs_case(name)
+    street = _tp_title(row['street'])
+    town = ' '.join(row['town'].split())
+    town = NDA_TOWNS.get(town.upper().replace('.', '')) or _tp_title(town)
+    return name, street, town
+
+
+def _nda_record(row, rep):
+    """(record, '') or (None, why it ships nothing); RAISES _NdaUnread for a
+    report that is not the listed visit."""
+    if rep['day'] != row['day']:
+        raise _NdaUnread("the report's date is not the listed one")
+    kind = NDA_PURPOSES.get(rep['purpose'].lower())
+    if not rep['purpose']:
+        raise _NdaUnread('no purpose in the header')
+    if not kind:
+        return None, f"purpose {rep['purpose'].lower()}"
+    name, street, town = _nda_place(row)
+    if not name or not street or not town:
+        return None, 'no name or address'
+    day = row['day']
+    base = {
+        'name': name, 'address': street, 'city': town, 'state': 'NE', 'zip': rep['zip'],
+        'latitude': None, 'longitude': None, 'inspection_date': day, 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [], 'inspection_type': kind, 'results': '',
+        'source': NDA_SOURCE, 'source_url': NDA_URL,
+        'source_id': f"nda_{make_restaurant_id(name, street, town)}_{day.replace('-', '')}"
+                     + ('_f' if kind == 'Follow-up' else ''),
+        'metro': '',
+    }
+    fk = institution_kind(name, '', 'NE')
+    if fk:
+        base['facility_kind'] = fk
+    worst, violations, said = {}, [], []
+    for f in rep['findings']:
+        item, level = f['item'], f['tier']
+        if item not in worst or HNDR_TIER_RANK[level] > HNDR_TIER_RANK[worst[item]]:
+            worst[item] = level
+        words = _nda_words(f['words'])
+        said.append(words)
+        if len(re.findall(r'[A-Za-z]{2,}', words)) < 3:
+            words = f"{_nda_title(rep['form'], item)}{': ' + words if words else ''}"
+        text = f"{item}: {f['code'] + ' ' if f['code'] else ''}{words}"
+        if f['cos'] and not re.search(r'\bcorrected\b|\bCOS\b', words, re.I):
+            text = f"{text.rstrip(' .')}. Corrected on site."
+        if f['repeat']:
+            text = f"{text.rstrip(' .')}. Repeat violation."
+        violations.append([classify_violation(text)[0], level, text[:LINE_TEXT_MAX]])
+    notes = []
+    for item, words in rep['comments']:
+        words = _nda_words(words)
+        if len(re.findall(r'[A-Za-z]{2,}', words)) >= 3:
+            notes.append(f'{item}: {words}')
+            said.append(words)
+    off = _nda_words(rep['off_sale'])
+    if len(re.findall(r'[A-Za-z]{2,}', off)) >= 2:
+        notes.append(f'Placed off sale: {off}')
+    remarks = _nda_words(rep['remarks'])
+    if len(re.findall(r'[A-Za-z]{2,}', remarks)) >= 3:
+        notes.append(remarks)
+        said.append(remarks)
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    told = ' '.join(said)
+    if _nda_closed(said) and not (CCEH_NOT_HEALTH_RE.search(told) and not CCEH_HAZARD_RE.search(told)):
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        base['results'] = 'Closed'
+    base.update({'risk_score': risk, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                 'core_violations': cv, 'total_violations': pv + pfv + cv,
+                 'violations': violations + note_lines(notes)})
+    return base, ''
+
+
+def _nda_session():
+    s = requests.Session()
+    s.headers['User-Agent'] = NDA_UA
+    return s
+
+
+def _nda_call(session, url, body=None, binary=False):
+    """A JSON answer of the viewer's API, or a document's bytes; RAISES
+    _NdaUnread. A refusal is never tried again."""
+    last = ''
+    for attempt in range(NDA_TRIES):
+        if attempt and _past_deadline():
+            break
+        try:
+            if body is None:
+                r = session.get(url, timeout=NDA_TIMEOUT)
+            else:
+                r = session.post(url, json=body, timeout=NDA_TIMEOUT, headers={'Accept': 'application/json'})
+            if r.status_code == 200:
+                if binary:
+                    if r.content[:5] == b'%PDF-':
+                        return r.content
+                    last = 'not a PDF'
+                else:
+                    try:
+                        return r.json()
+                    except ValueError:
+                        last = 'not JSON'
+            elif r.status_code in (401, 403, 429):
+                raise _NdaUnread(f'HTTP {r.status_code} (refused)')
+            else:
+                last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = type(e).__name__
+        time.sleep(3 * (attempt + 1))
+    raise _NdaUnread(last or 'no answer')
+
+
+def _nda_rows(ans):
+    """[{'id', 'day', 'name', 'street', 'town'}] of a search answer; the
+    owner column is never read. RAISES _NdaUnread."""
+    if not isinstance(ans, dict) or not isinstance(ans.get('Data'), list):
+        raise _NdaUnread('a search answer that does not read')
+    heads = [str(c.get('Heading') or '') for c in ans.get('DisplayColumns') or []]
+    try:
+        at = [heads.index(h) for h in NDA_COLUMNS]
+    except ValueError:
+        raise _NdaUnread('the search columns changed')
+    out = []
+    for r in ans['Data']:
+        cells = r.get('DisplayColumnValues') or []
+        if not r.get('ID') or len(cells) != len(heads):
+            raise _NdaUnread('a search row that does not read')
+        day, name, street, town = (html_lib.unescape(str(cells[i].get('Value') or '')).strip() for i in at)
+        m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', day)
+        if not m:
+            raise _NdaUnread('a search row with no date')
+        out.append({'id': str(r['ID']), 'day': f'{int(m.group(3)):04d}-{int(m.group(1)):02d}-{int(m.group(2)):02d}',
+                    'name': name, 'street': street, 'town': town})
+    return out
+
+
+def _nda_search(session, a, b):
+    """The rows of the inspections dated a..b ('YYYY-MM-DD'), or None when
+    the viewer cut the answer short."""
+    def mdy(d):
+        return datetime.strptime(d, '%Y-%m-%d').strftime('%m/%d/%Y')
+    ans = _nda_call(session, NDA_API + '/CustomQuery/KeywordSearch', {
+        'QueryID': NDA_QUERY_ID,
+        'Keywords': [{'ID': NDA_DATE_KEYWORD, 'Value': mdy(a), 'KeywordOperator': '>='},
+                     {'ID': NDA_DATE_KEYWORD, 'Value': mdy(b), 'KeywordOperator': '<='}],
+        'FromDate': None, 'ToDate': None, 'QueryLimit': 0})
+    rows = _nda_rows(ans)
+    if ans.get('Truncated'):
+        return None
+    return [r for r in rows if a <= r['day'] <= b]
+
+
+def _nda_chunks_of(start, until):
+    """[(first day, last day)] NDA_CHUNK_DAYS long, the newest first."""
+    out = []
+    end = datetime.strptime(until, '%Y-%m-%d')
+    first = datetime.strptime(start, '%Y-%m-%d')
+    while end >= first:
+        a = max(end - timedelta(days=NDA_CHUNK_DAYS - 1), first)
+        out.append((a.strftime('%Y-%m-%d'), end.strftime('%Y-%m-%d')))
+        end = a - timedelta(days=1)
+    return out
+
+
+def _nda_visit(session, row):
+    """('record', record) / ('skip', why) / ('unread', why) /
+    ('download', why) for one listed report."""
+    try:
+        pdf = _nda_call(session, NDA_API + '/Document/' + quote(row['id'], safe='') + '/', binary=True)
+    except _NdaUnread as e:
+        return 'download', str(e)
+    try:
+        record, why = _nda_record(row, _nda_parse(_nda_scan(pdf)))
+    except _NdaUnread as e:
+        return 'unread', re.sub(r'^\d+ answer marks', 'another count of answer marks', str(e))
+    except Exception as e:                 # an image the reader cannot open
+        return 'unread', type(e).__name__
+    return ('record', record) if record else ('skip', why)
+
+
+def fetch_nebraska_ag(since_date=None, limit=None):
+    """
+    Fetch the Nebraska Department of Agriculture's retail food inspections
+    (see the section notes): the viewer's search by inspection date, a week
+    at a time and the newest first, and each listed report read as an image
+    and checked against its own totals table.
+    """
+    fmt = '%Y-%m-%d'
+    today = datetime.now().strftime(fmt)
+    until = min(_backfill_until('NDA') or today, today)
+    if limit:
+        start = (datetime.now() - timedelta(days=NDA_TEST_DAYS)).strftime(fmt)
+    else:
+        reread = (datetime.now() - timedelta(days=NDA_REREAD_DAYS)).strftime(fmt)
+        start = min(str(since_date)[:10] if since_date else reread, reread)
+        start = max(start, NDA_HISTORY_START)
+    missing = _nda_tools_missing()
+    if missing:
+        log.warning(f"{NDA_GROUP}: {missing} is not installed here: nothing read")
+        _set_group_status(NDA_GROUP, 'skipped', f'{missing} is not installed (the reports are images)')
+        return []
+    log.info(f"{NDA_GROUP}: fetching (inspections {start}..{until}, limit={limit})")
+    session = _nda_session()
+    results, skipped, unread = [], collections_Counter(), collections_Counter()
+    failed, hold_days, cut = [], [], False
+    listed = reports = 0
+    pending = _nda_chunks_of(start, until) if start <= until else []
+    with ThreadPoolExecutor(max_workers=NDA_WORKERS) as pool:
+        while pending:
+            a, b = pending.pop(0)
+            if _past_deadline() or (limit and reports >= NDA_TEST_REPORTS):
+                cut = True
+                break
+            try:
+                rows = _nda_search(session, a, b)
+            except _NdaUnread as e:
+                failed.append(f'{a}..{b}: {e}')
+                if 'refused' in str(e):
+                    break
+                continue
+            if rows is None:
+                if a == b:
+                    failed.append(f'{a}: one day fills the search')
+                    continue
+                mid = datetime.strptime(a, fmt) + (datetime.strptime(b, fmt) - datetime.strptime(a, fmt)) / 2
+                pending[:0] = [((mid + timedelta(days=1)).strftime(fmt), b), (a, mid.strftime(fmt))]
+                continue
+            listed += len(rows)
+            todo = []
+            for row in rows:
+                if institution_excluded(row['name']) or _tp_institutional(row['name']):
+                    skipped['an excluded institution by name'] += 1
+                elif not row['street'] or not row['town'] or not row['name']:
+                    skipped['no name or address'] += 1
+                else:
+                    todo.append(row)
+            if limit:
+                todo = todo[:max(0, NDA_TEST_REPORTS - reports)]
+
+            def one(row):
+                if _past_deadline():
+                    return row, 'cut', ''
+                return (row,) + _nda_visit(session, row)
+            for row, what, got in pool.map(one, todo):
+                if what == 'cut':
+                    cut = True
+                    continue
+                reports += 1
+                if what == 'record':
+                    results.append(got)
+                elif what == 'skip':
+                    skipped[got] += 1
+                elif what == 'download':
+                    unread[f'download: {got}'] += 1
+                    hold_days.append(row['day'])
+                else:
+                    unread[got] += 1
+            if cut:
+                log.warning(f"{NDA_GROUP}: cut by the deadline in {a}..{b}; the days before {a} were not read")
+                break
+    seen, unique = set(), []
+    for r in sorted(results, key=lambda r: (r['inspection_date'], r['source_id'])):
+        if r['source_id'] in seen:
+            skipped['a report listed twice'] += 1
+            continue
+        seen.add(r['source_id'])
+        unique.append(r)
+    results = unique
+    n_unread = sum(unread.values())
+    log.info(f"{NDA_GROUP}: {listed} reports listed, {reports} opened, {len(results)} shipped, "
+             f"{n_unread} unread, {len(failed)} searches failed")
+    if skipped:
+        log.info(f"{NDA_GROUP}: not shipped: " + '; '.join(f'{n} {why}' for why, n in skipped.most_common(10)))
+    if unread:
+        log.warning(f"{NDA_GROUP}: unread reports: " + '; '.join(f'{n} {why}' for why, n in unread.most_common(8)))
+    for day in sorted(set(hold_days)):
+        _hold_freshness(NDA_SOURCE, day)   # a report that did not download is read again next run
+    if failed:
+        log.warning(f"{NDA_GROUP}: searches that did not read: " + '; '.join(failed[:5]))
+        _hold_freshness(NDA_SOURCE, start, counted=False)
+        _set_group_status(NDA_GROUP, 'error', f'{len(failed)} searches did not read ({failed[0]})')
+    elif n_unread >= NDA_UNREAD_ERROR_MIN and n_unread * 5 > reports:
+        _set_group_status(NDA_GROUP, 'error', f'{n_unread} of {reports} reports did not read')
+    elif cut and not limit:
+        _hold_freshness(NDA_SOURCE, start, counted=False)
+        _set_group_status(NDA_GROUP, 'skipped', 'cut by the deadline')
+    log.info(f"{NDA_GROUP}: {len(results)} inspections (newest {max((r['inspection_date'] for r in results), default='none')})")
+    return results
+
 # ---------------------------------------------------------------------------
 # Iowa's SAFHER portal (the Department of Inspections, Appeals, and
 # Licensing's inspection system since 2026-10-19; an Appian portal). See the
@@ -89109,6 +90100,7 @@ def main():
             (('iowa', 'iowastate'), IA_GROUP, fetch_iowa),
             (('wyomingstate', 'wyag'), WDA_GROUP, fetch_wyoming_ag),
             (('alaska', 'alaskadec', 'fairbanks', 'juneau'), ADEC_GROUP, fetch_alaska_dec),
+            (('nebraskaag', 'nebraskastate'), NDA_GROUP, fetch_nebraska_ag),
             (('miag', 'mdard', 'michigangrocery'), MIAG_GROUP, fetch_michigan_ag),
             (('safher', 'iowasafher'), SFH_GROUP, fetch_iowa_safher),
             (('mohave', 'kingman', 'lakehavasu'), MOH_GROUP, fetch_mohave),
