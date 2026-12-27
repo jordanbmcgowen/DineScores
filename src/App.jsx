@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useMemo, useCallback, useRef, useDeferredValue } from 'react';
 import { ensureVettedFields, coordsPlausible } from './grading.js';
 import { bboxParam } from './areaGrid.js';
 import { probeApi, fetchBboxFromApi, fetchAreaFromApi, fetchRestaurantDetail, fetchMapCells, fetchMapCellTile } from './api.js';
@@ -20,6 +20,7 @@ import { lowScoresNear, lowScoreAt, NEAR_RADIUS_M } from './nearMe.js';
 import { LAZY_LIMIT, trimLazy, makeProtector, viewLoadBox, boxAround, fillMissingCoords } from './recordPool.js';
 import { newestByArea } from './sourceLag.js';
 import { isPhoneWidth } from './locateControl.js';
+import { matchKind } from './searchRank.js';
 import { reopenedLabel } from './reopened.js';
 import { facilityKindLabel } from './facilityKind.js';
 import { track, setUserProperties, restaurantParams, cleanSearchTerm, deepLinkVia } from './analytics.js';
@@ -139,6 +140,11 @@ export default function App() {
   // The database's city index (/api/cities), what the search box offers
   const [cityIndex, setCityIndex] = useState(null);
   const [gradeFilter, setGradeFilter] = useState(() => restored?.grades || []);
+  // The chips show a tap at once; the list, pins and donuts follow in a
+  // render React can interrupt. Filtering and re-clustering every record
+  // took 0.4-0.5 s of a mid-range phone's main thread inside the tap
+  // (2026-12-27), so the chip itself lagged by that much.
+  const gradeShown = useDeferredValue(gradeFilter);
 
   // Progressive loading from the D1 API when it is reachable
   const [mapView, setMapView] = useState(null); // { zoom, bounds:{w,s,e,n} }
@@ -981,35 +987,42 @@ export default function App() {
     }
 
     // Grade filter
-    if (gradeFilter.length > 0) {
-      data = data.filter(r => gradeFilter.includes(r.vg));
+    if (gradeShown.length > 0) {
+      data = data.filter(r => gradeShown.includes(r.vg));
     }
 
     // Search
     if (debouncedSearch) {
       const q = debouncedSearch.toLowerCase();
-      data = data.filter(r =>
-        (r.n && r.n.toLowerCase().includes(q)) ||
-        (r.a && r.a.toLowerCase().includes(q)) ||
-        (r.z && r.z.includes(q))
-      );
+      // matchKind keeps each record's lower-cased name and address
+      data = data.filter(r => matchKind(r, q) >= 0 || (r.z && r.z.includes(q)));
     }
 
-    // Sort
+    // Sort. This runs on every area load as well as every filter change,
+    // over 60k+ records: each distance is worked out once (it was worked out
+    // twice per comparison, about a million times a sort) and dates compare
+    // as plain strings (ISO dates sort the same; localeCompare was most of
+    // the rest). Together about 0.3 s of a mid-range phone, 2026-12-27.
     const sorted = [...data];
+    const newestFirst = (a, b) => {
+      const x = a.d || '';
+      const y = b.d || '';
+      return x < y ? 1 : x > y ? -1 : 0;
+    };
     switch (sortBy) {
       case 'distance': {
         if (!userPos) {
-          sorted.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+          sorted.sort(newestFirst);
           break;
         }
-        // Squared equirectangular distance — monotonic with true distance,
-        // cheap enough to run over the whole result set. No coords sorts last.
+        // Squared equirectangular distance — monotonic with true distance.
+        // No coords sorts last.
         const cosLat = Math.cos((userPos.lat * Math.PI) / 180);
-        const dist = r => (r.lt && r.ln)
+        const keyed = sorted.map(r => [(r.lt && r.ln)
           ? (r.lt - userPos.lat) ** 2 + ((r.ln - userPos.lng) * cosLat) ** 2
-          : Infinity;
-        sorted.sort((a, b) => dist(a) - dist(b));
+          : Infinity, r]);
+        keyed.sort((a, b) => a[0] - b[0]);
+        for (let k = 0; k < keyed.length; k++) sorted[k] = keyed[k][1];
         break;
       }
       case 'score-asc':
@@ -1022,11 +1035,11 @@ export default function App() {
         sorted.sort((a, b) => (a.n || '').localeCompare(b.n || ''));
         break;
       default: // date-desc
-        sorted.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+        sorted.sort(newestFirst);
     }
 
     return sorted;
-  }, [nearList, allData, cityFilter, cityStateFilter, metroFilter, activePlace, gradeFilter, debouncedSearch, sortBy, userPos]);
+  }, [nearList, allData, cityFilter, cityStateFilter, metroFilter, activePlace, gradeShown, debouncedSearch, sortBy, userPos]);
 
   // The list and header count mirror the VISIBLE map exactly, at every zoom
   // (the map reports bounds that exclude the sidebar/header/sheet overlays).
@@ -1110,8 +1123,8 @@ export default function App() {
     viewportZoom: VIEWPORT_ZOOM, fineCovered,
   });
   const shownCells = useMemo(
-    () => (cellsOn ? filterCells(composedCells, gradeFilter) : null),
-    [cellsOn, composedCells, gradeFilter]);
+    () => (cellsOn ? filterCells(composedCells, gradeShown) : null),
+    [cellsOn, composedCells, gradeShown]);
   const cellCount = useMemo(
     () => (shownCells ? countInBounds(shownCells, mapView ? mapView.bounds : null) : null),
     [shownCells, mapView]);
@@ -1128,7 +1141,7 @@ export default function App() {
   // states and such
   const areaLabel = activePlace ? activePlace.label
     : (metroFilter || (cityFilter !== 'all' ? cityAreaLabel(cityFilter, cityStateFilter) : null));
-  const narrowSignal = `${gradeFilter.join('')}|${debouncedSearch}`;
+  const narrowSignal = `${gradeShown.join('')}|${debouncedSearch}`;
 
   // Full report, with where it was opened from
   const openReport = useCallback((rec, via) => {
