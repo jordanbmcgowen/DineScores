@@ -1965,7 +1965,7 @@ read yet. The ones worth building next:
   under the clean text (`lines_unnamed_alias`); a line's own earlier answer
   wins over one cached under its clean text, and
   `scripts/unname_jev_cache.py` copied the cache's answers under the
-  cleaned lines (`jev_20261227T132016Z_unname.jsonl.gz`, 18,720 lines).
+  cleaned lines (`jev_20261227T132016Z_unname.jsonl.gz`, 18,764 lines).
   Stored rows were cleaned by `data/d1_seed_2026-12-27_unname.sql.gz`
   (18,609 inspections, 20,045 lines, and 1,848 places' summaries) from
   `scripts/unname_d1.py` (export-d1.yml `unname`: read-only, about 50
