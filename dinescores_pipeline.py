@@ -8524,10 +8524,20 @@ def fetch_sacramento(since_date=None, limit=None):
         name = (fac.get('Facility_Name') or '').strip()
         if not name:
             continue
-        result = next(((a.get('Inspection_Result') or '').strip().upper()
-                       for a in group if a.get('Inspection_Result')), '')
-        if result in SACRAMENTO_NOT_INSPECTED:
+        # The layer files the facility's stormwater and pool reports beside
+        # its food inspections, with words of their own (see
+        # SACP_PLACARD_RESULTS): the day's result is its worst placard
+        # result, and a day with none is left out (until 2026-12-27 the
+        # first result listed was taken, and 2,060 stormwater, pool and
+        # satellite reports were stored as visits with a score made up from
+        # their words; a satellite food facility's own reports ship from the
+        # portal reader, which reads the county's food list).
+        placard = {v for v in ((str(a.get('Inspection_Type') or '').strip().upper(),
+                                str(a.get('Inspection_Result') or '').strip().upper()) for a in group)
+                   if v[1] in SACP_PLACARD_RESULTS}
+        if not placard:
             continue
+        lead_type, result = max(placard, key=lambda v: (_sacp_visit_rank(v), v))
         risk_score = SACRAMENTO_RESULT_RISK.get(result, 70)
 
         violations = []
@@ -8554,8 +8564,7 @@ def fetch_sacramento(since_date=None, limit=None):
             'core_violations': cv,
             'total_violations': len(violations),
             'violations': [list(v) for v in violations],
-            'inspection_type': next(((a.get('Inspection_Type') or '').strip()
-                                     for a in group if a.get('Inspection_Type')), ''),
+            'inspection_type': lead_type,
             'results': result.title(),
             'source': 'Sacramento County Open Data',
             # the place's inspection rows, each with its cited lines
@@ -32568,10 +32577,17 @@ MHD_FORM_SCORERS['jhd-form'] = _jhd_form_score
 #     open. The open layer has both, so each portal visit is joined to the
 #     layer's visits of the same facility and day (_sacp_place: the facility
 #     by name, house number and street; 328 of 359 sampled rows found their
-#     visit). A facility can have several visits a day (a restaurant and its
-#     bar, each with a result; a closure and its reopening): the day's lead
-#     visit is an inspection before a follow-up before a visit that is none,
-#     at the day's worst result (_sacp_visits), so a cap is the day's. A
+#     visit). The report itself is found by its id (the layer's printable
+#     link carries the portal's inspection id), so its own type and result
+#     apply; failing that, the day's lead. A facility can have several
+#     visits a day (a restaurant and its bar, each with a result; a closure
+#     and its reopening): the day's lead visit is an inspection before a
+#     follow-up before a visit that is none, at the day's worst result
+#     (_sacp_visits), so a cap is the day's. The layer also lists the
+#     facility's stormwater and pool reports, which are never the kitchen's
+#     (_sacp_kitchen_reports; until 2026-12-27 a stormwater ROUTINE made a
+#     food follow-up of the same day a graded routine visit, and a pool's
+#     suspension could have capped a kitchen's report). A
 #     joined visit ships under the layer's own spelling of the place, which
 #     is the stored one, so no place moves; a place the layer no longer
 #     lists (a closed permit) takes its stored spelling from
@@ -32620,6 +32636,21 @@ SACP_LAYER_LAG_DAYS = 6                # a visit this recent may not be in the l
 SACP_MAJOR_RE = re.compile(r'\bMAJOR\s+VIOLATIONS?\b', re.I)
 SACP_ITEM_RE = re.compile(r'^\s*(\d{1,2})([A-Za-z]?)\s*:\s*')
 SACP_CLOSED_RESULTS = frozenset({'CLOSED', 'SUSPENSION', 'SUSPENSION OF PERMIT TO OPERATE'})
+# Only a food inspection carries a placard (green PASS, yellow CONDITIONAL
+# PASS, red CLOSED). The layer also files the county's other reports at a
+# facility that holds a food permit, under that permit: the separate
+# Stormwater Inspection Report at a restaurant (dumpster and tallow bin lids,
+# grease by the storm drain; every three years) and the pool and spa
+# inspections at a hotel, gym or care home, with the words IN COMPLIANCE,
+# MINOR / CRITICAL VIOLATIONS and a permit's SUSPENSION / REINSTATEMENT
+# (checked 2026-12-27 on their printables: "Stormwater - Food Facility",
+# "Recreational Health"). None is on the portal's food list. A satellite
+# food facility's own inspections (a church food closet, a school's test
+# kitchen, an arena's stands) carry no placard and the same words.
+SACP_PLACARD_RESULTS = frozenset({'PASS', 'CONDITIONAL PASS', 'CLOSED'})
+# every suspension and reinstatement the layer lists since 2023 (93 and 85)
+# is a pool or spa permit's: hotels, gyms, an aquatic centre, care homes
+SACP_POOL_PERMIT_RESULT_RE = re.compile(r'suspension|reinstatement', re.I)
 SACP_CONDITIONAL_RESULTS = frozenset({'CONDITIONAL PASS'})
 SACP_NOT_A_VISIT_TYPE_RE = re.compile(r'attempt|unable to inspect|permit|initial|plan|consult|cupa', re.I)
 SACP_NOT_A_VISIT_RESULT_RE = re.compile(r'not applicable|permit not approved|business plan', re.I)
@@ -32629,7 +32660,7 @@ SACP_CLOSED_CAP = 65
 # The tenant's config is MHD_METRO_JURISDICTIONS['ca:sacramento'] (slug
 # `sacramentoportal`).
 SACP_CONFIG = MHD_METRO_JURISDICTIONS['ca:sacramento']
-_SACP_LAYER = {'facilities': None, 'years': {}}
+_SACP_LAYER = {'facilities': None, 'years': {}, 'reports': {}}
 _SACP_PLACES = None
 _SACP_TITLES = None
 
@@ -32690,17 +32721,40 @@ def _sacp_visit_rank(visit):
             else 1 if result else 0)
 
 
+def _sacp_kitchen_reports(seen):
+    """Of one facility's reports of a day, {(type, result)}, those that can
+    be its kitchen's: the placard results when the day has one (the others
+    are its stormwater or pool reports), else every report but a permit's
+    suspension or reinstatement (a pool's); empty when nothing is left."""
+    placard = {v for v in seen if v[1] in SACP_PLACARD_RESULTS}
+    if placard:
+        return placard
+    return {v for v in seen if not SACP_POOL_PERMIT_RESULT_RE.search(v[1])}
+
+
+def _sacp_report_key(value):
+    """A report's id as the portal's row and the layer's printable link
+    (Inspection_Report, '...&pKey=<id>') both carry it, upper case."""
+    m = re.search(r'pKey=([0-9A-Fa-f-]{36})', str(value or ''))
+    return (m.group(1) if m else str(value or '').strip()).upper()
+
+
 def _sacp_visits(year):
     """{(facility id, day): (type, result, reopened)} of the open layer's
-    visits of one calendar year: the day's lead visit (_sacp_visit_rank),
-    and whether the day holds both a closure and a follow-up or
-    reinstatement that is not one (closed and reopened the same day)."""
+    visits of one calendar year: the day's lead visit among its kitchen
+    reports (_sacp_kitchen_reports, _sacp_visit_rank), and whether the day
+    holds both a closure and a follow-up or reinstatement that is not one
+    (closed and reopened the same day). A day with no kitchen report is
+    left out. Each report's own (facility, day, type, result) is kept by
+    its id in _SACP_LAYER['reports'], for the portal row that is the same
+    report (_sacp_place)."""
     if year not in _SACP_LAYER['years']:
         rows = _arcgis_query_all(
             f'{SACRAMENTO_BASE}/1',
             where=f"Inspection_Date >= DATE '{year}-01-01' AND Inspection_Date < DATE '{year + 1}-01-01'",
-            out_fields='Facility_ID,Inspection_Type,Inspection_Result,Inspection_Date')
+            out_fields='Facility_ID,Inspection_Type,Inspection_Result,Inspection_Date,Inspection_Report')
         days = defaultdict(set)
+        reports = _SACP_LAYER.setdefault('reports', {})
         for f in rows:
             a = f.get('attributes') or {}
             ts, fid = a.get('Inspection_Date'), str(a.get('Facility_ID') or '').strip()
@@ -32708,16 +32762,23 @@ def _sacp_visits(year):
                 continue
             day = (datetime.fromtimestamp(ts / 1000, timezone.utc).strftime('%Y-%m-%d')
                    if isinstance(ts, (int, float)) else str(ts)[:10])
-            days[(fid, day)].add(((a.get('Inspection_Type') or '').strip().upper(),
-                                  (a.get('Inspection_Result') or '').strip().upper()))
+            visit = ((a.get('Inspection_Type') or '').strip().upper(),
+                     (a.get('Inspection_Result') or '').strip().upper())
+            days[(fid, day)].add(visit)
+            key = _sacp_report_key(a.get('Inspection_Report'))
+            if key:
+                reports[key] = (fid, day) + visit
         visits = {}
         for key, seen in days.items():
-            lead = max(seen, key=lambda v: (_sacp_visit_rank(v), v))
-            closed = any(r in SACP_CLOSED_RESULTS for _, r in seen)
+            kitchen = _sacp_kitchen_reports(seen)
+            if not kitchen:
+                continue
+            lead = max(kitchen, key=lambda v: (_sacp_visit_rank(v), v))
+            closed = any(r in SACP_CLOSED_RESULTS for _, r in kitchen)
             reopened = closed and any(
                 r and r not in SACP_CLOSED_RESULTS
                 and (SACP_REINSTATED_RE.search(r) or _sacp_visit_class(k, r) == 'followup')
-                for k, r in seen)
+                for k, r in kitchen)
             visits[key] = (lead[0], lead[1], bool(reopened))
         _SACP_LAYER['years'][year] = visits
         by_fac = defaultdict(list)
@@ -32771,16 +32832,28 @@ def _sacp_place(parsed, rec):
         found = ([f for f in found if f['street'] == _sacp_key(street)]
                  or [f for f in found if f['zip'] == zip5] or found)
     visits = _sacp_visits(int(day[:4])) if found else {}
-    fac = next((f for f in found if (f['id'], day) in visits), found[0] if found else None)
+    # the layer's copy of this very report (its id is the portal row's): its
+    # own type and result, whatever else the facility had that day
+    own = (_SACP_LAYER.get('reports') or {}).get(_sacp_report_key(rec.get('inspectionID'))) if found else None
+    if own and (own[1] != day or own[0] not in {f['id'] for f in found}):
+        own = None
+    # A food report the county left with no placard result (NOT APPLICABLE:
+    # 666 routine reports since 2023, most alone on their day) is read as the
+    # day reads, as before: graded beside another report of its day, nothing
+    # on its own. Whether those should be graded is not settled here.
+    if own and own[3] in SACRAMENTO_NOT_INSPECTED:
+        own = None
+    fac = (next(f for f in found if f['id'] == own[0]) if own
+           else next((f for f in found if (f['id'], day) in visits), found[0] if found else None))
     if fac:
         visit = visits.get((fac['id'], day))
+        kind, result = (own[2], own[3]) if own else (visit[:2] if visit else ('', ''))
         parsed.update(name=fac['name'], address=fac['address'], city=fac['city'],
                       zip=fac['zip'] or parsed.get('zip') or '',
                       latitude=fac['lat'], longitude=fac['lng'])
-        parsed['_sacp'] = {'facility': fac['id'], 'type': visit[0] if visit else '',
-                           'result': visit[1] if visit else '', 'listed': bool(visit),
-                           'reopened': bool(visit and visit[2]),
-                           'prior': _sacp_prior(fac['id'], day) if visit else None}
+        parsed['_sacp'] = {'facility': fac['id'], 'type': kind, 'result': result,
+                           'listed': bool(own or visit), 'reopened': bool(visit and visit[2]),
+                           'prior': _sacp_prior(fac['id'], day) if own or visit else None}
         return parsed
     city = ' '.join(str(rec.get('city') or '').split()) or 'Sacramento'
     name, address = _dfw_hole_title(name), re.sub(r"'S\b", "'s", street.title())
