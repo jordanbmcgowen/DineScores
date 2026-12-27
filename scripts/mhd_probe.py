@@ -494,7 +494,10 @@ def probe_permit_list(session, slug, terms, check_terms=()):
 # Words on a report that name a person (the inspector, whoever received the
 # report, a signature): such a row is never printed by --keys.
 PERSON_ROW_RE = re.compile(r'received|inspector|specialist|signature|signed|person in charge|\bREHS\b|\bPIC\b|'
-                           r'owner|operator|manager|e-?mail|phone', re.I)
+                           r'owner|operator|manager|e-?mail|phone|consent|name/title|@', re.I)
+# ... and the row under such a label holds the name itself (Sacramento's
+# 'Est Name  Consent Name' header, its 'Name/Title' signature block).
+PERSON_LABEL_RE = re.compile(r'consent|name/title|received by|signature', re.I)
 
 
 def probe_keys(session, slug, keys, keep_rows=40):
@@ -518,11 +521,15 @@ def probe_keys(session, slug, keys, keep_rows=40):
             except Exception as e:  # noqa: BLE001 - diagnostic only
                 entry['single_key_error'] = str(e)[:200]
         entry['printable_bytes'] = len(pdf or b'')
-        rows = []
+        rows, after_label = [], False
         for page in (dp._oc_pdf_text_rows(pdf) if pdf else []):
             for row in page:
                 text = ' '.join(str(run[3]).strip() for run in row if str(run[3]).strip())
-                if text and not PERSON_ROW_RE.search(text):
+                if not text:
+                    continue
+                skip = after_label or PERSON_ROW_RE.search(text)
+                after_label = bool(PERSON_LABEL_RE.search(text))
+                if not skip:
                     rows.append(text[:200])
         entry['rows'] = rows[:keep_rows]
         entry['row_count'] = len(rows)
