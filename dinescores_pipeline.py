@@ -24846,6 +24846,409 @@ def fetch_rowlett(since_date=None, limit=None):
     return records
 
 
+# ─── WEATHERFORD, TX (the city's GovBuilt permit site) ──────────────────────
+# City of Weatherford (Parker County seat, ~35k people). Its food
+# inspections are filed under each Food Establishment Operating License on
+# the city's GovBuilt permit site (permits.weatherfordtx.gov), in two public
+# JSON answers, both asked with 'X-Requested-With: XMLHttpRequest':
+#   WFD_LIST  the licenses, newest activity first, WFD_LIST_PAGE a page;
+#             `Start` is a 1-based PAGE number, not an offset (Start=201
+#             answered nothing) and a page of 1,000 answered HTTP 500.
+#             2,602 licenses on 2026-12-27 (Expired 2,137, Active 277,
+#             Withdrawn 153): 1,980 'Histo-License' rows the city imported in
+#             2024, FES2023/FES2024 and 2026 'FES-' licenses and a few school
+#             (SCH) ones. A row has the business name (a few none), an
+#             address typed several ways ('2005 S Main St\n Weatherford',
+#             '134 College Park Dr\n Weatherford Tx 76086', '2082 MINERAL
+#             WELLS HWY, WEATHERFORD, TX 76088', '1205 S Main St, Weatherford,
+#             TX, USA'; 204 blank or 'na'), the status, the last change
+#             (modifiedDateUtc) and a map point (applicationLocation, a JSON
+#             string; 1,625 rows have none). It ALSO carries the applicant's
+#             name and phone number, which the reader never keeps or logs.
+#   WFD_INSP  one license's inspections: appointmentDate, type ('Health
+#             Inspection', a few 'Health - Final'), score and body (the
+#             inspector's notes, HTML). Visits from 2022 on.
+# One place can hold several licenses (LongHorn Steakhouse: FES2023-0691 and
+# FES2023-0691-01), and a visit filed under two of them ships once (same
+# place, day, score and notes).
+#
+# Score: the Texas form's 0-100 score (100 - demerits), shipped as is. A
+# visit with words where the score goes ('Unscored', 'Pass', 'Final CO
+# Health', 'Follow-up inspection', 'Complaint investigation', 'Re-opening',
+# 'Power Outage Investigation' ...) was not scored and ships nothing: an
+# unscored visit is never a grade (PR 402). The one exception is a visit
+# whose notes say the city closed the place for a health reason
+# (WFD_CLOSED_RE, not for a fire, a gas leak or building work): a closure
+# tied to an inspection is an F (Jordan, 2026-12-10), so it ships capped at
+# VERDICT_FAIL_RISK_CAP with results 'Closed' (Papa John's, 2025-03-10: 83,
+# "Closed due to having no hot water", reopened the next day). The notes
+# ship in full as note lines (people's names come out in main()); the
+# pointer to the attachment ('INSPECTION REPORT UNDER ATTACHED DOCS TAB')
+# and a bare visit label ('Courtesy and Complaint Investigation') do not,
+# and the label types the visit (complaint; follow-up as 'Re-inspection').
+#
+# robots.txt is Cloudflare's managed file: every crawler allowed, named AI
+# crawlers turned away. Read as DineScores under Jordan's rule of
+# 2026-12-24, one request at a time, WFD_PAUSE apart; any 403, 429 or page
+# that is not JSON stops the run.
+#
+# Which licenses are read: about 1.4 s a license, so every license (about
+# an hour) only when the window opens before WFD_FULL_BEFORE (a backfill) or
+# on a run in the first WFD_FULL_DAYS days of a month; other weekly runs read
+# the licenses not Expired, Withdrawn or Denied plus every license changed
+# since WFD_CHANGED_MARGIN_DAYS before the window. A seasonal stand can be
+# inspected on an expired license (Funky Munky Shaved Ice, 2026-05-27): the
+# monthly full read picks those up.
+WFD_BASE = 'https://permits.weatherfordtx.gov/'
+WFD_LIST = WFD_BASE + 'PublicReport/GetAllContentToolModels'
+WFD_INSP = WFD_BASE + 'PublicReport/PublicReport/GetCaseOrLicenseInspectionsByCaseIdOrLicenseId'
+WFD_LICENSE_TYPE = '41wnejt2kyf84t532xg2nas4cx'     # Food Establishment Operating License
+WFD_SEARCH = (WFD_BASE + 'ActivitySearchTool?Filter=Address&SearchText={q}&ContentType=license'
+              '&Type=Food%20Establishment%20Operating%20License&SubType=&IsHideClosedStatus=false&IsSearch=true&Days=0')
+WFD_SOURCE = 'City of Weatherford Health Inspections'
+WFD_GROUP = 'Weatherford TX'
+WFD_UA = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
+WFD_HEADERS = {'User-Agent': WFD_UA, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}
+WFD_LIST_PAGE = 200
+WFD_MIN_LICENSES = 2000                 # 2,602 on 2026-12-27
+WFD_PAUSE = 0.3
+WFD_TIMEOUT = (15, 60)
+WFD_RETRIES = 3
+WFD_REREAD_DAYS = 120
+WFD_TEST_WINDOW_DAYS = 60
+WFD_FULL_BEFORE_DAYS = 400              # a window opening earlier reads every license
+WFD_FULL_DAYS = 7                       # and so does a run in a month's first week
+WFD_CHANGED_MARGIN_DAYS = 30
+WFD_CLOSED_STATUSES = frozenset({'expired', 'withdrawn', 'denied'})
+WFD_MIN_SCORE = 30
+WFD_BOX = (32.62, -97.95, 32.90, -97.62)          # south, west, north, east
+WFD_COORD_MIN_DECIMALS = 4
+WFD_ZIP_RE = re.compile(r'\b(7\d{4})(?:-\d{4})?\b')
+WFD_TOWN_RE = re.compile(r',\s*([A-Za-z][A-Za-z .]*?)\s*,?\s+(?:TX|Texas)\b', re.I)
+WFD_TAIL_RE = re.compile(r'(?:\s+weatherford)?(?:\s*,?\s*(?:tx|texas))?(?:\s*,?\s*7\d{4}(?:-\d{4})?)?(?:\s*,?\s*usa)?\s*$', re.I)
+WFD_NUMBER_RE = re.compile(r'^\s*\d{1,3}(?:\.\d+)?\s*$')
+WFD_BOILER_RE = re.compile(r'inspection report (?:is )?(?:under|in|on) (?:the )?attached docs?(?: tab)?|see attached(?: report)?', re.I)
+WFD_LABEL_RE = re.compile(
+    r'^(?:(?:courtesy|complaint|follow[- ]?up|routine|re-?inspection|pre-?opening|kitchen|foodborne|illness|'
+    r'grocery|store|meat|market|annual|initial|and|&|\s)+'
+    r'(?:inspection|investigation)s?\W*(?:and|&)?\W*)+$', re.I)
+# a visit for a permit, not of an open kitchen: the plan review, the
+# certificate-of-occupancy (pre-opening) visit, a remodel's, a renewal
+# warning. Scored 100 nearly always (Chick-Fil-A, Salt, Longhorn: 'Health
+# Review' then 'Certificate of Occupancy' before opening); not shipped.
+WFD_PERMIT_VISIT_RE = re.compile(
+    r'^(?:dining room\s+)?(?:final\s+)?(?:health\s+)?(?:certificate of occupancy|c\.?o\.?)(?:\s|\W|$)|'
+    r'^health\s+re(?:view|veiw|viw)\b|^remodel(?:ing)?\s+inspection\b|^warning for (?:food )?operating license', re.I)
+# A note that only names a concession stand ('Soccer Association Concession
+# Stand', 'Baseball and Softball Concession'): the stand inspected under a
+# school's license, not the school's kitchen; not shipped.
+WFD_CONCESSION_RE = re.compile(r'^(?:\S+\s+){0,6}concessions?(?:\s+stand)?$', re.I)
+WFD_COMPLAINT_RE = re.compile(r'\bcomplaint\b', re.I)
+WFD_FOLLOWUP_RE = re.compile(r'\bfollow[- ]?up\b|\bre-?inspect', re.I)
+WFD_CLOSED_RE = re.compile(
+    r'^\W*closed\b|\bclosed (?:due to|for|until|because)\b|'
+    r'\b(?:establishment|facility|restaurant|business|store|kitchen|place) (?:is|was|has been) (?:hereby |immediately |voluntarily )?closed\b|'
+    r'\bpermit (?:is |was |has been )?suspended\b|\bcease (?:all )?operations\b|\bshut down\b', re.I)
+WFD_NOT_HEALTH_RE = re.compile(r'\bgas leak|\bpower outage|\bfire\b|\bremodel|\brenovat|\bconstruction', re.I)
+WFD_DBA_RE = re.compile(r'\s+(?:d\.?/?b\.?/?a\.?|doing business as)\s*:?\s+', re.I)
+WFD_LEGAL_RE = re.compile(r',?\s+(?:LLC|L\.L\.C\.?|Inc\.?|Incorporated|Corp\.?|Corporation|Ltd\.?)\s*$', re.I)
+
+
+def _wfd_name(raw):
+    """The name a license is filed under, as a reader knows the place:
+    'Yasir And Sons INC DBA: El Bueno' -> 'El Bueno', "Whit's Weatherford,
+    LLC" -> "Whit's Weatherford", ALL CAPS or all lower case title-cased."""
+    name = ' '.join(str(raw or '').split())
+    parts = WFD_DBA_RE.split(name)
+    if len(parts) > 1 and parts[-1].strip(' ,.-'):
+        name = parts[-1].strip(' ,.-')
+    bare = WFD_LEGAL_RE.sub('', name).strip(' ,')
+    name = bare if re.search(r'[A-Za-z]{2}', bare) else name
+    if name.islower():
+        name = re.sub(r"(['’])S\b", r"\1s", name.title())
+    return _wm_title(name)
+
+
+def _wfd_get(url, params, label):
+    """One JSON answer from the permit site, retried on a timeout or a 5xx;
+    a 403, a 429 or a body that is not JSON raises at once (a block: stop)."""
+    last = ''
+    for attempt in range(1, WFD_RETRIES + 1):
+        try:
+            r = requests.get(url, params=params, headers=WFD_HEADERS, timeout=WFD_TIMEOUT)
+        except requests.RequestException as e:
+            last = f'{type(e).__name__}: {str(e)[:120]}'
+        else:
+            if r.status_code in (403, 429):
+                raise RuntimeError(f'Weatherford: HTTP {r.status_code} on {label}; stopping (never past a block)')
+            if r.status_code == 200:
+                if 'json' not in (r.headers.get('content-type') or ''):
+                    raise RuntimeError(f'Weatherford: {label} answered {r.headers.get("content-type")!r}, not JSON; stopping')
+                return r.json()
+            last = f'HTTP {r.status_code}'
+        if attempt < WFD_RETRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise RuntimeError(f'Weatherford: {label}: {last} after {WFD_RETRIES} attempt(s)')
+
+
+def _wfd_licenses():
+    """Every Food Establishment Operating License, the fields the reader uses
+    only (never the applicant's name or phone)."""
+    keep = ('contentItemId', 'businessName', 'address', 'status', 'modifiedDateUtc', 'number', 'applicationLocation')
+    out, total, page = [], None, 1
+    while True:
+        data = _wfd_get(WFD_LIST, {
+            'searchText': '', 'filter': 'Address', 'contentType': 'license', 'type': WFD_LICENSE_TYPE,
+            'days': 0, 'subType': '', 'isHideClosedStatus': 'true', 'Start': page, 'Length': WFD_LIST_PAGE,
+            'SortBy': 'Last Activity', 'SortType': 'desc', 'draw': 1}, f'license page {page}')
+        rows = data.get('data') or []
+        total = data.get('recordsTotal') if total is None else total
+        out += [{k: row.get(k) for k in keep} for row in rows]
+        if len(rows) < WFD_LIST_PAGE or len(out) >= (total or 0):
+            break
+        page += 1
+        time.sleep(WFD_PAUSE)
+    if len(out) < WFD_MIN_LICENSES:
+        raise RuntimeError(f'Weatherford: only {len(out)} licenses listed (under {WFD_MIN_LICENSES}); not shipping')
+    return out
+
+
+def _wfd_address(raw):
+    """(street, zip) of a license's typed address, or None: blank or 'na',
+    another town named, or no house number and street."""
+    a = str(raw or '').replace('\r', '').strip()
+    if a.lower() in ('', 'na', 'n/a', 'none'):
+        return None
+    m = WFD_TOWN_RE.search(a.replace('\n', ', '))
+    if m and m.group(1).strip().lower() != 'weatherford':
+        return None
+    zips = WFD_ZIP_RE.findall(a)
+    first = re.split(r'[\n,]', a)[0]
+    street = ' '.join(WFD_TAIL_RE.sub('', ' '.join(first.split())).split()).strip(' ,.')
+    street = re.sub(r'\s+(\S+)\s+\1$', r' \1', street)          # '1314 S Main St 104 104'
+    if not (re.match(r'\d', street) and re.search(r'[A-Za-z]', street)):
+        return None
+    return _wm_address(street), (zips[-1] if zips else '')
+
+
+def _wfd_point(raw):
+    """(lat, lng) from a license's applicationLocation JSON, or (None, None)
+    when it is missing, coarse or outside Weatherford."""
+    try:
+        loc = json.loads(raw or '{}') or {}
+    except ValueError:
+        return None, None
+    lat, lng = _dfw_hole_coord(loc.get('Latitude')), _dfw_hole_coord(loc.get('Longitude'))
+    if lat is None or lng is None or min(_hh_decimals(loc.get('Latitude')), _hh_decimals(loc.get('Longitude'))) < WFD_COORD_MIN_DECIMALS:
+        return None, None
+    s, w, n, e = WFD_BOX
+    return (lat, lng) if s <= lat <= n and w <= lng <= e else (None, None)
+
+
+def _wfd_notes(body):
+    """(note paragraphs, visit kind) of a visit's notes: the attachment
+    pointer dropped, a bare visit label turned into the kind; kind 'permit'
+    for a permit visit (WFD_PERMIT_VISIT_RE), 'concession' for a stand
+    inspected under another license (WFD_CONCESSION_RE)."""
+    kept, label = [], ''
+    for p in _smc_text(body):
+        p = ' '.join(WFD_BOILER_RE.sub(' ', p).split()).strip(' .-')
+        if not p:
+            continue
+        if WFD_PERMIT_VISIT_RE.match(p):
+            return [], 'permit'
+        if WFD_CONCESSION_RE.match(p):
+            return [], 'concession'
+        if WFD_LABEL_RE.match(p):
+            label += ' ' + p
+            continue
+        kept.append(p)
+    kind = ('Complaint' if WFD_COMPLAINT_RE.search(label) else
+            'Re-inspection' if WFD_FOLLOWUP_RE.search(label) else 'Inspection')
+    return kept, kind
+
+
+def _wfd_closed(paragraphs):
+    """True when the notes say the city closed the place at this visit for a
+    health reason (see the section notes)."""
+    text = ' '.join(paragraphs)
+    said = any(WFD_CLOSED_RE.search(s) and not APH_NOT_CLOSED_RE.search(s)
+               for s in APH_NOTE_SENTENCE_RE.split(text))
+    return said and not ((WFD_NOT_HEALTH_RE.search(text) or CCEH_NOT_HEALTH_RE.search(text))
+                         and not CCEH_HAZARD_RE.search(text))
+
+
+def _wfd_selected(licenses, since, full):
+    """The licenses a run reads (see the section notes)."""
+    if full:
+        return list(licenses)
+    changed = (datetime.strptime(since, '%Y-%m-%d') - timedelta(days=WFD_CHANGED_MARGIN_DAYS)).strftime('%Y-%m-%d')
+    return [lic for lic in licenses
+            if str(lic.get('status') or '').strip().lower() not in WFD_CLOSED_STATUSES
+            or str(lic.get('modifiedDateUtc') or '')[:10] >= changed]
+
+
+def _wfd_place_key(name, street):
+    """One Weatherford place across its licenses: the house number and the
+    first word of the name that is not 'the' ("Papa Johns" and "Papa John's"
+    at 1314 S Main St; "LongHorn Steakhouse #5667" at '325 E INTERSTATE 20'
+    and "Longhorn Steakhouse" at '325 E I-20')."""
+    number = (re.match(r'\s*(\d+)', street or '') or [None, ''])[1]
+    words = [w for w in re.findall(r'[a-z0-9]+', (name or '').lower().replace("'", '').replace('\u2019', ''))
+             if w != 'the']
+    return (number, words[0] if words else '')
+
+
+def fetch_weatherford(since_date=None, limit=None):
+    """
+    Fetch Weatherford, TX inspections from the city's GovBuilt permit site
+    (see the section notes). With a since_date the window never starts
+    later than WFD_REREAD_DAYS ago; without one, the last
+    WFD_TEST_WINDOW_DAYS when `limit` is set (test mode), else every visit.
+    Oldest first; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    now = datetime.now()
+    today = now.strftime('%Y-%m-%d')
+    if requested:
+        since = min(requested, (now - timedelta(days=WFD_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=WFD_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d') if limit else '2000-01-01'
+    full = (since < (now - timedelta(days=WFD_FULL_BEFORE_DAYS)).strftime('%Y-%m-%d')
+            or (now.day <= WFD_FULL_DAYS and not limit))
+    log.info(f"Fetching Weatherford data (since={since}, limit={limit}, every license={full})")
+    if _past_deadline():
+        _set_group_status(WFD_GROUP, 'skipped', 'fetch deadline reached before the license list was read')
+        return []
+    licenses = _wfd_licenses()
+    chosen = _wfd_selected(licenses, since, full)
+    if limit:
+        chosen = chosen[:max(limit * 3, 30)]          # newest activity first
+    log.info(f"  Weatherford: {len(licenses)} licenses listed, {len(chosen)} read")
+    skipped = defaultdict(int)
+    # 1. every license read, with the place it names
+    read, unread, total = [], 0, 0
+    for n, lic in enumerate(chosen):
+        if _past_deadline():
+            unread = len(chosen) - n
+            break
+        if n:
+            time.sleep(WFD_PAUSE)
+        visits = _wfd_get(WFD_INSP, {'caseId': '', 'licenseId': lic['contentItemId']}, "a license's inspections")
+        if not visits:
+            continue
+        name = _wfd_name(lic.get('businessName'))
+        place = _wfd_address(lic.get('address'))
+        dated = []
+        for v in visits:
+            day = str(v.get('appointmentDate') or '')[:10]
+            if not re.fullmatch(r'\d{4}-\d\d-\d\d', day) or day > today:
+                skipped['no date or a date ahead'] += 1
+                continue
+            total += 1
+            dated.append((day, v))
+        if not dated:
+            continue
+        if not name:
+            skipped['no business name'] += len(dated)
+            continue
+        if not place:
+            skipped['no Weatherford street address'] += len(dated)
+            continue
+        if SGN_EXCLUDED_NAME_RE.search(name):
+            skipped['not a food business (by name)'] += len(dated)
+            continue
+        kind = institution_kind(name, state='TX')
+        if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+            skipped['jail, pantry or concession stand'] += len(dated)
+            continue
+        read.append({'name': name, 'street': place[0], 'zip': place[1], 'kind': kind,
+                     'point': _wfd_point(lic.get('applicationLocation')),
+                     'newest': max(d for d, _ in dated), 'visits': dated})
+    # 2. one spelling per place: the license with the newest visit
+    places = defaultdict(list)
+    for item in read:
+        places[_wfd_place_key(item['name'], item['street'])].append(item)
+    built, kept, newest = [], {}, ''
+    for items in places.values():
+        items.sort(key=lambda it: it['newest'], reverse=True)
+        head = items[0]
+        name, street = head['name'], head['street']
+        zip5 = next((it['zip'] for it in items if it['zip']), '')
+        lat, lng = next((it['point'] for it in items if it['point'][0] is not None), (None, None))
+        kind = head['kind']
+        rid = make_restaurant_id(name, street, 'Weatherford')
+        for item in items:
+            for day, v in item['visits']:
+                if day < since:
+                    continue
+                notes, visit_type = _wfd_notes(v.get('body'))
+                if visit_type == 'permit':
+                    skipped['permit review or pre-opening visit'] += 1
+                    continue
+                if visit_type == 'concession':
+                    skipped['a concession stand under another license'] += 1
+                    continue
+                closed = _wfd_closed(notes)
+                raw_score = str(v.get('score') or '').strip()
+                if WFD_NUMBER_RE.match(raw_score):
+                    score = int(round(float(raw_score)))
+                    if not WFD_MIN_SCORE <= score <= 100:
+                        skipped['score out of range (typing slip)'] += 1
+                        continue
+                elif closed:
+                    score = None
+                else:
+                    skipped['not scored'] += 1
+                    continue
+                risk = score if score is not None else VERDICT_FAIL_RISK_CAP
+                results = f'Score {score}' if score is not None else ''
+                if closed:
+                    risk, results = min(risk, VERDICT_FAIL_RISK_CAP), 'Closed'
+                key = (rid, day, score)
+                if key in kept:
+                    # one visit filed under two of the place's licenses: the
+                    # copy with more notes stays
+                    skipped['one visit filed under two licenses'] += 1
+                    if len(notes) <= len(kept[key]['notes']):
+                        continue
+                newest = max(newest, day)
+                rec = {
+                    'name': name, 'address': street, 'city': 'Weatherford', 'state': 'TX', 'zip': zip5,
+                    'latitude': lat, 'longitude': lng,
+                    'inspection_date': day,
+                    'original_score': score,             # the Texas form's 0-100 score
+                    'risk_score': risk,
+                    'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+                    'total_violations': 0,
+                    'violations': note_lines(notes),
+                    'inspection_type': visit_type,
+                    'results': results,
+                    'source': WFD_SOURCE,
+                    'source_url': WFD_SEARCH.format(q=quote(street)),
+                    'source_id': f"wfd_{rid}_{day.replace('-', '')}",
+                    'metro': 'DFW',
+                }
+                if kind:
+                    rec['facility_kind'] = kind
+                kept[key] = {'notes': notes, 'rec': rec}
+    for (rid, day, score), item in kept.items():
+        rec = item['rec']
+        built.append((rid, day, (rec['risk_score'], score if score is not None else -1, len(item['notes'])), rec))
+    if unread:
+        _set_group_status(WFD_GROUP, 'error', f'fetch deadline: {unread} of {len(chosen)} licenses not read')
+    if skipped:
+        log.info(f"  Weatherford: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not unread:
+        _note_source_lag(WFD_GROUP, newest)
+    log.info(f"Weatherford: {len(records)} inspections from {len(places)} places, {total} visits read "
+             f"(newest {newest or 'n/a'})")
+    return records
+
+
 # ─── NACOGDOCHES, TX (the city's published Google Sheet) ────────────────────
 # City of Nacogdoches Inspection Services (~32k people; one inspector). The
 # city's View Restaurant Health Scores page (NAC_PAGE) embeds a Google Sheet
@@ -48173,8 +48576,11 @@ def _citytbl_fetch(cfg, since_date=None, limit=None):
     if _past_deadline():
         _set_group_status(group, 'skipped', 'fetch deadline reached before the page was read')
         return []
-    page = _citytbl_get(cfg['page'], group)
-    rows = _citytbl_rows(page, cfg['header'])
+    if cfg.get('read_rows'):
+        rows = cfg['read_rows']()                    # a table spread over several pages
+    else:
+        page = _citytbl_get(cfg['page'], group)
+        rows = _citytbl_rows(page, cfg['header'])
     if rows is None:
         raise RuntimeError(f"{group}: no table with the header {cfg['header']} on {cfg['page']}; not shipping")
     built, seen, newest, dated = [], set(), '', 0
@@ -48201,7 +48607,7 @@ def _citytbl_fetch(cfg, since_date=None, limit=None):
             skipped[f"not scored ({rating or 'blank'})"] += 1
             continue
         risk, original, results = scored
-        name, address = _citytbl_name(raw_name), _wm_address(raw_address)
+        name, address = cfg.get('name_fn', _citytbl_name)(raw_name), _wm_address(raw_address)
         if not name or not re.search(r'[A-Za-z]', name):
             skipped['no name'] += 1
             continue
@@ -48227,7 +48633,8 @@ def _citytbl_fetch(cfg, since_date=None, limit=None):
             'total_violations': 0, 'violations': [],
             'inspection_type': 'Inspection', 'results': results,
             'source': cfg['source'],
-            'source_url': cfg['page'],                    # one page for every place
+            # one page for every place, or the city's search for the place's name
+            'source_url': cfg['url_fn'](raw_name) if cfg.get('url_fn') else cfg['page'],
             'source_id': f"{cfg['prefix']}_{rid}_{day.replace('-', '')}",
             'metro': '',
         }
@@ -48286,6 +48693,126 @@ def fetch_greenville_tx(since_date=None, limit=None):
         'city': 'Greenville', 'reread': GVL_REREAD_DAYS, 'test_window': GVL_TEST_WINDOW_DAYS,
         'min_rows': GVL_MIN_ROWS, 'skip_re': GVL_SKIP_RE, 'prefix': 'gvl', 'score': _gvl_score,
         'date_last': False,
+    }, since_date=since_date, limit=limit)
+
+
+# ─── PEARLAND, TX (the city's restaurant results list) ───────────────────────
+# Pearland's Health Services (Community Development) inspects the city's food
+# businesses and publishes one list, "Restaurant Inspection Results", on the
+# city's GIS host (gis.pearlandtx.gov/Web/RestaurantOpenData; www.pearlandtx.gov
+# answered a cloud container with an Akamai 403 on 2026-12-12, this host does
+# not): 20 rows a page, newest first with ?sortOrder=date_desc ('Page 1 of 25'
+# on 2026-12-27, 495 rows), each row a place's LATEST inspection: name, street
+# (in capitals, no town or ZIP), Result (the posted letter) and Date of
+# Inspection ('9/18/2026'), and a link to a report PDF named for the permit.
+# The PDFs are not read: a sample of 20 on 2026-12-27 found 7 missing (404) and
+# the rest an older visit than the one listed (Killen's Steakhouse: listed A on
+# 2025-09-11, the PDF of 2025-01-29, 89), so they would put another visit's
+# findings under the listed one. The city's search page for the place's name
+# (?SearchString=) is the record's official link.
+# The city's letters (ordinance of 2018: A 92-100, B 84-91, C 76-83, and no
+# letter at 75 or below, where the number is posted) ship at the middle of
+# DineScores' band for the same letter (PRL_LETTER_SCORE: A 95, B 85, C 75;
+# owner decision 2026-12-12 for letter-only sources), `original_score` None
+# and `results` 'Grade <letter>', so a place keeps the letter the city gave
+# it. A number in the Result column ships as itself; a closure or failure word
+# is an F; anything else raises (a skipped F would leave a place on its better
+# grade). 2026-12-27: A 454, B 36, C 5, all dated 2025-2026.
+# The list is read whole every run (25 pages, PRL_PAUSE apart) and the rows
+# dated in the window ship, never later than PRL_REREAD_DAYS ago; history
+# builds up week by week, as the list keeps only each place's latest visit.
+# Rows are the shared city-table rules (_citytbl_fetch): pharmacies, dollar
+# stores and hotels go by name, schools and hospitals ship tagged. Names: a
+# company before the trade name goes ('HIKARIMONO 21 LLC - Yellow Tail Sushi',
+# 'HENRY POKE LLC OKII POKE DBA'), a date typed onto the end of a name
+# ('BIRYANI KING12/3') and a suffix the column cut short ('Grocers Ll') are
+# cut, and a name typed in lower case is title-cased. A short list (under PRL_MIN_ROWS) raises.
+PRL_LIST = 'https://gis.pearlandtx.gov/Web/RestaurantOpenData'
+PRL_SOURCE = 'City of Pearland Health Services'
+PRL_GROUP = 'Pearland TX'
+PRL_HEADER = ('restaurant name', 'restaurant address', 'result', 'date of inspection')
+PRL_LETTER_SCORE = {'A': 95, 'B': 85, 'C': 75}
+PRL_REREAD_DAYS = 120
+PRL_TEST_WINDOW_DAYS = 120
+PRL_MIN_ROWS = 300                     # 495 dated rows on 2026-12-27
+PRL_PAGE_MAX = 80                      # 25 pages on 2026-12-27
+PRL_PAUSE = 2.0
+PRL_SKIP_RE = re.compile(r'\bmobile\b|food truck|\btrailer\b|\bMFU\b', re.I)
+PRL_FAIL_RE = re.compile(r'^(?:f|fail(?:ed)?|clos(?:ed|ure)|suspend(?:ed)?)\b', re.I)
+PRL_PAGES_RE = re.compile(r'Page\s+\d+\s+of\s+(\d+)', re.I)
+PRL_GLUED_DATE_RE = re.compile(r'(?<=[A-Za-z])\d{1,2}/\d{1,2}/?\d{0,4}\s*$')
+PRL_COMPANY_RE = re.compile(
+    r'^(?P<co>.*?(?:\b(?:LLC|INC|CORP|LTD)|(?-i:(?<=[a-z]))LLC)\b\.?)\s*(?:[-/(,]\s*)?(?:DBA\b\s*)?'
+    r'(?P<name>.*?[A-Za-z].*?)\s*(?:\bDBA)?\s*\)?$', re.I)
+
+
+def _prl_name(raw):
+    """The trade name of a Pearland row (see the section notes), then the
+    shared city-table name rules."""
+    n = PRL_GLUED_DATE_RE.sub('', ' '.join(str(raw or '').split()))
+    m = PRL_COMPANY_RE.match(n)
+    if m and re.search(r'[A-Za-z]{2}', m.group('name')):
+        n = m.group('name')
+    n = re.sub(r'^(?:DBA|d/b/a)\s+', '', n, flags=re.I)
+    n = re.sub(r'(?<=\w)LLC$', '', n)                     # 'Olocuilta #4LLC'
+    n = re.sub(r'\s+LL?$', '', n, flags=re.I)              # 'Grocers Ll', a suffix the column cut
+    if n == n.lower():
+        n = _wm_title(n.upper())                          # 'biryani house'
+    return _citytbl_name(n)
+
+
+def _prl_score(cell):
+    c = ' '.join(str(cell or '').split()).upper()
+    if not c:
+        return None                                        # no result posted
+    if c in PRL_LETTER_SCORE:
+        return PRL_LETTER_SCORE[c], None, f'Grade {c}'
+    if re.fullmatch(r'\d{1,3}', c) and 30 <= int(c) <= 100:
+        return int(c), int(c), ''
+    if PRL_FAIL_RE.match(c):
+        return VERDICT_FAIL_RISK_CAP, None, 'Closed' if c.startswith('CLOS') else cell
+    raise RuntimeError(f"{PRL_GROUP}: unknown result {cell!r}; not shipping")
+
+
+def _prl_url(raw_name):
+    return PRL_LIST + '?SearchString=' + quote(' '.join(str(raw_name or '').split()))
+
+
+def _prl_rows():
+    """Every row of the list, page by page, newest first."""
+    rows, last = [], None
+    for page in range(1, PRL_PAGE_MAX + 1):
+        if page > 1:
+            if _past_deadline():
+                raise RuntimeError(f"{PRL_GROUP}: fetch deadline reached at page {page}; not shipping a part")
+            time.sleep(PRL_PAUSE)
+        text = _citytbl_get(f'{PRL_LIST}?page={page}&sortOrder=date_desc', PRL_GROUP)
+        got = _citytbl_rows(text, PRL_HEADER)
+        if got is None:
+            if page == 1:
+                return None
+            break
+        rows += got
+        m = PRL_PAGES_RE.search(text)
+        last = int(m.group(1)) if m else last
+        if not got or (last and page >= last):
+            break
+    else:
+        raise RuntimeError(f"{PRL_GROUP}: still more pages after {PRL_PAGE_MAX}; not shipping a part")
+    log.info(f"  {PRL_GROUP}: {len(rows)} rows on {page} page(s)")
+    return rows
+
+
+def fetch_pearland(since_date=None, limit=None):
+    """
+    Fetch Pearland, TX from the city's restaurant results list (see the
+    section notes): every page each run, the rows dated in the window shipped.
+    """
+    return _citytbl_fetch({
+        'page': PRL_LIST, 'source': PRL_SOURCE, 'group': PRL_GROUP, 'header': PRL_HEADER,
+        'city': 'Pearland', 'reread': PRL_REREAD_DAYS, 'test_window': PRL_TEST_WINDOW_DAYS,
+        'min_rows': PRL_MIN_ROWS, 'skip_re': PRL_SKIP_RE, 'prefix': 'prl', 'score': _prl_score,
+        'date_last': True, 'read_rows': _prl_rows, 'name_fn': _prl_name, 'url_fn': _prl_url,
     }, since_date=since_date, limit=limit)
 
 
@@ -88565,6 +89092,7 @@ def main():
             (('newbraunfels',), NB_GROUP, fetch_new_braunfels),
             (('seguin',), SGN_GROUP, fetch_seguin),
             (('rowlett',), RWL_GROUP, fetch_rowlett),
+            (('weatherford',), WFD_GROUP, fetch_weatherford),
             (('nacogdoches',), NAC_GROUP, fetch_nacogdoches),
             (('corpuschristi',), CC_GROUP, fetch_corpus_christi),
             (('abilene',), ABL_GROUP, fetch_abilene),
@@ -88654,6 +89182,7 @@ def main():
             (('longview',), LGV_GROUP, fetch_longview),
             (('rosenberg',), ROS_GROUP, fetch_rosenberg),
             (('greenvilletx',), GVL_GROUP, fetch_greenville_tx),
+            (('pearland',), PRL_GROUP, fetch_pearland),
             (('fredericksburg', 'gillespie'), FBG_GROUP, fetch_gillespie),
             (('instantinspector', 'littleelm', 'sachse', 'pilotpoint', 'justintx', 'fannincounty',
               'bonham'), INSI_GROUP, fetch_instant_inspector),

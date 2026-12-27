@@ -358,6 +358,10 @@ towns' InstantInspector pages, since 2026-12-24)
 and Spokane County WA (Spokane, Spokane Valley, Cheney, Liberty Lake, Airway
 Heights, Deer Park, Mead; the Health District's yearly report file, visits
 of 2025, the items cited with no points or words, since 2026-12-24)
+and Weatherford TX (the city's permit site, each license's inspection scores
+and notes, visits since 2022, since 2026-12-28)
+and Pearland TX (the city's restaurant results list, each place's latest
+letter grade, since 2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -9902,6 +9906,65 @@ read yet. The ones worth building next:
   read: 207 inspections, A 168, B 38, C 1. Smoke and vape shops, pharmacies
   and dollar stores go by `SGN_EXCLUDED_NAME_RE` in both. Tests:
   `tests/test_rowlett_nacogdoches.py`.
+- **Weatherford TX is read from the city's GovBuilt permit site**
+  (`fetch_weatherford`, `WFD_`, group 'Weatherford TX', slug
+  `weatherford`, metro 'DFW', Sundays, 2026-12-28). Two public JSON answers
+  asked with `X-Requested-With: XMLHttpRequest`: the Food Establishment
+  Operating Licenses (`PublicReport/GetAllContentToolModels`, `Start` is a
+  1-based PAGE number, 200 a page; 2,602 licenses, 1,980 of them
+  'Histo-License' rows imported in 2024) and each license's inspections
+  (`GetCaseOrLicenseInspectionsByCaseIdOrLicenseId`: date, score, the
+  inspector's notes as HTML; visits since 2022). **The license rows also
+  carry the applicant's name and phone: `_wfd_licenses` keeps neither.**
+  robots.txt is Cloudflare's managed file (named AI crawlers turned away),
+  read as DineScores under the 2026-12-24 rule; a 403, 429 or non-JSON page
+  stops the run. One place holds several licenses spelled differently
+  ("Papa John's" at '1314 S Main St 104 104', "Papa Johns" at '1314 S MAIN
+  ST'; LongHorn at '325 E I-20' and '325 E INTERSTATE 20'): licenses are
+  grouped by house number and the name's first word (`_wfd_place_key`), the
+  license with the newest visit gives the spelling, and a visit filed under
+  two licenses ships once. The score is the Texas form's 0-100, shipped as
+  is. Words in the score box ('Unscored', 'Pass', 'Final CO Health',
+  'Follow-up inspection' ...) ship nothing, nor do permit visits whose notes
+  open 'Health Review', 'Certificate of Occupancy' or 'Remodel Inspection'
+  (`WFD_PERMIT_VISIT_RE`: plan reviews and pre-opening visits, 100 nearly
+  always); a visit whose notes say the city closed the place for a health
+  reason is an F (`_wfd_closed`; not a gas leak, fire or remodel). Notes
+  ship in full as note lines, less the attachment pointer and bare visit
+  labels ('Courtesy and Complaint Investigation' types the visit). Hotels,
+  dollar stores, pharmacies and the jail go by name as in the other Texas
+  score sources. A weekly run reads the licenses that are not Expired,
+  Withdrawn or Denied plus those changed since 30 days before the window
+  (about 1.4 s a license); a backfill window, or a run in a month's first
+  week, reads all of them (about an hour), which catches a seasonal stand
+  inspected on an expired license. `source_url` is the permit site's
+  license search by street (`SEARCH_PREFIXES` in `src/officialLink.js`).
+  A visit whose note only names a concession stand (a school district's
+  ball-field stands are inspected under the school's license) ships nothing
+  (`WFD_CONCESSION_RE`). First read (2026-12-27, all 2,602 licenses): 1,320
+  inspections of 293 places, 2022-01-03 to 2026-12-20 (A 250, B 42, C 1 on
+  the blend); only 7 visits carry notes (most bodies are the attachment
+  pointer or a label); one closure (Papa John's, 2025-03-10, no hot water).
+  Tests: `tests/test_weatherford.py`.
+- **Pearland TX is the city's results list on its GIS host, letters
+  only** (`fetch_pearland`, `PRL_`, group 'Pearland TX', slug `pearland`,
+  Sundays, 2026-12-28). gis.pearlandtx.gov/Web/RestaurantOpenData (no
+  robots.txt; www.pearlandtx.gov is behind Akamai), 20 rows a page, newest
+  first with `sortOrder=date_desc`, each row a place's latest visit: name,
+  street, the posted letter, the date and a report PDF named for the
+  permit. The PDFs are never read: a sample of 20 found 7 missing and every
+  other one an older visit than the row's. The city's bands (A 92-100, B
+  84-91, C 76-83, a number at 75 or below) are not DineScores', so a
+  letter ships at the middle of DineScores' band for the same letter
+  (`PRL_LETTER_SCORE` 95 / 85 / 75, the owner's 2026-12-12 rule for
+  letter-only sources) and a place keeps the city's letter; a number ships
+  as itself, a closure word is an F, anything else raises. Every run reads
+  all 25 pages (`_prl_rows`, `PRL_PAUSE` apart) through `_citytbl_fetch`
+  (now taking `read_rows`, `name_fn` and `url_fn`), so history builds week by
+  week. `source_url` is the list searched for the place's name
+  (`SEARCH_PREFIXES`). 2026-12-27: 495 rows, 473 shipped (A 432, B 36, C 5),
+  newest 2026-09-18, so the source shows as posting late. Tests:
+  `tests/test_pearland.py`.
 - **Burleson TX is an Inspect2Go portal with no date filter; the city's
   score ships and the report's comments table gives the lines.**
   `fetch_burleson` (`BUR_`, group 'Burleson TX', slug `burleson`, Sundays,
