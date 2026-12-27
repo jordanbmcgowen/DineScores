@@ -80014,7 +80014,9 @@ MOH_DELAY = 1.0
 MOH_MIN_LINKS = 12
 MOH_MIN_ROWS = 100                     # rated rows a month (143 to 362 in 2025-2026)
 MOH_LINK_RE = re.compile(r'href="([^"]*food-safety-inspections_(\d{4})-(\d{2})-[a-z]+\.pdf)"', re.I)
-MOH_DATE_RE = re.compile(r'^(\d{2})/(\d{2})/(\d{2})$')
+# MM/DD/YY through October 2026; the November 2026 list prints the year in
+# four digits (11/10/2026), and the run of December read no row of it.
+MOH_DATE_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$')
 # Jordan's decision (2026-12-14): a rating is graded at the middle of the
 # band it reads as, like a letter.
 MOH_RATING_SCORE = {'EXCELLENT': 95, 'SATISFACTORY': 85, 'NEEDS IMPROVEMENT': 75, 'UNACCEPTABLE': 65}
@@ -80138,7 +80140,10 @@ def _moh_address(text):
 
 def _moh_day(mmddyy):
     m = MOH_DATE_RE.match(mmddyy)
-    return '20%s-%s-%s' % (m.group(3), m.group(1), m.group(2)) if m else ''
+    if not m:
+        return ''
+    year = m.group(3) if len(m.group(3)) == 4 else f'20{m.group(3)}'
+    return f'{year}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
 
 
 def _moh_permit(text):

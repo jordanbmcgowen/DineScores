@@ -66,6 +66,19 @@ class MohaveTests(unittest.TestCase):
         self.assertEqual(skipped['rating N/A'], 1)
         self.assertEqual(by[('Fable Donuts', '2026-09-28')]['results'], 'Rating Needs Improvement')
 
+    def test_a_four_digit_year_reads_like_two(self):
+        # the November 2026 list prints 11/10/2026 where October's printed 10/15/26
+        self.assertEqual(dp._moh_day('09/28/26'), '2026-09-28')
+        self.assertEqual(dp._moh_day('11/10/2026'), '2026-11-10')
+        self.assertEqual(dp._moh_day('1/5/2026'), '2026-01-05')
+        self.assertEqual(dp._moh_day('FABLE'), '')
+        lines = HEAD + [[(28, '11/10/2026'), (84, 'EXCELLENT'), (173, 'FABLE DINER'), (337, '9 ASH RD'),
+                         (468, 'FOOD SERVICE TYPE I - LIMITED')], [(337, 'KINGMAN AZ 86401')]]
+        rows = dp._moh_rows(lines)
+        self.assertEqual([(r['date'], r['name']) for r in rows], [('11/10/2026', 'FABLE DINER')])
+        recs, _ = dp._moh_records(rows, '2026-11-01', '2026-11-30', 'u')
+        self.assertEqual([(r['inspection_date'], r['risk_score']) for r in recs], [('2026-11-10', 95)])
+
     def test_permit_words_wrapped_mid_word_join(self):
         self.assertEqual(dp._moh_permit('BAKERY/CONFECTIONAR Y'), 'BAKERY/CONFECTIONARY')
         self.assertEqual(dp._moh_permit('1001- TYPE I - LIMITED'), 'TYPE I - LIMITED')
