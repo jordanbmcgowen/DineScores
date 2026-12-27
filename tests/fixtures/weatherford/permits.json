@@ -1,0 +1,459 @@
+{
+ "licenses": [
+  {
+   "contentItemId": "4qd8z486xg45p5rv7v7rqr25c0",
+   "businessName": "Teddy Wongs",
+   "address": "102 HOUSTON AVE, WEATHERFORD, TX 76086",
+   "status": "Active",
+   "modifiedDateUtc": "2026-12-08T13:02:24.147",
+   "number": "FES-00291",
+   "applicationLocation": "{\r\n  \"Address\": \"102 HOUSTON AVE, WEATHERFORD, TX 76086\",\r\n  \"Latitude\": \"32.75870506275256\",\r\n  \"Longitude\": \"-97.79832769655543\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}",
+   "name": "Applicant Example",
+   "phoneNumber": "(555) 010-0000"
+  },
+  {
+   "contentItemId": "436nf7ymahbhpy5czk021dcfna",
+   "businessName": "Weatherford ISD - Ninth Grade Center",
+   "address": "1007 S MAIN ST, WEATHERFORD, TX 76086",
+   "status": "Active",
+   "modifiedDateUtc": "2026-09-17T12:33:59.393",
+   "number": "FES-00171",
+   "applicationLocation": "{\r\n  \"Address\": \"1007 S MAIN ST, WEATHERFORD, TX 76086\",\r\n  \"Latitude\": \"32.747207747704465\",\r\n  \"Longitude\": \"-97.7966869565196\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "4b8tcf5vs6mx4xra55as4rjgx6",
+   "businessName": "TOWN TALK OF NORTH TEXAS",
+   "address": "106 COLLEGE PARK DR, WEATHERFORD, TX 76086",
+   "status": "Active",
+   "modifiedDateUtc": "2026-09-11T17:45:35.677",
+   "number": "FES-00261",
+   "applicationLocation": "{\r\n  \"Address\": \"106 COLLEGE PARK DR, WEATHERFORD, TX 76086\",\r\n  \"Latitude\": \"32.73780897175398\",\r\n  \"Longitude\": \"-97.7954567605875\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "4n2k9tzz9rd16x7h37tspgqgm5",
+   "businessName": "Papa Johns",
+   "address": "1314 S MAIN ST, WEATHERFORD, TX 76086",
+   "status": "Active",
+   "modifiedDateUtc": "2026-08-18T21:09:03.36",
+   "number": "FES-00316",
+   "applicationLocation": "{\r\n  \"Address\": \"1314 S MAIN ST, WEATHERFORD, TX 76086\",\r\n  \"Latitude\": \"32.74327127094222\",\r\n  \"Longitude\": \"-97.79848399463044\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "41vakn4m57aenztndt6m5wxp41",
+   "businessName": "Nacho Bravo",
+   "address": "816 S MAIN ST, WEATHERFORD, TX 76086",
+   "status": "Active",
+   "modifiedDateUtc": "2026-08-12T21:15:09.023",
+   "number": "FES-00054",
+   "applicationLocation": "{\r\n  \"Address\": \"816 S MAIN ST, WEATHERFORD, TX 76086\",\r\n  \"Latitude\": \"32.750422160772715\",\r\n  \"Longitude\": \"-97.79794673024888\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "4pks5kz2fvz3w2jc1ekjpv2cnm",
+   "businessName": "Parker County Jail",
+   "address": "129 HOGLE ST, WEATHERFORD, TX 76086",
+   "status": "Active",
+   "modifiedDateUtc": "2026-07-31T20:14:27.92",
+   "number": "FES-00108",
+   "applicationLocation": "{\r\n  \"Address\": \"129 HOGLE ST, WEATHERFORD, TX 76086\",\r\n  \"Latitude\": \"32.76016755403243\",\r\n  \"Longitude\": \"-97.78774415817885\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "4r2ea932kdpt027ke45kv1gxdy",
+   "businessName": "Dollar Tree #02511",
+   "address": "1914 S MAIN ST, WEATHERFORD, TX 76086",
+   "status": "Active",
+   "modifiedDateUtc": "2026-07-24T17:30:28.473",
+   "number": "FES-00222",
+   "applicationLocation": "{\r\n  \"Address\": \"1914 S MAIN ST, WEATHERFORD, TX 76086\",\r\n  \"Latitude\": \"32.73072992387035\",\r\n  \"Longitude\": \"-97.79297294878221\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "421cd0vax360mt1s6b2h9fcjcj",
+   "businessName": "Funky Munky Shaved Ice",
+   "address": "134 COLLEGE PARK DR, WEATHERFORD, TX 76086",
+   "status": "Active",
+   "modifiedDateUtc": "2026-06-26T12:30:40.847",
+   "number": "FES-00305",
+   "applicationLocation": "{\r\n  \"Address\": \"134 COLLEGE PARK DR, WEATHERFORD, TX 76086\",\r\n  \"Latitude\": \"32.73765011691973\",\r\n  \"Longitude\": \"-97.79361496434643\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "43spr80y4ymyft74kgkn4fh9xp",
+   "businessName": "Papa John's",
+   "address": "1314 S Main St 104 104 Weatherford Tx",
+   "status": "Expired",
+   "modifiedDateUtc": "2026-06-18T22:12:44.047",
+   "number": "FES2024-0355",
+   "applicationLocation": "{\r\n  \"Address\": \"1314 S Main St 104 104 Weatherford Tx\",\r\n  \"Latitude\": \"32.7592955\",\r\n  \"Longitude\": \"-97.7972544\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "4j53hck002tvtwcyfbfxt2y6xr",
+   "businessName": "LongHorn Steakhouse #5667",
+   "address": "325 E INTERSTATE 20 WEATHERFORD, TX 76086",
+   "status": "Active",
+   "modifiedDateUtc": "2026-06-11T22:17:08.627",
+   "number": "FES-00062",
+   "applicationLocation": "{\r\n  \"Address\": \"325 E INTERSTATE 20 WEATHERFORD, TX 76086\",\r\n  \"Latitude\": \"32.731396859852\",\r\n  \"Longitude\": \"-97.785849737835\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "4dbzd8qhxsbwxv6e46cr90w5cn",
+   "businessName": "The Pizza Place",
+   "address": "1218 S MAIN ST, WEATHERFORD, TX 76086",
+   "status": "Active",
+   "modifiedDateUtc": "2026-05-18T21:38:22.863",
+   "number": "FES-00140",
+   "applicationLocation": "{\r\n  \"Address\": \"1218 S MAIN ST, WEATHERFORD, TX 76086\",\r\n  \"Latitude\": \"32.74451664487722\",\r\n  \"Longitude\": \"-97.79797380835679\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "4m1f16zn7kdsgrbnyvpdy71s5p",
+   "businessName": "Funky Munky Shaved Ice",
+   "address": "134 College Park Dr, Weatherford, TX 76086, USA",
+   "status": "Expired",
+   "modifiedDateUtc": "2026-05-07T21:25:27.14",
+   "number": "FES2024-0495",
+   "applicationLocation": "{\r\n  \"Address\": \"134 College Park Dr, Weatherford, TX 76086, USA\",\r\n  \"Latitude\": \"32.7377943\",\r\n  \"Longitude\": \"-97.7938353\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "4q0h2bc7kahx41wvw9fma4nxc3",
+   "businessName": "Club Demonstration Services Inc.",
+   "address": "310 CENTER POINT RD, WEATHERFORD, TX",
+   "status": "Active",
+   "modifiedDateUtc": "2026-05-01T19:22:20.177",
+   "number": "FES-00142",
+   "applicationLocation": "{\r\n  \"Address\": \"310 CENTER POINT RD, WEATHERFORD, TX\",\r\n  \"Latitude\": \"32.74903804301936\",\r\n  \"Longitude\": \"-97.73261489259541\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "4qrnh3zvgdffn2p6q4s05dwjx3",
+   "businessName": "Longhorn Steakhouse",
+   "address": "325 E I-20 Weatherford Tx 76086",
+   "status": "Expired",
+   "modifiedDateUtc": "2026-02-01T11:01:16.883",
+   "number": "FES2024-0692",
+   "applicationLocation": "{\r\n  \"Address\": \"325 E I-20 Weatherford Tx 76086\",\r\n  \"Latitude\": \"32.7592955\",\r\n  \"Longitude\": \"-97.7972544\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "4pkpxesrjgpft0j94k1zf2tgnw",
+   "businessName": "Rule The Roost",
+   "address": "235 E Interstate Hwy 20, Wills Point, TX, USA",
+   "status": "Expired",
+   "modifiedDateUtc": "2026-02-01T11:01:12.12",
+   "number": "FES2024-0676",
+   "applicationLocation": "{\r\n  \"Address\": \"235 E Interstate Hwy 20, Wills Point, TX, USA\",\r\n  \"Latitude\": \"32.900993983681\",\r\n  \"Longitude\": \"-96.608671032176\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  },
+  {
+   "contentItemId": "4npb6dzk79t89szr691rqcaen2",
+   "businessName": "LongHorn Steakhouse",
+   "address": "na",
+   "status": "Expired",
+   "modifiedDateUtc": "2025-08-01T14:10:10.797",
+   "number": "FES2023-0691-01",
+   "applicationLocation": "{\r\n  \"Address\": \"na\",\r\n  \"Latitude\": \"32.76040218721458\",\r\n  \"Longitude\": \"-97.79667200704577\",\r\n  \"ApartmentSuite\": null,\r\n  \"StreetRoute\": null,\r\n  \"City\": null,\r\n  \"State\": null,\r\n  \"PostalCode\": null,\r\n  \"Country\": null\r\n}"
+  }
+ ],
+ "inspections": {
+  "43spr80y4ymyft74kgkn4fh9xp": [
+   {
+    "appointmentDate": "2025-06-08T00:00:00",
+    "type": "Health Inspection",
+    "score": "97",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2025-03-10T00:00:00",
+    "type": "Health Inspection",
+    "score": "83",
+    "body": "<p>Closed due to having no hot water</p><p>3/11/25 Papa Johns has restored hot water and has been allowed to reopen.&nbsp;</p>"
+   },
+   {
+    "appointmentDate": "2024-05-20T00:00:00",
+    "type": "Health Inspection",
+    "score": "92",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2023-04-14T00:00:00",
+    "type": "Health Inspection",
+    "score": "87",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2022-04-01T00:00:00",
+    "type": "Health Inspection",
+    "score": "85",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-03-05T00:00:00",
+    "type": "Health Inspection",
+    "score": "95",
+    "body": ""
+   }
+  ],
+  "4n2k9tzz9rd16x7h37tspgqgm5": [
+   {
+    "appointmentDate": "2026-08-12T00:00:00",
+    "type": "Health Inspection",
+    "score": "92",
+    "body": ""
+   }
+  ],
+  "4j53hck002tvtwcyfbfxt2y6xr": [
+   {
+    "appointmentDate": "2026-01-14T00:00:00",
+    "type": "Health Inspection",
+    "score": "99",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-06-10T00:00:00",
+    "type": "Health Inspection",
+    "score": "Pass",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-12-16T00:00:00",
+    "type": "Health Inspection",
+    "score": "91",
+    "body": ""
+   }
+  ],
+  "4qrnh3zvgdffn2p6q4s05dwjx3": [
+   {
+    "appointmentDate": "2025-01-17T00:00:00",
+    "type": "Health Inspection",
+    "score": "93",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2024-02-19T00:00:00",
+    "type": "Health Inspection",
+    "score": "91",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2023-09-06T00:00:00",
+    "type": "Health Inspection",
+    "score": "100",
+    "body": "<p>Certificate of Occupancy</p>"
+   },
+   {
+    "appointmentDate": "2022-11-18T00:00:00",
+    "type": "Health Inspection",
+    "score": "100",
+    "body": "<p>Health Review</p>"
+   },
+   {
+    "appointmentDate": "2026-01-14T00:00:00",
+    "type": "Health Inspection",
+    "score": "99",
+    "body": ""
+   }
+  ],
+  "4npb6dzk79t89szr691rqcaen2": [],
+  "4dbzd8qhxsbwxv6e46cr90w5cn": [
+   {
+    "appointmentDate": "2026-02-19T00:00:00",
+    "type": "Health Inspection",
+    "score": "90",
+    "body": "<p>Courtesy and Complaint Investigation&nbsp;</p>"
+   },
+   {
+    "appointmentDate": "2026-09-09T00:00:00",
+    "type": "Health Inspection",
+    "score": "93",
+    "body": ""
+   }
+  ],
+  "4q0h2bc7kahx41wvw9fma4nxc3": [
+   {
+    "appointmentDate": "2026-02-06T00:00:00",
+    "type": "Health Inspection",
+    "score": "100",
+    "body": "<p>INSPECTION REPORT UNDER ATTACHED DOCS TAB</p>"
+   },
+   {
+    "appointmentDate": "2026-07-23T00:00:00",
+    "type": "Health Inspection",
+    "score": "100",
+    "body": ""
+   }
+  ],
+  "4pks5kz2fvz3w2jc1ekjpv2cnm": [
+   {
+    "appointmentDate": "2026-03-12T00:00:00",
+    "type": "Health Inspection",
+    "score": "100",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-07-31T00:00:00",
+    "type": "Health Inspection",
+    "score": "99",
+    "body": ""
+   }
+  ],
+  "4r2ea932kdpt027ke45kv1gxdy": [
+   {
+    "appointmentDate": "2026-03-05T00:00:00",
+    "type": "Health Inspection",
+    "score": "99",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-07-24T00:00:00",
+    "type": "Health Inspection",
+    "score": "100",
+    "body": ""
+   }
+  ],
+  "4qd8z486xg45p5rv7v7rqr25c0": [
+   {
+    "appointmentDate": "2026-05-19T00:00:00",
+    "type": "Health Inspection",
+    "score": "Final CO Health",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-06-30T00:00:00",
+    "type": "Health Inspection",
+    "score": "Unscored courtesy inspection",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-12-07T00:00:00",
+    "type": "Health Inspection",
+    "score": "85",
+    "body": ""
+   }
+  ],
+  "436nf7ymahbhpy5czk021dcfna": [
+   {
+    "appointmentDate": "2026-02-09T00:00:00",
+    "type": "Health Inspection",
+    "score": "96",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-09-11T00:00:00",
+    "type": "Health Inspection",
+    "score": "98",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-09-16T00:00:00",
+    "type": "Health Inspection",
+    "score": "97",
+    "body": "<p>Soccer Association Concession Stand&nbsp;</p>"
+   }
+  ],
+  "4b8tcf5vs6mx4xra55as4rjgx6": [
+   {
+    "appointmentDate": "2026-03-05T00:00:00",
+    "type": "Health Inspection",
+    "score": "Follow-up inspection from facility closure",
+    "body": "<p>Follow-up inspection after closure of facility due to gas leak&nbsp;</p>"
+   },
+   {
+    "appointmentDate": "2026-03-24T00:00:00",
+    "type": "Health Inspection",
+    "score": "98",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-09-25T00:00:00",
+    "type": "Health Inspection",
+    "score": "97",
+    "body": ""
+   }
+  ],
+  "4m1f16zn7kdsgrbnyvpdy71s5p": [
+   {
+    "appointmentDate": "2025-01-29T00:00:00",
+    "type": "Health Inspection",
+    "score": "100",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2024-02-19T00:00:00",
+    "type": "Health Inspection",
+    "score": "100",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2023-02-03T00:00:00",
+    "type": "Health Inspection",
+    "score": "97",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2022-01-26T00:00:00",
+    "type": "Health Inspection",
+    "score": "92",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-04-27T00:00:00",
+    "type": "Health Inspection",
+    "score": "97",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-05-27T00:00:00",
+    "type": "Health Inspection",
+    "score": "97",
+    "body": ""
+   }
+  ],
+  "421cd0vax360mt1s6b2h9fcjcj": [
+   {
+    "appointmentDate": "2026-12-16T00:00:00",
+    "type": "Health Inspection",
+    "score": "98",
+    "body": ""
+   }
+  ],
+  "4pkpxesrjgpft0j94k1zf2tgnw": [
+   {
+    "appointmentDate": "2025-02-27T00:00:00",
+    "type": "Health Inspection",
+    "score": "95",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2024-03-27T00:00:00",
+    "type": "Health Inspection",
+    "score": "87",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2023-03-06T00:00:00",
+    "type": "Health Inspection",
+    "score": "87",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2022-02-14T00:00:00",
+    "type": "Health Inspection",
+    "score": "95",
+    "body": ""
+   }
+  ],
+  "41vakn4m57aenztndt6m5wxp41": [
+   {
+    "appointmentDate": "2025-12-08T00:00:00",
+    "type": "Health Inspection",
+    "score": "69",
+    "body": "<p>Certificate of Occupancy</p>"
+   },
+   {
+    "appointmentDate": "2026-02-03T00:00:00",
+    "type": "Health Inspection",
+    "score": "90",
+    "body": ""
+   },
+   {
+    "appointmentDate": "2026-07-31T00:00:00",
+    "type": "Health Inspection",
+    "score": "89",
+    "body": ""
+   }
+  ]
+ }
+}
