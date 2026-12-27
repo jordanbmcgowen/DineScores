@@ -9760,7 +9760,16 @@ read yet. The ones worth building next:
   its window (`BELL_HISTORY_START` 2024-07-01 is the first). A report that
   does not download holds the window at a week before its upload. The
   Hat Creek Burger Co visit of 2026-10-15 prints 94 over items worth 8: the
-  county's own slip, left unread. **Victoria** (`fetch_victoria_county`):
+  county's own slip, left unread. **Some weeks are linked at the site
+  root** since the page's 2026-12-15 update
+  (`bellcountyhealth.org/Dec 6 thru Dec 12 26.pdf`, a 302 to
+  `cms3.revize.com/revize/bellcountyhealthtx/`), not under
+  `/Documents/Environmental Health/Retail Food/`: `BELL_LINK_RE` reads
+  both, and a file name linked twice is read once, at its newest upload.
+  Until 2026-12-27 it read only the folder, and the newest stored day sat at
+  2026-11-20 (Nov 1-7, Nov 22-28, Nov 29 - Dec 5 and Dec 6-12 missed). The
+  file named "Nov 29 thru Dec 5 26" is a copy of Nov 22-28 (same bytes,
+  checked 2026-12-27), so that week is not posted yet. **Victoria** (`fetch_victoria_county`):
   the Document Center's folder listing is served from `/Admin/`, which
   robots.txt keeps crawlers out of, so reports are found by document id:
   `/DocumentCenter/View/<id>` answers a 301 to '<id>/<title>' (weekly

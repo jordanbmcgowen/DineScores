@@ -45181,11 +45181,18 @@ def _acr_records(site, pdf, url, seen, skipped, unread):
 # posts batches of four to six weeks at once, three to six weeks late, so a
 # run reads every report uploaded since a week before its window starts
 # (a visit is always older than its upload) and ships every visit in them.
+# Since the page's 2026-12-15 update some weeks are linked at the site root
+# ('https://www.bellcountyhealth.org/Dec 6 thru Dec 12 26.pdf?t=...', which
+# 302s to cms3.revize.com/revize/bellcountyhealthtx/), not under
+# /Documents/Environmental Health/Retail Food/: Nov 1-7, Nov 22-28, Nov 29 -
+# Dec 5 and Dec 6-12 2026, so our newest stored day stayed 2026-11-20. Same
+# PDF layout (Dec 6-12: 72 visits, 67 shipped). Both shapes are read; a file
+# name linked twice is read once, at its newest upload.
 BELL_GROUP = 'Bell County TX'
 BELL_SOURCE = 'Bell County Public Health District'
 BELL_PAGE = 'https://www.bellcountyhealth.org/environmental_health/retail_food/inspections.php'
-BELL_LINK_RE = re.compile(r'href="(https?://www\.bellcountyhealth\.org/Documents/Environmental Health/'
-                          r'Retail Food/[^"?]+?\.pdf)(?:\?t=(\d{8})\d*)?"', re.I)
+BELL_LINK_RE = re.compile(r'href="(https?://www\.bellcountyhealth\.org/(?:Documents/Environmental Health/'
+                          r'Retail Food/[^"?]+?|[^"/?]+?)\.pdf)(?:\?t=(\d{8})\d*)?"', re.I)
 BELL_STAMP_MARGIN_DAYS = 7
 BELL_HISTORY_START = '2024-07-01'
 BELL_TEST_FILES = 2
@@ -45249,13 +45256,13 @@ def fetch_bell_county(since_date=None, limit=None):
     page = _acr_get(s, BELL_PAGE, BELL_DELAY)
     if not page:
         raise RuntimeError(f'{BELL_GROUP}: the inspections page did not load')
-    links, seen_urls = [], set()
+    by_name = {}
     for m in BELL_LINK_RE.finditer(page):
         url, stamp = html_lib.unescape(m.group(1)), m.group(2) or ''
-        if url in seen_urls:
-            continue
-        seen_urls.add(url)
-        links.append((stamp, url))
+        name = urllib_unquote(url.rsplit('/', 1)[-1]).strip().lower()
+        if name not in by_name or stamp > by_name[name][0]:
+            by_name[name] = (stamp, url)
+    links = list(by_name.values())
     if len(links) < 20:
         raise RuntimeError(f'{BELL_GROUP}: only {len(links)} report links on the page; the page changed')
     links.sort()
