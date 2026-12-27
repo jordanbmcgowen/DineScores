@@ -2786,7 +2786,34 @@ read yet. The ones worth building next:
   by itself; of 840 past cases 3.3% were inspected again, against 14% at 12
   months: a backtest must test the first day the rule turns true). Two live
   permits under one name and suite share a record, as two spelled alike always
-  did. Tests: `tests/test_duplicate_places.py`, `tests/test_merge_places.py`,
+  did. **A feed and the feed that replaced it are one department**
+  (`duplicate_places.SUCCESSORS`, 2026-12-27: Austin's open dataset and its
+  portal, Sacramento's open layer and its portal). The two type a place their
+  own way ("Pleasant Hill Elementary School" and "Pleasant Hill Elementary"),
+  and `place_rewrite` keeps a stored id only where the new feed's spelling
+  reproduces it, so 231 Austin places had a record from each feed, both on
+  the map, the old one with no findings and frozen (7 showed an A, B or C
+  beside an F for one visit). A pair with one record from each feed is
+  folded when it is respelled, or `refiled`: close names (as `renamed`) at
+  one address and a day in common, which `merge_places.same_visit` confirms
+  on the saved rows (a stored visit of the old feed's source_id prefix on a
+  day the new feed stored, with the same score where both carry the
+  department's: Austin yes, Sacramento's layer made its scores up). A new
+  feed's record can still hold old-feed rows (Sacramento's portal reader
+  wrote into the layer's ids), so only its own rows count as the new feed's
+  visits (`new_reports`), and two records that each hold old-feed rows of
+  different facility numbers are two permits (`_facilities`: Franklin High
+  School and its student store, Randalls #1850 and Randall's Shady Hollow).
+  The new feed's record is kept (`choose`), and the old feed's copy of a
+  shared visit goes as `'supersedes'` would have taken it under one id; its
+  other visits move. Within one feed a shared day is still two permits side by side. A
+  source that moves to another feed goes into `SUCCESSORS` with its
+  supersedes prefix. **A merge e-mails no follower**: a letter that moves
+  because records were joined is not news, so a follow with nothing waiting
+  to be sent takes the new letter silently (`merge_quiet_follows`, a real
+  table since d1_apply sends statements separately; the plan's report counts
+  them from the follows it saves, status and letter only). Tests:
+  `tests/test_duplicate_places.py`, `tests/test_merge_places.py`,
   `node tests/test_place_links.mjs`.
 - **NYC places split when the city re-spells them.** The id hashes name and
   address, so "55 Water St" becoming "55 Water Street" files a new record
@@ -2855,7 +2882,12 @@ read yet. The ones worth building next:
   `austin` and `austinportal` in the same period: the dataset's rows would
   come back as second copies. A history chunk of such a tenant (an
   `until_date`) reads known days again (`_drop_known` is off for it: the
-  known copy is the one to replace); a weekly run skips them as usual.
+  known copy is the one to replace); a weekly run skips them as usual. A
+  place the portal spells differently from the dataset gets a record of its
+  own; the weekly merge folds the pair into the portal's record once the two
+  share a visit (`SUCCESSORS` in `scripts/duplicate_places.py`, the "One
+  restaurant, one record" invariant), so an older chunk's new pairs fold the
+  next Saturday.
   **The lines**: 'NN: <Food Code or 25 TAC 228 section> <the department's
   sentence for the citation, the inspector's words written into it or
   after it> Corrective Actions: [CORRECTIVE ACTION] <the standard
