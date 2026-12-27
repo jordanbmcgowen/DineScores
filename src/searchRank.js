@@ -23,13 +23,24 @@ export function milesBetween(lat1, lng1, lat2, lng2) {
   return Math.sqrt(dLat * dLat + dLng * dLng);
 }
 
+// Each record's lower-cased name and address, kept between key presses:
+// lower-casing all of them again on every key was most of a keystroke's
+// cost on a mid-range phone (2026-12-27). Keyed by the record object, so a
+// record replaced by a fuller copy is read afresh and the old one let go.
+const LOWER = new WeakMap();
+
 /** How a record matches the (lower-cased) query: 0 name prefix, 1 name, 2 address, -1 none. */
 export function matchKind(r, q) {
-  const name = (r.n || '').toLowerCase();
-  const at = name.indexOf(q);
+  let low = LOWER.get(r);
+  if (low === undefined) {
+    low = { n: (r.n || '').toLowerCase(), a: null };
+    LOWER.set(r, low);
+  }
+  const at = low.n.indexOf(q);
   if (at === 0) return 0;
   if (at > 0) return 1;
-  return (r.a || '').toLowerCase().includes(q) ? 2 : -1;
+  if (low.a === null) low.a = (r.a || '').toLowerCase();
+  return low.a.includes(q) ? 2 : -1;
 }
 
 function distanceFrom(origin, r) {

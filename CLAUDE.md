@@ -742,6 +742,15 @@ Cloudflare Pages builds on deploy, serves public/
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.
+  **Taps answer before the work they start** (2026-12-27, measured with a
+  4x CPU slowdown, a mid-range phone): the grade chips set `gradeFilter`
+  and the list, pins and donuts read `gradeShown` (`useDeferredValue`), so
+  a chip shows pressed in 40 ms, not 0.4-0.5 s. The search box's restaurant
+  and city scans run on the deferred query, and each record's lower-cased
+  name and address (`matchKind`, a WeakMap) and each city's folded name
+  (`formsOf`) are kept between keys: median key 140 ms to 40 ms. The list
+  sort runs on every area load: work a distance out once per record and
+  compare ISO dates as strings, never localeCompare (294 ms to 96 ms).
   **Opening a restaurant never resets the map, and Back closes it**
   (owner, 2026-12-14: "whenever you click into one of the restaurants, it
   goes back to the default page"). A list pick no longer flies to street
@@ -798,7 +807,22 @@ Cloudflare Pages builds on deploy, serves public/
   a selected city, metro or place, a picked search result) and NEVER the
   whole database: see the invariant below. Below z9 the donuts count the
   database through `/api/map-cells` (above), never by loading more
-  records; the search pill shows the true total from `/api/cities`. Basemap tiles are OpenFreeMap vector tiles since 2026-11-28 (free, no
+  records; the search pill shows the true total from `/api/cities`.
+  **data.js never holds up the page** (2026-12-27): `index.html` no longer
+  has a plain `<script src="data.js">` (the loading screen stayed until all
+  5.8 MB had arrived and run: 7 s on 4G, 32 s on a weak signal, in a phone
+  emulation). Its loader starts the file when the app calls
+  `window.loadEmbeddedData()` (`startEmbeddedLoad` in `App.jsx`: at once on
+  a computer, on a phone after its first nearby answer, a failed location
+  or a failed API probe; a 6 s timer otherwise), and the app waits on
+  `window.DATA_READY`, folding the file in under what the API already
+  loaded (`seedEmbedded`: embedded records first, as `recordPool.js`
+  expects). Until it lands an empty list says "Loading restaurants…", and
+  "Failed to load" shows only when the file AND the API failed. A shared
+  `#r/` link opens from the API without waiting for the file. Map at 1.2 s
+  and nearby list at 2.8 s on 4G (were 6.8 s and 7.2 s). Parsing the file
+  still costs about 2 s of a mid-range phone's main thread when it lands.
+  Basemap tiles are OpenFreeMap vector tiles since 2026-11-28 (free, no
   key, no quota; `src/basemap/style.js` merges the vendored positron and dark
   styles into one style and the theme toggle flips layer visibility, `node
   tests/test_basemap.mjs`). CARTO's raster tiles before that needed a key
