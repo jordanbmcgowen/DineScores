@@ -968,5 +968,16 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(dict(skipped), {'id does not reproduce': 1, 'not on the site': 1})
 
 
+
+class InspectionTypeTest(unittest.TestCase):
+    def test_the_files_escaped_dash_reads_as_a_dash(self):
+        def fix(t):
+            return dp.MOCO_ESCAPE_RE.sub(lambda m: chr(int(m.group(1), 16)), t)
+        self.assertEqual(fix('Change of Ownership u2013 Environmental'), 'Change of Ownership \u2013 Environmental')
+        self.assertEqual(fix('Reinspection u2013 Billable'), 'Reinspection \u2013 Billable')
+        self.assertEqual(fix('Routine Inspection'), 'Routine Inspection')
+        self.assertEqual(fix('Item u2013b'), 'Item u2013b')        # only a whole token
+
+
 if __name__ == '__main__':
     unittest.main()

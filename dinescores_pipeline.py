@@ -8161,6 +8161,9 @@ def _moco_place(name, address, city, zip5, aliases=None):
     return tuple(hit) if hit else place
 
 
+MOCO_ESCAPE_RE = re.compile(r'(?<![0-9A-Za-z])u(20[0-9a-f]{2})(?![0-9A-Za-z])')
+
+
 def fetch_montgomery(since_date=None, limit=None):
     log.info(f"Fetching Montgomery County data (since={since_date}, limit={limit})")
     since = str(since_date)[:10] if since_date else None
@@ -8238,7 +8241,12 @@ def fetch_montgomery(since_date=None, limit=None):
             'core_violations': cv,
             'total_violations': len(violations),
             'violations': [list(v) for v in violations],
-            'inspection_type': (rec.get('inspection_type') or '').strip(),
+            # The county's file spells its dash as the escape's letters
+            # ('Change of Ownership u2013 Environmental', 'Reinspection u2013
+            # Billable': 345 stored visits, 2026-12-27), which the card
+            # printed as written.
+            'inspection_type': MOCO_ESCAPE_RE.sub(lambda m: chr(int(m.group(1), 16)),
+                                                  (rec.get('inspection_type') or '').strip()),
             'results': (rec.get('status') or '').strip(),
             'source': 'Montgomery County Open Data',
             'source_url': soda_record_url(MOCO_URL, inspection_number=insp_id),
