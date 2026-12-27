@@ -2643,7 +2643,7 @@ def note_problem(d):
 # detail of a cited pest item whatever phrase either line got (the pest and
 # sewage text rules still read the note, so a live roach in a note is an F
 # all the same); likewise a permit, a food manager's certificate, a hand
-# sink. (3) By pointing at the notes: "See inspector notes on second page"
+# sink, hot water. (3) By pointing at the notes: "See inspector notes on second page"
 # under a cited item makes the notes that item's own detail, and none
 # counts. Erring this way a real second problem of a cited kind goes
 # uncounted, never a cited one counted twice.
@@ -2659,6 +2659,13 @@ NOTE_CITED_TOPICS = (
         re.I)),
     (frozenset({'Hand sink blocked/dirty'}), re.compile(
         r'\bhand\s*-?\s*(?:wash(?:ing)?|sinks?)\b|\bhandsinks?\b|\blavator(?:y|ies)\b', re.I)),
+    # Hot water: the note must speak of it too (the third pattern), since its
+    # phrase is the sink's ("3 compartment sink needs to reach 110 degrees F"
+    # read 'Dishwasher not sanitizing' under a cited 5-103.11, Austin
+    # 2025-10-01); a dish machine at 0 ppm under that citation still counts.
+    (frozenset({'Dishwasher not sanitizing', 'Hand sink blocked/dirty'}), re.compile(r'\bhot water\b', re.I),
+     re.compile(r'\bhot water\b|\bwater temp|\bsinks?\b[^.;]{0,80}\b(?:reach\w*|degrees?)\b|\bsinks?\b[^.;]{0,80}\u00b0',
+                re.I)),
 )
 # A permit's status is paperwork, not food safety. The departments that print
 # it as an item of its own ship it as a note that never counts (Suffolk
@@ -2692,11 +2699,13 @@ def _cited_problems(parts, readings, dp):
     return phrases, findings, refers
 
 
-def _topic_cited(phrase, findings):
-    """True when `phrase` belongs to a topic one of the cited findings names."""
-    for family, rx in NOTE_CITED_TOPICS:
-        if phrase in family:
-            return any(rx.search(t) for t in findings)
+def _topic_cited(phrase, findings, note=''):
+    """True when `phrase` belongs to a topic one of the cited findings names
+    (and, for a topic with a pattern of its own, the note speaks of it)."""
+    for family, rx, *own in NOTE_CITED_TOPICS:
+        if phrase in family and (not own or own[0].search(note or '')) \
+                and any(rx.search(t) for t in findings):
+            return True
     return False
 
 
@@ -2715,7 +2724,7 @@ def count_problem_notes(rec, parts, readings, dp):
             #                              earlier visit, a pointer to a cited item, advice alone
         phrase = note_problem(d)
         if not phrase or phrase in NOTE_NEVER_COUNT_PHRASES or phrase in cited or phrase in taken.values() \
-                or _topic_cited(phrase, findings):
+                or _topic_cited(phrase, findings, p[2]):
             continue
         taken[i] = phrase
     vio = list(rec.get('violations') or [])

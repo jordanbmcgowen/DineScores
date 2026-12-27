@@ -298,6 +298,40 @@ class AlreadyCitedTest(unittest.TestCase):
         self.assertEqual(self._count([self.PERMIT, hot], [_reading('Permit not posted'),
                                                           _reading('Hand sink blocked/dirty')])[0], 1)
 
+    def test_hot_water_at_a_sink_is_the_cited_hot_water_items_detail(self):
+        # Austin 2025-10-01: item 50 cited for hot water, the note repeats its reading
+        water = ('water', 'priority_foundation',
+                 '50: 5-103.11 Observed the water system and hot water generation insufficient to meet peak demands '
+                 'throughout the establishment - sinks do not reach 100 degrees F and 3 compartment sink does not '
+                 'reach 110 degrees F,. Corrective Actions: Provide hot water generation and distribution system.')
+        note = ('note', 'note', '3 compartment sink needs to reach 110 degrees F - max 98 degrees F today at '
+                                'inspection.')
+        cited = _reading('50: 5-103.11 Observed the water system and hot...')
+        n, rec = self._count([water, note], [cited, _reading('Dishwasher not sanitizing')], rs=77)
+        self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (0, 77, 'note'))
+        # with no hot water cited the same note counts
+        n, rec = self._count([self.COLD, note], [_reading('Food not kept cold enough'),
+                                                 _reading('Dishwasher not sanitizing')], rs=77)
+        self.assertEqual((n, rec['risk_score']), (1, 75))
+        # a dish machine that does not sanitize is another problem, hot water cited or not
+        machine = ('note', 'note', 'Dish machine at 0 ppm chlorine, not sanitizing.')
+        self.assertEqual(self._count([water, machine], [cited, _reading('Dishwasher not sanitizing')])[0], 1)
+
+    def test_a_note_that_is_only_a_quotation_never_counts(self):
+        # Austin 2025-07-07: the complaint's words, which the inspector did not see
+        quoted = ('note', 'note', '"touching face without gloves and then handling food"')
+        n, rec = self._count([self.COLD, quoted], [_reading('Food not kept cold enough'),
+                                                   _reading('Improper hand washing')], rs=88)
+        self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (0, 88, 'note'))
+        for t in ('"touching face without gloves and then handling food"',
+                  '\u201cemployees not washing hands\u201d.', ' "No soap in the restroom" '):
+            self.assertFalse(dp.note_may_count(t), t)
+        # the inspector's own words around a quotation still count
+        for t in ('Observed the cook touching his face without gloves, then handling food.',
+                  'Sign reads "Employees must wash hands" but no soap at the hand sink.',
+                  '"No soap" per complainant; no soap at the hand sink today.'):
+            self.assertTrue(dp.note_may_count(t), t)
+
     def test_hot_and_cold_holding_are_two_problems(self):
         lines = [self.COLD, ('note', 'note', 'Soup on the steam table at 120 F.')]
         self.assertEqual(self._count(lines, [_reading('Food not kept cold enough'),

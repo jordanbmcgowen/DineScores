@@ -2413,12 +2413,20 @@ def note_states_defect(text):
     return any(46 <= int(m.group(1)) <= 134 for m in NOTE_TEMP_RE.finditer(t))
 
 
+# A note that is nothing but a quotation is someone else's words, usually
+# the complaint the visit answered, not what the inspector saw. Austin,
+# 2025-07-07: the note '"touching face without gloves and then handling
+# food"' took two points at a Subway whose next note reads "Inspector did
+# not observe any bare hand contact with foods."
+NOTE_QUOTED_RE = re.compile(r'^\s*["\u201c][^"\u201c\u201d]+["\u201d][\s.]*$')
+
+
 def note_may_count(text):
     """False for a note that can never count as a finding: one reporting an
     earlier problem fixed, one pointing at a cited item, advice alone, one
-    that names nothing wrong."""
+    that is wholly a quotation, one that names nothing wrong."""
     t = str(text or '')
-    if note_is_fixed(t) or NOTE_SEES_CITED_RE.search(t):
+    if note_is_fixed(t) or NOTE_SEES_CITED_RE.search(t) or NOTE_QUOTED_RE.match(t):
         return False
     if NOTE_ADVICE_RE.search(t) and not NOTE_OBSERVED_RE.search(t):
         return False
