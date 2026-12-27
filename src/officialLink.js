@@ -28,6 +28,7 @@ export const SEARCH_PAGES = new Set([
   'https://data.cityofnewyork.us/resource/43nn-pn8j.json',
   'https://health.data.ny.gov/Health/Food-Service-Establishment-Last-Inspection/cnih-y5dw',
   'https://health.data.ny.gov/resource/cnih-y5dw.json',
+  'https://health.data.ny.gov/resource/2hcc-shji.json',
   'https://www.phin.state.ok.us/inspections',
   'https://foodscores.state.al.us',
   'https://www.rowletttx.gov/164/Food-Establishment-Health-Scores',

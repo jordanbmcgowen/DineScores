@@ -6830,6 +6830,36 @@ read yet. The ones worth building next:
   places in 664 seconds, none unread; A 165, B 4, C 1 (the one Needs
   Improvement); 2 with no ZIP. Tests: `tests/test_pinal.py` (pages built in
   the site's markup, made-up places).
+- **New York State is read from the state's FULL inspection file, one row
+  per cited item** (since 2026-12-27). `fetch_nys` (group 'NY State', slugs
+  `nys` / `newyorkstate`, Sundays) reads `health.data.ny.gov` `2hcc-shji`
+  ("Food Service Establishment Inspections Beginning 2005"): a row per
+  cited item (`violation_item`, `violation_description`, `critical_violation`
+  'Critical Violation' / 'Not Critical Violation'), one 'None' row for a
+  clean visit, each row repeating the visit's totals, comments and place.
+  Until then it read `cnih-y5dw` ("Last Inspection", one row per active
+  permit, its newest visit): 18,485 operations with a 2026 visit against
+  31,907 in the full file (Nassau 870 vs 3,289, Westchester 905 vs 3,059,
+  Albany 406 vs 1,293, Dutchess 368 vs 1,284), and no history. Every one of
+  the last-inspection file's 1,721 visits since 2026-11-15 was in the full
+  file with the same operation id, day, name, address, municipality, ZIP and
+  totals, and the same lines item for item (`_nys_text_items` reads the old
+  text; checked 2026-12-27), so restaurant ids and source ids
+  (`nys_<operation>_<day>`) did not change. Rows group by operation and day
+  (`_nys_group`); a second visit of the same day (an 'Inspection' and a
+  'Re-Inspection', about one day in 3,000) is its own record, its type in
+  the source id. Scored as before on the official totals, 100 - 5 x
+  critical - non-critical; items sorted by number, each line once. Rows are
+  read newest first (`date_of_inspection DESC, :id`); a cap that cuts the
+  oldest day drops that day. A first load with no since date reads from
+  `NYS_HISTORY_START` (2025-01-01); a history chunk takes `until_date`
+  (`NYS_UNTIL_DATE` / `BACKFILL_UNTIL_DATE`) and is uncapped. Most newly seen
+  permits have no coordinates in the file (74 of 1,130 new visits from Nov
+  15 to Dec 27): the weekly run geocodes them, a backfill chunk leaves them
+  to the geocode backlog. Records link the visit's rows
+  (`?nys_health_operation_id=...&date_of_inspection=...`). Suffolk and Erie
+  counties and New York City are in neither file (their own sources).
+  Tests: `tests/test_nys_full.py` (rows in the file's shape, made-up places).
 - **Suffolk County NY posts one table of cited violations a year; a
   weekly run never loads one, and a place ships for good under its first
   spelling.** `fetch_suffolk` (`SFK_`, group 'Suffolk County NY', slugs

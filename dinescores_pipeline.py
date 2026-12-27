@@ -6831,14 +6831,33 @@ def fetch_florida(since_date=None, limit=None, district_files=None, counties=Non
 
 # ─── NEW YORK STATE (NYSDOH, statewide excluding NYC) ───────────────────────
 
-NYS_URL = 'https://health.data.ny.gov/resource/cnih-y5dw.json'
+# Since 2026-12-27 the state's FULL inspection file (2hcc-shji, "Food
+# Service Establishment Inspections Beginning 2005": one row per cited item,
+# one 'None' row for a clean visit) rather than cnih-y5dw ("Last
+# Inspection": one row per active permit, its latest visit only). Measured
+# 2026-12-27: 31,907 operations had a 2026 inspection in the full file and
+# 18,485 in the last-inspection one (Nassau 3,289 vs 870, Westchester 3,059
+# vs 905, Albany 1,293 vs 406, Dutchess 1,284 vs 368: the last-inspection
+# file leaves out many permits those counties hold), and every inspection
+# of the last-inspection file since 2026-11-15 (1,721) was in the full one
+# with the same operation id, date, name, address, municipality, ZIP and
+# totals, so ids (`make_restaurant_id` on name, address, municipality) and
+# source ids (`nys_<operation>_<date>`) are unchanged. The full file also
+# gives each visit's history. Suffolk and Erie counties and New York City are
+# in neither (their own sources).
+NYS_URL = 'https://health.data.ny.gov/resource/2hcc-shji.json'
+NYS_LAST_INSPECTION_URL = 'https://health.data.ny.gov/resource/cnih-y5dw.json'
+# A first load with no since date reads from here (history backfills pass
+# since_date and, by chunk, NYS_UNTIL_DATE / BACKFILL_UNTIL_DATE).
+NYS_HISTORY_START = '2025-01-01'
 # NYC's five boroughs run their own DOHMH inspection program (fetched by
 # fetch_nyc with richer data), so exclude them here to avoid double coverage.
 NYS_EXCLUDE_COUNTIES = {'BRONX', 'KINGS', 'NEW YORK', 'QUEENS', 'RICHMOND'}
-# Violations text is a run of items whose descriptions may themselves contain
-# semicolons, so split on the "Item <code>-" boundaries. Critical items are
-# prefixed "Critical Violation [RED]"; non-critical items have NO marker:
-#   "Item  5E-  Critical Violation [RED] <desc>; Item 10B-   <desc>; ..."
+# The last-inspection file's violations text is a run of items whose
+# descriptions may themselves contain semicolons, split on the "Item
+# <code>-" boundaries; critical items are prefixed "Critical Violation
+# [RED]". The full file has one row per item with its own critical flag;
+# these are kept for `_nys_text_items` (tests, and a check of the two files).
 NYS_ITEM_SPLIT_RE = re.compile(r'\bItem\s+([0-9]{1,2}[A-Za-z]?)-\s*')
 NYS_CRIT_PREFIX_RE = re.compile(
     r'^(Not\s+)?Critical\s+Violation\s*(?:\[RED\])?\s*[-:]?\s*', re.I)
@@ -6861,112 +6880,181 @@ NYS_NOTE_BOILER_RE = re.compile(
     re.I)
 
 
-def fetch_nys(since_date=None, limit=None):
+def _nys_item_line(code, desc, critical):
+    """(category, tier, 'Item <code>: <words>') for one cited item, or None."""
+    desc = re.sub(r'\ufffd(?=[CF])', '\u00b0', (desc or '').strip().rstrip(';').strip())  # mangled degree signs
+    if not desc:
+        return None
+    cat, _, _ = classify_violation(desc)
+    return (cat, 'priority' if critical else 'core', f'Item {code}: {desc}'[:LINE_TEXT_MAX])
+
+
+def _nys_text_items(vtext):
+    """The last-inspection file's violations text as item lines."""
+    out = []
+    vtext = (vtext or '').strip()
+    if not vtext or vtext.lower().startswith('no violations'):
+        return out
+    parts = NYS_ITEM_SPLIT_RE.split(vtext)
+    # parts = [pre, code1, desc1, code2, desc2, ...]
+    for k in range(1, len(parts) - 1, 2):
+        code, desc = parts[k], parts[k + 1].strip().rstrip(';').strip()
+        m = NYS_CRIT_PREFIX_RE.match(desc)
+        critical = bool(m and not m.group(1))
+        if m:
+            desc = desc[m.end():]
+        line = _nys_item_line(code, desc, critical)
+        if line:
+            out.append(line)
+    return out
+
+
+def _nys_item_order(code):
+    m = re.match(r'(\d+)(.*)', str(code or ''))
+    return (int(m.group(1)), m.group(2)) if m else (999, str(code or ''))
+
+
+def _nys_coords(lat, lng):
+    """The file's hand-entered coordinates, repaired or dropped."""
+    try:
+        lat, lng = float(lat), float(lng)
+    except (TypeError, ValueError):
+        return None, None
+    # Typos: dropped minus signs, extra digits, lat copied into lng. Repair
+    # the dropped-minus case; null anything else outside the state so the
+    # Census geocoder rebuilds it from the address.
+    if lng > 0 and 40.4 < lat < 45.2 and 71.7 < lng < 80.0:
+        lng = -lng
+    if not (40.4 < lat < 45.2 and -80.0 < lng < -71.7):
+        return None, None
+    return lat, lng
+
+
+def _nys_record(rows, source_id):
+    """One inspection from its rows of the full file (one per cited item)."""
+    rec = rows[0]
+    name = (rec.get('operation_name') or rec.get('facility') or '').strip()
+    insp_date = sane_inspection_date(str(rec.get('date_of_inspection') or '')[:10])
+    try:
+        crit = int(rec.get('total_critical_violations') or 0)
+        noncrit = int(rec.get('total_noncritical_violations') or 0)
+    except (TypeError, ValueError):
+        crit = noncrit = 0
+    items, seen = [], set()
+    for row in sorted(rows, key=lambda r: _nys_item_order(r.get('violation_item'))):
+        code = str(row.get('violation_item') or '').strip()
+        if not code or code.lower() == 'none':
+            continue
+        critical = str(row.get('critical_violation') or '').strip().lower() == 'critical violation'
+        line = _nys_item_line(code, row.get('violation_description'), critical)
+        if line and line not in seen:
+            seen.add(line)
+            items.append(line)
+    # Trust the official totals for scoring; fall back to the items if the
+    # totals are absent.
+    if crit == 0 and noncrit == 0 and items:
+        _, crit, _pf, noncrit = calc_risk_score(items)
+    lat, lng = _nys_coords(rec.get('latitude'), rec.get('longitude'))
+    city = (rec.get('facility_municipality') or rec.get('facility_city') or '').strip()
+    return {
+        'name': name.title() if name.isupper() else name,
+        'address': (rec.get('facility_address') or rec.get('address') or '').strip().title(),
+        'city': city.title() if city.isupper() else city,
+        'state': 'NY',
+        'zip': (rec.get('facility_postal_zipcode') or '').strip()[:5],
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': insp_date,
+        'original_score': None,
+        'risk_score': max(0, 100 - crit * 5 - noncrit * 1),
+        'priority_violations': crit,
+        'priority_foundation_violations': 0,
+        'core_violations': noncrit,
+        'total_violations': crit + noncrit,
+        # the cited items, then the inspector's notes ('|' separates
+        # paragraphs and checklist rows)
+        'violations': [[c, s, d] for c, s, d in items]
+                      + note_lines((rec.get('inspection_comments') or '').split('|'), boiler=NYS_NOTE_BOILER_RE),
+        'inspection_type': (rec.get('inspection_type') or '').strip(),
+        'results': '',
+        'source': 'NYS Department of Health',
+        'source_url': soda_record_url(NYS_URL, nys_health_operation_id=rec.get('nys_health_operation_id'),
+                                      date_of_inspection=str(rec.get('date_of_inspection') or '')[:23]),
+        'source_id': source_id,
+        'metro': '',
+    }
+
+
+def _nys_group(rows):
+    """Rows of the full file as inspections: one per operation and day, and
+    a second visit on the same day (an 'Inspection' and a 'Re-Inspection',
+    about one day in 3,000) as its own, its type in the source id."""
+    by_day = {}
+    for rec in rows:
+        op = str(rec.get('nys_health_operation_id') or '').strip()
+        day = str(rec.get('date_of_inspection') or '')[:10]
+        if not op or not day:
+            continue
+        visit = ((rec.get('inspection_type') or '').strip(), str(rec.get('total_critical_violations') or ''),
+                 str(rec.get('total_noncritical_violations') or ''))
+        by_day.setdefault((op, day), {}).setdefault(visit, []).append(rec)
+    out = []
+    for (op, day), visits in by_day.items():
+        # the plain id goes to the routine visit ('Inspection'), else the first
+        order = sorted(visits, key=lambda v: (v[0].lower() != 'inspection', v))
+        ids = set()
+        for i, visit in enumerate(order):
+            sid = f'nys_{op}_{day}'
+            if i:
+                sid += '_' + (re.sub(r'[^a-z0-9]+', '-', visit[0].lower()).strip('-') or 'visit')
+                if sid in ids:
+                    sid += f'-{i}'
+            ids.add(sid)
+            out.append({'source_id': sid, 'rows': visits[visit]})
+    return out
+
+
+def fetch_nys(since_date=None, limit=None, until_date=None):
     """
-    Fetch New York State food service inspections (NYSDOH cnih-y5dw): every
-    active permitted facility statewide with its most recent inspection —
-    Rochester, Syracuse, Albany, Yonkers, Westchester, Long Island, and the
-    rest of the state outside NYC. Publishes OFFICIAL critical/non-critical
-    violation counts, full violation text, and coordinates. Buffalo (Erie
-    County) runs an independent system and is absent from the state feed.
-    Weekly refreshes accumulate inspection history over time.
+    Fetch New York State food service inspections (NYSDOH 2hcc-shji, every
+    inspection since 2005, one row per cited item) outside NYC, Suffolk and
+    Erie counties: Rochester, Syracuse, Albany, Yonkers, Westchester, Nassau
+    and the rest of the state. Publishes OFFICIAL critical/non-critical
+    counts, each item's text and critical flag, the inspector's comments and
+    (for most permits) coordinates. `limit` caps the rows read (a visit cut
+    by it is dropped); `until_date` (or NYS_UNTIL_DATE / BACKFILL_UNTIL_DATE)
+    ends a history chunk.
     """
-    log.info(f"Fetching NY State data (since={since_date}, limit={limit})")
+    since = str(since_date or NYS_HISTORY_START)[:10]
+    until = str(until_date or _backfill_until('NYS') or '')[:10]
+    log.info(f"Fetching NY State data (since={since}, until={until or '-'}, limit={limit})")
+    where = f"date_of_inspection >= '{since}'"
+    if until:
+        where += f" AND date_of_inspection <= '{until}T23:59:59'"
     params = {
-        '$order': 'date DESC',
+        '$where': where,
+        '$order': 'date_of_inspection DESC, :id',
         '$limit': min(limit or 50000, 50000),
         '$offset': 0,
     }
-    if since_date:
-        params['$where'] = f"date >= '{str(since_date)[:10]}'"
-
     rows = _socrata_fetch_pages(NYS_URL, params, limit)
-    log.info(f"NY State: {len(rows)} facility rows")
+    log.info(f"NY State: {len(rows)} item rows")
+    if limit and len(rows) >= limit and rows:
+        # the oldest day read may be cut part-way through its rows
+        last = str(rows[-1].get('date_of_inspection') or '')[:10]
+        rows = [r for r in rows if str(r.get('date_of_inspection') or '')[:10] != last]
 
     results = []
-    for rec in rows:
-        name = (rec.get('operation_name') or rec.get('facility') or '').strip()
-        insp_date = sane_inspection_date(str(rec.get('date') or '')[:10])
+    for visit in _nys_group(rows):
+        rec = visit['rows'][0]
         county = (rec.get('county') or '').strip().upper()
-        if not name or not insp_date or county in NYS_EXCLUDE_COUNTIES:
+        if county in NYS_EXCLUDE_COUNTIES:
             continue
-
-        # Official severity counts; violation text for detail/categories.
-        try:
-            crit = int(rec.get('total_critical_violations') or 0)
-            noncrit = int(rec.get('total_noncritical_violations') or 0)
-        except (TypeError, ValueError):
-            crit = noncrit = 0
-
-        violations = []
-        vtext = (rec.get('violations') or '').strip()
-        if vtext and not vtext.lower().startswith('no violations'):
-            parts = NYS_ITEM_SPLIT_RE.split(vtext)
-            # parts = [pre, code1, desc1, code2, desc2, ...]
-            for k in range(1, len(parts) - 1, 2):
-                code, desc = parts[k], parts[k + 1]
-                desc = desc.strip().rstrip(';').strip()
-                m = NYS_CRIT_PREFIX_RE.match(desc)
-                sev = 'core'
-                if m:
-                    sev = 'core' if m.group(1) else 'priority'
-                    desc = desc[m.end():].strip()
-                desc = re.sub(r'�(?=[CF])', '°', desc)  # mangled degree signs
-                if not desc:
-                    continue
-                cat, _, _ = classify_violation(desc)
-                violations.append((cat, sev, f'Item {code}: {desc}'[:LINE_TEXT_MAX]))
-
-        # Trust the official totals for scoring; fall back to parsed items
-        # if the totals are absent.
-        if crit == 0 and noncrit == 0 and violations:
-            _, crit, _pf, noncrit = calc_risk_score(violations)
-
-        lat = lng = None
-        loc = rec.get('location1') or {}
-        try:
-            lat = float(loc.get('latitude'))
-            lng = float(loc.get('longitude'))
-            # The source has hand-entered coords with occasional typos:
-            # dropped minus signs, extra digits, lat copied into lng.
-            # Repair the dropped-minus case; null anything else outside
-            # the state so the Census geocoder rebuilds it from the address.
-            if lng > 0 and 40.4 < lat < 45.2 and 71.7 < lng < 80.0:
-                lng = -lng
-            if not (40.4 < lat < 45.2 and -80.0 < lng < -71.7):
-                lat = lng = None
-        except (TypeError, ValueError, AttributeError):
-            lat = lng = None
-
-        city = (rec.get('municipality') or rec.get('city') or '').strip()
-        results.append({
-            'name': name.title() if name.isupper() else name,
-            'address': (rec.get('facility_address') or rec.get('address') or '').strip().title(),
-            'city': city.title() if city.isupper() else city,
-            'state': 'NY',
-            'zip': (rec.get('zip_code') or '').strip()[:5],
-            'latitude': lat,
-            'longitude': lng,
-            'inspection_date': insp_date,
-            'original_score': None,
-            'risk_score': max(0, 100 - crit * 5 - noncrit * 1),
-            'priority_violations': crit,
-            'priority_foundation_violations': 0,
-            'core_violations': noncrit,
-            'total_violations': crit + noncrit,
-            # the cited items, then the inspector's notes ('|' separates
-            # paragraphs and checklist rows)
-            'violations': [[c, s, d] for c, s, d in violations]
-                          + note_lines((rec.get('inspection_comments') or '').split('|'), boiler=NYS_NOTE_BOILER_RE),
-            'inspection_type': (rec.get('inspection_type') or '').strip(),
-            'results': '',
-            'source': 'NYS Department of Health',
-            'source_url': soda_record_url(NYS_URL, nys_health_operation_id=rec.get('nys_health_operation_id')),
-            'source_id': f"nys_{rec.get('nys_health_operation_id')}_{insp_date}",
-            'metro': '',
-        })
-        if limit and len(results) >= limit:
-            break
+        out = _nys_record(visit['rows'], visit['source_id'])
+        if not out['name'] or not out['inspection_date']:
+            continue
+        results.append(out)
+    results.sort(key=lambda r: r['inspection_date'], reverse=True)
     log.info(f"NY State: {len(results)} inspections")
     return results
 
@@ -89993,7 +90081,11 @@ def main():
         socrata_jobs['Florida'] = _florida
     if 'nys' in args.cities or 'newyorkstate' in args.cities:
         def _nys():
-            data = fetch_nys(since_date=api_since('NY State'), limit=record_limit)
+            # A history load reads its whole window (rows are per cited item,
+            # about 2.6 a visit); a weekly read keeps a cap.
+            data = fetch_nys(since_date=api_since('NY State'),
+                             limit=None if args.since_date and args.mode != 'test'
+                             else (record_limit * 4 if record_limit else None))
             geocode_missing_coords(data)
             return data
         socrata_jobs['NY State'] = _nys
