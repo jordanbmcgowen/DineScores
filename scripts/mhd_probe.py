@@ -491,6 +491,52 @@ def probe_permit_list(session, slug, terms, check_terms=()):
     return out
 
 
+# Words on a report that name a person (the inspector, whoever received the
+# report, a signature): such a row is never printed by --keys.
+PERSON_ROW_RE = re.compile(r'received|inspector|specialist|signature|signed|person in charge|\bREHS\b|\bPIC\b|'
+                           r'owner|operator|manager|e-?mail|phone', re.I)
+
+
+def probe_keys(session, slug, keys, keep_rows=40):
+    """Named reports by inspection id (the pKey of a county's printable link,
+    e.g. the open layer's Inspection_Report): the detail page's lines and the
+    printable's rows, to tell what kind of report each is (its form title,
+    its program). Rows that name a person are left out."""
+    out = []
+    for key in keys:
+        entry = {'key': key}
+        lines = dp._mhd_fetch_inspection_detail(session, slug, key)
+        entry['lines'] = None if lines is None else [ln[:300] for ln in lines[:20]]
+        pdf = dp._mhd_fetch_printable(session, slug, key)
+        if pdf is None:
+            # the layer links the printable with the id once, the detail page twice
+            try:
+                r = session.get(f'{dp.MHD_BASE_URL}{slug}/print/',
+                                params={'task': 'getPrintable', 'path': slug, 'pKey': key}, timeout=60)
+                pdf = r.content if r.status_code == 200 and r.content.lstrip()[:5].startswith(b'%PDF') else None
+                entry['single_key_status'] = r.status_code
+            except Exception as e:  # noqa: BLE001 - diagnostic only
+                entry['single_key_error'] = str(e)[:200]
+        entry['printable_bytes'] = len(pdf or b'')
+        rows = []
+        for page in (dp._oc_pdf_text_rows(pdf) if pdf else []):
+            for row in page:
+                text = ' '.join(str(run[3]).strip() for run in row if str(run[3]).strip())
+                if text and not PERSON_ROW_RE.search(text):
+                    rows.append(text[:200])
+        entry['rows'] = rows[:keep_rows]
+        entry['row_count'] = len(rows)
+        print(f"{slug} {key}: detail lines {None if lines is None else len(lines)}, "
+              f"printable {entry['printable_bytes']} bytes, {len(rows)} rows", flush=True)
+        for t in entry['rows']:
+            print(f"    {t}", flush=True)
+        for ln in entry['lines'] or []:
+            print(f"    line: {ln}", flush=True)
+        out.append(entry)
+        time.sleep(dp.MHD_DELAY)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--slugs', required=True, help='comma or space separated portal slugs')
@@ -527,10 +573,18 @@ def main(argv=None):
                          'rows are looked for in the listing')
     ap.add_argument('--null-details', action='store_true',
                     help='read the --details pages from food rows published with no score')
+    ap.add_argument('--keys', default='',
+                    help='inspection ids (space separated) whose detail page and printable to read '
+                         'on the first slug, to tell what kind of report each is')
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
     session = dp._mhd_session()
+    if args.keys.strip():
+        res = {'slug': slugs[0], 'keys': probe_keys(session, slugs[0], args.keys.split())}
+        with open(args.out, 'w', encoding='utf-8') as f:
+            json.dump(res, f, indent=1)
+        return 0
     if args.permit_list.strip():
         terms = []
         for t in args.permit_list.split():
