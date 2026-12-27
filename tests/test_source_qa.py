@@ -181,6 +181,23 @@ class LinkTest(unittest.TestCase):
         self.assertIs(d, own)
         self.assertEqual(how, 'url')
 
+    def test_a_url_value_every_document_holds_does_not_link(self):
+        # Georgia's report links all carry rtype=food_2015 and dsn=DHD_87:
+        # a clean visit (no lines to tell pages apart) tied on them with every
+        # facility history and the smallest one won (2026-12-26 run).
+        def history(fsim, extra=''):
+            return ('{"inspections": [{"date": "12-09-2026", "printablePath": '
+                    f'"_report_full.cfm?fsimID={fsim}&rtype=food_2015&dsn=DHD_87"{extra}}}]}}')
+        others = [doc(history(57567000 + i), url=f'https://ga.example/API/inspectionsData/F{i}')
+                  for i in range(6)]
+        own = doc(history(57568138, ', "notes": "' + 'x' * 500 + '"'),
+                  url='https://ga.example/API/inspectionsData/OWN', ctype='application/json')
+        r = record(day='2026-12-09', source_id='ga_57568138',
+                   url='https://ga.example/_report_full.cfm?fsimID=57568138&rtype=food_2015&dsn=DHD_87')
+        d, text, how, picked = q.link(r, others + [own], {r['source_url']: 1})
+        self.assertIs(d, own)
+        self.assertEqual(how, 'id')
+
     def test_page_with_fewer_parameters(self):
         page = doc('Taco Place\n11/03/2026\nCold holding at 50F observed', url='https://a.example/fac?f=7')
         r = record(lines=['Cold holding at 50F observed'], url='https://a.example/fac?f=7&insp=3')
@@ -370,6 +387,12 @@ class CoverageTest(unittest.TestCase):
         # a numbered violation is not a count (Chicago, 2026-12-09 CI run)
         self.assertEqual(counts('FOUND VIOLATION #58 FROM PREVIOUS REPORT #2629765'), [])
         self.assertEqual(counts('SEE VIOLATION #29 FOR CITATION.'), [])
+        # a date is not a count (Pennsylvania's violation popup, 2026-12-26 run)
+        self.assertEqual(counts('Inspection Violations: 12/14/2026\nWYO FIT CLUBS'), [])
+        self.assertEqual(counts('Violations: 12-14-2026'), [])
+        self.assertEqual(counts('Violations: 12.14.2026'), [])
+        self.assertEqual(counts('Violation(s): 1\n'), [1])
+        self.assertEqual(counts('Total Violations: 3. 4-601.11 Keep surfaces clean'), [3])
 
     def test_out_marks_are_grid_marks_not_prose(self):
         def marks(text):

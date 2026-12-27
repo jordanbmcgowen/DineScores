@@ -155,8 +155,10 @@ initial follow notes note'''.split())
 STATED_COUNT_RES = (
     # 'Violations: 3', not 'violations: 39. CONTAMINATION ...' (an item number),
     # nor 'VIOLATION 7-38-005' (Chicago's city code); '#' never counts:
-    # 'SEE VIOLATION #29' is the item numbered 29
-    re.compile(r'\b(?:total\s+)?violations?\s*(?:\(s\))?\s*:\s*(\d{1,2})\b(?!\.\s*[A-Za-z])(?!\s*-\s*\d)', re.I),
+    # 'SEE VIOLATION #29' is the item numbered 29; nor a date after the
+    # colon: Pennsylvania's popup heads its list 'Inspection Violations:
+    # 12/14/2026', which read as 12 violations (2026-12-26 run)
+    re.compile(r'\b(?:total\s+)?violations?\s*(?:\(s\))?\s*:\s*(\d{1,2})\b(?!\.\s*[A-Za-z])(?!\s*[-/]\s*\d)(?!\.\d)', re.I),
     # '4 violations', on one line ('0\nViolation 46: 1' is a CSV's item columns)
     re.compile(r'\b(\d{1,2})[ \t]+(?:total[ \t]+)?violations?\b(?!\s*(?:of|in|at))', re.I),
 )
@@ -1092,6 +1094,7 @@ def _day_part(doc, day):
 
 
 LINES_LINK_MAX_BYTES = 200_000     # an HTML page past this lists many records
+URL_NEEDLE_MAX_DOCS = 3            # a URL value held by more documents is the site's, not the record's
 LINES_LINK_MAX_TOKENS = 1500       # a document with more distinct words holds anyone's lines
 
 
@@ -1202,7 +1205,8 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
     own_url = bool(src) and url_counts.get(src, 0) <= 2
     src_path, src_q = _url_parts(src) if own_url else ('', set())
     # the ids in the record's own URL (a visit id, a permit number)
-    needles += [v for _, v in sorted(src_q) if len(v) >= 5 and re.search(r'\d', v) and v not in needles]
+    url_vals = [v for _, v in sorted(src_q) if len(v) >= 5 and re.search(r'\d', v) and v not in needles]
+    needles += url_vals
 
     def sibling(d):
         """A page at the record's own address, with the same parameters set
@@ -1224,13 +1228,22 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
     # not already hold its lines.
     if not any(_grounding(lines, excerpt(d, nd, day=day, lines=lines, dates=dates)) >= 0.95 for _, d, nd in cands):
         for needle in needles:
+            hits = []
             for d in docs:
                 if sibling(d):
                     continue
                 if has_id(d.url, needle):
-                    cands.append((2, d, needles))
+                    hits.append((2, d, needles))
                 elif doc_has_id(d, needle):
-                    cands.append((3, d, needles))
+                    hits.append((3, d, needles))
+            # a value of the record's URL that most documents hold is the
+            # site's, not the record's: the report template or the database
+            # in every inspection link ('rtype=food_2015', 'dsn=DHD_87'), on
+            # which Georgia's clean visits all tied and the smallest facility
+            # history won (2026-12-26 run)
+            if needle in url_vals and len(hits) > max(URL_NEEDLE_MAX_DOCS, len(docs) // 10):
+                continue
+            cands += hits
     how_by_rank = {0: 'url', 1: 'url', 2: 'id', 3: 'id', 4: 'name+date', 5: 'address+date', 6: 'lines+date'}
     if not cands:
         # the place's name, else its street address (a report can print the
