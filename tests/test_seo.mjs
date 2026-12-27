@@ -55,7 +55,9 @@ await test('slugify and display names', () => {
   assert.equal(slugify('St. Louis'), 'st-louis');
   assert.equal(slugify('Cañon City'), 'canon-city');
   assert.equal(slugify('A & W'), 'a-and-w');
-  assert.equal(displayName("Mcdonald'S Restaurant"), "Mcdonald's Restaurant");
+  assert.equal(displayName("Mcdonald'S Restaurant"), "McDonald's Restaurant");
+  // The slug is lower-cased, so tidying a name never moves its URL
+  assert.equal(restaurantPath('0123456789abcdef', 'Smokey Joe Bbq Llc'), '/restaurant/smokey-joe-bbq-llc-0123456789abcdef');
   assert.equal(restaurantPath('0123456789abcdef', "Joe'S Grill"), '/restaurant/joes-grill-0123456789abcdef');
   assert.equal(restaurantPath('0123456789abcdef', '***'), '/restaurant/0123456789abcdef');
 });

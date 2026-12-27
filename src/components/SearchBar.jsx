@@ -4,6 +4,7 @@ import { facilityKindLabel } from '../facilityKind.js';
 import { fetchSearchFromApi } from '../api.js';
 import { matchAreas, namesArea } from '../areaSearch.js';
 import { rankMatches, nearbyBbox, formatMiles } from '../searchRank.js';
+import { displayName } from '../displayName.js';
 
 const MAX_RESTAURANTS = 8;
 const API_LIMIT = 25;
@@ -270,7 +271,7 @@ export default function SearchBar({
                     <GradeLetter grade={item.r.vg} />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block font-bold text-[14px] truncate">{item.r.n}</span>
+                    <span className="block font-bold text-[14px] truncate">{displayName(item.r.n)}</span>
                     <span className="block text-[12px] text-ink-muted truncate">
                       {facilityKindLabel(item.r) ? `${facilityKindLabel(item.r)} · ` : ''}{item.r.a}{item.r.c ? ` · ${item.r.c}` : ''}
                     </span>

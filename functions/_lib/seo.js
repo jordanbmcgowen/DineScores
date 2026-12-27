@@ -14,6 +14,7 @@
 import { DEFAULT_GA_ID, LIVE_HOSTS } from './analytics_id.js';
 import { formatInspectionDate } from '../../src/datePrecision.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
+import { displayName } from '../../src/displayName.js';
 import { LIGHT, DARK } from '../../src/designTokens.js';
 
 export const SITE = 'https://dinescores.com';
@@ -75,10 +76,9 @@ export function slugify(text) {
     .replace(/-+$/g, '');
 }
 
-/** Source names arrive upper-cased and .title()d ("Mcdonald'S"); tidy for display. */
-export function displayName(name) {
-  return String(name || '').replace(/([A-Za-z])'S\b/g, "$1's").replace(/\s{2,}/g, ' ').trim();
-}
+/** Source names arrive upper-cased and .title()d ("Mcdonald'S", "Llc"):
+ * the map and the built pages tidy them the same way (src/displayName.js). */
+export { displayName };
 
 export function restaurantPath(id, name) {
   const slug = slugify(displayName(name));
