@@ -794,7 +794,22 @@ Cloudflare Pages builds on deploy, serves public/
   a selected city, metro or place, a picked search result) and NEVER the
   whole database: see the invariant below. Below z9 the donuts count the
   database through `/api/map-cells` (above), never by loading more
-  records; the search pill shows the true total from `/api/cities`. Basemap tiles are OpenFreeMap vector tiles since 2026-11-28 (free, no
+  records; the search pill shows the true total from `/api/cities`.
+  **data.js never holds up the page** (2026-12-27): `index.html` no longer
+  has a plain `<script src="data.js">` (the loading screen stayed until all
+  5.8 MB had arrived and run: 7 s on 4G, 32 s on a weak signal, in a phone
+  emulation). Its loader starts the file when the app calls
+  `window.loadEmbeddedData()` (`startEmbeddedLoad` in `App.jsx`: at once on
+  a computer, on a phone after its first nearby answer, a failed location
+  or a failed API probe; a 6 s timer otherwise), and the app waits on
+  `window.DATA_READY`, folding the file in under what the API already
+  loaded (`seedEmbedded`: embedded records first, as `recordPool.js`
+  expects). Until it lands an empty list says "Loading restaurants…", and
+  "Failed to load" shows only when the file AND the API failed. A shared
+  `#r/` link opens from the API without waiting for the file. Map at 1.2 s
+  and nearby list at 2.8 s on 4G (were 6.8 s and 7.2 s). Parsing the file
+  still costs about 2 s of a mid-range phone's main thread when it lands.
+  Basemap tiles are OpenFreeMap vector tiles since 2026-11-28 (free, no
   key, no quota; `src/basemap/style.js` merges the vendored positron and dark
   styles into one style and the theme toggle flips layer visibility, `node
   tests/test_basemap.mjs`). CARTO's raster tiles before that needed a key

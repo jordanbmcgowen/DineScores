@@ -19,6 +19,7 @@ import BrandMark from './components/BrandMark.jsx';
 import { lowScoresNear, lowScoreAt, NEAR_RADIUS_M } from './nearMe.js';
 import { LAZY_LIMIT, trimLazy, makeProtector, viewLoadBox, boxAround, fillMissingCoords } from './recordPool.js';
 import { newestByArea } from './sourceLag.js';
+import { isPhoneWidth } from './locateControl.js';
 import { reopenedLabel } from './reopened.js';
 import { facilityKindLabel } from './facilityKind.js';
 import { track, setUserProperties, restaurantParams, cleanSearchTerm, deepLinkVia } from './analytics.js';
@@ -86,7 +87,16 @@ export default function App() {
   // Each area's newest published inspection, from the embedded set only (it
   // keeps every city's newest records); see sourceLag.js.
   const [sourceAreas, setSourceAreas] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // The embedded file has arrived and been read (or failed): until then an
+  // empty list says it is loading, not that nothing is here
+  const [dataReady, setDataReady] = useState(false);
+  const embeddedReadyRef = useRef(null);
+  if (!embeddedReadyRef.current) {
+    let resolve;
+    const promise = new Promise(r => { resolve = r; });
+    embeddedReadyRef.current = { promise, resolve };
+  }
+  const apiProbedRef = useRef(Promise.resolve(false));
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState(() => restored?.q || '');
   const [debouncedSearch, setDebouncedSearch] = useState(() => restored?.q || '');
@@ -274,6 +284,8 @@ export default function App() {
       settled = true;
       track('locate', { result, via: 'load' });
       setOpenLocate(result === 'found' ? 'found' : 'failed');
+      // No fix: the map stays zoomed out, where the list is the embedded set
+      if (result !== 'found') startEmbeddedLoad();
     };
     if (!navigator.geolocation) { settle('unsupported'); return undefined; }
     let watchId = null;
@@ -435,39 +447,44 @@ export default function App() {
     }
   }, [userPos, allData, flyTo]);
 
-  // Load data
+  // Load data. The map shows at once and the embedded file (public/data.js,
+  // 24 MB, 5.8 MB over the wire) fills in behind it: index.html downloads it
+  // when startEmbeddedLoad() asks (the first nearby answer is in, or the API
+  // is down; a timer there otherwise) and hands it over by `DATA_READY`, so
+  // on a slow signal the file does not share the line with the nearby pins.
+  // Until 2026-12-27 data.js was a plain <script> ahead of the app, so the
+  // page showed only the loading screen until all of it had arrived and run:
+  // about 7 s for a first visit on 4G and 30 s on a weak signal, measured in
+  // a phone emulation, where the map and its nearby pins (the API's area
+  // loads, which never needed the file) now show in about 2 s.
   useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        // Embedded data.js is the only bulk source: it is refreshed weekly by
-        // CI and deployed with the site. The D1 API layers uncapped records
-        // on top once probed.
-        if (window.DATA && Array.isArray(window.DATA) && window.DATA.length > 0) {
-          const seeded = window.DATA.map(ensureVettedFields);
-          for (const r of seeded) if (r.i) knownIdsRef.current.add(r.i);
-          embeddedCountRef.current = seeded.length;
-          commitPool(seeded);
-          setSourceAreas(newestByArea(seeded));
-          openDeepLink(seeded);
-          openNearLink(seeded);
-        } else {
-          setError('Failed to load restaurant data. Please refresh.');
-        }
-      } catch (err) {
-        console.error('Data load failed:', err);
-        setError('Failed to load restaurant data. Please refresh.');
-      } finally {
-        setLoading(false);
-        // Remove loading overlay
-        const overlay = document.getElementById('loading-overlay');
-        if (overlay) {
-          overlay.classList.add('fade-out');
-          setTimeout(() => overlay.remove(), 500);
-        }
-      }
+    hideLoadingOverlay();
+    // A computer lists the embedded set at its opening view (no location
+    // asked yet, or a broadband line): no reason to wait. A phone waits for
+    // its first nearby answer (startEmbeddedLoad calls below).
+    if (!isPhoneWidth(window.innerWidth)) startEmbeddedLoad();
+    const embedded = Array.isArray(window.DATA) && window.DATA.length > 0;
+    if (embedded) seedEmbedded(window.DATA);
+    // A shared #r/ or #near/ link opens from the embedded record when the
+    // file is here already, else from the API without waiting for it
+    openDeepLink(embedded ? poolRef.current : []);
+    openNearLink(embedded ? poolRef.current : []);
+    if (embedded) {
+      embeddedReadyRef.current.resolve(true);
+    } else {
+      (window.DATA_READY || Promise.resolve(false)).then(() => {
+        const ok = Array.isArray(window.DATA) && window.DATA.length > 0;
+        if (ok) seedEmbedded(window.DATA);
+        embeddedReadyRef.current.resolve(ok);
+      });
     }
-    load();
+    // The map still works on the API alone; say so only when both failed
+    embeddedReadyRef.current.promise.then(ok => {
+      setDataReady(true);
+      if (!ok) apiProbedRef.current.then(api => {
+        if (!api) setError('Failed to load restaurant data. Please refresh.');
+      });
+    });
     // Probe the D1 API once; when reachable it reports the true database
     // size (the search pill's count) and switches on the lazy loaders below:
     // the area in view, the area around the user, a selected city or place.
@@ -477,17 +494,41 @@ export default function App() {
     // restaurants that was 185 MB of JSON per visit and a 3.8 GB page: every
     // iPhone browser killed the tab within 20 seconds of opening the site
     // ("Can't open this page"), with no interaction at all.
-    probeApi().then(probe => {
-      if (!probe) return;
+    apiProbedRef.current = probeApi().then(probe => {
+      if (!probe) { startEmbeddedLoad(); return false; }
       apiAvailableRef.current = true;
       setApiReady(true);
       setDbTotal(probe.total);
       setCityIndex(indexCities(probe.cities));
       // The zoomed-out map's true totals (one small, edge-cached request)
       fetchMapCells().then(cells => { if (cells) setMapCells(cells); });
+      return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The embedded records go first in the pool (recordPool.js keeps the first
+  // embeddedCountRef records and trims only what loaded on demand). Anything
+  // the API loaded before the file arrived stays after them, minus the places
+  // the file holds too: the embedded copy wins, as it did when the file came
+  // first, and takes the API's pin if it had none.
+  function seedEmbedded(raw) {
+    try {
+      const seeded = raw.map(ensureVettedFields);
+      const ids = new Set();
+      for (const r of seeded) if (r.i) ids.add(r.i);
+      const held = poolRef.current;
+      const lazy = held.filter(r => !r.i || !ids.has(r.i));
+      const twins = held.filter(r => r.i && ids.has(r.i));
+      const base = (twins.length && fillMissingCoords(seeded, twins)) || seeded;
+      for (const id of ids) knownIdsRef.current.add(id);
+      embeddedCountRef.current = base.length;
+      commitPool(lazy.length ? [...base, ...lazy] : base);
+      setSourceAreas(newestByArea(seeded));
+    } catch (err) {
+      console.error('Data load failed:', err);
+    }
+  }
 
   // What the user is using right now, read by the pool trim below
   const poolUseRef = useRef({});
@@ -643,7 +684,14 @@ export default function App() {
       openRec(rec);
     } else {
       fetchRestaurantDetail(id).then(full => {
-        if (!full) return;
+        if (!full) {
+          // The API is down: the embedded file may hold it
+          embeddedReadyRef.current.promise.then(() => {
+            const held = poolRef.current.find(x => x.i === id);
+            if (held) openRec(held);
+          });
+          return;
+        }
         const vetted = ensureVettedFields(full);
         mergeRecords([vetted]);
         openRec(vetted);
@@ -669,7 +717,13 @@ export default function App() {
       mark(rec);
     } else {
       fetchRestaurantDetail(near.id).then(full => {
-        if (!full) return;
+        if (!full) {
+          embeddedReadyRef.current.promise.then(() => {
+            const held = poolRef.current.find(x => x.i === near.id);
+            if (held) mark(held);
+          });
+          return;
+        }
         const vetted = ensureVettedFields(full);
         mergeRecords([vetted]);
         mark(vetted);
@@ -783,6 +837,7 @@ export default function App() {
     fetchBboxFromApi(box).then(({ records, truncated, box: asked }) => {
       inFlightRef.current.delete(key);
       mergeRecords(records);
+      startEmbeddedLoad();
       // Only mark fully covered when the API returned everything in the box
       // (the grid-snapped one it was asked for, which contains `box`); a
       // capped result means denser-than-one-page, so allow a tighter refetch.
@@ -791,7 +846,7 @@ export default function App() {
         if (coveredBoxesRef.current.length > 60) coveredBoxesRef.current.shift();
         setCoverTick(t => t + 1);
       }
-    }).catch(() => { inFlightRef.current.delete(key); });
+    }).catch(() => { inFlightRef.current.delete(key); startEmbeddedLoad(); });
   }, [mergeRecords]);
 
   // Make sure every restaurant around the user is loaded (the embedded file
@@ -820,8 +875,9 @@ export default function App() {
       w: userPos.lng - dLng, s: userPos.lat - dLat, e: userPos.lng + dLng, n: userPos.lat + dLat,
     }).then(({ records }) => {
       mergeRecords(records);
+      startEmbeddedLoad();
       if (records.length === 0) nearCellsRef.current = null; // API down: retry on the next move
-    }).catch(() => { nearFetchRef.current = null; nearCellsRef.current = null; });
+    }).catch(() => { nearFetchRef.current = null; nearCellsRef.current = null; startEmbeddedLoad(); });
   }, [userPos, apiReady, mergeRecords]);
 
   // What the search box offers besides the city index: the loaded records'
@@ -1195,15 +1251,15 @@ export default function App() {
     return formatInspectionDate(d, src);
   }
 
-  // Loading state — the HTML overlay handles it
-  if (loading) return null;
-
   // Banner + scoped items while a co-located stack is open
   const listItems = stack ? stack.records : visible;
   // Zoomed out, the count is the database's (cells), not the sample's
   const shownTotal = !stack && cellCount != null ? cellCount : listItems.length;
+  // Nothing to list yet because the embedded file is still on its way
+  const warming = !dataReady && !nearList && listItems.length === 0;
   const countLabel = nearList
     ? `${listItems.length.toLocaleString()} low ${listItems.length === 1 ? 'score' : 'scores'} within ½ mi`
+    : warming && !shownTotal ? 'Loading…'
     : `${shownTotal.toLocaleString()} ${shownTotal === 1 ? 'location' : 'locations'}`;
   // Not once the user has zoomed in on an area by hand: they found their spot
   const showLocatePrompt = openLocate === 'failed' && !userPos && !locatePromptClosed
@@ -1212,6 +1268,7 @@ export default function App() {
     && !(mapView && mapView.zoom >= VIEWPORT_ZOOM);
   const emptyState = nearList
     ? <NearMeEmpty locating={!userPos} />
+    : warming ? <ListLoading />
     : <EmptyState areaLabel={areaLabel} />;
   const stackBanner = stack && (
     <div className="shrink-0 px-4 py-2.5 bg-ink/[0.06] border-b border-line flex items-center justify-between gap-2">
@@ -1493,6 +1550,20 @@ export default function App() {
   );
 }
 
+// Ask index.html to download the embedded file now (once; see its loader)
+function startEmbeddedLoad() {
+  if (typeof window.loadEmbeddedData === 'function') window.loadEmbeddedData();
+}
+
+// The loading screen in index.html covers the page until the app has drawn
+// once; it fades out as the map appears.
+function hideLoadingOverlay() {
+  const overlay = document.getElementById('loading-overlay');
+  if (!overlay) return;
+  overlay.classList.add('fade-out');
+  setTimeout(() => overlay.remove(), 500);
+}
+
 function EmptyState({ areaLabel }) {
   return (
     <div className="p-10 text-center text-ink-muted">
@@ -1503,6 +1574,14 @@ function EmptyState({ areaLabel }) {
         {areaLabel ? `No locations found in ${areaLabel}` : 'No locations found'}
       </p>
       <p className="text-xs mt-1">Try adjusting your search or filters</p>
+    </div>
+  );
+}
+
+function ListLoading() {
+  return (
+    <div role="status" className="p-10 text-center text-ink-muted">
+      <p className="font-semibold text-ink-muted">Loading restaurants…</p>
     </div>
   );
 }

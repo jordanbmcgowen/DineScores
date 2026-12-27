@@ -104,8 +104,31 @@
       <noscript><p>The interactive map needs JavaScript. The state and city pages above work without it.</p></noscript>
     </main>
   </div>
-  <!-- Embedded dataset (regenerated weekly by CI) -->
-  <script src="data.js"></script>
+  <!-- Embedded dataset (regenerated weekly by CI): 24 MB, 5.8 MB over the
+       wire. It no longer holds up the page: the app shows the map and the
+       API's nearby places first, then calls loadEmbeddedData() once its
+       first nearby answer is in (or the API is down), and waits on
+       DATA_READY for the file. The timer is the backstop. Until 2026-12-27 a
+       plain <script src="data.js"> here kept the page on the loading screen
+       until every byte had arrived (about 7 s on 4G, 30 s on a weak signal). -->
+  <script>
+    (function () {
+      var started = false, done;
+      window.DATA_READY = new Promise(function (resolve) { done = resolve; });
+      window.loadEmbeddedData = function () {
+        if (started) return;
+        started = true;
+        var s = document.createElement('script');
+        s.src = '/data.js';
+        s.async = true;
+        try { s.fetchPriority = 'low'; } catch (e) { /* older browsers */ }
+        s.onload = function () { done(true); };
+        s.onerror = function () { done(false); };
+        document.body.appendChild(s);
+      };
+      setTimeout(window.loadEmbeddedData, 6000);
+    })();
+  </script>
   <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>
