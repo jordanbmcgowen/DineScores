@@ -2883,15 +2883,41 @@ read yet. The ones worth building next:
   `restaurant_redirects` row, so the old URL 301s to the merged record
   (`data/d1_seed_2026-12-07_restaurant_redirects.sql.gz` added them for the
   2026-12-03 merge).
-- **Houston posts weeks late; every weekly run re-reads 35 days.**
-  Searched 2026-12-02: October listed 500+ visits a week (the search cap),
-  Nov 5-11 302, Nov 12-18 six, Nov 19-25 one. The weekly window started the
-  day before the latest SHIPPED row, so a few early-posted rows carried it
-  past the backlog: the 2026-11-30 run shipped 7 records, and D1 held about
-  850 of October's 2,000+ (backfilled 2026-12-03 from 2026-07-01). Houston
-  now runs in the open-data pool (`socrata_jobs['houston']`, about half an
-  hour of detail pages) with `HOUSTON_REREAD_DAYS`, and skips inspections
-  in the known list before reading their detail pages.
+- **Houston is read from the health department's Hedgerow portal since
+  2026-12-27; the Tyler search's reader is off the weekly list, and its copy
+  of a visit is replaced, never kept beside the portal's.** The department
+  left houston-tx.healthinspections.us (`fetch_houston`, slug `houston`,
+  label 'Houston Health Dept': newest visit 2026-11-24, every search empty
+  since) for hhd-portal-prod.hedgerowsoftware.com (`fetch_houston_portal`,
+  `HH_PORTALS['houstonhh']`, slugs `houstonportal` / `houstonhh`, Sundays,
+  label 'Houston Health Department', prefix `hhd_`, `metro` ''). Never run
+  `houston` and `houstonportal` in the same period. What differs from the
+  family's other tenants (the section comment above `HOU_PLACES_PATH`):
+  the list holds a row per grease trap ('<name> - Grease Trap', 11,195 of
+  24,670) and enforcement files ('ILLEGAL ESTABLISHMENT OPERATION'), left
+  out by name (`HOU_NOT_FOOD_RE`); only the new system's visits ship
+  ('Routine', 'Re-inspection', 'Complaint', 'Change of Ownership', from
+  2026-11-17): the visits migrated from the old system ('Routine
+  Inspection (001)' ...) carry an EMPTY checklist, their findings are the
+  stored `hou_` rows. No score is published (hazardScore reads 0 on visits
+  citing 13 items), so risk is 100 - 5P - 2PF - C over the department's own
+  severities, as the old reader computed it. criticalInfractionCount is 0
+  on visits citing Priority items (`'count_fields': ()`), so an empty
+  checklist is clean only with a hazardScore of 0 and no re-inspection
+  within 14 days (`empty_needs_zero_score`). **The place**: `_hou_place`
+  (the config's `place_fn`) gives a row the old reader's name, street and
+  town (always 'Houston') and, where its `_kkm_key` is a stored place's,
+  that place's spelling (`data/houston_places.json`, 19,190 of 20,065
+  stored places; under `HOU_PLACES_MIN` stops the group). The API answers
+  5,000 places a town, so Houston's table was built with `scripts/
+  place_table.py --bbox` (the box read in 0.05-degree cells); a place with
+  no pin was not in it and ships under the portal's spelling, and the
+  Saturday merge folds such pairs once both feeds hold one visit
+  (`SUCCESSORS`). **The visit**: `'supersedes': 'hou_'` (the Hedgerow
+  reader passes it on like the MHD one). A point published with under four
+  decimals (`coord_min_decimals`: 3,200 rows round to a kilometre) ships
+  no pin, or it would replace a stored one; the geocoder places it. Tests:
+  `python3 -m unittest tests.test_houston_portal`.
 - **Austin's addresses carry the state and ZIP since about December 2026;
   the id is the street and town without them.** The dataset (`ecmv-9xxi`, a
   rolling three years: 19,991 visits at 6,432 facilities on 2026-12-18) was

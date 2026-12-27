@@ -110,6 +110,9 @@ HOUSE_RE = re.compile(r'\s*(\d[\w-]*)')
 SUCCESSORS = {
     'Austin Open Data': ('Austin-Travis County Health Dept', 'atx_', True),
     'Sacramento County Open Data': ('Sacramento County Health Dept', 'sac_', False),
+    # Houston's Tyler search to its Hedgerow portal (2026-12-27): neither
+    # publishes a score, each computed its own, so a shared day is enough.
+    'Houston Health Dept': ('Houston Health Department', 'hou_', False),
 }
 
 
