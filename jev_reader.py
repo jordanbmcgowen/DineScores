@@ -1213,6 +1213,23 @@ class JudgmentCache:
         return path
 
 
+# A line whose people's names the pipeline took out (dinescores_pipeline
+# unname_records, before this reader runs) -> the line as it was read, with
+# the name in. judge_texts looks a line up under its old text first, so a
+# line judged before keeps its own answer (no request, no change of grade),
+# and stores that answer under the new text too, so the run's cache file
+# holds the line without the name and D1 readers that look lines up by their
+# stored text find it.
+TEXT_ALIASES = {}
+
+
+def alias_text(new, old):
+    """Record that `new` is `old` with people's names taken out."""
+    nn, no = normalize_text(new), normalize_text(old)
+    if nn and no and nn != no:
+        TEXT_ALIASES.setdefault(nn, no)
+
+
 def record_questions(rec):
     """The questions a cache record was asked: its 'n', or all three for the
     records written before 2026-12-06, which were always asked all three."""
@@ -1274,6 +1291,7 @@ class JevReader:
             'latency_total': 0.0, 'latency_max': 0.0, 'cache_files_written': [],
             'hazard_verified_alone': 0, 'hazard_changed_on_verify': 0,
             'questions_asked': {q: 0 for q in QUESTIONS}, 'hazard_not_asked': 0,
+            'lines_unnamed_alias': 0,
         }
 
     @classmethod
@@ -1314,7 +1332,18 @@ class JevReader:
         results = {}
         misses = []
         for nt, key in wanted.items():
-            rec = self.cache.get(key)
+            rec = None
+            if nt in TEXT_ALIASES:
+                # the line as it was read first: two lines that differ only in
+                # a name may have been answered differently
+                old = self.cache.get(judgment_key(TEXT_ALIASES[nt], QUESTION_SET_VERSION, self.client.model))
+                if old is not None:
+                    rec = dict(old, k=key, t=nt)
+                    if self.cache.get(key) != rec:
+                        self.cache.put(key, rec)
+                    self.stats['lines_unnamed_alias'] += 1
+            if rec is None:
+                rec = self.cache.get(key)
             need = self.questions_for(nt)
             lacking = tuple(q for q in need if rec is None or q not in record_questions(rec))
             if rec is not None and not lacking:
