@@ -717,11 +717,13 @@
   },
   "Georgia": {
    "last_run": {
+    "alert": false,
     "at": "2026-12-27",
+    "backfill": true,
     "detail": "",
-    "latest": "2026-12-23",
-    "records": 876,
-    "run": "52135390252",
+    "latest": "2026-12-13",
+    "records": 4385,
+    "run": "52187486312",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -2386,7 +2388,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261227T233656Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261227T234152Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2397,52 +2399,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 68367,
-    "regex": 26322
+    "jev": 3345,
+    "regex": 3931
    },
    "summary": {
-    "jev": 52307,
-    "regex": 42382
+    "jev": 6775,
+    "regex": 501
    }
   },
-  "distinct_texts": 60,
-  "elapsed_s": 135.4,
+  "distinct_texts": 7134,
+  "elapsed_s": 137.6,
   "f_vs_regex": {
-   "agree": 20532,
-   "jev_only": 0,
-   "regex_only": 8
+   "agree": 2631,
+   "jev_only": 2,
+   "regex_only": 17
   },
-  "lines": 94689,
-  "lines_with_judgment": 94689,
+  "lines": 7276,
+  "lines_with_judgment": 7276,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 1,
-   "hazard_verified_alone": 0,
-   "input_tokens": 3297,
-   "latency_max": 0.06308627128601074,
-   "latency_total": 0.06308627128601074,
-   "lines_asked": 2,
-   "lines_cached": 58,
+   "hazard_not_asked": 242,
+   "hazard_verified_alone": 11,
+   "input_tokens": 381944,
+   "latency_max": 0.27759432792663574,
+   "latency_total": 3.7510104179382324,
+   "lines_asked": 285,
+   "lines_cached": 6849,
    "lines_fallback": 0,
-   "lines_judged": 2,
-   "lines_unnamed_alias": 0,
+   "lines_judged": 285,
+   "lines_unnamed_alias": 8,
    "mode": "decide",
-   "output_tokens": 763,
+   "output_tokens": 105469,
    "questions_asked": {
     "category": 0,
-    "hazard": 1,
-    "summary": 2
+    "hazard": 43,
+    "summary": 285
    },
    "request_failures": 0,
-   "requests": 1
+   "requests": 35
   },
   "record_errors": 0,
-  "records": 21294,
-  "records_with_violations": 20540,
+  "records": 4385,
+  "records_with_violations": 2650,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
