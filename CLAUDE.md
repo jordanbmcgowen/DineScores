@@ -2580,7 +2580,25 @@ read yet. The ones worth building next:
   its window, so holding the oldest unread one kept the window two months
   long (140 minutes of listing before the first notice) and Louisiana's
   latest sat at 2026-09-28 for a month. A manual refresh's
-  `louisiana_notice_minutes` input raises the budget for a catch-up. A Georgia row has no county: the
+  `louisiana_notice_minutes` input raises the budget for a catch-up.
+  **A notice already stored is not read or shipped again** (2026-12-27):
+  each run re-ships its window plus 14 days, and D1's upsert writes what
+  the run read over what it holds, so a notice the budget left unread went
+  out on its titles and wiped the narrative an earlier run had stored (the
+  weekly run of 2026-12-27 read 2,142 of 4,886 notices and re-shipped 2,742
+  on titles; that night D1 held 111,678 Louisiana inspections on titles
+  alone against 10,790 with the inspector's words, 16,639 of them a place's
+  latest visit). `data/louisiana_notices.json` (`LA_NOTICES_FILE`, set by
+  `refresh-data.yml`; source_id -> date, `LA_NOTICES_KEEP_DAYS` 400) lists
+  every notice read; an inspection on it with the same day is taken out of
+  the run's records (`_la_enrich_factory`), so the budget goes to notices
+  never read. The workflow commits the file with data.js and the freshness
+  file, only when D1 took the run, and `push_refresh_commit.sh` three-way
+  merges it like the freshness file. Unset (tests, the source QA audit),
+  every notice is read and shipped as before. A failed or unread notice is
+  not listed and is tried again while its day is in a window. Seeded from
+  the D1 export of 2026-12-27 (6,135 stored narratives since 2025-11-22).
+  Tests: `tests/test_louisiana.py` (`StoredNoticeTests`). A Georgia row has no county: the
   county EH phone (`GA_ATLANTA_EH_PHONES`) is the only 'Atlanta' signal, and
   Gwinnett/Newton/Rockdale are re-checked by county filter every run so they
   stay on the MHD `gwinnett` slug. **A list page that 500s on every try while

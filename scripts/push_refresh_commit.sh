@@ -13,6 +13,8 @@
 #   data/source_freshness.json  a three-way JSON merge (scripts/merge_json_3way.py:
 #                               what either side changed, the run's value
 #                               where both did)
+#   data/louisiana_notices.json the same merge (each run adds the notices it
+#                               read; both runs' additions are kept)
 #   anything else               the rebase is aborted and the step fails, as
 #                               before
 # A push that loses a race with another push is retried from the top (three
@@ -69,8 +71,8 @@ resolve_conflicts() {
         remerge_data_js || { echo "::error::re-merging this run's records into main's data.js failed."; return 1; }
         git add public/data.js || return 1
         ;;
-      data/source_freshness.json)
-        echo "data/source_freshness.json changed on main during the run: three-way merge."
+      data/source_freshness.json|data/louisiana_notices.json)
+        echo "$f changed on main during the run: three-way merge."
         local tmp
         tmp="$(mktemp -d)"
         git show ":1:$f" > "$tmp/base.json" 2>/dev/null || : > "$tmp/base.json"
