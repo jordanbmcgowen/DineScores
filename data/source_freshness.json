@@ -1530,11 +1530,14 @@
   },
   "Pennsylvania": {
    "last_run": {
-    "at": "2026-12-23",
+    "alert": false,
+    "at": "2026-12-27",
+    "backfill": true,
     "detail": "",
-    "latest": "",
-    "records": 0,
-    "status": "empty"
+    "latest": "2026-10-21",
+    "records": 203,
+    "run": "52156552406",
+    "status": "ok"
    },
    "latest": "2026-12-19"
   },
@@ -2227,7 +2230,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261227T170000Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261227T190757Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2238,51 +2241,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2814,
-    "regex": 11421
+    "jev": 229,
+    "regex": 41
    },
    "summary": {
-    "jev": 12641,
-    "regex": 1594
+    "jev": 252,
+    "regex": 18
    }
   },
-  "distinct_texts": 13229,
-  "elapsed_s": 183.4,
+  "distinct_texts": 259,
+  "elapsed_s": 103.4,
   "f_vs_regex": {
-   "agree": 2318,
-   "jev_only": 5,
-   "regex_only": 6
+   "agree": 102,
+   "jev_only": 0,
+   "regex_only": 1
   },
-  "lines": 14235,
-  "lines_with_judgment": 14235,
+  "lines": 270,
+  "lines_with_judgment": 270,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 5,
-   "hazard_not_asked": 9065,
-   "hazard_verified_alone": 397,
-   "input_tokens": 18213808,
-   "latency_max": 0.45584630966186523,
-   "latency_total": 178.20201349258423,
-   "lines_asked": 12526,
-   "lines_cached": 703,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 5,
+   "hazard_verified_alone": 1,
+   "input_tokens": 15125,
+   "latency_max": 0.22272872924804688,
+   "latency_total": 0.2947115898132324,
+   "lines_asked": 8,
+   "lines_cached": 251,
    "lines_fallback": 0,
-   "lines_judged": 12526,
+   "lines_judged": 8,
+   "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 4726883,
+   "output_tokens": 3408,
    "questions_asked": {
     "category": 0,
-    "hazard": 3461,
-    "summary": 12526
+    "hazard": 3,
+    "summary": 8
    },
    "request_failures": 0,
-   "requests": 1441
+   "requests": 2
   },
   "record_errors": 0,
-  "records": 2576,
-  "records_with_violations": 2329,
+  "records": 203,
+  "records_with_violations": 103,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
