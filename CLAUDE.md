@@ -2096,9 +2096,12 @@ read yet. The ones worth building next:
   five of them "the food permit was expired" under the cited item 1a, whose
   stock sentence Jev gives no phrase): by Jev's phrase, by the regex's
   phrase, by its own words for pests, a permit, a food manager's
-  certificate and a hand sink (`NOTE_CITED_TOPICS`: a note about roaches
-  under a cited pest item is that item's detail; the text rule still reads
-  it, so a live roach is an F all the same), and by pointing at the notes
+  certificate, a hand sink and hot water (`NOTE_CITED_TOPICS`: a note about
+  roaches under a cited pest item is that item's detail; the text rule still
+  reads it, so a live roach is an F all the same; for hot water the note
+  must speak of it too, since its phrase is the sink's: "3 compartment sink
+  needs to reach 110 degrees F" read 'Dishwasher not sanitizing' under a
+  cited 5-103.11, Austin 2025-10-01), and by pointing at the notes
   ("See inspector notes on second page": no note of that visit counts,
   `NOTE_CITED_REFERS_RE`). Hot and cold holding stay two problems. It errs
   toward not counting: a second problem of a cited kind goes uncounted,
@@ -2117,7 +2120,11 @@ read yet. The ones worth building next:
   'note-priority_foundation' / 'note-core') and read each beside the
   visit's cited lines.** A note never
   counts when it reports an earlier problem fixed, points at a cited item
-  ("see violation"), is advice alone with no reading or observation, or
+  ("see violation"), is advice alone with no reading or observation, is
+  nothing but a quotation (`NOTE_QUOTED_RE`: the complaint's words, not what
+  the inspector saw; Austin 2025-07-07, '"touching face without gloves and
+  then handling food"' beside "Inspector did not observe any bare hand
+  contact"), or
   names nothing wrong (`note_states_defect`: a defect word or a pest seen,
   outside "no evidence of" / "not observed" sentences, or a temperature of
   46-134 F; Jev names the topic of an in-range reading, "QUAT residual
