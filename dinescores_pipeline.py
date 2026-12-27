@@ -20435,26 +20435,64 @@ def fetch_wichitafalls(since_date=None, limit=None):
     return _fetch_hedgehog('wichitafalls', since_date, limit)
 
 
-# ─── WILLIAMSON COUNTY, TX (WCCHD inspection-scores zip snapshot) ───────────
+# ─── WILLIAMSON COUNTY, TX (WCCHD public inspections export, Quickbase) ─────
 # The Williamson County and Cities Health District (Round Rock, Georgetown,
 # Cedar Park, Leander, Hutto, Taylor, Liberty Hill, Jarrell and the
-# Williamson-county parts of Austin and Pflugerville) publishes its scores
-# as a Yelp-LIVES-style zip on Google Cloud Storage: businesses.csv
-# (business_id,name,address,city,state), inspections.csv (business_id,date
-# YYYYMMDD,score,result,type) and feed_info.xlsx (feed_date). The one
-# ~260 KB object IS the whole history (2021-12 on; 12,145 permits and 6,734
-# inspections in the 2026-10-29 snapshot), so a run is a single GET and the
-# weekly window is a client-side filter on the date column. A snapshot that
-# arrives truncated or reshaped (a missing member, no feed_date, too few
-# rows, more than WM_MAX_BAD_ROW_SHARE unparseable rows) is REFUSED with a
-# RuntimeError rather than shipped as "fewer inspections": the merge keeps
-# last week's records and the run goes red. The feed carries no violation
-# text, no coordinates and no zip: records ship with violations [] and
-# main() geocodes them (Census batch, as for Austin).
+# Williamson-county parts of Austin and Pflugerville) published its scores
+# until 2026-11-23 as a Yelp-LIVES-style zip on Google Cloud Storage
+# (businesses.csv, inspections.csv, feed_info.xlsx; WM_ZIP_URL, newest row
+# 2026-11-20, no longer linked). Its Inspection Scores page now embeds a
+# Quickbase app, "WCCHD EH Public Portal (EOTI)", whose "WCCHD Public
+# Inspections" table (bv7giszuf) exports a CSV to anyone: one GET of
+# WM_CSV_URL (three redirects that set cookies, which requests follows)
+# answered 3,068 inspections, 2024-12-26 to 2026-12-22, on 2026-12-27, with
+# the columns Project Number, Project Name, Address, Inspection Type,
+# Inspection Date (MM-DD-YYYY), Inspection Result, # of Demerits and
+# Inspection Score % ('81%'). Quickbase's robots.txt lets ordinary agents
+# read app tables and turns away only named AI crawlers, so it is read under
+# the owner's standing rule for such sites: one GET a run with the honest
+# DineScores agent. The export is a rolling two years, read whole each run; the
+# weekly window is a client-side filter on the date. Each row is translated
+# into the old feed's inspections.csv row (_wm_export_rows), so the rest of
+# the reader is the zip reader's, unchanged:
+#   * Measured against the last zip on the 2,857 permit-days both hold:
+#     the same number of visits a day and, on the 2,852 with one, the same
+#     score; 'Inspection Score %' equals 100 - '# of Demerits' on every row
+#     (a row where they disagree is unparseable). Results: Passed -> Pass, Failure (Unsatisfactory) ->
+#     Fail, Imminent Health Hazard -> IHH, Compliance -> Pass (the zip said
+#     Pass on all 10). Types carry ' (OLD)' on visits moved from the old
+#     system: Compliance Inspection -> Followup, every routine type (Routine,
+#     First Routine, Mobile Inspection (Routine)) -> Routine, as the zip had
+#     them. The permit numbers are the zip's (GE-, CP-, RR-, 2024-912-FFE;
+#     two renumbered ones are mapped back, WM_PERMIT_RENUMBERED), so source_ids ('wcchd_<permit>_<YYYYMMDD>', '_2' for a second distinct
+#     row of a day, worst first) are the same ids for the same visits.
+#   * The place: a restaurant's id hashes its name, address and town, and
+#     the export spells them differently from businesses.csv for about a
+#     quarter of the permits ('115 SUNDANCE PKWY 340 ROUND ROCK TX 78681'
+#     for '115 SUNDANCE PKWY, 340' / 'ROUND ROCK'; '(OUT OF BUSINESS)',
+#     '(CHOW)' after names), which would file every visit of those places
+#     under a second record. So a permit the zip shipped keeps its stored
+#     spelling: data/williamson_permits.json (scripts/williamson_permit_table.py)
+#     holds the 2,040 food permits the frozen zip held inspections for, as
+#     its businesses.csv spelled them, and 17 more it no longer listed
+#     (closed or sold since the first load) as d1_seed_2026-11-03_williamson
+#     stored them; a missing table or one under WM_PERMITS_MIN stops the
+#     run. Any other permit (new since, or never listed) has no stored record
+#     to keep and takes the export's name less the district's status notes
+#     and its address split at the town (WM_TOWNS and the table's towns,
+#     longest first). When most of those cannot be placed the export changed
+#     shape and the run raises.
+# The feed carries no violation text, no coordinates and no zip: records
+# ship with violations [] and main() geocodes them (Census batch, as for
+# Austin). A response that is truncated or reshaped (a missing column, too
+# few rows, more than WM_MAX_BAD_ROW_SHARE unparseable rows) is REFUSED with
+# a RuntimeError rather than shipped as "fewer inspections": the merge keeps
+# last week's records and the run goes red.
 #
 # Scoring: `score` is the county's official 100-point Inspection Score
-# (100 - demerits on its form; < 70 is a Fail, which holds for every Fail
-# row in the feed). It is copied to original_score and risk_score
+# (100 - demerits on its form; < 70 is a Fail; the export also marks 4
+# visits at 70 or more Failure, two of them at 100, which the score still
+# grades). It is copied to original_score and risk_score
 # (clamped to 0..100); a score <= 0 is an arithmetic artefact (eight rows
 # from 2022-23 run to -532) and is dropped with a warning, not shipped as
 # unscored. 'IHH' (Imminent Health Hazard: a closure "not score-related",
@@ -20471,30 +20509,18 @@ def fetch_wichitafalls(since_date=None, limit=None):
 # and stays. The district's own permits are dropped by address (every one
 # of the 35 permits at its 355 Texas Ave office is internal: 'TEST',
 # 'TEST 355', 'ABC Food', 'WCCHD', 'Food Sampling', a SNAP-Ed station) and
-# by 'TEST'-style name elsewhere. Rows whose business_id has no
-# businesses.csv row (13 food permits, 0.44% of the food rows in the
-# 2026-10-29 file), no name or no usable city are dropped with a WARNING
-# count.
+# by 'TEST'-style name elsewhere. Rows with no name or no usable city are
+# dropped with a WARNING count.
 #
-# Late rows and the re-read margin: businesses.csv lists ISSUED permits, so
-# a new restaurant's pre-opening inspections sit in inspections.csv for
-# months before their business row appears (every 2026-numbered orphan in
-# the 2026-10-29 file carried a permit number above the newest one in
-# businesses.csv; the oldest was 85 days past its inspection), and the
-# feed's 2026-H2 volume suggests rows may be entered late too. A weekly
-# window that starts the day before the newest shipped row would never see
-# them again, so in weekly mode the window never starts later than
-# WM_REREAD_DAYS ago: the whole file is one GET anyway, and the data.js
-# merge and the D1 upserts are idempotent, so re-shipping a few hundred
-# rows a week costs nothing. A freshness hold is deliberately NOT used for
-# an orphan: it would pin the recorded latest at the orphan's date for
-# three runs (the report would flag the group STALE for a lag that is the
-# source's) and then give the record up, sooner than the orphans observed
-# resolve. Vocabulary drift fails closed: a result outside Pass/Fail/IHH is
-# an unparseable row (the result is what carries a closure, so it never
-# ships on its score alone) and more than WM_MAX_BAD_ROW_SHARE of them
-# refuses the snapshot, as does a businesses.csv that covers less than
-# 1 - WM_MAX_ORPHAN_SHARE of the food-establishment rows.
+# The re-read margin: a row entered late is older than the newest shipped
+# one, and the zip listed a new restaurant's pre-opening inspections months
+# before its business row, so in weekly mode the window never starts later
+# than WM_REREAD_DAYS ago: the whole export is one GET anyway, and the
+# data.js merge and the D1 upserts are idempotent, so re-shipping a few
+# hundred rows a week costs nothing. No freshness hold is used. Vocabulary
+# drift fails closed: a result outside Pass/Fail/IHH is an unparseable row
+# (the result is what carries a closure, so it never ships on its score
+# alone) and more than WM_MAX_BAD_ROW_SHARE of them refuses the export.
 #
 # Identity: 'ROUND ROCK' / 'Round rock' / 'round rock' are one city, so
 # name, address and city are normalised (whitespace collapsed, a stray
@@ -20511,34 +20537,60 @@ import io
 import zipfile
 import xml.etree.ElementTree as ET
 
-WM_ZIP_URL = 'https://storage.googleapis.com/ehyelp/WCCHD%20Food%20Inspections.zip'
+WM_CSV_URL = 'https://wcchd.quickbase.com/db/bv7giszuf?a=q&qid=1&dlta=xs~'
+WM_ZIP_URL = 'https://storage.googleapis.com/ehyelp/WCCHD%20Food%20Inspections.zip'   # frozen 2026-11-23
 WM_SOURCE_PAGE = 'https://www.wcchd.org/healthy_spaces/inspection_scores.php'
 WM_SOURCE = 'Williamson County and Cities Health District'
 WM_GROUP = 'Williamson County'
 WM_MEMBERS = ('feed_info.xlsx', 'businesses.csv', 'inspections.csv')
 WM_BUSINESS_FIELDS = ('business_id', 'name', 'address', 'city', 'state')
 WM_INSPECTION_FIELDS = ('business_id', 'date', 'score', 'result', 'type')
+WM_EXPORT_FIELDS = ('project number', 'project name', 'address', 'inspection type', 'inspection date',
+                    'inspection result', '# of demerits', 'inspection score %')
+WM_PERMITS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'williamson_permits.json')
+WM_PERMITS_MIN = 2000          # 2,057 food permits the zip held inspections for
 # Request pacing (module globals so tests can patch them).
-WM_TIMEOUT = 120              # seconds for the one GET (a ~260 KB object)
+WM_TIMEOUT = 120              # seconds for the one GET (a ~370 KB CSV)
 WM_RETRIES = 3                # attempts: connection errors, timeouts, 429 and 5xx retry
 WM_RETRY_DELAY = 10           # seconds before the second attempt, doubled each time
-# Snapshot sanity. The 2026-10-29 feed held 6,734 inspections and 12,145
-# permits (a registry that only grows: temporary permits stay listed) with
-# 0 unparseable rows and 24 food-establishment rows (0.44%) without a
-# businesses.csv row; a file far outside that is a truncated upload or a
-# changed layout, not a quiet month.
+# Export sanity. The 2026-12-27 export held 3,068 inspections over two years
+# with 0 unparseable rows; a file far outside that is a truncated answer or
+# a changed layout, not a quiet month.
 WM_MIN_INSPECTION_ROWS = 1000
-WM_MIN_BUSINESS_ROWS = 6000
 WM_MAX_BAD_ROW_SHARE = 0.01   # blank id, bad date or score, or a result outside WM_RESULTS
-WM_MAX_ORPHAN_SHARE = 0.05    # food rows with no businesses.csv row (0.4% is normal)
-# Weekly mode re-reads at least this far back (see the section comment): a
-# pre-opening inspection ships once its business row appears, a row entered
-# late ships on the next run. 0 disables the margin.
+# Permits the table does not hold are placed from the export's Address; when
+# more than this share of them (and at least WM_UNPLACED_MIN) cannot be split
+# at a known town, the column changed shape.
+WM_MAX_UNPLACED_SHARE = 0.5
+WM_UNPLACED_MIN = 10
+# Weekly mode re-reads at least this far back (see the section comment).
+# 0 disables the margin.
 WM_REREAD_DAYS = 180
 WM_IHH_RISK_CAP = 55          # a closure grades F (the Orange County / San Diego rule)
 # Keyed by the upper-cased feed value; anything else is an unparseable row.
 WM_RESULTS = {'PASS': 'Pass', 'FAIL': 'Fail', 'IHH': 'Imminent Health Hazard - closed'}
+# The export's results in the old feed's words (measured on 2,852 visits both held).
+WM_EXPORT_RESULTS = {'PASSED': 'Pass', 'FAILURE (UNSATISFACTORY)': 'Fail',
+                     'IMMINENT HEALTH HAZARD': 'IHH', 'COMPLIANCE': 'Pass'}
 WM_TYPES = {'Routine': 'Routine', 'Followup': 'Follow-up'}
+# The towns an export Address is split at, beside those the permit table
+# names: every town businesses.csv listed twice or more (Pflugerville, Bertram,
+# Elgin, Manor ... hold no inspected permit yet) and the county's other places.
+WM_TOWNS = ('Round Rock', 'Georgetown', 'Cedar Park', 'Leander', 'Taylor', 'Hutto', 'Liberty Hill', 'Austin',
+            'Jarrell', 'Granger', 'Florence', 'Pflugerville', 'Thrall', 'Bertram', 'Coupland', 'Elgin', 'Manor',
+            'Thorndale', 'Bartlett', 'Weir', 'Walburg', 'Schwertner', 'Andice', 'Jonestown', 'Lago Vista',
+            'Brushy Creek')
+# The district's status notes after a name in the export: 'KUNG FU TEA (Out
+# of Business)', 'WOK TOGO (CHOW)', 'Planet Nutrition (OOB)', "ARBY'S
+# (Closed)", 'AFC SUSHI @RANDALLS #1896 - Out of Business', 'Bar-B-Q
+# Boutique - Revocation', 'Riva Ridge Memory Care Center - Remodel'.
+WM_STATUS_NOTE_RE = re.compile(
+    r'\s*(?:\(\s*(?:out of business|oob|closed|chow|no longer serving food)\s*\)'
+    r'|-\s*(?:out of business|closed|revocation|remodel|observational request only)\s*$)', re.I)
+# Permits the export files under another number than the zip did, measured
+# on 2026-12-27 (the same visit, name and address): their visits keep the
+# zip's permit, so the source_id and the place stay the stored ones.
+WM_PERMIT_RENUMBERED = {'RR-0090-FFE': 'RR-0090-FFEC', '2024-1766-FFER': '2024-1766-FFE'}
 # Programs that are not fixed food establishments, by permit-number code.
 WM_OUT_OF_SCOPE = (
     ('temporary event booth', re.compile(r'-TFP$')),
@@ -20552,7 +20604,6 @@ WM_OUT_OF_SCOPE = (
 # uses elsewhere; a real "Test Kitchen" stays.
 WM_TEST_NAME_RE = re.compile(r'^\s*test(?:\s*$|\s+(?:project|preopen|permit|record|account)\b)', re.I)
 WM_TEST_ADDRESS_RE = re.compile(r'^355\s+Texas\b', re.I)
-_WM_XLSX_NS = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
 # Tokens .title() must not lower-case: Texas road codes and compass points
 # in addresses ('FM 1105', 'IH 35', 'NE Inner Loop'), company codes in names.
 _WM_ROAD_CODES = re.compile(r'\b(Fm|Rm|Rr|Cr|Sh|Ih|Us|Tx|Ne|Nw|Se|Sw)\b')
@@ -20606,64 +20657,17 @@ def _wm_out_of_scope(business_id):
     return None
 
 
-def _wm_read_feed_info(xlsx_bytes):
-    """feed_info.xlsx (one sheet: a header row and a value row) -> dict of
-    column -> value, read with zipfile + xml.etree. feed_date comes back as
-    'YYYY-MM-DD'. Raises ValueError when there is no sheet, no value row or
-    no parseable feed_date."""
-    with zipfile.ZipFile(io.BytesIO(xlsx_bytes)) as x:
-        names = x.namelist()
-        sheets = sorted(n for n in names if re.fullmatch(r'xl/worksheets/sheet\d+\.xml', n))
-        if not sheets:
-            raise ValueError('feed_info.xlsx has no worksheet')
-        shared = []
-        if 'xl/sharedStrings.xml' in names:
-            for si in ET.fromstring(x.read('xl/sharedStrings.xml')).iter(f'{_WM_XLSX_NS}si'):
-                shared.append(''.join(t.text or '' for t in si.iter(f'{_WM_XLSX_NS}t')))
-        sheet = ET.fromstring(x.read(sheets[0]))
-    cells = {}
-    for c in sheet.iter(f'{_WM_XLSX_NS}c'):
-        m = re.fullmatch(r'([A-Z]+)(\d+)', c.get('r') or '')
-        if not m:
-            continue
-        kind = c.get('t')
-        if kind == 'inlineStr':
-            val = ''.join(t.text or '' for t in c.iter(f'{_WM_XLSX_NS}t'))
-        else:
-            v = c.find(f'{_WM_XLSX_NS}v')
-            val = (v.text or '') if v is not None else ''
-            if kind == 's':
-                try:
-                    val = shared[int(val)]
-                except (ValueError, IndexError):
-                    raise ValueError(f'feed_info.xlsx cell {c.get("r")} points at a missing shared string')
-        cells.setdefault(int(m.group(2)), {})[m.group(1)] = val.strip()
-    filled = sorted(r for r, cols in cells.items() if any(cols.values()))
-    if len(filled) < 2:
-        raise ValueError('feed_info.xlsx has no value row under its header')
-    header, values = cells[filled[0]], cells[filled[1]]
-    info = {key.lower(): values.get(col, '') for col, key in header.items() if key}
-    m = re.fullmatch(r'(\d{4})(\d{2})(\d{2})(?:\.0+)?', info.get('feed_date', ''))
-    if not m:
-        raise ValueError(f"feed_info.xlsx has no parseable feed_date ({info.get('feed_date')!r})")
-    iso = f'{m.group(1)}-{m.group(2)}-{m.group(3)}'
-    datetime.strptime(iso, '%Y-%m-%d')          # ValueError when not a date
-    info['feed_date'] = iso
-    return info
-
-
 def _wm_download(url=None):
-    """GET the snapshot. Connection errors, timeouts, 429 and 5xx are retried
+    """GET the export. Connection errors, timeouts, 429 and 5xx are retried
     WM_RETRIES times with a growing delay, never past the fetch deadline
-    (_WmDeadlineCut); any other status raises at once: the district's page
-    has linked the object under a wrong name before ('.zip1' -> 403), so a
-    403/404 means the feed moved or went private, not that it is empty.
-    Returns (bytes, response headers)."""
-    url = url or WM_ZIP_URL
+    (_WmDeadlineCut); any other status raises at once: a 403/404 means the
+    export moved or is no longer public, not that it is empty. Returns
+    (bytes, response headers)."""
+    url = url or WM_CSV_URL
     delay, last = WM_RETRY_DELAY, ''
     for attempt in range(1, WM_RETRIES + 1):
         try:
-            r = requests.get(url, headers={'User-Agent': CHROME_UA, 'Accept': 'application/zip,*/*'},
+            r = requests.get(url, headers={'User-Agent': NOMINATIM_USER_AGENT, 'Accept': 'text/csv,*/*'},
                              timeout=WM_TIMEOUT)
         except requests.RequestException as e:
             last = f'{type(e).__name__}: {e}'
@@ -20671,21 +20675,22 @@ def _wm_download(url=None):
             if r.status_code == 200:
                 return r.content, r.headers
             if r.status_code != 429 and r.status_code < 500:
-                raise RuntimeError(f'Williamson County: HTTP {r.status_code} for {url} — the snapshot '
-                                   f'object has moved or is no longer public')
+                raise RuntimeError(f'Williamson County: HTTP {r.status_code} for {url} — the inspections '
+                                   f'export has moved or is no longer public')
             last = f'HTTP {r.status_code}'
         if attempt < WM_RETRIES:
             if _past_deadline():
-                raise _WmDeadlineCut(f'fetch deadline reached while retrying the snapshot download ({last})')
-            log.warning(f"Williamson County: snapshot download failed ({last}); retry {attempt} in {delay}s")
+                raise _WmDeadlineCut(f'fetch deadline reached while retrying the export download ({last})')
+            log.warning(f"Williamson County: export download failed ({last}); retry {attempt} in {delay}s")
             time.sleep(delay)
             delay *= 2
-    raise RuntimeError(f'Williamson County: could not download the snapshot after {WM_RETRIES} attempts ({last})')
+    raise RuntimeError(f'Williamson County: could not download the export after {WM_RETRIES} attempts ({last})')
 
 
 def _wm_unzip(content):
-    """The three LIVES members by basename (a folder inside the zip would be
-    tolerated); raises RuntimeError on a non-zip or a missing member."""
+    """The three LIVES members of the old zip by basename (a folder inside
+    the zip would be tolerated); raises RuntimeError on a non-zip or a
+    missing member. Read only to build the permit table now."""
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as z:
             by_base = {}
@@ -20700,12 +20705,12 @@ def _wm_unzip(content):
 
 
 def _wm_rows(data, fields, member):
-    """csv.DictReader over a CSV member (UTF-8 with or without a BOM; a
-    cp1252 re-export is accepted with a warning, since its curly quotes
-    decode to the same characters) -> list of dicts with lower-cased keys
-    and '' for missing values. Raises RuntimeError when the bytes decode as
-    neither (a lossy decode would re-key every restaurant with a non-ASCII
-    name and strand its history) or the header lacks a LIVES column."""
+    """csv.DictReader over a CSV (UTF-8 with or without a BOM; a cp1252
+    re-export is accepted with a warning, since its curly quotes decode to
+    the same characters) -> list of dicts with lower-cased keys and '' for
+    missing values. Raises RuntimeError when the bytes decode as neither (a
+    lossy decode would re-key every restaurant with a non-ASCII name and
+    strand its history) or the header lacks a column."""
     try:
         text = data.decode('utf-8-sig')
     except UnicodeDecodeError:
@@ -20727,42 +20732,138 @@ def _wm_rows(data, fields, member):
     return rows
 
 
+def wm_permit_table_rows(businesses, inspections):
+    """businesses.csv and inspections.csv rows of the old zip -> {permit:
+    [name, address, city, state]} as published, for the food permits with a
+    name and an inspection (the ones the zip reader ever shipped; the first
+    row of a permit wins, as it took it). The table
+    data/williamson_permits.json holds (scripts/williamson_permit_table.py)."""
+    inspected = {r.get('business_id', '') for r in inspections}
+    permits = {}
+    for b in businesses:
+        bid = b.get('business_id', '')
+        if (not bid or bid in permits or bid not in inspected or _wm_out_of_scope(bid)
+                or not ' '.join((b.get('name') or '').split())):
+            continue
+        permits[bid] = [b.get('name', ''), b.get('address', ''), b.get('city', ''), b.get('state', '')]
+    return permits
+
+
+def _wm_permit_table(path=None):
+    """{permit: businesses.csv-shaped row} from data/williamson_permits.json.
+    Raises when the table is missing or short: without it a quarter of the
+    places would be filed again under the export's spelling."""
+    path = path or WM_PERMITS_PATH
+    try:
+        with open(path, encoding='utf-8') as f:
+            permits = json.load(f).get('permits') or {}
+    except (OSError, ValueError) as e:
+        raise RuntimeError(f"Williamson County: the permit table {path} is unreadable ({e}): nothing fetched")
+    if len(permits) < WM_PERMITS_MIN:
+        raise RuntimeError(f"Williamson County: the permit table holds {len(permits)} permits "
+                           f"(expected {WM_PERMITS_MIN}+): nothing fetched")
+    return {bid: dict(zip(WM_BUSINESS_FIELDS, [bid] + list(v))) for bid, v in permits.items()}
+
+
+def _wm_export_place(bid, name, address, towns):
+    """A permit the table does not hold, placed from the export: the name
+    without the district's status notes, the Address ('<street> <TOWN> TX
+    <zip>') split at the last known town. city is '' when no town fits."""
+    while True:
+        cleaned = WM_STATUS_NOTE_RE.sub('', name or '').strip()
+        if cleaned == (name or '').strip():
+            break
+        name = cleaned
+    a = ' '.join((address or '').split())
+    a = re.sub(r',?\s+(?:TX|Texas)(?:\s+\d{5}(?:-\d{4})?)?(?:\s+United States)?\s*$', '', a, flags=re.I)
+    for town in towns:
+        m = re.search(r'(?:^|[\s,])(' + re.escape(town) + r')\s*,?\s*$', a, re.I)
+        if m and a[:m.start(1)].strip(' ,'):
+            return {'business_id': bid, 'name': name, 'address': a[:m.start(1)].strip(' ,'),
+                    'city': m.group(1), 'state': 'TX'}
+    return {'business_id': bid, 'name': name, 'address': a, 'city': '', 'state': 'TX'}
+
+
+def _wm_export_type(raw):
+    """The export's inspection type in the old feed's words."""
+    t = re.sub(r'\s*\(OLD\)\s*$', '', ' '.join((raw or '').split()), flags=re.I)
+    low = t.lower()
+    if low.startswith('compliance'):
+        return 'Followup'
+    if 'routine' in low:
+        return 'Routine'
+    return t
+
+
+def _wm_export_rows(data):
+    """The export -> (inspections, places): each row as the old feed's
+    inspections.csv row (business_id, date YYYYMMDD, score, result, type;
+    a value that does not translate is left as published, so the reader's
+    own checks count it unparseable) and {permit: (name, address)} as the
+    export prints them (a permit's first row)."""
+    rows = _wm_rows(data, WM_EXPORT_FIELDS, 'the inspections export')
+    inspections, places = [], {}
+
+    def num(s):
+        try:
+            return float(s)
+        except ValueError:
+            return None
+    for r in rows:
+        bid = WM_PERMIT_RENUMBERED.get(r['project number'], r['project number'])
+        m = re.fullmatch(r'(\d{1,2})-(\d{1,2})-(\d{4})', r['inspection date'])
+        day = f'{m.group(3)}{int(m.group(1)):02d}{int(m.group(2)):02d}' if m else r['inspection date']
+        score = r['inspection score %'].rstrip('%').strip()
+        s, d = num(score), num(r['# of demerits'])
+        if s is not None and d is not None and abs(s - (100 - d)) > 0.5:
+            score = ''                  # the score and the demerits disagree
+        result = WM_EXPORT_RESULTS.get(r['inspection result'].upper(), r['inspection result'])
+        inspections.append({'business_id': bid, 'date': day, 'score': score, 'result': result,
+                            'type': _wm_export_type(r['inspection type'])})
+        if bid and bid not in places:
+            places[bid] = (r['project name'], r['address'])
+    return inspections, places
+
+
 def fetch_williamson(since_date=None, limit=None):
     since = requested = str(since_date)[:10] if since_date else None
     if since and WM_REREAD_DAYS:
         # Never start later than the re-read margin: a row the district
-        # adds late (a pre-opening inspection whose business row appears
-        # months after it) must still fall inside a later run's window.
+        # adds late must still fall inside a later run's window.
         floor = (datetime.now() - timedelta(days=WM_REREAD_DAYS)).strftime('%Y-%m-%d')
         if since > floor:
             since = floor
-    log.info(f"Fetching Williamson County (WCCHD) snapshot (since={since}"
+    log.info(f"Fetching Williamson County (WCCHD) inspections export (since={since}"
              + (f", widened from {requested} by the {WM_REREAD_DAYS}-day re-read margin"
                 if since != requested else '') + f", limit={limit})")
     if _past_deadline():
-        _set_group_status(WM_GROUP, 'skipped', 'fetch deadline reached before the snapshot was read')
+        _set_group_status(WM_GROUP, 'skipped', 'fetch deadline reached before the export was read')
         return []
+    table = _wm_permit_table()
     try:
-        content, headers = _wm_download()
+        content, _ = _wm_download()
     except _WmDeadlineCut as e:
         log.warning(f"Williamson County: {e}")
         _set_group_status(WM_GROUP, 'skipped', str(e))
         return []
-    members = _wm_unzip(content)
-    try:
-        info = _wm_read_feed_info(members['feed_info.xlsx'])
-    except (ValueError, ET.ParseError, zipfile.BadZipFile) as e:
-        raise RuntimeError(f'Williamson County: unreadable feed_info.xlsx ({e})')
-    businesses = _wm_rows(members['businesses.csv'], WM_BUSINESS_FIELDS, 'businesses.csv')
-    inspections = _wm_rows(members['inspections.csv'], WM_INSPECTION_FIELDS, 'inspections.csv')
-    if len(inspections) < WM_MIN_INSPECTION_ROWS or len(businesses) < WM_MIN_BUSINESS_ROWS:
-        raise RuntimeError(f'Williamson County: snapshot has only {len(inspections)} inspection rows and '
-                           f'{len(businesses)} business rows (expect >= {WM_MIN_INSPECTION_ROWS} / '
-                           f'{WM_MIN_BUSINESS_ROWS}); refusing a truncated feed')
-    by_id = {}
-    for b in businesses:
-        if b['business_id']:
-            by_id.setdefault(b['business_id'], b)
+    inspections, export_places = _wm_export_rows(content)
+    if len(inspections) < WM_MIN_INSPECTION_ROWS:
+        raise RuntimeError(f'Williamson County: the export has only {len(inspections)} inspection rows '
+                           f'(expect >= {WM_MIN_INSPECTION_ROWS}); refusing a truncated answer')
+    towns = sorted({t for t in (_wm_city(b['city']) for b in table.values()) if t} | set(WM_TOWNS),
+                   key=lambda t: (-len(t), t))
+    by_id, placed_from_export = {}, set()
+    for bid, (name, address) in export_places.items():
+        if bid in table:
+            by_id[bid] = table[bid]
+        elif _wm_out_of_scope(bid) is None:
+            by_id[bid] = _wm_export_place(bid, name, address, towns)
+            placed_from_export.add(bid)
+    unplaced = sorted(b for b in placed_from_export if not by_id[b]['city'])
+    if len(unplaced) >= WM_UNPLACED_MIN and len(unplaced) > WM_MAX_UNPLACED_SHARE * len(placed_from_export):
+        raise RuntimeError(f'Williamson County: {len(unplaced)} of {len(placed_from_export)} permits the table '
+                           f'does not hold have an Address with no known town (e.g. '
+                           f'{export_places[unplaced[0]][1]!r}); the export changed shape')
 
     parsed, bad, unknown_results = [], 0, defaultdict(int)
     for row in inspections:
@@ -20785,28 +20886,20 @@ def fetch_williamson(since_date=None, limit=None):
                            f'(> {WM_MAX_BAD_ROW_SHARE:.0%}'
                            + (f'; results outside {sorted(WM_RESULTS)}: {dict(unknown_results)}'
                               if unknown_results else '')
-                           + '); refusing a reshaped feed')
+                           + '); refusing a reshaped export')
     if unknown_results:
         log.warning(f"Williamson County: dropped {sum(unknown_results.values())} rows whose result is "
                     f"outside {sorted(WM_RESULTS)} ({dict(unknown_results)}); a result the fetcher "
                     f"cannot read may be a closure, so it never ships on its score alone")
-    # businesses.csv must cover the food-establishment rows: a truncated or
-    # re-keyed permit file would otherwise drop most of the window as
-    # orphans under a WARNING while the group reported 'ok'.
-    food_rows = [p for p in parsed if _wm_out_of_scope(p[0]) is None]
-    orphans = sum(1 for p in food_rows if p[0] not in by_id)
-    if food_rows and orphans > WM_MAX_ORPHAN_SHARE * len(food_rows):
-        raise RuntimeError(f'Williamson County: {orphans} of {len(food_rows)} food-establishment rows have '
-                           f'no businesses.csv row (> {WM_MAX_ORPHAN_SHARE:.0%}; 0.4% is normal); refusing '
-                           f'a snapshot whose businesses.csv does not cover its inspections')
     newest = max(p[1] for p in parsed)
     window = [p for p in parsed if since is None or p[1] >= since]
     in_margin = sum(1 for p in window if requested and p[1] < requested)
-    log.info(f"  Williamson County: feed_date {info['feed_date']}, newest inspection {newest}; "
-             f"{len(inspections)} inspection rows ({bad} unparseable), {len(businesses)} permits "
-             f"({orphans} food rows without one), {len(window)} rows since {since or 'the start of the file'}"
+    log.info(f"  Williamson County: newest inspection {newest}; {len(inspections)} inspection rows "
+             f"({bad} unparseable), {len(by_id) - len(placed_from_export)} permits from the table, "
+             f"{len(placed_from_export)} placed from the export ({len(unplaced)} with no known town), "
+             f"{len(window)} rows since {since or 'the start of the export'}"
              + (f" ({in_margin} of them before {requested}, in the re-read margin)" if in_margin else '')
-             + f"; {len(content)} bytes, etag {headers.get('ETag')}, last-modified {headers.get('Last-Modified')}")
+             + f"; {len(content)} bytes")
 
     quality, scope = defaultdict(int), defaultdict(int)
     built, seen = [], set()
@@ -20817,7 +20910,7 @@ def fetch_williamson(since_date=None, limit=None):
             continue
         biz = by_id.get(bid)
         if biz is None:
-            quality['no businesses.csv row (a permit not issued yet)'] += 1
+            quality['no place for the permit'] += 1
             continue
         name = _wm_title(biz['name'])
         if not name:
