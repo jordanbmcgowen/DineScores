@@ -1215,11 +1215,11 @@ class JudgmentCache:
 
 # A line whose people's names the pipeline took out (dinescores_pipeline
 # unname_records, before this reader runs) -> the line as it was read, with
-# the name in. judge_texts looks a line up under its old text when its new
-# one is not cached, so a line judged before keeps its answer (no request, no
-# change of grade), and stores that answer under the new text too, so the
-# run's cache file holds the line without the name and D1 readers that look
-# lines up by their stored text find it.
+# the name in. judge_texts looks a line up under its old text first, so a
+# line judged before keeps its own answer (no request, no change of grade),
+# and stores that answer under the new text too, so the run's cache file
+# holds the line without the name and D1 readers that look lines up by their
+# stored text find it.
 TEXT_ALIASES = {}
 
 
@@ -1332,13 +1332,18 @@ class JevReader:
         results = {}
         misses = []
         for nt, key in wanted.items():
-            rec = self.cache.get(key)
-            if rec is None and nt in TEXT_ALIASES:
+            rec = None
+            if nt in TEXT_ALIASES:
+                # the line as it was read first: two lines that differ only in
+                # a name may have been answered differently
                 old = self.cache.get(judgment_key(TEXT_ALIASES[nt], QUESTION_SET_VERSION, self.client.model))
                 if old is not None:
                     rec = dict(old, k=key, t=nt)
-                    self.cache.put(key, rec)
+                    if self.cache.get(key) != rec:
+                        self.cache.put(key, rec)
                     self.stats['lines_unnamed_alias'] += 1
+            if rec is None:
+                rec = self.cache.get(key)
             need = self.questions_for(nt)
             lacking = tuple(q for q in need if rec is None or q not in record_questions(rec))
             if rec is not None and not lacking:

@@ -46,6 +46,7 @@ def main(argv=None):
     out = args.out or os.path.join(args.dir, f'jev_{stamp}_unname.jsonl.gz')
     copies = {}                     # new key -> record
     seen = changed = differ = 0
+    differ_by = {}                  # question -> pairs answered differently
     for name in sorted(os.listdir(args.dir)):
         if not name.endswith('.jsonl.gz') or os.path.join(args.dir, name) == out:
             continue
@@ -70,6 +71,10 @@ def main(argv=None):
                 prior = copies.get(key)
                 if prior is not None and prior.get('_from') != t and answers_of(prior) != answers_of(rec):
                     differ += 1
+                    a, b = answers_of(prior), answers_of(rec)
+                    for q in set(a) | set(b):
+                        if a.get(q) != b.get(q):
+                            differ_by[q] = differ_by.get(q, 0) + 1
                 if prior is None or str(rec.get('ts') or '') >= str(prior.get('ts') or ''):
                     copies[key] = dict(rec, k=key, t=new, _from=t)
     with gzip.open(out, 'wt', encoding='utf-8') as fh:
@@ -78,7 +83,7 @@ def main(argv=None):
             fh.write(json.dumps(rec, ensure_ascii=False, separators=(',', ':')) + '\n')
     print(f'{seen:,} cached answers read; {changed:,} lines change; {len(copies):,} written to '
           f'{os.path.relpath(out, REPO)}; {differ:,} lines that differ only in a name were answered differently '
-          f'(the newest answer kept)')
+          f'(the newest answer kept; by question: {differ_by})')
 
 
 if __name__ == '__main__':
