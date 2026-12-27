@@ -82,8 +82,9 @@ class PestDenialTests(unittest.TestCase):
             self.assertEqual(dp.text_cap_of_lines([(line, True)]), 'F', line)
 
     def test_the_stored_fs_the_count_found(self):
-        # every line behind one of the 142 F's that rested on a denied word
-        self.assertEqual(len(DENIALS['real']['minor']), 142)
+        # every line behind one of the 142 F's that rested on a denied word, and
+        # the 17 read while the stored grades were moved (whole text of cut lines)
+        self.assertEqual(len(DENIALS['real']['minor']), 159)
         for case in DENIALS['real']['minor']:
             self.assertTrue(dp.pest_finding_is_minor(case['text']), case['text'][:200])
             self.assertFalse(_old_minor(case['text']), case['text'][:200])
