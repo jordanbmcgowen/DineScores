@@ -14061,9 +14061,23 @@ def _mhd_placard_followups(records, display_name):
 # also present ("Food + Liquid Waste" is a food program and must be kept).
 _MHD_NON_FOOD_RE = re.compile(r'pool|swim|\bspa\b|septic', re.I)
 _MHD_FOOD_RE = re.compile(r'food|restaurant|retail|grocer|meat|bakery|deli|market|caf', re.I)
+# An inspection TYPE that names a tattoo studio, a campground, a hotel or a
+# pool is that program's form even under a food permit's programName, unless
+# the type itself names food. The 2026-12-27 grades export held 165 such
+# visits at 157 places listed as restaurants (Utah County's 'Body Art
+# Inspection (2025 Code)' at 133 tattoo and brow studios, all A; Yolo's
+# 'Body Art Routine Inspection'; Tennessee's 'Organized Campgrounds',
+# 'Tattoo Studios' and 'Hotels Motels Inspection'; Casper's 'HotelReport';
+# VDH's 'Tourist/Lodging Pool'), and no type with a food word in it matched.
+# 'Child Care Food Service' and 'Summer Camp Food Service' are kitchens and
+# stay.
+_MHD_NON_FOOD_TYPE_RE = re.compile(r'body\s*art|tattoo|piercing|campground|hotel|motel|lodging', re.I)
 
 
 def _mhd_is_food_record(rec):
+    itype = str(rec.get('inspectionType') or '')
+    if _MHD_NON_FOOD_TYPE_RE.search(itype) and not _MHD_FOOD_RE.search(itype):
+        return False
     combined = ' '.join(str(rec.get(k) or '') for k in
                         ('programName', 'inspectionType', 'permitType'))
     if not combined.strip():
