@@ -358,6 +358,10 @@ towns' InstantInspector pages, since 2026-12-24)
 and Spokane County WA (Spokane, Spokane Valley, Cheney, Liberty Lake, Airway
 Heights, Deer Park, Mead; the Health District's yearly report file, visits
 of 2025, the items cited with no points or words, since 2026-12-24)
+and Weatherford TX (the city's permit site, each license's inspection scores
+and notes, visits since 2022, since 2026-12-28)
+and Pearland TX (the city's restaurant results list, each place's latest
+letter grade, since 2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -738,6 +742,15 @@ Cloudflare Pages builds on deploy, serves public/
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.
+  **Taps answer before the work they start** (2026-12-27, measured with a
+  4x CPU slowdown, a mid-range phone): the grade chips set `gradeFilter`
+  and the list, pins and donuts read `gradeShown` (`useDeferredValue`), so
+  a chip shows pressed in 40 ms, not 0.4-0.5 s. The search box's restaurant
+  and city scans run on the deferred query, and each record's lower-cased
+  name and address (`matchKind`, a WeakMap) and each city's folded name
+  (`formsOf`) are kept between keys: median key 140 ms to 40 ms. The list
+  sort runs on every area load: work a distance out once per record and
+  compare ISO dates as strings, never localeCompare (294 ms to 96 ms).
   **Opening a restaurant never resets the map, and Back closes it**
   (owner, 2026-12-14: "whenever you click into one of the restaurants, it
   goes back to the default page"). A list pick no longer flies to street
@@ -794,7 +807,22 @@ Cloudflare Pages builds on deploy, serves public/
   a selected city, metro or place, a picked search result) and NEVER the
   whole database: see the invariant below. Below z9 the donuts count the
   database through `/api/map-cells` (above), never by loading more
-  records; the search pill shows the true total from `/api/cities`. Basemap tiles are OpenFreeMap vector tiles since 2026-11-28 (free, no
+  records; the search pill shows the true total from `/api/cities`.
+  **data.js never holds up the page** (2026-12-27): `index.html` no longer
+  has a plain `<script src="data.js">` (the loading screen stayed until all
+  5.8 MB had arrived and run: 7 s on 4G, 32 s on a weak signal, in a phone
+  emulation). Its loader starts the file when the app calls
+  `window.loadEmbeddedData()` (`startEmbeddedLoad` in `App.jsx`: at once on
+  a computer, on a phone after its first nearby answer, a failed location
+  or a failed API probe; a 6 s timer otherwise), and the app waits on
+  `window.DATA_READY`, folding the file in under what the API already
+  loaded (`seedEmbedded`: embedded records first, as `recordPool.js`
+  expects). Until it lands an empty list says "Loading restaurants…", and
+  "Failed to load" shows only when the file AND the API failed. A shared
+  `#r/` link opens from the API without waiting for the file. Map at 1.2 s
+  and nearby list at 2.8 s on 4G (were 6.8 s and 7.2 s). Parsing the file
+  still costs about 2 s of a mid-range phone's main thread when it lands.
+  Basemap tiles are OpenFreeMap vector tiles since 2026-11-28 (free, no
   key, no quota; `src/basemap/style.js` merges the vendored positron and dark
   styles into one style and the theme toggle flips layer visibility, `node
   tests/test_basemap.mjs`). CARTO's raster tiles before that needed a key
@@ -9902,6 +9930,65 @@ read yet. The ones worth building next:
   read: 207 inspections, A 168, B 38, C 1. Smoke and vape shops, pharmacies
   and dollar stores go by `SGN_EXCLUDED_NAME_RE` in both. Tests:
   `tests/test_rowlett_nacogdoches.py`.
+- **Weatherford TX is read from the city's GovBuilt permit site**
+  (`fetch_weatherford`, `WFD_`, group 'Weatherford TX', slug
+  `weatherford`, metro 'DFW', Sundays, 2026-12-28). Two public JSON answers
+  asked with `X-Requested-With: XMLHttpRequest`: the Food Establishment
+  Operating Licenses (`PublicReport/GetAllContentToolModels`, `Start` is a
+  1-based PAGE number, 200 a page; 2,602 licenses, 1,980 of them
+  'Histo-License' rows imported in 2024) and each license's inspections
+  (`GetCaseOrLicenseInspectionsByCaseIdOrLicenseId`: date, score, the
+  inspector's notes as HTML; visits since 2022). **The license rows also
+  carry the applicant's name and phone: `_wfd_licenses` keeps neither.**
+  robots.txt is Cloudflare's managed file (named AI crawlers turned away),
+  read as DineScores under the 2026-12-24 rule; a 403, 429 or non-JSON page
+  stops the run. One place holds several licenses spelled differently
+  ("Papa John's" at '1314 S Main St 104 104', "Papa Johns" at '1314 S MAIN
+  ST'; LongHorn at '325 E I-20' and '325 E INTERSTATE 20'): licenses are
+  grouped by house number and the name's first word (`_wfd_place_key`), the
+  license with the newest visit gives the spelling, and a visit filed under
+  two licenses ships once. The score is the Texas form's 0-100, shipped as
+  is. Words in the score box ('Unscored', 'Pass', 'Final CO Health',
+  'Follow-up inspection' ...) ship nothing, nor do permit visits whose notes
+  open 'Health Review', 'Certificate of Occupancy' or 'Remodel Inspection'
+  (`WFD_PERMIT_VISIT_RE`: plan reviews and pre-opening visits, 100 nearly
+  always); a visit whose notes say the city closed the place for a health
+  reason is an F (`_wfd_closed`; not a gas leak, fire or remodel). Notes
+  ship in full as note lines, less the attachment pointer and bare visit
+  labels ('Courtesy and Complaint Investigation' types the visit). Hotels,
+  dollar stores, pharmacies and the jail go by name as in the other Texas
+  score sources. A weekly run reads the licenses that are not Expired,
+  Withdrawn or Denied plus those changed since 30 days before the window
+  (about 1.4 s a license); a backfill window, or a run in a month's first
+  week, reads all of them (about an hour), which catches a seasonal stand
+  inspected on an expired license. `source_url` is the permit site's
+  license search by street (`SEARCH_PREFIXES` in `src/officialLink.js`).
+  A visit whose note only names a concession stand (a school district's
+  ball-field stands are inspected under the school's license) ships nothing
+  (`WFD_CONCESSION_RE`). First read (2026-12-27, all 2,602 licenses): 1,320
+  inspections of 293 places, 2022-01-03 to 2026-12-20 (A 250, B 42, C 1 on
+  the blend); only 7 visits carry notes (most bodies are the attachment
+  pointer or a label); one closure (Papa John's, 2025-03-10, no hot water).
+  Tests: `tests/test_weatherford.py`.
+- **Pearland TX is the city's results list on its GIS host, letters
+  only** (`fetch_pearland`, `PRL_`, group 'Pearland TX', slug `pearland`,
+  Sundays, 2026-12-28). gis.pearlandtx.gov/Web/RestaurantOpenData (no
+  robots.txt; www.pearlandtx.gov is behind Akamai), 20 rows a page, newest
+  first with `sortOrder=date_desc`, each row a place's latest visit: name,
+  street, the posted letter, the date and a report PDF named for the
+  permit. The PDFs are never read: a sample of 20 found 7 missing and every
+  other one an older visit than the row's. The city's bands (A 92-100, B
+  84-91, C 76-83, a number at 75 or below) are not DineScores', so a
+  letter ships at the middle of DineScores' band for the same letter
+  (`PRL_LETTER_SCORE` 95 / 85 / 75, the owner's 2026-12-12 rule for
+  letter-only sources) and a place keeps the city's letter; a number ships
+  as itself, a closure word is an F, anything else raises. Every run reads
+  all 25 pages (`_prl_rows`, `PRL_PAUSE` apart) through `_citytbl_fetch`
+  (now taking `read_rows`, `name_fn` and `url_fn`), so history builds week by
+  week. `source_url` is the list searched for the place's name
+  (`SEARCH_PREFIXES`). 2026-12-27: 495 rows, 473 shipped (A 432, B 36, C 5),
+  newest 2026-09-18, so the source shows as posting late. Tests:
+  `tests/test_pearland.py`.
 - **Burleson TX is an Inspect2Go portal with no date filter; the city's
   score ships and the report's comments table gives the lines.**
   `fetch_burleson` (`BUR_`, group 'Burleson TX', slug `burleson`, Sundays,

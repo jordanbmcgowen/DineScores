@@ -52,9 +52,11 @@ export default function SearchBar({
   // Cities (with their state), metros and places, nearest the map first.
   // Places also match on their aliases and on any word ("water" →
   // WaterColor, WaterSound; "30a" → the corridor).
+  // (on the deferred query, as the restaurants are: scanning every city on
+  // each keystroke held the key press up to a quarter second on a phone)
   const areaItems = useMemo(
-    () => (areas ? matchAreas(q, areas, rankOrigin) : []),
-    [q, areas, rankOrigin]);
+    () => (areas ? matchAreas(scanQ, areas, rankOrigin) : []),
+    [scanQ, areas, rankOrigin]);
 
   // Full-database matches (debounced): the area around the origin first,
   // and the whole country as well so a name with no nearby match is found.
