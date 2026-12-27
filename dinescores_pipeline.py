@@ -2681,10 +2681,13 @@ def has_active_pest_or_sewage(text):
 # trapped pests, or names no pest but ants; a record whose every pest line is
 # minor is capped at C ("Caution") instead. Live pests, droppings, nests and
 # gnawing, an infestation, and every sewage line still force the F. The test
-# errs toward the F: any live-evidence word in the line, negated or not ("no
-# live roaches seen", "no droppings"), keeps it, and so does a line this code
-# cannot place. Jev still only answers "is a vermin named here"; the split is
-# code, so no cached answer changes.
+# errs toward the F: a live-evidence word in the line keeps it, and so does a
+# line this code cannot place. Jev still only answers "is a vermin named
+# here"; the split is code, so no cached answer changes.
+# A live-evidence word the inspector DENIES is not evidence (see
+# _pest_word_denied below): until then "2 dead cockroaches in the sticky pad.
+# No live activity observed." was an F and the same finding without its
+# second sentence a C.
 PEST_DEAD_OR_TRAPPED_RE = re.compile(
     r'\bdead\b|\bdeceased\b|\bcarcass(?:es)?\b|\btrap(?:s|ped)?\b|\bglue\s*(?:boards?|traps?)\b|'
     r'\bsticky\b|\bmonitor(?:ing)?\s+(?:devices?|stations?|boards?)\b', re.I)
@@ -2716,6 +2719,188 @@ def _unnegated_activity(t):
     return False
 
 
+# ── A live-evidence word the inspector denies ───────────────────────────────
+# "Observed 2 dead cockroaches on a glue board. No live activity observed at
+# the time of inspection." is the same finding as its first sentence alone,
+# which is a C; the second sentence, the inspector's own reassurance, made it
+# an F because it holds the word "live". Counted read-only over the 2026-12-25
+# grades export (1,028,581 places, 26,905 F's): 146 F's rest on nothing but
+# such a line, 101 of them in California (Santa Clara 34, San Mateo 20,
+# Sacramento 20, Napa 10), 95 with a department score of 90 or more. Every one
+# was read by hand; they and the findings a looser reading softened are the
+# tests (tests/data/pest_denials.json).
+#
+# A word is denied only by a denial in its own sentence that sits ON it:
+#   - "no", "none", "zero", "without", "free of", "absence of", "negative
+#     for" before the word ("No live roaches or droppings seen");
+#   - "not" / "never" / "n't" only through a verb of seeing ("did not observe
+#     any live roaches", "(not live pests observed)"): "not in service ... two
+#     live roaches crawl" and "dead roaches not removed, live roaches seen"
+#     are findings;
+#   - "live activity was not observed", "droppings were not observed" after
+#     it.
+# What a denial covers ends at "and", "but", "however", "other than" and at
+# a comma that opens a new clause ("No pest control service, mouse droppings
+# on shelf", "no live mice or droppings observed, gnaw marks on boxes"); a
+# comma inside a list that goes on to "or" / "nor" does not end it. An
+# exception after the word undoes it ("no live roaches seen except under the
+# dishwasher"), and so does a denial of the denial ("none of the traps were
+# free of live roaches"). "No less than 20 live roaches" (Suffolk County's
+# wording), "no fewer than", "not only", "no longer" are counts, never
+# denials. There is no "prevent" exemption: the stock sentence "at a
+# frequency that prevents ..." precedes real droppings. And between the
+# denial and a live-evidence word only the vocabulary of such remarks may
+# stand (PEST_DENIAL_GAP_RE), so a sentence built any other way keeps the F.
+PEST_DENIAL_RE = re.compile(
+    r"\b(?:no|none|zero|without|free\s+of|absence\s+of|negative\s+for|not|never)\b|n't\b", re.I)
+PEST_DENIAL_PLAIN_RE = re.compile(r"^(?:no|none|zero|without|free\s+of|absence\s+of|negative\s+for)$", re.I)
+PEST_DENIAL_COUNT_RE = re.compile(r"^\s*(?:less|fewer|more|greater)\s+than\b|^\s*only\b|^\s*longer\b", re.I)
+PEST_DENIAL_TURN_RE = re.compile(
+    r"\b(?:but|however|although|though|except|while|yet|and|besides|other\s+than|aside\s+from|apart\s+from|"
+    r"save\s+for|with\s+the\s+exception)\b|&", re.I)
+# "... no live mice or droppings observed, gnaw marks on boxes": the denial's
+# clause closed at its verb
+PEST_DENIAL_CLOSED_RE = re.compile(
+    r"\b(?:observed|seen|found|noted|detected|present|evident)"
+    r"(?:\s+(?:at|during|in|on|throughout|today|anywhere|elsewhere)\b[^,]{0,40})?\s*,", re.I)
+# "No live roaches seen except under the dishwasher"
+PEST_DENIAL_EXCEPT_RE = re.compile(
+    r"\b(?:except|besides|other\s+than|aside\s+from|apart\s+from|save\s+for|with\s+the\s+exception)\b", re.I)
+PEST_DENIAL_OR_RE = re.compile(r"\b(?:or|nor)\b", re.I)
+# a denial of a denial, in the same clause: "none of the traps were free of
+# live roaches", "the kitchen is not without live roaches"
+PEST_DENIAL_OF_RE = re.compile(r"^(?:without|free\s+of|absence\s+of|negative\s+for)$", re.I)
+PEST_DENIAL_DOUBLE_RE = re.compile(r"(?:\b(?:no|none|not|never|neither)\b|n't\b)[^,]{0,40}$", re.I)
+# Between a denial and the word it denies there is nothing but the vocabulary
+# of "no <other> <evidence of> <an active> <pest> ..." (every such gap in the
+# 142 counted findings is made of these words). "No screens on the windows
+# allowing live roaches in" and "did not observe the manager remove the live
+# roach" deny nothing: any other word keeps the F.
+PEST_DENIAL_GAP_RE = re.compile(
+    r"^(?:[\s,()/-]*\b(?:other|further|additional|any|more|signs?|evidence|indications?|traces?|presence|visible|"
+    r"apparent|obvious|active|recent|fresh|new|current|of|an?|the|such|as|or|nor|whether|it|is|are|was|were|"
+    r"has|have|had|been|live|alive|living|dead|observed|noted|seen|pests?|vermin|rodents?|mice|mouse|rats?|"
+    r"roach(?:es)?|cockroach(?:es)?|insects?|activity|infestations?|droppings|feces|harbou?rage|adult|nymphs?|"
+    r"german|american)\b)*[\s,()/-]*$", re.I)
+# "not" / "never" / "n't" deny only through a verb of seeing: "did not observe
+# any", "was not able to find", "does not appear to be an"
+PEST_DENIAL_VERB_RE = re.compile(
+    r"^\s*(?:been\s+|able\s+to\s+)?(?:observ\w*|see|seen|saw|find|found|not(?:e|ed|iced?)|detect\w*|"
+    r"appear(?:s|ed)?(?:\s+to\s+be)?|present|evident)\b", re.I)
+PEST_DENIAL_BARE_RE = re.compile(r"^\s*(?:any\s+)?$", re.I)
+PEST_DENIAL_SEEN_AFTER_RE = re.compile(r"^[^.;:!?,]{0,50}?\b(?:observed|seen|found|noted|detected|present)\b", re.I)
+PEST_DENIED_AFTER_RE = re.compile(
+    r"^([^.;:!?]{0,60}?)\b(?:(?:(?:was|were|is|are|been)\s+)?(?:not|never)\s+(?:been\s+)?"
+    r"(?:observed|seen|found|noted|detected|present|evident)|none\s+(?:observed|seen|found|noted))\b", re.I)
+PEST_SENTENCE_END_RE = re.compile(r'[.;:!?]')
+# Guards, read ONLY where a denial would otherwise lift the F, so no line that
+# was minor before this rule stops being minor:
+# evidence the live-word list does not hold (hatched cockroach eggs, a mouse
+# seen chewing a door sweep, rodent pellets) ...
+PEST_OTHER_EVIDENCE_RE = re.compile(r"\beggs?\b|\bootheca\w*|\bchew\w*|\bpellets?\b", re.I)
+# ... and a pest SEEN or COUNTED in a sentence that does not call it dead or
+# trapped ("Observed one (1) adult German cockroach on the shelf", beside two
+# dead ones on the floor). A pest word that names a service or a state is not
+# an animal seen.
+PEST_MODIFIER_RE = re.compile(
+    r"^[\s-]*(?:inspections?|checks?|control\w*|treatments?|monitoring|proof\w*|free|activit\w+|infestations?|"
+    r"issues?|problems?|services?|reports?|management|harbou?rage|entry|entrance|bait\w*|stations?|exclusion|"
+    r"prevention|traps?|pads?|boards?)\b", re.I)
+PEST_SIGHTING_VERB_RE = re.compile(r"\b(?:observ\w*|found|noted|seen|saw|discovered|located|present)\b", re.I)
+PEST_COUNTED_RE = re.compile(
+    r"\b(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+\+?|several|multiple|many|numerous|some|few|"
+    r"couple(?:\s+of)?)\s+(?:\(\d+\)\s+)?(?:(?:dead|live|alive|small|large|big|tiny|medium(?:\s+sized)?|adult|"
+    r"baby|juvenile|young|old|german|american|oriental|turkestan|brown|black|nymph|squashed|crushed)\s+){0,3}$", re.I)
+PEST_LIST_ITEM_RE = re.compile(r"^\s*(?:[-\u2022*]|\d{1,2}\))\s*")
+
+
+def _pest_word_denied(t, start, end, strict=True):
+    """True when the word at t[start:end] is denied in its own sentence.
+    `strict` (for a live-evidence word, where a wrong yes lifts an F) also
+    holds the words between the denial and the word to PEST_DENIAL_GAP_RE;
+    the guards ask without it, where a yes can only keep the F."""
+    before = PEST_SENTENCE_END_RE.split(t[:start])[-1][-90:]
+    after = PEST_SENTENCE_END_RE.split(t[end:])[0]
+    if PEST_DENIAL_EXCEPT_RE.search(after):
+        return False                     # "... except under the dishwasher"
+    for n in reversed(list(PEST_DENIAL_RE.finditer(before))):
+        gap = before[n.end():]
+        if PEST_DENIAL_COUNT_RE.search(gap):
+            continue                     # "no less than 20 live roaches": a count
+        if PEST_DENIAL_TURN_RE.search(gap) or PEST_DENIAL_CLOSED_RE.search(gap):
+            break
+        if ',' in gap and not PEST_DENIAL_OR_RE.search(gap + ' ' + after):
+            break                        # the comma opened a new clause
+        if PEST_DENIAL_PLAIN_RE.match(n.group(0).strip()):
+            if PEST_DENIAL_OF_RE.match(n.group(0)) and PEST_DENIAL_DOUBLE_RE.search(before[:n.start()]):
+                break                    # "none of the traps were free of live roaches"
+            if not strict or PEST_DENIAL_GAP_RE.match(gap):
+                return True
+            break
+        verb = PEST_DENIAL_VERB_RE.match(gap)
+        if verb and (not strict or PEST_DENIAL_GAP_RE.match(gap[verb.end():])):
+            return True                  # "did not observe any live ..."
+        if PEST_DENIAL_BARE_RE.match(gap) and PEST_DENIAL_SEEN_AFTER_RE.search(after):
+            return True                  # "(not live pests observed)"
+        break
+    later = PEST_DENIED_AFTER_RE.match(after)
+    return bool(later and (not strict or PEST_DENIAL_GAP_RE.match(later.group(1))))   # "live activity was not observed"
+
+
+def _pest_sentences(t):
+    """[(start, end)] of the sentences of t that hold anything."""
+    out, pos = [], 0
+    for m in PEST_SENTENCE_END_RE.finditer(t):
+        out.append((pos, m.start()))
+        pos = m.end()
+    out.append((pos, len(t)))
+    return [(a, b) for a, b in out if t[a:b].strip()]
+
+
+def _found_only_dead_or_trapped(t):
+    """What the line reports FOUND, its denials set aside, is dead or trapped
+    pests and nothing else: a dead or trap word outside a denial ("no live or
+    dead cockroaches, none in the traps" has none), no eggs, chewing or
+    pellets, and no pest seen or counted in a sentence without such a word.
+    A list item takes its header's word ("Observed dead cockroaches in: - 2
+    cockroaches by the mop sink"); a header without one needs it in every
+    item."""
+    if all(_pest_word_denied(t, m.start(), m.end(), strict=False) for m in PEST_DEAD_OR_TRAPPED_RE.finditer(t)):
+        return False
+    if any(not _pest_word_denied(t, m.start(), m.end(), strict=False) for m in PEST_OTHER_EVIDENCE_RE.finditer(t)):
+        return False
+    spans = _pest_sentences(t)
+    header_dead = False
+    for i, (a, b) in enumerate(spans):
+        s = t[a:b]
+        is_item = bool(PEST_LIST_ITEM_RE.match(s))
+        has_dead = bool(PEST_DEAD_OR_TRAPPED_RE.search(s))
+        if not is_item:
+            header_dead = has_dead
+        if has_dead or (is_item and header_dead):
+            continue
+        sighting = bool(PEST_SIGHTING_VERB_RE.search(s)) and not ADVICE_IMPERATIVE_RE.search(s)
+        seen = False
+        for m in PEST_OTHER_THAN_ANTS_RE.finditer(s):
+            if PEST_MODIFIER_RE.match(s[m.end():]) or _pest_word_denied(t, a + m.start(), a + m.end(), strict=False):
+                continue
+            if sighting or PEST_COUNTED_RE.search(s[:m.start()]):
+                seen = True
+                break
+        if not seen:
+            continue
+        if not is_item:
+            items = []
+            for c, d in spans[i + 1:]:
+                if not PEST_LIST_ITEM_RE.match(t[c:d]):
+                    break
+                items.append(t[c:d])
+            if items and all(PEST_DEAD_OR_TRAPPED_RE.search(x) for x in items):
+                continue
+        return False
+    return True
+
+
 def pest_finding_is_minor(line):
     """True when a line that names a pest shows only dead or trapped ones, or
     names no pest but ants. Never true for a sewage line."""
@@ -2729,9 +2914,15 @@ def pest_finding_is_minor(line):
             # names no pest at all (a sewage line the reader flagged in words
             # SEWAGE_ISSUE_RE does not know, a grease trap): the F stays
             return False
-    if PEST_LIVE_EVIDENCE_RE.search(t) or _unnegated_activity(t):
+    if _unnegated_activity(t):
         return False
-    return bool(PEST_DEAD_OR_TRAPPED_RE.search(t))
+    live = list(PEST_LIVE_EVIDENCE_RE.finditer(t))
+    if not live:
+        return bool(PEST_DEAD_OR_TRAPPED_RE.search(t))
+    # every live-evidence word is one the inspector denied ("No live roaches
+    # seen"), and what the line reports found is dead or trapped pests alone
+    return (all(_pest_word_denied(t, m.start(), m.end()) for m in live)
+            and _found_only_dead_or_trapped(t))
 
 
 def text_cap_of_lines(flagged_lines):

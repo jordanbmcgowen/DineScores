@@ -122,6 +122,50 @@ class Pairs(unittest.TestCase):
                          'a street type left off does not contradict')
 
 
+class Feeds(unittest.TestCase):
+    """A department that moved to another feed (Austin's open dataset to its
+    portal, 2026-12-24): the pairs are the ones found on 2026-12-27."""
+    OLD, NEW = 'Austin Open Data', 'Austin-Travis County Health Dept'
+
+    def pair(self, a, b, a_days, b_days, a_source=OLD, b_source=NEW, address='6005 Dove Hill Dr'):
+        return [p[0] for p in du.pairs([rec(a, address, a_days, zip='78744', city='Austin', source=a_source),
+                                        rec(b, address, b_days, zip='78744', city='Austin', source=b_source)])]
+
+    def test_a_visit_read_from_both_feeds_is_one_place(self):
+        self.assertEqual(self.pair('Pleasant Hill Elementary School', 'Pleasant Hill Elementary',
+                                   ['2026-11-20', '2025-04-02'], ['2026-11-20']), ['refiled'])
+        self.assertEqual(self.pair('QuickTrip #4162', 'QuikTrip #4162', ['2026-10-01'], ['2026-10-01']), ['refiled'])
+        self.assertEqual(self.pair('Tian Tian Golden Palace Seafood and Dim Sum', 'Tian Tian Golden Palace Seafood & Dim Sum',
+                                   ['2025-01-01'], ['2026-06-01']), ['respelled'], 'one spelling: no shared day needed')
+
+    def test_within_one_feed_a_shared_day_is_still_two_permits(self):
+        self.assertEqual(self.pair('Pleasant Hill Elementary School', 'Pleasant Hill Elementary',
+                                   ['2026-11-20'], ['2026-11-20'], b_source=self.OLD), ['side by side'])
+        self.assertEqual(self.pair('Pleasant Hill Elementary School', 'Pleasant Hill Elementary',
+                                   ['2026-11-20'], ['2026-11-20'], a_source=self.NEW), ['side by side'])
+
+    def test_without_a_shared_day_a_close_name_is_only_renamed(self):
+        self.assertEqual(self.pair('Pleasant Hill Elementary School', 'Pleasant Hill Elementary',
+                                   ['2024-11-20'], ['2026-11-20']), ['renamed'])
+
+    def test_only_a_feed_and_its_own_successor(self):
+        self.assertEqual(self.pair('Pleasant Hill Elementary School', 'Pleasant Hill Elementary',
+                                   ['2026-11-20'], ['2026-11-20'], b_source='Sacramento County Health Dept'), [])
+        self.assertEqual(self.pair('Pleasant Hill Elementary School', 'Pleasant Hill Elementary',
+                                   ['2026-11-20'], ['2026-11-20'], a_source='Sacramento County Open Data',
+                                   b_source='Sacramento County Health Dept'), ['refiled'])
+        self.assertEqual(self.pair('Legacy Embers', 'Legacy Embers Bar', ['2026-11-20'], ['2026-11-20']), [],
+                         'a part of a place is still never the place')
+
+    def test_the_report_counts_them(self):
+        rows = [rec('Hill Elementary School', '8601 Tallwood Dr', ['2026-11-19'], zip='78759', city='Austin',
+                    source=self.OLD),
+                rec('Hill Elementary', '8601 Tallwood Dr', ['2026-11-19'], zip='78759', city='Austin', source=self.NEW)]
+        out, merged, near, _ = du.summarize(rows, TODAY)
+        self.assertEqual(out['refiled'], {'pairs': 1, 'by_source': [(self.OLD, 1)]})
+        self.assertEqual([p[0] for p in merged], ['refiled'])
+
+
 class Finished(unittest.TestCase):
     def test_eighteen_quiet_months_after_the_newer_record_began(self):
         self.assertTrue(du.finished(['2025-01-22'], ['2025-09-19'], TODAY))

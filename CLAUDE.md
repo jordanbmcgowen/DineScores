@@ -2827,7 +2827,37 @@ read yet. The ones worth building next:
   by itself; of 840 past cases 3.3% were inspected again, against 14% at 12
   months: a backtest must test the first day the rule turns true). Two live
   permits under one name and suite share a record, as two spelled alike always
-  did. Tests: `tests/test_duplicate_places.py`, `tests/test_merge_places.py`,
+  did. **A feed and the feed that replaced it are one department**
+  (`duplicate_places.SUCCESSORS`, 2026-12-27: Austin's open dataset and its
+  portal, Sacramento's open layer and its portal). The two type a place their
+  own way ("Pleasant Hill Elementary School" and "Pleasant Hill Elementary"),
+  and `place_rewrite` keeps a stored id only where the new feed's spelling
+  reproduces it, so 231 Austin places had a record from each feed, both on
+  the map, the old one with no findings and frozen (7 showed an A, B or C
+  beside an F for one visit). A pair with one record from each feed is
+  folded when it is respelled, or `refiled`: close names (as `renamed`) at
+  one address and a day in common, which `merge_places.same_visit` confirms
+  on the saved rows (a stored visit of the old feed's source_id prefix on a
+  day the new feed stored, with the same score where both carry the
+  department's: Austin yes, Sacramento's layer made its scores up). A new
+  feed's record can still hold old-feed rows (Sacramento's portal reader
+  wrote into the layer's ids), so only its own rows count as the new feed's
+  visits (`new_reports`), and two records that each hold old-feed rows of
+  different facility numbers are two permits (`_facilities`: Franklin High
+  School and its student store, Randalls #1850 and Randall's Shady Hollow).
+  The new feed's record is kept (`choose`), and the old feed's copy of a
+  shared visit goes as `'supersedes'` would have taken it under one id; its
+  other visits move. Refiled pairs fold since Jordan's card pick "Merge all
+  210" (2026-12-27; his 2026-12-25 pick covered respellings only, and on
+  2026-12-24 he asked that nothing else be merged without his OK):
+  `merge_places.FOLD_REFILED` turns them off again. Within one feed a shared day is still two permits side by side. A
+  source that moves to another feed goes into `SUCCESSORS` with its
+  supersedes prefix. **A merge e-mails no follower**: a letter that moves
+  because records were joined is not news, so a follow with nothing waiting
+  to be sent takes the new letter silently (`merge_quiet_follows`, a real
+  table since d1_apply sends statements separately; the plan's report counts
+  them from the follows it saves, status and letter only). Tests:
+  `tests/test_duplicate_places.py`, `tests/test_merge_places.py`,
   `node tests/test_place_links.mjs`.
 - **NYC places split when the city re-spells them.** The id hashes name and
   address, so "55 Water St" becoming "55 Water Street" files a new record
@@ -2896,7 +2926,12 @@ read yet. The ones worth building next:
   `austin` and `austinportal` in the same period: the dataset's rows would
   come back as second copies. A history chunk of such a tenant (an
   `until_date`) reads known days again (`_drop_known` is off for it: the
-  known copy is the one to replace); a weekly run skips them as usual.
+  known copy is the one to replace); a weekly run skips them as usual. A
+  place the portal spells differently from the dataset gets a record of its
+  own; the weekly merge folds the pair into the portal's record once the two
+  share a visit (`SUCCESSORS` in `scripts/duplicate_places.py`, the "One
+  restaurant, one record" invariant), so an older chunk's new pairs fold the
+  next Saturday.
   **The lines**: 'NN: <Food Code or 25 TAC 228 section> <the department's
   sentence for the citation, the inspector's words written into it or
   after it> Corrective Actions: [CORRECTIVE ACTION] <the standard
@@ -3569,7 +3604,46 @@ read yet. The ones worth building next:
   the compact field `tc`: 1). It errs toward the F: a live word, droppings,
   un-negated "activity", sewage, or a flagged line naming no pest at all (a
   failing septic system read as minor before the last check) stay F.
-  `src/grading.js` mirrors it. (2) Fort Worth and Frisco are `tx-demerit`
+  `src/grading.js` mirrors it. **A live word the inspector denies is not a
+  live word** (2026-12-27; the "Grade them a C" side of the owner's decision
+  card "Stop a 'no live pests seen' remark from forcing an F?"): "2 dead
+  cockroaches on a glue board. No live activity observed." was an F and the
+  same finding without its second sentence a C; 146 of 26,905 F's rested on
+  nothing else (read-only count over the 2026-12-25 grades export; 101 in
+  California, 95 with a department score of 90+; every one read by hand).
+  `_pest_word_denied`: a denial counts only in the word's own sentence and
+  ON the word ("no" / "none" / "without" / "free of" before it; "not" only
+  on a verb of seeing; "... was not observed" after it); "and", "but",
+  "other than" and a comma that opens a new clause end it; "except ..."
+  after the word and a denial of the denial ("none of the traps were free
+  of live roaches") undo it; "NO LESS THAN 20 LIVE ROACHES" (Suffolk
+  County) is a count; there is no "prevent" exemption (the stock "at a
+  frequency that prevents ..." sentence precedes real droppings); and
+  between the denial and a live-evidence word only the words such remarks
+  are made of may stand (`PEST_DENIAL_GAP_RE`: every gap in the 142 counted
+  findings fits), so "No screens on the windows allowing live roaches in"
+  denies nothing. Add a word to that list only with a stored finding that
+  needs it.
+  `_found_only_dead_or_trapped` then keeps the F unless what the line
+  reports found is dead or trapped pests alone: a dead or trap word outside
+  the denial, no eggs, chewing or pellets, no pest seen or counted in a
+  sentence without such a word (list items take their header's). The guards
+  run only where a denial would lift the F, so the rule only ever adds
+  minor lines (`tests/test_grading_rules.py` `PestDenialTests`: the 142
+  stored F's it turns into C's, the 4 it leaves and the 11 findings looser
+  versions softened are `tests/fixtures/pest_denials.json`, which `node
+  tests/test_grading.mjs` reads too). A refresh keeps a stored text F it
+  does not re-read, so stored rows move only with
+  `scripts/pest_denial_regrade.py` (grades export in; a guarded seed,
+  `moved.csv` and `undo.sql.gz` out; rows whose stored text may be cut, 20
+  lines or a line of exactly 400 characters, keep the F until their next
+  visit; `python3 -m unittest tests.test_pest_denial_regrade`). A stored
+  grade that moves e-mails its followers both ways: load that seed once,
+  never to try it. Not changed, known: Vermont's code title "... prevented
+  from entering, living, or breeding ..." makes a lone dead mouse an F at
+  two places, and "one cockroach on the shelf, two dead on the floor" with
+  no live word was minor before this rule and still is.
+  (2) Fort Worth and Frisco are `tx-demerit`
   with `tiers: 'tx-form'`: the city's demerit total is the score and the
   form item number gives each line its tier; keyword scoring made 15% of
   Fort Worth F's. (3) An agency verdict caps the inspection:

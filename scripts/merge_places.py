@@ -38,6 +38,19 @@ What a merge does, per group of records that are one place (`respelled`):
 A `renamed` pair is never merged: both ids go into place_links, and the page
 says so (functions/_lib/place_links.js).
 
+A department that moved to another feed (duplicate_places.SUCCESSORS:
+Austin's open dataset to its portal) had a record of each for a place the two
+feeds spell differently. A `refiled` pair (close names at one address, one
+record from each feed, a day in common) is folded like a respelled one once
+the saved rows show one visit read from both (`same_visit`: the same day,
+and the same score where both feeds carry the department's). The new feed's
+record is kept, and the old feed's copy of a visit the new one also stored
+goes, as write_d1_sql's 'supersedes' does under one id.
+
+A letter that moves because records were joined is not news: a follow that
+had nothing waiting to be sent takes the new letter without an e-mail
+(`merge_quiet_follows`). `plan` counts them in its report.
+
 Every statement is set based and guarded, so the file can be applied twice
 and a visit that came in after the export moves too. `plan` applies the file
 twice to a local SQLite copy first and stops when an inspection would be lost
@@ -100,6 +113,10 @@ CREATE TABLE IF NOT EXISTS alert_follows (
   UNIQUE (address_id, restaurant_id)
 );
 """
+# A follow whose letter moves only because records were joined: noted before
+# anything changes, quieted after the re-weight, emptied at the end. A table,
+# not a TEMP one: d1_apply sends statements in separate requests.
+QUIET_SCHEMA_SQL = "CREATE TABLE IF NOT EXISTS merge_quiet_follows (id TEXT PRIMARY KEY);\n"
 
 
 # ─── WHAT TO MERGE ───────────────────────────────────────────────────────────
@@ -111,18 +128,95 @@ def _rank(r):
     return (r.get('inspection_date') or '', r.get('vetted_grade') == 'F', -(100 if score is None else score), r['id'])
 
 
+def retired(source):
+    """Whether records of this source come from a feed another replaced."""
+    return source in du.SUCCESSORS
+
+
 def choose(group, aliases):
-    """(kept record, the others, the record whose row it shows)."""
+    """(kept record, the others, the record whose row it shows). A record of
+    the feed that is read now is kept over one of the feed it replaced."""
     targets = set(aliases.values())
     live = [r for r in group if r['id'] not in aliases] or group
-    keep = max(live, key=lambda r: (r['id'] in targets, _rank(r)))
+    keep = max(live, key=lambda r: (not retired(r.get('source')), r['id'] in targets, _rank(r)))
     return keep, [r for r in group if r['id'] != keep['id']], max(group, key=_rank)
 
 
-def find_merges(places, aliases):
-    """[(keeper id, [folded ids])] of the respelled records."""
+def _score(x):
+    try:
+        return round(float(x.get('original_score')))
+    except (TypeError, ValueError):
+        return None
+
+
+def superseding(x, source, theirs):
+    """The id of the new feed's report that replaces `x`, a stored visit of a
+    record from the replaced feed `source`, or None. theirs: {day: [(id,
+    score)]} of the new feed's records in the group."""
+    _, prefix, same_score = du.SUCCESSORS[source]
+    if not str(x.get('source_id') or '').startswith(prefix):
+        return None
+    for other, score in sorted(theirs.get(x.get('inspection_date') or '', ())):
+        if not same_score or (score is not None and score == _score(x)):
+            return other
+    return None
+
+
+def new_reports(records, prefixes):
+    """{day: [(id, score)]} of the reports the new feed wrote: a record of
+    the new feed still holds the old feed's rows of days not read again
+    (source_id under a replaced feed's prefix), and those replace nothing."""
+    theirs = defaultdict(list)
+    for r in records:
+        for x in r['inspections']:
+            if not str(x.get('source_id') or '').startswith(tuple(prefixes)):
+                theirs[x.get('inspection_date') or ''].append((x['id'], _score(x)))
+    return theirs
+
+
+def _facilities(rec, prefix):
+    """The old feed's own keys for the place ('atx_<facility>_<day>')."""
+    return {str(x.get('source_id'))[len(prefix):].rsplit('_', 1)[0] for x in rec['inspections']
+            if str(x.get('source_id') or '').startswith(prefix)}
+
+
+def same_visit(old, new):
+    """Whether two saved records (an old feed's, its successor's) share a
+    visit the new feed's report would replace. Never when each holds rows of
+    another of the old feed's facilities: two permits the old feed kept apart
+    (a high school and its student store, inspected the same day)."""
+    source = old['row']['source']
+    prefix = du.SUCCESSORS[source][1]
+    mine, others = _facilities(old, prefix), _facilities(new, prefix)
+    if mine and others and not mine & others:
+        return False
+    theirs = new_reports([new], [prefix])
+    return any(superseding(x, source, theirs) for x in old['inspections'])
+
+
+# Refiled pairs (one visit published in a replaced feed and its successor,
+# names that differ by more than spelling) fold: Jordan's card pick "Merge
+# all 210" of 2026-12-27 (his 2026-12-25 pick covered respellings only).
+# Off holds them again; tests read it too.
+FOLD_REFILED = True
+
+
+def find_merges(places, aliases, recs=None):
+    """[(keeper id, [folded ids])] of the respelled and refiled records. A
+    refiled pair needs the saved rows (`recs`) to agree that it is one visit;
+    without them (choosing what to read) every refiled pair is a candidate.
+    Refiled pairs fold only while FOLD_REFILED is on."""
+    def one_place(rel, a, b):
+        if rel == 'respelled':
+            return True
+        if rel != 'refiled' or not FOLD_REFILED:
+            return False
+        if recs is None:
+            return True
+        old, new = du.cross_feed(a, b)
+        return old['id'] in recs and new['id'] in recs and same_visit(recs[old['id']], recs[new['id']])
     out = []
-    for group in du.groups([p for p in du.pairs(places) if p[0] == 'respelled']):
+    for group in du.groups([p for p in du.pairs(places) if one_place(*p)]):
         keep, others, _ = choose(group, aliases)
         out.append((keep['id'], sorted(r['id'] for r in others)))
     return sorted(out)
@@ -212,6 +306,13 @@ def read_affected(ids, run):
             recs.get(x['restaurant_id'], {'inspections': []})['inspections'].append(dict(x))
         for x in run(f'SELECT * FROM inspection_followups WHERE restaurant_id IN ({marks})', chunk):
             recs.get(x['restaurant_id'], {'followups': []})['followups'].append(dict(x))
+        # who follows them, for the report: the letter last told and nothing
+        # that names a person (the e-mail is in alert_addresses, never read)
+        for x in run(f'SELECT restaurant_id, status, last_grade FROM alert_follows WHERE restaurant_id IN ({marks})',
+                     chunk):
+            if x['restaurant_id'] in recs:
+                recs[x['restaurant_id']].setdefault('follows', []).append(
+                    {'status': x['status'], 'last_grade': x['last_grade']})
         yield from (recs[k] for k in sorted(recs))
 
 
@@ -226,12 +327,21 @@ def plan_group(keep_id, old_ids, recs):
     'rename': [(id, new id)], 'followups': [...], 'cap', 'date'}."""
     keep = recs[keep_id]
     members = [keep] + [recs[i] for i in old_ids if i in recs]
-    drop, rename = [], []
+    drop, rename, superseded = [], [], set()
     seen, same_text, day_ids, texts, written = {}, {}, set(), {}, {}
+    # the new feed's reports, which replace the old feed's copy of a visit
+    olds = [o['row']['source'] for o in members if retired(o['row']['source'])]
+    theirs = new_reports([m for m in members if m['row']['source'] in {du.department(o) for o in olds}],
+                         [du.SUCCESSORS[o][1] for o in olds])
     for m in members:
         rid = m['row']['id']
         for x in sorted(m['inspections'], key=lambda i: str(i['id'])):
             day = x.get('inspection_date') or ''
+            other = superseding(x, m['row']['source'], theirs) if retired(m['row']['source']) and theirs else None
+            if other:
+                drop.append((x['id'], other))
+                superseded.add(x['id'])
+                continue
             ident = dp._d1_report_identity(keep_id, dict(x, inspection_date=day))[0]
             text = x.get('violations') or '[]'
             content = (day, x.get('risk_score'), x.get('original_score'),
@@ -267,7 +377,8 @@ def plan_group(keep_id, old_ids, recs):
     for a, b in drop:
         row, x = owner[a]
         shown = (row.get('inspection_date'), row.get('risk_score'))
-        if (x.get('inspection_date'), x.get('risk_score')) == shown and x.get('risk_score') != owner[b][1].get('risk_score') \
+        if (x.get('inspection_date'), x.get('risk_score')) == shown \
+                and (x.get('risk_score') != owner[b][1].get('risk_score') or a in superseded) \
                 and not any(i['id'] not in gone and (i.get('inspection_date'), i.get('risk_score')) == shown
                             for i in owner_visits(members, row['id'])):
             stale.append((row['id'], *shown, owner[b][0]['id']))
@@ -275,7 +386,8 @@ def plan_group(keep_id, old_ids, recs):
     best = max((m['row'] for m in members if m['row']['id'] not in hidden), key=_rank, default=max(
         (m['row'] for m in members), key=_rank))
     return {'keep': keep_id, 'old': [i for i in old_ids if i in recs], 'best': best['id'],
-            'date': best.get('inspection_date'), 'drop': drop, 'rename': rename, 'followups': follow, 'stale': stale}
+            'date': best.get('inspection_date'), 'drop': drop, 'rename': rename, 'followups': follow, 'stale': stale,
+            'superseded': len(superseded)}
 
 
 def owner_visits(members, rid):
@@ -326,10 +438,16 @@ OLD = 'SELECT old_id FROM restaurant_redirects WHERE old_id IN ({ids})'
 def merge_sql(groups, caps, now_iso):
     """The statements of the merges, in order. Everything after the first
     reads the pairs from restaurant_redirects."""
-    out = [dp.D1_REDIRECTS_SCHEMA_SQL, dp.D1_FOLLOWUP_SCHEMA_SQL, dp.D1_RECENT_LOWS_SCHEMA_SQL]
+    out = [dp.D1_REDIRECTS_SCHEMA_SQL, dp.D1_FOLLOWUP_SCHEMA_SQL, dp.D1_RECENT_LOWS_SCHEMA_SQL,
+           FOLLOWS_SCHEMA_SQL, QUIET_SCHEMA_SQL]
     pairs = [(old, g['keep']) for g in groups for old in g['old']]
     keeps = [g['keep'] for g in groups]
     olds = [p[0] for p in pairs]
+    # the follows with nothing waiting to be sent, before any letter moves
+    for c in _chunks(keeps + olds):
+        out.append("INSERT OR IGNORE INTO merge_quiet_follows (id) SELECT f.id FROM alert_follows f "
+                   f"JOIN restaurants r ON r.id = f.restaurant_id WHERE f.restaurant_id IN ({_ids(c)}) "
+                   "AND f.last_grade IS r.vetted_grade;\n")
     for c in _chunks(pairs):
         out.append("INSERT INTO restaurant_redirects (old_id, new_id, reason, created_at) "
                    f"SELECT v.column1, v.column2, 'respelled', {q(now_iso)} FROM (VALUES\n{_values(c)}\n) AS v "
@@ -396,7 +514,6 @@ def merge_sql(groups, caps, now_iso):
                    "AND EXISTS (SELECT 1 FROM restaurant_redirects x JOIN restaurants k ON k.id = x.new_id "
                    "WHERE x.old_id = restaurants.id);\n")
     # a followed place that was folded, now or before: the follow moves
-    out.append(FOLLOWS_SCHEMA_SQL)
     out.append("UPDATE OR IGNORE alert_follows SET restaurant_id = (SELECT x.new_id FROM restaurant_redirects x "
                "WHERE x.old_id = alert_follows.restaurant_id) "
                "WHERE restaurant_id IN (SELECT old_id FROM restaurant_redirects) "
@@ -413,6 +530,14 @@ def merge_sql(groups, caps, now_iso):
         out.append("UPDATE restaurants SET inspection_count = (SELECT COUNT(*) FROM inspections "
                    f"WHERE inspections.restaurant_id = restaurants.id) WHERE id IN ({_ids(c)});\n")
     out += dp._d1_recent_lows_sql(keeps, now_iso)
+    # a letter that moved with the merge is told to no one
+    for c in _chunks(keeps):
+        out.append("UPDATE alert_follows SET last_grade = r.vetted_grade, last_date = r.inspection_date "
+                   "FROM restaurants r WHERE r.id = alert_follows.restaurant_id "
+                   f"AND alert_follows.restaurant_id IN ({_ids(c)}) "
+                   "AND alert_follows.id IN (SELECT id FROM merge_quiet_follows) "
+                   "AND alert_follows.last_grade IS NOT r.vetted_grade;\n")
+    out.append("DELETE FROM merge_quiet_follows;\n")
     return out
 
 
@@ -547,9 +672,15 @@ def report_md(plan, changes):
             if (day or '') < (c['now'][2] or '') and g != c['now'][0]:
                 stale['better' if GRADE_ORDER.get(g, 0) < GRADE_ORDER.get(c['now'][0], 0) else 'worse'] += 1
     by_source = Counter(c['source'] for c in changes for _ in c['old'])
+    feeds = plan.get('feeds') or {}
+    follows = plan.get('follows') or {}
     out = ['## One restaurant, one record', '',
            f"- {len(changes):,} restaurants stored more than once: {sum(len(c['old']) for c in changes):,} records folded",
            f"- {plan['dropped']:,} reports stored under both spellings kept once",
+           f"- across a feed that replaced another: {feeds.get('folded', 0):,} records folded, "
+           f"{feeds.get('superseded', 0):,} old-feed copies of a visit the new feed also stored removed",
+           f"- followed: {follows.get('follows', 0):,} follows on these records; {follows.get('quieted', 0):,} "
+           "would have been e-mailed a letter that moved with the merge, and are told nothing",
            f"- current letter changes with the joined history: {sum(moved.values()):,} ("
            + (', '.join(f'{a} to {b} {n}' for (a, b), n in sorted(moved.items(), key=lambda kv: -kv[1])) or 'none') + ')',
            f"- out-of-date copies removed: {stale['worse']:,} showed a worse letter than today's, "
@@ -615,7 +746,7 @@ def cmd_read(args):
 
 
 def build_plan(places, recs, aliases, now_iso, judgments_dir=None):
-    merges = find_merges(places, aliases)
+    merges = find_merges(places, aliases, recs)
     # planned from the saved copy: a group with a record that is not in it
     # (it came in since) waits for the next run
     merges = [(new, olds) for new, olds in merges if new in recs and all(o in recs for o in olds)]
@@ -628,7 +759,27 @@ def build_plan(places, recs, aliases, now_iso, judgments_dir=None):
             'names': [n for n in names if n[0] not in into]
             + [(into[i], a, b) for i, a, b in names if i in into],
             'right_names': {new: into.get(i, i) for new, i in right.items()},
-            'dropped': sum(len(g['drop']) for g in groups)}
+            'dropped': sum(len(g['drop']) for g in groups),
+            'feeds': {'folded': sum(1 for g in groups for o in g['old'] if retired(recs[o]['row']['source'])
+                                    and not retired(recs[g['keep']]['row']['source'])),
+                      'superseded': sum(g.get('superseded', 0) for g in groups)}}
+
+
+def follow_counts(groups, recs, changes):
+    """{'follows', 'quieted'}: follows of the records merged, and how many
+    had nothing waiting and would have been e-mailed the letter the merge
+    gives (merge_sql quiets them)."""
+    now = {c['keep']: c['now'][0] for c in changes}
+    out = Counter()
+    for g in groups:
+        for i in [g['keep']] + g['old']:
+            for f in recs[i].get('follows') or ():
+                out['follows'] += 1
+                if f.get('status') == 'active' and f.get('last_grade') in GRADE_ORDER \
+                        and f.get('last_grade') == recs[i]['row'].get('vetted_grade') \
+                        and now.get(g['keep']) in GRADE_ORDER and now[g['keep']] != f['last_grade']:
+                    out['quieted'] += 1
+    return dict(out)
 
 
 def cmd_plan(args):
@@ -644,6 +795,7 @@ def cmd_plan(args):
     links = names_sql(plan['names']) + links_sql(plan['links'], now_iso)
     check_sizes(links)
     plan['embed'] = {c['keep']: c.pop('embed') for c in changes}
+    plan['follows'] = follow_counts(plan['groups'], recs, changes)
     os.makedirs(args.out_dir, exist_ok=True)
     with open(os.path.join(args.out_dir, 'merge.sql'), 'w', encoding='utf-8') as f:
         f.write(''.join(merged + links + ([dp.D1_CITY_INDEX_SQL] if merged else [])))

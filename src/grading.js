@@ -98,6 +98,118 @@ export function findingsOnly(text) {
   return text.split('|||').map(findingText).join('|||');
 }
 
+// A live-evidence word the inspector denies is not evidence (mirrors the
+// pipeline's _pest_word_denied / _found_only_dead_or_trapped, where the rule
+// and its count are written up): "2 dead cockroaches on a glue board. No live
+// activity observed." is the dead-roach finding, a C. A word is denied only by
+// a denial in its own sentence that sits on it; "and", "but" or a comma that
+// opens a new clause end what a denial covers; "no less than 20 live roaches"
+// is a count; "not" denies only on a verb of seeing; for a live-evidence word
+// (strict) only the vocabulary of "no other evidence of an active ..." may
+// stand between the denial and the word.
+const PEST_LIVE_EVIDENCE_ALL_RE = new RegExp(PEST_LIVE_EVIDENCE_RE.source, 'gi');
+const PEST_DEAD_OR_TRAPPED_ALL_RE = new RegExp(PEST_DEAD_OR_TRAPPED_RE.source, 'gi');
+const PEST_OTHER_THAN_ANTS_ALL_RE = new RegExp(PEST_OTHER_THAN_ANTS_RE.source, 'gi');
+const PEST_DENIAL_RE = /\b(?:no|none|zero|without|free\s+of|absence\s+of|negative\s+for|not|never)\b|n't\b/gi;
+const PEST_DENIAL_PLAIN_RE = /^(?:no|none|zero|without|free\s+of|absence\s+of|negative\s+for)$/i;
+const PEST_DENIAL_COUNT_RE = /^\s*(?:less|fewer|more|greater)\s+than\b|^\s*only\b|^\s*longer\b/i;
+const PEST_DENIAL_TURN_RE = /\b(?:but|however|although|though|except|while|yet|and|besides|other\s+than|aside\s+from|apart\s+from|save\s+for|with\s+the\s+exception)\b|&/i;
+const PEST_DENIAL_OR_RE = /\b(?:or|nor)\b/i;
+// a denial of a denial, in the same clause: "none of the traps were free of live roaches"
+const PEST_DENIAL_OF_RE = /^(?:without|free\s+of|absence\s+of|negative\s+for)$/i;
+const PEST_DENIAL_DOUBLE_RE = /(?:\b(?:no|none|not|never|neither)\b|n't\b)[^,]{0,40}$/i;
+// "... no live mice or droppings observed, gnaw marks on boxes": the clause closed at its verb
+const PEST_DENIAL_CLOSED_RE = /\b(?:observed|seen|found|noted|detected|present|evident)(?:\s+(?:at|during|in|on|throughout|today|anywhere|elsewhere)\b[^,]{0,40})?\s*,/i;
+// "No live roaches seen except under the dishwasher"
+const PEST_DENIAL_EXCEPT_RE = /\b(?:except|besides|other\s+than|aside\s+from|apart\s+from|save\s+for|with\s+the\s+exception)\b/i;
+// between a denial and the word it denies: only the vocabulary of "no <other> <evidence of> <an active> <pest>"
+const PEST_DENIAL_GAP_RE = /^(?:[\s,()/-]*\b(?:other|further|additional|any|more|signs?|evidence|indications?|traces?|presence|visible|apparent|obvious|active|recent|fresh|new|current|of|an?|the|such|as|or|nor|whether|it|is|are|was|were|has|have|had|been|live|alive|living|dead|observed|noted|seen|pests?|vermin|rodents?|mice|mouse|rats?|roach(?:es)?|cockroach(?:es)?|insects?|activity|infestations?|droppings|feces|harbou?rage|adult|nymphs?|german|american)\b)*[\s,()/-]*$/i;
+const PEST_DENIAL_VERB_RE = /^\s*(?:been\s+|able\s+to\s+)?(?:observ\w*|see|seen|saw|find|found|not(?:e|ed|iced?)|detect\w*|appear(?:s|ed)?(?:\s+to\s+be)?|present|evident)\b/i;
+const PEST_DENIAL_BARE_RE = /^\s*(?:any\s+)?$/i;
+const PEST_DENIAL_SEEN_AFTER_RE = /^[^.;:!?,]{0,50}?\b(?:observed|seen|found|noted|detected|present)\b/i;
+const PEST_DENIED_AFTER_RE = /^([^.;:!?]{0,60}?)\b(?:(?:(?:was|were|is|are|been)\s+)?(?:not|never)\s+(?:been\s+)?(?:observed|seen|found|noted|detected|present|evident)|none\s+(?:observed|seen|found|noted))\b/i;
+const PEST_SENTENCE_END_RE = /[.;:!?]/;
+const PEST_SENTENCE_END_ALL_RE = /[.;:!?]/g;
+// Guards, read only where a denial would otherwise lift the F.
+const PEST_OTHER_EVIDENCE_RE = /\beggs?\b|\bootheca\w*|\bchew\w*|\bpellets?\b/gi;
+const PEST_MODIFIER_RE = /^[\s-]*(?:inspections?|checks?|control\w*|treatments?|monitoring|proof\w*|free|activit\w+|infestations?|issues?|problems?|services?|reports?|management|harbou?rage|entry|entrance|bait\w*|stations?|exclusion|prevention|traps?|pads?|boards?)\b/i;
+const PEST_SIGHTING_VERB_RE = /\b(?:observ\w*|found|noted|seen|saw|discovered|located|present)\b/i;
+const PEST_COUNTED_RE = /\b(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+\+?|several|multiple|many|numerous|some|few|couple(?:\s+of)?)\s+(?:\(\d+\)\s+)?(?:(?:dead|live|alive|small|large|big|tiny|medium(?:\s+sized)?|adult|baby|juvenile|young|old|german|american|oriental|turkestan|brown|black|nymph|squashed|crushed)\s+){0,3}$/i;
+const PEST_LIST_ITEM_RE = /^\s*(?:[-\u2022*]|\d{1,2}\))\s*/;
+
+function pestWordDenied(t, start, end, strict = true) {
+  const before = t.slice(0, start).split(PEST_SENTENCE_END_RE).pop().slice(-90);
+  const after = t.slice(end).split(PEST_SENTENCE_END_RE)[0];
+  if (PEST_DENIAL_EXCEPT_RE.test(after)) return false;      // "... except under the dishwasher"
+  const denials = [...before.matchAll(PEST_DENIAL_RE)].reverse();
+  for (const n of denials) {
+    const gap = before.slice(n.index + n[0].length);
+    if (PEST_DENIAL_COUNT_RE.test(gap)) continue;          // "no less than 20 live roaches": a count
+    if (PEST_DENIAL_TURN_RE.test(gap) || PEST_DENIAL_CLOSED_RE.test(gap)) break;
+    if (gap.includes(',') && !PEST_DENIAL_OR_RE.test(gap + ' ' + after)) break;   // a new clause
+    if (PEST_DENIAL_PLAIN_RE.test(n[0].trim())) {
+      // "none of the traps were free of live roaches"
+      if (PEST_DENIAL_OF_RE.test(n[0]) && PEST_DENIAL_DOUBLE_RE.test(before.slice(0, n.index))) break;
+      if (!strict || PEST_DENIAL_GAP_RE.test(gap)) return true;
+      break;
+    }
+    const verb = PEST_DENIAL_VERB_RE.exec(gap);
+    if (verb && (!strict || PEST_DENIAL_GAP_RE.test(gap.slice(verb[0].length)))) return true;   // "did not observe any live ..."
+    if (PEST_DENIAL_BARE_RE.test(gap) && PEST_DENIAL_SEEN_AFTER_RE.test(after)) return true;   // "(not live pests observed)"
+    break;
+  }
+  const later = PEST_DENIED_AFTER_RE.exec(after);
+  return Boolean(later && (!strict || PEST_DENIAL_GAP_RE.test(later[1])));   // "live activity was not observed"
+}
+
+function pestSentences(t) {
+  const out = [];
+  let pos = 0;
+  for (const m of t.matchAll(PEST_SENTENCE_END_ALL_RE)) {
+    out.push([pos, m.index]);
+    pos = m.index + m[0].length;
+  }
+  out.push([pos, t.length]);
+  return out.filter(([a, b]) => t.slice(a, b).trim());
+}
+
+const allDenied = (t, re, strict) => [...t.matchAll(re)].every(m => pestWordDenied(t, m.index, m.index + m[0].length, strict));
+
+// What the line reports found, its denials set aside, is dead or trapped
+// pests and nothing else.
+function foundOnlyDeadOrTrapped(t) {
+  if (allDenied(t, PEST_DEAD_OR_TRAPPED_ALL_RE, false)) return false;
+  if (!allDenied(t, PEST_OTHER_EVIDENCE_RE, false)) return false;
+  const spans = pestSentences(t);
+  let headerDead = false;
+  for (let i = 0; i < spans.length; i++) {
+    const [a, b] = spans[i];
+    const s = t.slice(a, b);
+    const isItem = PEST_LIST_ITEM_RE.test(s);
+    const hasDead = PEST_DEAD_OR_TRAPPED_RE.test(s);
+    if (!isItem) headerDead = hasDead;
+    if (hasDead || (isItem && headerDead)) continue;
+    const sighting = PEST_SIGHTING_VERB_RE.test(s) && !ADVICE_IMPERATIVE_RE.test(s);
+    let seen = false;
+    for (const m of s.matchAll(PEST_OTHER_THAN_ANTS_ALL_RE)) {
+      const stop = m.index + m[0].length;
+      if (PEST_MODIFIER_RE.test(s.slice(stop)) || pestWordDenied(t, a + m.index, a + stop, false)) continue;
+      if (sighting || PEST_COUNTED_RE.test(s.slice(0, m.index))) { seen = true; break; }
+    }
+    if (!seen) continue;
+    if (!isItem) {
+      const items = [];
+      for (const [c, d] of spans.slice(i + 1)) {
+        if (!PEST_LIST_ITEM_RE.test(t.slice(c, d))) break;
+        items.push(t.slice(c, d));
+      }
+      if (items.length && items.every(x => PEST_DEAD_OR_TRAPPED_RE.test(x))) continue;
+    }
+    return false;
+  }
+  return true;
+}
+
 export function pestFindingIsMinor(line) {
   const t = findingsOnly(line).replace(DEAD_PEST_TITLE_RE, ' ').replace(LISTED_PEST_TITLE_RE, ' ');
   if (SEWAGE_ISSUE_RE.test(t)) return false;
@@ -106,8 +218,11 @@ export function pestFindingIsMinor(line) {
     if (PEST_ANTS_RE.test(t)) return true;
     if (!PEST_GENERIC_RE.test(t)) return false;
   }
-  if (PEST_LIVE_EVIDENCE_RE.test(t) || unnegatedActivity(t)) return false;
-  return PEST_DEAD_OR_TRAPPED_RE.test(t);
+  if (unnegatedActivity(t)) return false;
+  if (!PEST_LIVE_EVIDENCE_RE.test(t)) return PEST_DEAD_OR_TRAPPED_RE.test(t);
+  // every live-evidence word is one the inspector denied, and what the line
+  // reports found is dead or trapped pests alone
+  return allDenied(t, PEST_LIVE_EVIDENCE_ALL_RE, true) && foundOnlyDeadOrTrapped(t);
 }
 
 // 'F', 'C' or null for '|||'-joined violation text.

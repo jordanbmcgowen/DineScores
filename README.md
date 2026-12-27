@@ -159,7 +159,9 @@ Some findings matter more than their points:
 | Flies, gnats, a pest-control item cited with no observation | No cap (a "Pests" chip only) |
 
 When in doubt the rule keeps the F: a line that mentions both dead and live
-pests, or pest "activity" that is not negated, is an F.
+pests, or pest "activity" that is not negated, is an F. An inspector's remark
+that none were alive ("2 dead cockroaches on a glue board. No live activity
+observed.") is not a live finding: that line is the dead-pest C.
 
 ### 5. Inspectors' notes count too
 
