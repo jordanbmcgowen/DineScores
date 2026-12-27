@@ -603,13 +603,19 @@ def report(p, res, header, tell_followers):
     return '\n'.join(lines) + '\n'
 
 
-def cmd_plan(args):
+def judged_plan(recs, table, cache_dir):
+    """plan() with Jev's cached judgments of the saved rows' lines (the text
+    caps read as the weekly run reads them)."""
     import unscored_null_cleanup as un
+    judgments = un.load_judgments([{'inspections': r['inspections']} for r in recs], cache_dir) \
+        if cache_dir else {}
+    return plan(recs, table, judgments)
+
+
+def cmd_plan(args):
     header, recs = read_before(args.before)
     table = load_table(args.table)
-    judgments = un.load_judgments([{'inspections': r['inspections']} for r in recs], args.cache_dir) \
-        if args.cache_dir else {}
-    p = plan(recs, table, judgments)
+    p = judged_plan(recs, table, args.cache_dir)
     now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     statements = seed_statements(p, now_iso, args.tell_followers)
     os.makedirs(args.out_dir, exist_ok=True)
@@ -681,7 +687,15 @@ def clean_data_js(records, p):
             stats['records rebuilt'] += 1
         elif nb:
             rec['rs'] = nb['risk_score']
-        if item['lift'] and rec.get('vg') == 'F':
+        if nb:
+            # a kept record's letter is the text cap write_data_js keeps (an F
+            # stays an F, 'tc' a C): the rebuilt day's, not the removed one's
+            rec['vg'] = nb['vetted_grade']
+            if nb.get('text_cap') == 'C':
+                rec['tc'] = 1
+            else:
+                rec.pop('tc', None)
+        elif item['lift'] and rec.get('vg') == 'F':
             rec['vg'] = 'C'
         if not h or h[0][0] != rec.get('d'):
             h = [[rec.get('d'), rec.get('rs')]] + [e for e in h if e and e[0] != rec.get('d')]
@@ -695,12 +709,12 @@ def clean_data_js(records, p):
 def cmd_data_js(args):
     import d1_fill_history as fh
     _header, recs = read_before(args.before)
-    p = plan(recs, load_table(args.table))
+    p = judged_plan(recs, load_table(args.table), args.cache_dir)
     records = dp._load_existing_data_js(args.data_js)
+    before = {r['i']: r.get('vg') for r in records}
     new, stats = clean_data_js(records, p)
     print('data.js: ' + (', '.join(f'{k} {v}' for k, v in sorted(stats.items())) or 'nothing to change'))
     if stats:
-        before = {r['i']: r.get('vg') for r in records}
         written = fh.write_through_pipeline(new, args.data_js)
         moved = Counter((before.get(r['i']), r.get('vg')) for r in written
                         if r['i'] in before and before[r['i']] != r.get('vg'))
@@ -757,6 +771,7 @@ def main(argv=None):
     d.add_argument('--before', required=True)
     d.add_argument('--data-js', required=True)
     d.add_argument('--table', default=TABLE)
+    d.add_argument('--cache-dir', default=os.path.join(REPO, 'data', 'jev_judgments'))
     u = sub.add_parser('undo')
     u.add_argument('--before', required=True)
     u.add_argument('--out', required=True)

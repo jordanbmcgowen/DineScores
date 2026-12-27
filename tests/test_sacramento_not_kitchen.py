@@ -238,6 +238,8 @@ class DataJsTests(unittest.TestCase):
         self.assertNotIn('gym', by)
         self.assertEqual(by['pho']['d'], '2024-09-01')
         self.assertEqual(by['pho']['h'], [['2024-09-01', 100], ['2024-03-01', 100]])
+        # its F was the stormwater report's: not kept as a text cap
+        self.assertEqual(by['pho']['vg'], 'A')
         self.assertEqual(by['cafe']['h'][0], ['2025-03-05', 98, dp.FOLLOWUP_FLAG])
         self.assertEqual(by['other']['h'], [['2025-01-01', 90]])
         self.assertEqual(stats['records removed'], 1)
