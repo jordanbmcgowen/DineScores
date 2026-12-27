@@ -1802,13 +1802,70 @@ def expected_site_lines(record, dp):
     return [str(v[2]) if len(v) > 2 else '' for v in dp._d1_violation_lines(record.get('violations'))]
 
 
-def compare_site(record, history, dp, settled):
+def _report_match(row, record):
+    """How well a stored row holds this report: (same score, shared lines,
+    -score gap), larger is better."""
+    rs, site_rs = record.get('risk_score'), row.get('rs')
+    gap = abs(float(rs or 0) - float(site_rs or 0))
+    lines = Counter(line_text(v) for v in record.get('violations') or [])
+    shared = sum((lines & Counter(line_text(v) for v in row.get('v') or [])).values())
+    return (rs is not None and site_rs is not None and round(float(rs)) == round(float(site_rs)), shared, -gap)
+
+
+def own_rows(record, rows, dp, rid, siblings=()):
+    """The site's rows of a record's day that can hold this report, by D1's
+    report identity (`_d1_report_identity`): its own row if stored, else the
+    day's rows no other report of the day owns. A day stored before
+    2026-12-08 has one row under the bare day id for every report of the day
+    (D1 kept one report a place and day then): it holds the report it
+    matches best, and the others are missing. Returns (rows, reason), reason
+    set when the report is not on the site at all."""
+    if not rid or not any(h.get('id') for h in rows):
+        return rows, None
+    own_id, day_id, _ = dp._d1_report_identity(rid, record)
+    own = [h for h in rows if h.get('id') == own_id]
+    if own:
+        return own, None
+    others = {}
+    for s in siblings:
+        sid = dp._d1_report_identity(rid, s)[0]
+        if sid != own_id:
+            others[sid] = s
+    left = [h for h in rows if h.get('id') not in others]
+    if not left:
+        return [], (f'the site has {len(rows)} report(s) on this day, each another report of it; '
+                    f'not this {record.get("inspection_type") or "visit"}')
+    legacy = [h for h in left if h.get('id') == day_id]
+    unstored = [s for sid, s in others.items() if not any(h.get('id') == sid for h in rows)]
+    if legacy and len(left) == len(legacy) and unstored:
+        row = legacy[0]
+        best = max([record] + unstored, key=lambda s: _report_match(row, s))
+        if best is not record and _report_match(row, best) > _report_match(row, record):
+            return [], (f'the source has {len(unstored) + 1} reports this day and the site keeps one '
+                        f'(score {row.get("rs")}), stored before 2026-12-08 when D1 kept one report a '
+                        f'place and day; a re-read of the day adds this one')
+    return left, None
+
+
+def compare_site(record, history, dp, settled, rid=None, siblings=()):
     """Flags for one record against the site's rows of its day. `settled` is
     the first day the next refresh reads again: a record before it that the
-    site lacks is missing for good."""
+    site lacks is missing for good. `rid` and the read's other reports of the
+    place and day (`siblings`) let it pick this report's own row (own_rows)
+    rather than compare it with another report's."""
     flags = []
     day = str(record.get('inspection_date', ''))[:10]
     rows = [h for h in (history or []) if str(h.get('date', ''))[:10] == day]
+    if rows:
+        rows, reason = own_rows(record, rows, dp, rid,
+                                [s for s in siblings if s is not record
+                                 and str(s.get('inspection_date', ''))[:10] == day])
+        if reason:
+            if settled and day < settled:
+                flags.append(('fail', 'report_missing_on_site', f'{day}: {reason}'))
+            else:
+                flags.append(('info', 'not_shipped_yet', f'{day}: the next refresh reads this day again'))
+            return flags, None
     if not rows:
         if settled and day < settled:
             flags.append(('fail', 'missing_on_site',
@@ -2013,7 +2070,8 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
             if isinstance(history, Exception):
                 flags.append(('info', 'site_unreachable', str(history)[:120]))
             else:
-                site_flags, site_row = compare_site(r, history, dp, record_settled(r, settled))
+                site_flags, site_row = compare_site(r, history, dp, record_settled(r, settled),
+                                                    rid=rid, siblings=by_rest.get(rid, ()))
                 if not history and fetch_search:
                     # the place may be on the site under another id: the agency
                     # re-spelled its name or address and the id hashes both
@@ -2123,6 +2181,10 @@ def write_packets(check, out_dir, n=PACKETS_PER_UNIT):
     for x in ranked[:n]:
         r = x['record']
         slug = re.sub(r'[^a-z0-9]+', '-', f"{r.get('inspection_date', '')[:10]}-{r.get('name', '')}".lower())[:70]
+        # two reports of one place and day (a stadium's stands) are two packets
+        base, k = slug, 2
+        while os.path.join(out_dir, f'{slug}.md') in written:
+            slug, k = f'{base}-{k}', k + 1
         lines = [line_text(v) for v in r.get('violations') or []]
         site = [line_text(v) for v in (x['site_row'] or {}).get('v') or []]
         md = [f"# {r.get('name')} ({r.get('city')}, {r.get('state')}), {str(r.get('inspection_date'))[:10]}",

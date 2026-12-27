@@ -112,6 +112,16 @@ inventory`).
    what the card shows:
    - `missing_on_site` (fail): a settled inspection the site does not have.
      Only records before their source's settled day are sampled.
+   - `report_missing_on_site` (fail): the site has the day, but not this
+     report of it. A record is compared with its own row, found by D1's
+     report id (`_d1_report_identity`), never with another report of the
+     same place and day: a stadium's stands or a store's departments are one
+     place with a report each. A day stored before 2026-12-08 has one row
+     under the bare day id (`<id>_<YYYYMMDD>`) for all of them; that row is
+     the report it matches best (score, then lines), and the others are
+     this flag. They come in only when the day is read again (LA County,
+     2026-12-27: about 7,650 reports of 2024-01 to 2026-09 at about 1,470
+     places, a history re-read).
    - `filed_under_another_id` (fail): the site has the place under another
      id with the same name and street number. The agency re-spelled the name
      or address; the next refresh adds a second place.

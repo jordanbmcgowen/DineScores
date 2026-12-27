@@ -493,6 +493,66 @@ class CompareSiteTest(unittest.TestCase):
         flags = q.compare_site(record(lines=lines), [self.row(lines[:20])], DP, '2026-11-20')[0]
         self.assertEqual([(f[0], f[1]) for f in flags], [('info', 'stored_before_full_text')])
 
+    def test_one_report_of_a_day_stored_before_report_ids(self):
+        # LA County, 2026-09-27: an arena's stands are one place with a
+        # report per stand. A day written before 2026-12-08 has one row under
+        # the bare day id: the report it holds compares clean, the others are
+        # missing, never paired with that row (score_differs, lines missing).
+        rid = 'abcdef0123456789'
+        stand1 = record(name='Lakeside Arena', source_id='la_DA1', risk_score=91,
+                        lines=['Hot holding below 135F', 'Hand sink blocked'], day='2026-09-27')
+        stand2 = record(name='Lakeside Arena', source_id='la_DA2', risk_score=100, day='2026-09-27')
+        stand3 = record(name='Lakeside Arena', source_id='la_DA3', risk_score=97,
+                        lines=['Non-food contact surfaces not clean'], day='2026-09-27')
+        reads = [stand1, stand2, stand3]
+        legacy = dict(self.row(['Hot holding below 135F', 'Hand sink blocked'], rs=91, day='2026-09-27'),
+                      id=DP.make_inspection_id(rid, '2026-09-27'))
+        flags, row = q.compare_site(stand1, [legacy], DP, '2026-11-20', rid=rid, siblings=reads)
+        self.assertEqual(flags, [])
+        self.assertIs(row, legacy)
+        for other in (stand2, stand3):
+            flags, row = q.compare_site(other, [legacy], DP, '2026-11-20', rid=rid, siblings=reads)
+            self.assertEqual([(f[0], f[1]) for f in flags], [('fail', 'report_missing_on_site')])
+            self.assertIn('2026-12-08', flags[0][2])
+            self.assertIsNone(row)
+        # not settled yet: the next refresh reads the day again
+        flags, _ = q.compare_site(stand3, [legacy], DP, '2026-09-01', rid=rid, siblings=reads)
+        self.assertEqual([(f[0], f[1]) for f in flags], [('info', 'not_shipped_yet')])
+        # without ids or a restaurant id the old pairing stands
+        flags, _ = q.compare_site(stand3, [self.row(['Hot holding below 135F'], rs=91, day='2026-09-27')],
+                                  DP, '2026-11-20', siblings=reads)
+        self.assertIn('score_differs', [f[1] for f in flags])
+
+    def test_each_report_finds_its_own_row(self):
+        rid = 'abcdef0123456789'
+        a = record(source_id='la_DA1', risk_score=91, lines=['Hot holding below 135F'])
+        b = record(source_id='la_DA2', risk_score=98, lines=['Floors not clean'])
+        rows = [dict(self.row(['Hot holding below 135F'], rs=91), id=DP._d1_report_identity(rid, a)[0]),
+                dict(self.row(['Floors not clean'], rs=98), id=DP._d1_report_identity(rid, b)[0])]
+        for rec in (a, b):
+            flags, row = q.compare_site(rec, rows, DP, '2026-11-20', rid=rid, siblings=[a, b])
+            self.assertEqual(flags, [])
+            self.assertEqual(row['rs'], rec['risk_score'])
+        # b's row gone: b is missing, not compared with a's row
+        flags, row = q.compare_site(b, rows[:1], DP, '2026-11-20', rid=rid, siblings=[a, b])
+        self.assertEqual([(f[0], f[1]) for f in flags], [('fail', 'report_missing_on_site')])
+        # a row under an id this read does not make (a source id that changed)
+        # is still this report's to compare with
+        moved = dict(rows[1], id=f'{rid}_20261103_ffffffffffffffffffff')
+        flags, row = q.compare_site(b, [rows[0], moved], DP, '2026-11-20', rid=rid, siblings=[a, b])
+        self.assertEqual(flags, [])
+        self.assertIs(row, moved)
+
+    def test_two_reports_of_one_place_and_day_are_two_packets(self):
+        a = record(name='Lakeside Arena', source_id='la_DA1', lines=['Hot holding below 135F'])
+        b = record(name='Lakeside Arena', source_id='la_DA2', risk_score=100)
+        check = {'results': [{'record': r, 'flags': [], 'site_row': None, 'rid': 'abcdef0123456789',
+                              'how': 'unlinked', 'doc': None, 'text': ''} for r in (a, b)]}
+        with tempfile.TemporaryDirectory() as out:
+            written = q.write_packets(check, out)
+            self.assertEqual(len(set(written)), 2)
+            self.assertEqual(sorted(os.listdir(out)), sorted(os.path.basename(p) for p in written))
+
     def test_namesakes(self):
         r = record(name='Golden Lake Pavilion', address='55 Water Street')
         found = [{'i': 'a1', 'n': 'Golden Lake Pavilion', 'a': '55 Water St', 's': 'IL', 'd': '2026-10-01'},
