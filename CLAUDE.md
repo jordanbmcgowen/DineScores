@@ -2798,10 +2798,15 @@ read yet. The ones worth building next:
   one address and a day in common, which `merge_places.same_visit` confirms
   on the saved rows (a stored visit of the old feed's source_id prefix on a
   day the new feed stored, with the same score where both carry the
-  department's: Austin yes, Sacramento's layer made its scores up). The new
-  feed's record is kept (`choose`), and the old feed's copy of a shared visit
-  goes as `'supersedes'` would have taken it under one id; its other visits
-  move. Within one feed a shared day is still two permits side by side. A
+  department's: Austin yes, Sacramento's layer made its scores up). A new
+  feed's record can still hold old-feed rows (Sacramento's portal reader
+  wrote into the layer's ids), so only its own rows count as the new feed's
+  visits (`new_reports`), and two records that each hold old-feed rows of
+  different facility numbers are two permits (`_facilities`: Franklin High
+  School and its student store, Randalls #1850 and Randall's Shady Hollow).
+  The new feed's record is kept (`choose`), and the old feed's copy of a
+  shared visit goes as `'supersedes'` would have taken it under one id; its
+  other visits move. Within one feed a shared day is still two permits side by side. A
   source that moves to another feed goes into `SUCCESSORS` with its
   supersedes prefix. **A merge e-mails no follower**: a letter that moves
   because records were joined is not news, so a follow with nothing waiting

@@ -511,6 +511,36 @@ class AcrossFeeds(unittest.TestCase):
         run(db, plan)
         self.assertEqual(visits(db, new), [('2026-03-02', 91), ('2025-09-09', 100)])
 
+    def test_the_old_feed_rows_a_portal_record_still_holds_replace_nothing(self):
+        """Sacramento, 2026-12-27: the portal wrote into the layer record it
+        found, so the kept record still holds the layer's rows of days not
+        read again. Two permits of one hotel, inspected the same day, are both
+        kept; only the portal's report replaces the layer's copy."""
+        old = self.b.add("Lion'S Gate Hotel", '3410 Westover St',
+                         [('2025-12-19', 100, {'source_id': 'sac_FA0053755_2025-12-19'}),
+                          ('2026-08-24', 100, {'source_id': 'sac_FA0053755_2026-08-24'})], source='Sacramento County Open Data')
+        new = self.b.add('Lions Gate Hotel', '3410 Westover St',
+                         [('2025-12-19', 100, {'source_id': 'sac_FA0015119_2025-12-19'}),
+                          ('2026-08-24', 88, {'source_id': '8044B4F0', 'lines': FLOOR})], source='Sacramento County Health Dept')
+        plan = self.b.plan()
+        g, = plan['groups']
+        self.assertEqual((g['keep'], g['old'], g['superseded']), (new, [old], 1), 'one spelling: folded as before')
+        db = self.b.db()
+        run(db, plan)
+        self.assertEqual(visits(db, new), [('2026-08-24', 88), ('2025-12-19', 100), ('2025-12-19', 100)])
+
+    def test_two_facilities_of_the_old_feed_are_two_permits(self):
+        """A high school and its student store: two layer facilities,
+        inspected on the same days."""
+        old = self.b.add('Franklin High School-Student Store', '6400 Whitelock Pkwy',
+                         [('2024-12-16', 100, {'source_id': 'sac_FA0031847_2024-12-16'}),
+                          ('2025-11-12', 100, {'source_id': 'sac_FA0031847_2025-11-12'})], source='Sacramento County Open Data')
+        new = self.b.add('Franklin High School', '6400 Whitelock Pkwy',
+                         [('2024-12-16', 100, {'source_id': 'sac_FA0016574_2024-12-16'}),
+                          ('2025-11-12', 100, {'source_id': '3F5D0411'})], source='Sacramento County Health Dept')
+        self.assertEqual(mp.find_merges(self.b.places(), {}), [(new, [old])], 'a candidate by its days')
+        self.assertEqual(self.b.plan()['groups'], [])
+
     def test_a_letter_that_moves_with_the_merge_e_mails_no_one(self):
         old, new = self.twins([('2026-11-20', 95), ('2025-04-02', 97)], [('2026-11-20', 95)], old_grade='A',
                               new_grade='B', new_lines=FLOOR)

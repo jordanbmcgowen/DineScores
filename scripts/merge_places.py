@@ -162,13 +162,36 @@ def superseding(x, source, theirs):
     return None
 
 
+def new_reports(records, prefixes):
+    """{day: [(id, score)]} of the reports the new feed wrote: a record of
+    the new feed still holds the old feed's rows of days not read again
+    (source_id under a replaced feed's prefix), and those replace nothing."""
+    theirs = defaultdict(list)
+    for r in records:
+        for x in r['inspections']:
+            if not str(x.get('source_id') or '').startswith(tuple(prefixes)):
+                theirs[x.get('inspection_date') or ''].append((x['id'], _score(x)))
+    return theirs
+
+
+def _facilities(rec, prefix):
+    """The old feed's own keys for the place ('atx_<facility>_<day>')."""
+    return {str(x.get('source_id'))[len(prefix):].rsplit('_', 1)[0] for x in rec['inspections']
+            if str(x.get('source_id') or '').startswith(prefix)}
+
+
 def same_visit(old, new):
     """Whether two saved records (an old feed's, its successor's) share a
-    visit the new feed's report would replace."""
-    theirs = defaultdict(list)
-    for x in new['inspections']:
-        theirs[x.get('inspection_date') or ''].append((x['id'], _score(x)))
-    return any(superseding(x, old['row']['source'], theirs) for x in old['inspections'])
+    visit the new feed's report would replace. Never when each holds rows of
+    another of the old feed's facilities: two permits the old feed kept apart
+    (a high school and its student store, inspected the same day)."""
+    source = old['row']['source']
+    prefix = du.SUCCESSORS[source][1]
+    mine, others = _facilities(old, prefix), _facilities(new, prefix)
+    if mine and others and not mine & others:
+        return False
+    theirs = new_reports([new], [prefix])
+    return any(superseding(x, source, theirs) for x in old['inspections'])
 
 
 def find_merges(places, aliases, recs=None):
@@ -297,11 +320,9 @@ def plan_group(keep_id, old_ids, recs):
     drop, rename, superseded = [], [], set()
     seen, same_text, day_ids, texts, written = {}, {}, set(), {}, {}
     # the new feed's reports, which replace the old feed's copy of a visit
-    theirs = defaultdict(list)
-    for m in members:
-        if any(du.department(o['row']['source']) == m['row']['source'] for o in members if retired(o['row']['source'])):
-            for x in m['inspections']:
-                theirs[x.get('inspection_date') or ''].append((x['id'], _score(x)))
+    olds = [o['row']['source'] for o in members if retired(o['row']['source'])]
+    theirs = new_reports([m for m in members if m['row']['source'] in {du.department(o) for o in olds}],
+                         [du.SUCCESSORS[o][1] for o in olds])
     for m in members:
         rid = m['row']['id']
         for x in sorted(m['inspections'], key=lambda i: str(i['id'])):
