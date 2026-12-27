@@ -1971,7 +1971,12 @@ read yet. The ones worth building next:
   `scripts/unname_d1.py` (export-d1.yml `unname`: read-only, about 50
   minutes over 3.4M inspections, writes UPDATEs holding the new text alone,
   each guarded by the stored text's length, so a row a refresh rewrote in
-  between is left alone). A new reader needs nothing of its own, but a field that
+  between is left alone). A second pass the same evening
+  (`d1_seed_2026-12-27_unname_2.sql.gz`, 69 rows) caught rows written in
+  between and the rest of long name lists: since then a comma list that
+  lost its last entry loses the rest too (`_pn_list_tail`: 'for Ana, Rosa,
+  staff hired' -> 'for staff hired'; a lone unknown word stays, 'in
+  Pavilion, staff'). A new reader needs nothing of its own, but a field that
   is only a name (an inspector, a "received by") is still left out at the
   reader. The Jev cache files and seeds committed before 2026-12-27 still
   hold the old text in git history. Tests: `python3 -m unittest
