@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { d1, pipelineSql } from './d1_sqlite.mjs';
 import {
-  buildEntries, visitLetter, isClosureVisit, closuresSitemap, MIN_INDEXED, readCityLows,
+  buildEntries, visitLetter, isClosureVisit, closuresSitemap, MIN_INDEXED, readCityLows, visitReasonHtml,
 } from '../functions/_lib/closures.js';
 import { handleGet } from '../functions/closures/[[path]].js';
 import { handleGet as sitemapGet } from '../functions/sitemaps/[file].js';
@@ -180,6 +180,17 @@ await test('a restaurant page with a recent C or F links its closures page, and 
   assert.ok(!clean.includes('/closures/'), 'an A does not');
   const old = renderRestaurant({ ...row, inspection_date: ago(60) }, [], { dallas: 'Dallas' });
   assert.ok(!old.includes('/closures/'), 'nor an old C');
+});
+
+await test('an F visit at 70 or more says why, from its own record', () => {
+  const row = { d: '2026-12-22', rd: '2026-12-22', vs: 89, rs: 89, ws: 89, vg: 'F', vres: '', vlines: '[]',
+    summaries: JSON.stringify([{ text: 'Roaches found' }]) };
+  assert.equal(visitReasonHtml({ letter: 'F', row }), '<span class="why">Why F: Live pests or droppings recorded</span>');
+  // an older visit does not borrow the record's summaries
+  assert.equal(visitReasonHtml({ letter: 'F', row: { ...row, d: '2026-11-01' } }), '');
+  assert.ok(visitReasonHtml({ letter: 'F', row: { ...row, summaries: '[]', vres: 'Fail' } }).includes('Failed inspection'));
+  assert.equal(visitReasonHtml({ letter: 'F', row: { ...row, vs: 62 } }), '', 'the score says it');
+  assert.equal(visitReasonHtml({ letter: 'C', row: { ...row, vs: 74 } }), '');
 });
 
 console.log(`test_closures: ${passed} passed`);

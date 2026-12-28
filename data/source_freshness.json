@@ -1645,6 +1645,19 @@
    },
    "latest": "2026-12-24"
   },
+  "Pearland TX": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-27",
+    "backfill": true,
+    "detail": "source's own newest row is 2026-09-18 (100d old); nothing newer published",
+    "latest": "2026-09-18",
+    "records": 473,
+    "run": "52190224206",
+    "status": "ok"
+   },
+   "latest": "2026-09-18"
+  },
   "Pennsylvania": {
    "fail_streak": 1,
    "last_run": {
@@ -2284,6 +2297,19 @@
    },
    "latest": "2026-12-23"
   },
+  "Weatherford TX": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-20",
+    "records": 1320,
+    "run": "52190224206",
+    "status": "ok"
+   },
+   "latest": "2026-12-20"
+  },
   "Weber-Morgan UT": {
    "last_run": {
     "at": "2026-12-27",
@@ -2388,7 +2414,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261227T234152Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T000805Z_weekly.jsonl.gz",
+  "counted_notes": 1,
   "decide": [
    "hazard",
    "summary"
@@ -2399,52 +2426,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 3345,
-    "regex": 3931
+    "jev": 1,
+    "regex": 7
    },
    "summary": {
-    "jev": 6775,
-    "regex": 501
+    "jev": 8,
+    "regex": 0
    }
   },
-  "distinct_texts": 7134,
-  "elapsed_s": 137.6,
+  "distinct_texts": 6,
+  "elapsed_s": 76.5,
   "f_vs_regex": {
-   "agree": 2631,
-   "jev_only": 2,
-   "regex_only": 17
+   "agree": 7,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 7276,
-  "lines_with_judgment": 7276,
+  "lines": 8,
+  "lines_with_judgment": 8,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 242,
-   "hazard_verified_alone": 11,
-   "input_tokens": 381944,
-   "latency_max": 0.27759432792663574,
-   "latency_total": 3.7510104179382324,
-   "lines_asked": 285,
-   "lines_cached": 6849,
+   "hazard_not_asked": 5,
+   "hazard_verified_alone": 0,
+   "input_tokens": 7636,
+   "latency_max": 0.09752368927001953,
+   "latency_total": 0.09752368927001953,
+   "lines_asked": 6,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 285,
-   "lines_unnamed_alias": 8,
+   "lines_judged": 6,
+   "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 105469,
+   "output_tokens": 2125,
    "questions_asked": {
     "category": 0,
-    "hazard": 43,
-    "summary": 285
+    "hazard": 1,
+    "summary": 6
    },
    "request_failures": 0,
-   "requests": 35
+   "requests": 1
   },
   "record_errors": 0,
-  "records": 4385,
-  "records_with_violations": 2650,
+  "records": 1793,
+  "records_with_violations": 7,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4082,6 +4109,10 @@
    "group": "New Braunfels",
    "latest": "2026-12-17"
   },
+  "City of Pearland Health Services": {
+   "group": "Pearland TX",
+   "latest": "2026-09-18"
+  },
   "City of Pilot Point Health Inspections": {
    "group": "InstantInspector TX",
    "latest": "2026-12-09"
@@ -4125,6 +4156,10 @@
   "City of Sugar Land Environmental Health": {
    "group": "Sugar Land TX",
    "latest": "2026-09-30"
+  },
+  "City of Weatherford Health Inspections": {
+   "group": "Weatherford TX",
+   "latest": "2026-12-20"
   },
   "Clackamas County Health Dept": {
    "group": "MHD metros",
@@ -9150,5 +9185,5 @@
    "latest": "2026-12-18"
   }
  },
- "updated": "2026-12-27"
+ "updated": "2026-12-28"
 }
