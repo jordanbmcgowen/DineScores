@@ -239,6 +239,48 @@ class WashoeFetchTest(unittest.TestCase):
         self.assertNotIn(dp.WASH_SOURCE, dp._FRESHNESS_HOLDS)
         self.assertNotIn(dp.WASH_GROUP, dp._GROUP_STATUS)
 
+    def test_permit_listed_without_a_link_is_left_out_not_held(self):
+        calls = {}
+
+        class Hidden(_FakeSession):
+            def record(self, permit):
+                calls[permit] = calls.get(permit, 0) + 1
+                if permit == 'H17-0073FOOD':
+                    self.why = dp.WASH_NOT_PUBLIC
+                    return None
+                return super().record(permit)
+        with mock.patch.object(dp, '_WashSession', Hidden), \
+                mock.patch.object(dp, 'WASH_DELAY', 0), \
+                mock.patch.object(dp, 'WASH_MIN_PERMITS', 1), \
+                mock.patch.object(dp, 'WASH_REREAD_DAYS', 100000), \
+                mock.patch.object(dp.time, 'sleep'):
+            recs = dp.fetch_washoe(since_date='2025-05-01')
+        self.assertEqual(calls['H17-0073FOOD'], 1)
+        self.assertEqual([r['name'] for r in recs], ['Clarys Bar & Grill'])
+        self.assertNotIn(dp.WASH_SOURCE, dp._FRESHNESS_HOLDS)
+        self.assertNotIn(dp.WASH_GROUP, dp._GROUP_STATUS)
+
+
+# The search's answer for H17-0459FOOD on 2026-12-28, the result row cut down:
+# a one-row list whose record number is plain text, with no link to the record.
+UNLINKED_LIST = '''<span>1 Record results matching your search results</span>
+<table id="ctl00_PlaceHolderMain_dgvPermitList_gdvPermitList"><tr><td class="ACA_AlignLeftOrRightTop" style="width:110px;">
+                        <div>
+                            <strong>
+                                <span id="ctl00_PlaceHolderMain_dgvPermitList_gdvPermitList_ctl02_lblPermitNumber">H17-0459FOOD</span></strong>
+</div></td><td>Food Permit</td><td>GROCERY</td><td>MAVERIK INC #564</td><td>Active</td></tr></table>'''
+
+
+class WashoeSearchAnswerTest(unittest.TestCase):
+
+    def test_unlinked_one_row_list(self):
+        self.assertTrue(dp._wash_listed_without_link(UNLINKED_LIST, 'H17-0459FOOD'))
+        self.assertFalse(dp._wash_listed_without_link(UNLINKED_LIST, 'H17-0593FOOD'))
+        linked = UNLINKED_LIST.replace('<strong>', '<a href="/one/Cap/CapDetail.aspx?Module=Health"><strong>')
+        self.assertFalse(dp._wash_listed_without_link(linked, 'H17-0459FOOD'))
+        self.assertFalse(dp._wash_listed_without_link('<html>search form</html>', 'H17-0459FOOD'))
+
+
 class WashoeWiringTest(unittest.TestCase):
 
     def test_score_is_never_re_tiered(self):
