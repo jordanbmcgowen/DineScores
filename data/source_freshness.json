@@ -1645,9 +1645,9 @@
     "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2025-06-30",
-    "records": 3051,
-    "run": "52237213037",
+    "latest": "2024-12-31",
+    "records": 2506,
+    "run": "52237264412",
     "status": "ok"
    },
    "latest": "2026-12-22"
@@ -2590,8 +2590,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T161942Z_weekly.jsonl.gz",
-  "counted_notes": 206,
+  "cache_file": "jev_20261228T180801Z_weekly.jsonl.gz",
+  "counted_notes": 99,
   "decide": [
    "hazard",
    "summary"
@@ -2602,52 +2602,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 3271,
-    "regex": 15589
+    "jev": 2354,
+    "regex": 11698
    },
    "summary": {
-    "jev": 16658,
-    "regex": 2202
+    "jev": 12287,
+    "regex": 1765
    }
   },
-  "distinct_texts": 16856,
-  "elapsed_s": 225.5,
+  "distinct_texts": 12190,
+  "elapsed_s": 191.0,
   "f_vs_regex": {
-   "agree": 2930,
-   "jev_only": 7,
-   "regex_only": 9
+   "agree": 2407,
+   "jev_only": 9,
+   "regex_only": 3
   },
-  "lines": 18860,
-  "lines_with_judgment": 18860,
+  "lines": 14052,
+  "lines_with_judgment": 14052,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 12,
-   "hazard_not_asked": 12659,
-   "hazard_verified_alone": 234,
-   "input_tokens": 22154010,
-   "latency_max": 0.5059947967529297,
-   "latency_total": 228.01624178886414,
-   "lines_asked": 16288,
-   "lines_cached": 568,
+   "hazard_not_asked": 8961,
+   "hazard_verified_alone": 192,
+   "input_tokens": 15658690,
+   "latency_max": 0.48803186416625977,
+   "latency_total": 187.12556505203247,
+   "lines_asked": 11502,
+   "lines_cached": 688,
    "lines_fallback": 0,
-   "lines_judged": 16288,
-   "lines_unnamed_alias": 18,
+   "lines_judged": 11502,
+   "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 5951178,
+   "output_tokens": 4213091,
    "questions_asked": {
     "category": 0,
-    "hazard": 3629,
-    "summary": 16288
+    "hazard": 2541,
+    "summary": 11502
    },
    "request_failures": 0,
-   "requests": 1592
+   "requests": 1151
   },
   "record_errors": 0,
-  "records": 3051,
-  "records_with_violations": 2946,
+  "records": 2506,
+  "records_with_violations": 2419,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
