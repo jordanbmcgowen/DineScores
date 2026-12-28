@@ -86,6 +86,40 @@ class HoustonPortalTest(unittest.TestCase):
         self.assertIn('Pests and animals: Observed gap at the bottom of the the exterior exit door of the '
                       'storage room, leaving gaps that may allow the entry of insects and rodents', lines)
 
+    def test_staff_names_out_of_comments(self):
+        # the portal's comments name staff with no clue the shared scrub
+        # reads ("employee (<name>)"); the names here are made up
+        portal = _portal()
+        item = next(i for v in portal['checks'].values() for i in v
+                    if i.get('cannedComments') and i['description'] == 'Food separated & protected')
+        item['cannedComments'][0]['observationComment'] = (
+            'Observed expired food handler certificates (Dolores, German, Wendell). '
+            'Person in charge (PIC) Ignacio stated the cook was new')
+        lines = [v[2] for r in self._run(portal) for v in r['violations']]
+        got = next(t for t in lines if 'certificates' in t)
+        self.assertTrue(got.startswith('Food separated & protected: '))     # the form's title stays
+        self.assertIn('certificates ([name], [name], [name])', got)
+        self.assertIn('Person in charge (PIC) staff stated', got)       # the shared scrub's word
+        for name in ('Dolores', 'German', 'Wendell', 'Ignacio'):
+            self.assertNotIn(name, got)
+
+    def test_unname(self):
+        un = dp._hou_unname
+        self.assertEqual(un('Observed employee (Rosalind) not wearing a hair restraint'),
+                         'Observed employee ([name]) not wearing a hair restraint')
+        self.assertEqual(un('Observed PIC (Anwar Haddad) with a Food Handler Certificate'),
+                         'Observed PIC ([name]) with a Food Handler Certificate')
+        self.assertEqual(un('Observed 2 employees (ramon, Dolores) with expired certificates'),
+                         'Observed 2 employees ([name], [name]) with expired certificates')
+        # what is not a name stays word for word, capitals and all
+        for plain in ('Observed (1) live German cockroach crawling on the wall (Back of Kitchen Area)',
+                      'OBSERVED RAW SHELL EGGS STORED OVER KIMCHI IN PREP AREA REFRIGERATOR. DISCONTINUE.',
+                      'Observed the expired City of Houston Food Dealer\'s Permit. Per GM, renewal is pending',
+                      'Observed no certified food service manager (FSM) on duty',
+                      'Observed (rice, flour, bread, cookies, etc.) without labels',
+                      'Ice machine QUARANTINED until cleaned', ''):
+            self.assertEqual(un(plain), plain)
+
     def test_address(self):
         split = dp._hou_split_address
         self.assertEqual(split('3407 MONTROSE BLVD, B3A HOUISTON TX 77006'),
