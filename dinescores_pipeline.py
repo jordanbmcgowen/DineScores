@@ -87392,8 +87392,27 @@ PSD_PARAGRAPH_GAP = 16
 PSD_CITES_RE = re.compile(r'\(\s*CHSC\b[^()]*(?:\([^()]*\)[^()]*)*\)[\s.]*$')
 PSD_TEMP_COLUMNS = (135, 255, 370, 450)
 PSD_CONTACT_SENTENCE_RE = re.compile(
-    r"@|\be-?mail\b|\[phone\]|\[email\]|\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b|(?<![\d.])\d{10}(?![\d.])|"
+    r"@|(?i:\be-?mail\w*)|\[phone\]|\[email\]|\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b|(?<![\d.])\d{10}(?![\d.])|"
     r"\bcontact (?!(?:the|this|your|our|a|an|pasadena|environmental|public|health|pest|licensed)\b)[A-Z][a-z]+ [A-Z][a-z]+")
+# a title's full stop is not a sentence's end ('discussed with Mr. <surname>')
+PSD_TITLE_STOP_RE = re.compile(r'\b(Mr|Mrs|Ms|Dr|Sr|Jr|Asst|Dept)\.(?=\s)')
+PSD_NAME_MARK = '[name]'
+# abbreviations that keep their capitals when a comment typed in capitals is put in sentence case
+PSD_SHORT_RE = re.compile(r'\b(?:qa|nsf|haccp|tphc|fda|usda|cdph|cdfa|chsc|ansi|pusd)\b')
+# the report writer's own failure notice, printed into the text
+PSD_REPORT_ERROR_RE = re.compile(r'\s*Error: Subreport could not be shown\.?')
+PSD_WORD_RE = re.compile(r"[A-Za-z][A-Za-z'’]*")
+# capitalised words the plain-words list (data/plain_words.txt) lacks that
+# name no person: the city and its agencies, inspectors' abbreviations,
+# months cut short, large brands and dishes seen in the comments. Any other
+# capitalised word the list lacks is written '[name]' (`_psd_unname`).
+PSD_PLAIN_WORDS = frozenset('''pasadena altadena angeles california calcode chsc cdph cdfa fdb fmc pfr nft qa vc oj
+gm bp afc ncs ddps ddbsa ucr nw ne sw se ipm pusd tphc jan feb mar apr jun jul aug sep sept oct nov dec drug coordinate
+documentations emotional diligently propose finance robotics southwestern basque chantilly hemp turboair avtec
+kikkoman ikea ajax chobani evian yakult sodexo vons ralphs hilton hyatt marriott starbucks costco sysco ecolab cintas
+hobart traulsen hoshizaki manitowoc cambro vitamix makhni kurma palak paneer vindaloo sambal oelek sichuan tonkatsu
+yuzu musubi katsu rellenos argon arizona renovate fumigation situate inaccessibility overhang overhand dollars
+checker folders invisible elevates threes rational harmonious'''.split())
 PSD_EXCLUDED_NAME_RE = re.compile(
     r"\bTRUCK\b|\bTRAILER\b|\bCART\b|\bCATERING\b|\bCATERERS?\b|\bCOMMISSARY\b|\bVENDING\b|\bMICRO MARKET\b|"
     r"FARMER'?S'? MARKET|\bCONCESSIONS?\b|\bROSE BOWL (?:STADIUM|PAVILION)\b|\bOVG HOSPITALITY\b|"
@@ -87407,7 +87426,11 @@ PSD_NAME_NOTE_RE = re.compile(r'\s*-\s*WITH REMOTE STORAGE\s*$', re.I)
 # sentences of the overall comments that are not the inspector's findings:
 # who the report was reviewed with, where it was e-mailed, why they came
 PSD_COMMENT_DROP_RE = re.compile(
-    r"\breviewed with\b|\be-?mailed\b|\bcopy of (?:this|the) report\b|\bperson in charge,|\breceived by\b|@|"
+    r"\breviewed with\b|\be-?mail\w*|\bcopy of (?:this|the) report\b|\bperson in charge,|\breceived by\b|@|"
+    r"\b(?:content|results?|findings?) of (?:this|the) (?:report|inspection|visit)\b|"
+    r"\b(?:report|inspection) (?:was|were) (?:discussed|reviewed|explained)\b|"
+    r"(?:\[name\]|\bstaff)\s*-?\s*\([^()]{2,60}\)|\[email\]|"
+    r"^\W*the purpose (?:for|of) (?:today'?s|this|the) visit (?:is|was) to conduct an? routine\b|"
     r"^\W*the purpose (?:for|of) (?:today'?s|this|the) visit (?:is|was) to conduct an? [\w /-]{3,60}\.?\W*$|"
     r"^\W*routine inspection\W*$|"
     r"\bcontact (?:the|your|this|our) (?:pasadena |public |environmental )*(?:health )?(?:department|division|office)\b|"
@@ -87737,17 +87760,56 @@ def _psd_report(data):
             'temps': temps, 'comments': comments}, ''
 
 
+def _psd_sentences(text):
+    """A text's sentences; a title's full stop ends none ('Mr. <surname>')."""
+    return [x for x in re.split(r'(?<=[.!?])\s+', PSD_TITLE_STOP_RE.sub(r'\1', text)) if x.strip()]
+
+
+def _psd_unname(text):
+    """The text with every word that may be someone's name written '[name]':
+    a capitalised word the plain-words list does not hold (a name, a brand
+    or a misspelling: the reader cannot tell them apart, and one of them
+    must never ship), and past a sentence's first word a Title-case first
+    name that is also a word ('Rose', 'Mark'). Every other word stays, so a
+    finding keeps what it says; marks side by side become one."""
+    vocab = _wda_vocab()
+    out = []
+    for sent in _psd_sentences(text):
+        seen = []
+
+        def fix(m, seen=seen):
+            w = m.group(0)
+            lead = not seen
+            seen.append(w)
+            if w.islower():
+                return w
+            lw = re.split(r"['’]", w.lower())[0]
+            if len(lw) < 2 or w.upper() in WDA_ABBREV or lw in PSD_PLAIN_WORDS:
+                return w
+            if lw in WDA_NAME_WORDS:
+                return w if lead or w.isupper() else PSD_NAME_MARK
+            return w if lw in vocab else PSD_NAME_MARK
+        out.append(PSD_WORD_RE.sub(fix, sent))
+    return re.sub(r'\[name\](?:\s+\[name\])+', PSD_NAME_MARK, ' '.join(out))
+
+
 def _psd_words(text):
     """An inspector's words as they ship: contacts and people's names taken
-    out, the pests of a clause that reports none written 'pests'."""
+    out, the pests of a clause that reports none written 'pests'. A comment
+    typed in capitals is read for names first (in capitals every word the
+    reader does not know may be one), then written in sentence case."""
     t = ' '.join(str(text or '').split())
-    t = re.sub(r'\s+([.,;:])', r'\1', t)
+    if t.isupper() and len(t.split()) >= 4:
+        t = _mi_sentence(_psd_unname(t).replace(PSD_NAME_MARK, PSD_NAME_MARK.upper()))
+        t = PSD_SHORT_RE.sub(lambda m: m.group(0).upper(), t)
+    t = re.sub(r'\s+([.,;:])', r'\1', PSD_REPORT_ERROR_RE.sub('', t))
     # a sentence with an e-mail address or a phone number names who to send
     # something to ('Submit plans to <a person> (<address>)'): it goes whole
-    drop = lambda t: ' '.join(x for x in re.split(r'(?<=[.!?])\s+', t)        # noqa: E731
-                              if not PSD_CONTACT_SENTENCE_RE.search(x))
+    drop = lambda t: ' '.join(x for x in _psd_sentences(t) if not PSD_CONTACT_SENTENCE_RE.search(x))  # noqa: E731
     # before the shared strip and after it, which marks the numbers it knows
-    return unname_people(drop(_tp_strip_contacts(_stan_no_pests(drop(t))))).strip()
+    t = _psd_unname(unname_people(drop(_tp_strip_contacts(_stan_no_pests(drop(t))))))
+    # a sentence that was a name and nothing else says nothing
+    return ' '.join(x for x in _psd_sentences(t) if re.sub(r'\[name\]|\W', '', x)).strip()
 
 
 def _psd_lines(report):
@@ -87775,13 +87837,15 @@ def _psd_lines(report):
         if not item or not value:
             continue
         reading = f'{item} ({place}) {value} {unit}'.replace(' ()', '').strip() if place else f'{item} {value} {unit}'.strip()
+        said = _psd_words(said).rstrip('.')              # the inspector's remark beside a reading
         readings.append(reading + (f', {said}' if said else ''))
     if readings:
         notes += note_lines(['Measurements recorded: ' + '; '.join(readings)], tier=NOTE_TIER_ON_CITED)
     pieces = []
     for paragraph in report['comments']:
-        kept = [s for s in re.split(r'(?<=[.!?])\s+', paragraph) if s.strip() and not PSD_COMMENT_DROP_RE.search(s)]
-        text = _psd_words(' '.join(kept))
+        kept = [s for s in _psd_sentences(paragraph) if not PSD_COMMENT_DROP_RE.search(s)]
+        # again once the names are marked: who the report was gone through with
+        text = ' '.join(s for s in _psd_sentences(_psd_words(' '.join(kept))) if not PSD_COMMENT_DROP_RE.search(s))
         if text.strip(' -.'):
             pieces.append(text)
     notes += note_lines(pieces, min_words=3)
@@ -88023,7 +88087,7 @@ def _psd_env_record(place, visit, suffix=''):
         if code_of(v) in PSD_ENV_CLOSURE_CODES:
             # the notice's own words stay; how to ask for a hearing does not
             words = ' '.join(x for x in re.split(r'(?<=[.!?])\s+', words) if not re.search(r'\bhearing\b', x, re.I))
-        words = _psd_words(_mi_sentence(words))
+        words = _psd_words(words)
         if words and not words.endswith(('.', '!', '?', ')')):
             words += '.'
         text = f'{title}: {words}' if words else title

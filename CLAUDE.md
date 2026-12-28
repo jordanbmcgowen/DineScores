@@ -8187,7 +8187,30 @@ read yet. The ones worth building next:
   that carries an e-mail address or a phone number goes whole
   (`PSD_CONTACT_SENTENCE_RE`, both systems): the comments tell operators
   to send plans or invoices to a named member of the city's staff, and
-  stripping the address alone left the name.** Read only by a backfill
+  stripping the address alone left the name. A sentence about e-mailing
+  anything goes too.** **A capitalised word the reader does not know is
+  written '[name]'** (`_psd_unname`, both systems, 2026-12-28): the first
+  load shipped a dozen staff first names and one full name the shared
+  scrub does not know (names the Census lists lack: "by <first name>",
+  "for <three first names>", "The manager (<name>)", "discussed with
+  <name> (assistant manager)"), found by reading the judged lines. Every
+  capitalised word outside `data/plain_words.txt`, Wyoming's abbreviations
+  and `PSD_PLAIN_WORDS` (the city, its agencies, months, a few brands and
+  dishes) becomes the mark, and past a sentence's first word so does a
+  Title-case first name that is also a word; every other word stays, so a
+  pest finding keeps its words (dropping the sentence, as Wyoming does,
+  would have lost "dead cockroaches ... next to the <brand> shelf"). The
+  price is a brand, a dish or a misspelt first word written '[name]' (134
+  of 29,582 older sentences); add a harmless word to `PSD_PLAIN_WORDS`
+  rather than loosen the rule. A comment typed in capitals is read for
+  names before it is put in sentence case (in capitals every unknown word
+  is marked, then lower-cased names would pass unseen). The overall
+  comments also lose "The content of this report was discussed with ..."
+  and "<name> (<role>)" sentences, and the report writer's "Error:
+  Subreport could not be shown." never ships. The first load was read
+  again after the fix, and the 206 judged lines it changed were taken out
+  of that run's Jev cache file (git history still holds them). Read only
+  by a backfill
   whose window starts before `PSD_HISTORY_START`, back to `PSD_ENV_START`
   (2023-01-01; raise the depth by moving that date and running a backfill);
   a weekly run never asks the older system, and a visit both systems list

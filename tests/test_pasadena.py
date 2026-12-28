@@ -260,6 +260,66 @@ class LinesTest(unittest.TestCase):
             self.assertNotIn(word, said)
 
 
+    def test_who_the_report_was_gone_through_with_never_ships(self):
+        report, _ = read(routine(cited=[COLD], comments=[
+            'The purpose of this visit was to conduct a routine inspection at the Example Kitchen following a change '
+            'of ownership.',
+            'Observed the mop sink blocked by boxes. The content of this report was discussed with Zzyzx Qwertov '
+            '(assistant manager) and Plughia (chef).',
+            'The results of the inspection were discussed with Mr. Qwertov. Keep the mop sink clear.']))
+        _, notes = P._psd_lines(report)
+        said = ' '.join(v[2] for v in notes)
+        self.assertIn('Observed the mop sink blocked by boxes.', said)
+        self.assertIn('Keep the mop sink clear.', said)
+        for word in ('Zzyzx', 'Qwertov', 'Plughia', '[name]', 'discussed', 'purpose of this visit'):
+            self.assertNotIn(word, said)
+
+
+class WordsTest(unittest.TestCase):
+    """People's names never ship: a capitalised word the reader does not know
+    is written '[name]' and the rest of the finding stays. (Made-up names.)"""
+
+    def test_a_word_the_reader_does_not_know_is_marked(self):
+        self.assertEqual(P._psd_words('Food handler cards were not available for Zzyzx, Qwertov, and Plughia.'),
+                         'Food handler cards were not available for [name], [name], and [name].')
+        self.assertEqual(P._psd_words('The manager (Zzyzx Qwertov) agreed to comply with the above.'),
+                         'The manager ([name]) agreed to comply with the above.')
+        # the shared scrub takes a name after a role; either way no name is left
+        said = P._psd_words('Operator Zzyzx Qwertov discarded 12 portions of lasagna.')
+        self.assertIn(said, ('Operator discarded 12 portions of lasagna.',
+                             'Operator [name] discarded 12 portions of lasagna.'))
+        self.assertEqual(P._psd_words('About 10 lbs of rice was discarded due to temperature abuse by Plughia.'),
+                         'About 10 lbs of rice was discarded due to temperature abuse by [name].')
+
+    def test_a_finding_keeps_every_other_word(self):
+        said = P._psd_words('Observed 3 dead American cockroaches in the floor sink next to the Zzyzx water shelf.')
+        self.assertEqual(said, 'Observed 3 dead American cockroaches in the floor sink next to the [name] water shelf.')
+        for words in ('Observed 4 rodent droppings in the NW corner of the scullery room.',
+                      'Mark the discard time on the food. Cherry tomatoes observed at 50 degrees F.',
+                      "Don't store food on the floor. Observed the TurboAir refrigerator at 45F.",
+                      'Observed no test strips for the QA sanitizer. Maintain PHF at 41F or below.'):
+            self.assertEqual(P._psd_words(words), words)
+
+    def test_a_first_name_that_is_also_a_word(self):
+        said = P._psd_words('Observed employee Rose rinsing lettuce in the hand sink.')
+        self.assertNotIn('Rose', said)
+        self.assertIn('rinsing lettuce in the hand sink', said)
+
+    def test_a_comment_typed_in_capitals(self):
+        self.assertEqual(P._psd_words('OBSERVED ZZYZX WASHING HANDS IN THE PREP SINK. PROVIDE SOAP AT THE HAND SINK.'),
+                         'Observed [name] washing hands in the prep sink. Provide soap at the hand sink.')
+
+    def test_a_sentence_about_e_mail_goes_whole(self):
+        self.assertEqual(P._psd_words('Email a picture of the relocated fly trap by 1/2/2024. Observed no soap at the '
+                                      'hand sink. Operator states the certificate will be emailed to the inspector.'),
+                         'Observed no soap at the hand sink.')
+
+    def test_a_title_does_not_end_a_sentence(self):
+        said = P._psd_words('The cooler was discussed with Mr. Qwertov. Observed grease on the floor.')
+        self.assertNotIn('Qwertov', said)
+        self.assertIn('Observed grease on the floor.', said)
+
+
 class RecordTest(unittest.TestCase):
     def test_a_routine_visit(self):
         rec, why = record(visit(), routine(cited=[COLD, HANDS, FLOOR]))
