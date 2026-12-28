@@ -19,7 +19,8 @@ Pho") does the same.
 
 Two records are compared only inside one department, one state and ZIP (the
 town when there is no ZIP), one house number, street, street type and
-direction, and one suite. Then:
+suite, and one direction where both addresses have one ("200 2nd Ave" and
+"200 E 2nd Ave" can be one place; "200 E" and "200 W" never). Then:
 
   respelled   the names have the same letters and digits once spaces,
               punctuation, accents, "&" / "and" and legal suffixes are set
@@ -270,7 +271,10 @@ def buildings(rows):
         for r in group:
             a = address_parts(r['address'])
             if a:
-                exact[(a[0], a[1], a[3], a[4])].append((a[2], r))
+                # the direction is compared pair by pair (`pairs`): a department
+                # that types "200 E 2nd Ave" one visit and "200 2nd Ave" the
+                # next stored one place twice (468 pairs on 2026-12-28)
+                exact[(a[0], a[1], a[4])].append((a[2], a[3], r))
         for sub in exact.values():
             if 2 <= len(sub) <= BUILDING_MAX:
                 yield sub
@@ -284,11 +288,13 @@ def pairs(rows):
     pair with one record from each feed of a department that moved (see the
     module docstring)."""
     for sub in buildings(rows):
-        named = [(kind, r, name_parts(r['name'])) for kind, r in sub]
-        for i, (ka, a, na) in enumerate(named):
-            for kb, b, nb in named[i + 1:]:
+        named = [(kind, way, r, name_parts(r['name'])) for kind, way, r in sub]
+        for i, (ka, wa, a, na) in enumerate(named):
+            for kb, wb, b, nb in named[i + 1:]:
                 if ka and kb and ka != kb:
                     continue                       # 100 Main St is not 100 Main Ave
+                if wa and wb and wa != wb:
+                    continue                       # 100 N Main St is not 100 S Main St
                 rel = name_relation(na, nb)
                 if not rel:
                     continue
