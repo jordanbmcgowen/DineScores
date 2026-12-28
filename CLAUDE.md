@@ -404,6 +404,10 @@ fish markets, New York City's included (the Department of Agriculture and
 Markets' inspection file: about 19,000 stores that prepare food, the state's
 A / B / C letter and each deficiency in the inspector's words, the last 24
 months, since 2026-12-28)
+and New York City's school cafeterias (public, charter, private and
+parochial schools: about 2,290 kitchens; the Health Department's own school
+cafeteria file, every finding, no score published, inspections since December
+2023, since 2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -8348,7 +8352,7 @@ read yet. The ones worth building next:
   `nystores`, Sundays, 2026-12-28). Found by a sweep of the open-data
   catalog (`api.us.socrata.com/api/catalog/v1`, 14 phrases, 199 datasets:
   the other current ones were already read; New York City's school
-  cafeterias are logged in docs/coverage-dead-ends.md). data.ny.gov
+  cafeterias were built the same day, below). data.ny.gov
   d6dy-3h7r, "Food Safety Inspections - Current Ratings": one row per cited
   item of an inspection, the last 24 months, replaced about quarterly (the
   newest visit can be two months old: `_note_source_lag`). The state's
@@ -8386,6 +8390,36 @@ read yet. The ones worth building next:
   `nys` and here under two ids (the health file's town is the
   municipality, this file's the post office). Tests: `python3 -m unittest
   tests.test_ny_agmarkets`.
+- **New York City's school cafeterias are their own file, graded as the
+  city's restaurants are.** `fetch_nyc_schools` (`NYCS_`, group 'NYC school
+  cafeterias', source 'NYC Health Department (school cafeterias)', slugs
+  `nycschools` / `nycschoolcafeterias` / `nycs`, Sundays, 2026-12-28; the
+  lead the open-data catalog sweep logged). data.cityofnewyork.us 5ery-qagt,
+  refreshed daily, the last three years: one row per cited item of an
+  inspection, or one row with no item for an inspection that cited nothing
+  (a third of them: a clean 100). The restaurant file `nyc` reads holds none
+  of these places (60 ids asked for there, 0 found). No score and no letter
+  are published, so the score is the lines': 100 - 5P - 2PF - C. A line's
+  tier starts from the department's Level: C, CH and CP (critical) are never
+  below priority foundation, as the restaurant file's critical flag is read;
+  G (general) and AV / NV / TV (administrative: a permit not posted, a
+  nutrition label) are core whatever a keyword says (the keyword reader
+  makes a priority item of a wash-hands sign). The findings reader may move
+  a critical line between priority and priority foundation and nothing else
+  (`BOUNDED_TIER_SOURCES`), and the score follows
+  (`SCORE_FROM_TIERS_SOURCES`). The lines are the code's standard sentences
+  (77 distinct, the restaurant file's own), so the pest rule reads them as
+  it does there: "Evidence of mice or live mice" is an F. First read: 11,582
+  inspections at 2,285 cafeterias, 99% with a point; by each cafeteria's
+  latest inspection about A 86%, B 2%, F 12%. **`permittee` is the permit
+  holder's name, often a person's, and is never asked for: every query
+  names its columns, and a test checks it.** Ships as kind 'school' under
+  the city 'New York'; a point of 0, 0 or outside the city ships as no
+  point. No inspection type is published, so nothing is a follow-up. The
+  restaurant reader keeps a general line the keywords call priority at
+  priority foundation (it stores no level); bringing it in step with this
+  reader would change how an existing source scores and is the owner's
+  call. Tests: `python3 -m unittest tests.test_nyc_schools`.
 - **Riverside County CA: the reader is built and switched off.**
   `fetch_riverside` (`RVC_`, group 'Riverside County CA', source 'Riverside
   County Department of Environmental Health', slugs `riverside` /
