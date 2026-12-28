@@ -78,6 +78,19 @@ class TooeleTests(unittest.TestCase):
                                  [('6-501.111', 'CONTROLLING PESTS', '')], 'u')
         self.assertEqual(rec['violations'][0][2], '6-501.111 Food Code 6-501.111')
 
+    def test_two_routine_visits_of_one_day_keep_their_own_ids(self):
+        hist = dp._too_history(history_page([['5/14/2026', '01 - Routine', '&nbsp;', '0', '0'],
+                                            ['5/14/2026', '01 - Routine', '&nbsp;', '0', '1'],
+                                            ['5/14/2026', '02 - Followup', '&nbsp;', '0', '0'],
+                                            ['5/1/2025', '01 - Routine', '&nbsp;', '0', '0']]))
+        numbered = dp._too_numbered(hist)
+        self.assertEqual([n for _b, _r, n in numbered], [1, 2, 1, 1])
+        first, _w = dp._too_record(ROW, numbered[0][1], [], 'u', numbered[0][2])
+        second, _w = dp._too_record(ROW, numbered[1][1], [('4-501.11', 'X', 'Door gasket torn.')], 'u',
+                                    numbered[1][2])
+        self.assertEqual(first['source_id'], 'too_45-000001_20260514')
+        self.assertEqual(second['source_id'], 'too_45-000001_20260514_2')
+
 
 if __name__ == '__main__':
     unittest.main()
