@@ -237,6 +237,19 @@ class RecordTest(unittest.TestCase):
         self.assertIn('non-sewage liquids', rec['violations'][0][2])
         self.assertIsNone(dp.regex_text_cap(dp.build_violation_text([tuple(v) for v in rec['violations']])))
 
+    def test_a_stray_mark_read_after_a_tier_is_no_finding(self):
+        # the image reader sometimes reads the box's edge as a brace after the tag
+        boxes = [{'after': 49, 'text': '5-202.11 The three compartment sink needs an indirect waste line. - (P)}\n'},
+                 {'after': 51, 'text': '5-501.17 The toilet room trash can needs a lid. - (Core) |\n'}]
+        tail = ('Person in Charge Sample Person\nViolations Corrected On Site Repeat Violations\n'
+                'Priority Item 1 0 0\nPriority Foundation Item 0 0 0\nCore Item 1 0 0\nTotal Violations 2 0 0\n')
+        rep = dp._nda_parse(_scan(boxes=boxes, tail=tail, gap=''))
+        self.assertEqual([(f['item'], f['tier']) for f in rep['findings']], [(49, 'priority'), (51, 'core')])
+        # words with no tier are still a finding the totals table has to settle
+        boxes.append({'after': 53, 'text': 'The floor under the fryer is greasy\n'})
+        with self.assertRaises(dp._NdaUnread):
+            dp._nda_parse(_scan(boxes=boxes, tail=tail, gap=''))
+
     def test_a_clean_visit(self):
         tail = ('Person in Charge\nPriority Item 0 0 0\nPriority Foundation Item 0 0 0\nCore Item 0 0 0\n'
                 'Total Violations 0 0 0\n')

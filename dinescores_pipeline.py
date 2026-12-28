@@ -79151,7 +79151,7 @@ NDA_UA = 'DineScores/1.0 (+https://dinescores.com)'
 NDA_QUERY_ID = 711
 NDA_DATE_KEYWORD = 1333
 NDA_COLUMNS = ('Inspection Date', 'Firm Name', 'Street', 'City')    # 'Owner Name' is never read
-NDA_HISTORY_START = '2025-01-01'
+NDA_HISTORY_START = '2023-01-01'            # reports before September 2022 often lack the comments heading
 NDA_REREAD_DAYS = 21                    # reports reach the viewer one to two weeks after the visit
 NDA_CHUNK_DAYS = 7                      # about 100 reports
 NDA_WORKERS = int(os.environ.get('NDA_WORKERS', '4'))
@@ -79645,8 +79645,8 @@ def _nda_parse(scan):
         if cur and cur['item'] != b['after']:
             cur = None
         for words, tier, repeat, cos in _nda_chunks(b['text']):
-            if not words and tier is None:
-                continue
+            if tier is None and not re.search(r'[A-Za-z0-9]', words):
+                continue                   # nothing, or a stray mark read after a tier ("- (P)}")
             m = NDA_COMMENT_RE.match(words)
             code = NDA_BARE_CODE_RE.match(words) or NDA_CODE_RE.match(words)      # a code section and no words, first
             if m and tier is None:
