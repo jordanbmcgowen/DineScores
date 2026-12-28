@@ -7776,7 +7776,10 @@ read yet. The ones worth building next:
   Owner, person in charge, certified food handler, e-mail and signature
   lines are never read. Records link the search page (a report has no
   address of its own); metro Indianapolis, no point (geocoded).
-  BNE_TRIAL_NUMBERS Tests: `tests/test_boone_in.py` (report PDFs built in
+  Trial of 2026-12-28 (visits since 2026-10-01, the full name sweep, 78
+  minutes, no 403): 83 inspections at 75 places (72 routine, 11 follow-ups;
+  A 72, B 6, C 3, F 2), 216 lines, one report whose address does not read,
+  5 inspector's sentences left out. Tests: `tests/test_boone_in.py` (report PDFs built in
   the county's layout, made-up places and people).
 - **Mohave County AZ publishes a rating per inspection in a monthly PDF
   list; a rating is graded at the middle of its band.** `fetch_mohave`
