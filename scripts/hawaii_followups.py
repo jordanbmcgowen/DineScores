@@ -71,7 +71,7 @@ def load_row_ids(path):
         data = json.load(f)
     out = {}
     for res in data if isinstance(data, list) else [data]:
-        for iid, _day, purpose in res.get('row_ids') or []:
+        for iid, _day, purpose, *_ in res.get('row_ids') or []:
             if iid:
                 out[str(iid).strip().upper()] = purpose or ''
     return out
