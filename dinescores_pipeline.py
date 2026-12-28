@@ -79255,8 +79255,8 @@ def _nda_parse(scan):
         if cur and cur['item'] != b['after']:
             cur = None
         for words, tier, repeat, cos in _nda_chunks(b['text']):
-            if not words and tier is None:
-                continue
+            if tier is None and not re.search(r'[A-Za-z0-9]', words):
+                continue                   # nothing, or a stray mark read after a tier ("- (P)}")
             m = NDA_COMMENT_RE.match(words)
             code = NDA_BARE_CODE_RE.match(words) or NDA_CODE_RE.match(words)      # a code section and no words, first
             if m and tier is None:

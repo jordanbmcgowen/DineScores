@@ -8004,8 +8004,11 @@ read yet. The ones worth building next:
     box's edge now and then ('- (P'): such a finding takes the one tier the
     table still misses; with two tiers open, more findings than the table
     or fewer, the report is NOT READ: logged and counted, never guessed,
-    never held (it would read the same next week). The table's ruled
-    lines are erased before it is read (`_nda_unrule`: dark runs of 40+
+    never held (it would read the same next week). What follows a tier
+    mark with no letter or digit in it ('- (P)}', '- (Core) |') is the
+    box's edge read as a stray mark, not a second finding with no tier
+    (2026-12-28: one cause of the December check run's 5 unread reports).
+    The table's ruled lines are erased before it is read (`_nda_unrule`: dark runs of 40+
     px across or down; with them a cell border read as '|' or ')' and one
     report in eight failed the check), and a zero that still reads '6)' or
     'O' counts as zero only because the sums must then agree. Two rare
