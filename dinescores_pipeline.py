@@ -65452,6 +65452,527 @@ def fetch_ohio_accela(since_date=None, limit=None, agencies=None):
     log.info(f"{OHA_GROUP}: {len(results)} records")
     return results
 
+# ─── AUGLAIZE COUNTY OH (Wapakoneta, St. Marys; the department's report PDFs) ─
+# The Auglaize County Health Department lists every licensed food place on
+# one page, auglaizehealth.org/restaurant-inspections (robots.txt allows
+# all), each an accordion with the place's public name and a link per
+# inspection, labelled with its date, to a PDF on the site builder's file
+# host (irp.cdn-website.com). The PDF is Ohio's form HEA 5302 drawn by The
+# Baldwin Group's software, as text: the header (`_oha_header`: name, licence
+# number, date, address, category), the type of inspection boxes, the grid
+# (items 1-37 on page 1, 38-66 on page 2, each box a check glyph read as
+# \x01 checked / \x02 empty, paired with the status word to its right and
+# with the nearest item number in its column), then "Observations and
+# Corrective Actions": a row per citation (the item, the Ohio Food Code
+# section, the department's priority level C critical / NC non-critical, the
+# code's own title and the inspector's words, the COS and R boxes; columns
+# set from that table's own header, as the form is drawn a dozen points
+# left on some reports) and 'Comment/ Obs' rows, the inspector's remarks. The
+# person in charge, the specialist and everything below are never read.
+# Graded as the state's Accela districts are (`_oha_lines`: a critical
+# citation is priority, a non-critical one core, each form item once at its
+# most severe, an item the grid marks OUT with no row ships its form title,
+# rows under items 35-37 are notes), 100 - 5P - C, a present-tense closure
+# capped at 65. Standard visits ship (with or without the 30 Day, critical
+# control point and process review boxes); a report with the Follow Up box
+# checked (often beside Standard: "All critical violations were corrected")
+# ships nothing, nor do complaint, foodborne, pre-licensing and consultation
+# visits. The record's name is the page's (the report names the licence
+# holder's company at times: "OHIO VALLEY INVESTORS LLC" is Buffalo Wild
+# Wings); a report is read only when its date reads and its grid reads (50+
+# items). Remarks ship as inspector's notes, a sentence at a time, and a
+# sentence that may name someone (a capitalised word the reader does not
+# know, a first word followed by 'is', 'was' ...; any all-capitals sentence
+# with a word outside the plain-word lists) is left out. A run reads the
+# links whose label or file-name date is in the window (a label can be a
+# year off the report's own date, which is the one used); a report that
+# does not download holds its day. History from `AGZ_HISTORY_START`; every
+# run rereads `AGZ_REREAD_DAYS` (the county posts a week or two late).
+AGZ_GROUP = 'Auglaize County OH'
+AGZ_SOURCE = 'Auglaize County Health Department (OH)'
+AGZ_PAGE = 'https://www.auglaizehealth.org/restaurant-inspections'
+AGZ_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+AGZ_HISTORY_START = '2025-01-01'
+AGZ_REREAD_DAYS = 45
+AGZ_TEST_WINDOW_DAYS = 60
+AGZ_LINK_MARGIN_DAYS = 31      # a link labelled up to a month before the window can still be in it
+AGZ_WORKERS = 2
+AGZ_DELAY = 0.5
+AGZ_TIMEOUT = 60
+AGZ_TRIES = 3
+AGZ_MIN_PLACES = 100
+AGZ_UNREAD_ERROR_MIN = 10
+AGZ_CHECKED, AGZ_BOX = '\x01', '\x02'
+AGZ_PARA_GAP = 12.0            # rows of one paragraph are 8 points apart; a new one starts 16 below
+AGZ_STATUS = ('IN', 'OUT', 'N/A', 'N/O')
+AGZ_FILE_RE = re.compile(r'^https://irp\.cdn-website\.com/[0-9a-f]+/files/uploaded/[^"<>\s]+\.pdf$', re.I)
+AGZ_ITEM_RE = re.compile(r'<li class="accordion-item">(.*?)</li>', re.S)
+AGZ_TITLE_RE = re.compile(r'<h3[^>]*>(.*?)</h3>', re.S)
+AGZ_LINK_RE = re.compile(r'<a\b[^>]*\bhref="([^"]+)"[^>]*>(.*?)</a>', re.S)
+AGZ_FILE_DATE_RE = re.compile(r'(\d{2})(\d{2})(\d{4})(?:-[0-9a-f]*)?\.pdf$', re.I)
+AGZ_SKIP_TYPE_RE = re.compile(r'^(?:follow|foodborne|complaint|pre-?licens|consult|variance)', re.I)
+AGZ_COMMENT_RE = re.compile(r'^comment\s*/?\s*obs', re.I)
+AGZ_NAME_VERB_RE = re.compile(
+    r"^([A-Z][a-z'’]+)\s+(?:is|was|has|had|will|would|said|says|stated|states|did|does|needs|should|must|can|"
+    r"could|took|asked|told|called|reported|explained|indicated|agreed|knows|understands)\b")
+# the column bounds of the observations table, from its header's labels
+# (Item No., Code Section, Priority Level, Comment, COS, R) as drawn on most
+# reports; a report whose header sits elsewhere sets its own
+AGZ_OBS_HEADER = {'Item No.': 36.0, 'Code Section': 73.0, 'Priority Level': 132.0, 'Comment': 191.0,
+                  'COS': 557.0, 'R': 579.0}
+
+
+class _AgzUnread(Exception):
+    pass
+
+
+def _agz_cols(head):
+    """(code, level, text, cos, repeat) left bounds from the header's x."""
+    return (head['Code Section'] - 10, head['Priority Level'] + 5, head['Comment'] - 8,
+            head['COS'] - 8, head['R'] - 6)
+
+
+def _agz_grid(rows):
+    """({item: status}, {item: title}) of one page's grid rows: each box with
+    the status word just right of it, each checked box with the nearest item
+    number in its column; an item with two checked boxes reads '?'."""
+    numbers, boxes, words, titles = [], [], [], {}
+    for row in rows:
+        for y, x, b, t in row:
+            s = t.strip()
+            if not b and re.fullmatch(r'\d{1,2}', s) and (x < 60 or 300 < x < 340):
+                col = 0 if x < 200 else 1
+                numbers.append((y, col, int(s)))
+                titles.setdefault(int(s), _oha_join([
+                    (x2, t2) for _, x2, b2, t2 in row
+                    if (x2 > 100 and x2 < 300 if col == 0 else x2 > 380)
+                    and t2.strip() not in (AGZ_CHECKED, AGZ_BOX) and t2.strip() not in AGZ_STATUS]))
+            elif s in (AGZ_CHECKED, AGZ_BOX):
+                boxes.append((y, x, s == AGZ_CHECKED))
+            elif s in AGZ_STATUS:
+                words.append((y, x, s))
+    marks = {}
+    for y, x, checked in boxes:
+        near = [(abs(wy - y) + abs(wx - x - 9), w) for wy, wx, w in words
+                if abs(wy - y) <= 3 and 4 <= wx - x <= 14]
+        if not near:
+            continue
+        col = 0 if x < 200 else 1
+        cands = [(abs(iy - y), -iy, item) for iy, c, item in numbers if c == col and abs(iy - y) <= 14]
+        if cands:
+            marks.setdefault(min(cands)[2], []).append((min(near)[1], checked))
+    grid = {}
+    for item, ms in marks.items():
+        on = [w for w, c in ms if c]
+        if on:
+            grid[item] = on[0] if len(on) == 1 else '?'
+    return grid, titles
+
+
+def _agz_report(pages):
+    """The report as `_oha_report` gives the Accela one: {'name', 'licence',
+    'date', 'street', 'city', 'zip', 'category', 'types', 'grid', 'titles',
+    'items': [{'item', 'code', 'level', 'text', 'cos', 'repeat'}], 'notes'}."""
+    rep = {'name': '', 'licence': '', 'date_text': '', 'date': '', 'street': '', 'citystzip': '', 'city': '',
+           'zip': '', 'category': '', 'types': [], 'grid': {}, 'titles': {}, 'items': [], 'notes': [],
+           'pages': len(pages), 'stopped': False}
+    if not pages:
+        return rep
+    _oha_header(pages[0], rep)
+    m = re.match(r'^(.*?)\s+OH\s+(\d{5})', rep['citystzip'])
+    if m:
+        rep['city'], rep['zip'] = m.group(1).strip(), m.group(2)
+    try:
+        rep['date'] = datetime.strptime(rep['date_text'], '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        rep['date'] = ''
+    labels, boxes, in_types = [], [], False
+    for row in pages[0]:
+        if any(b and t.startswith('Type of inspection') for _, _, b, t in row):
+            in_types = True
+            continue
+        if in_types and any('FOODBORNE ILLNESS' in t for _, _, _, t in row):
+            break
+        if in_types:
+            for y, x, b, t in row:
+                s = t.strip()
+                if s in (AGZ_CHECKED, AGZ_BOX):
+                    boxes.append((y, x, s == AGZ_CHECKED))
+                elif s and not b and re.search(r'[A-Za-z]', s):
+                    labels.append((y, x, ' '.join(s.split())))
+    for y, x, checked in boxes:
+        near = [(abs(ly - y) + abs(lx - x - 9), lab) for ly, lx, lab in labels
+                if abs(ly - y) <= 3 and 4 <= lx - x <= 16]
+        if checked and near:
+            rep['types'].append(min(near)[1])
+    in_obs, in_grid, cur = False, False, None
+    cols = _agz_cols(AGZ_OBS_HEADER)
+    for pi, rows in enumerate(pages):
+        grid_rows = []
+        for row in rows:
+            texts = [t for _, _, _, t in row]
+            if any('FOODBORNE ILLNESS' in t or 'GOOD RETAIL PRACTICES' in t for t in texts):
+                in_grid = True
+                continue
+            if any('Observations and Corrective Actions' in t for t in texts):
+                in_obs = True
+                continue
+            if not in_obs:
+                if in_grid:
+                    grid_rows.append(row)
+                continue
+            if any(b and t.strip() == 'Person in Charge' for _, _, b, t in row):
+                rep['stopped'] = True
+                break
+            head = {t.strip(): x for _, x, b, t in row if b and t.strip() in AGZ_OBS_HEADER}
+            if 'Item No.' in head and len(head) == len(AGZ_OBS_HEADER):
+                cols = _agz_cols(head)
+                continue
+            if any(t.startswith('Mark "X"') or t.startswith('Name of Facility') for t in texts):
+                continue
+            if pi >= 1 and row[0][0] > 700:          # a continuation page's header
+                continue
+            code_x, level_x, text_x, cos_x, rep_x = cols
+            first = row[0]
+            s = first[3].strip()
+            code = _oha_join([(x, t) for _, x, _, t in row if code_x <= x < level_x])
+            if first[1] < code_x and re.fullmatch(r'\d{1,2}', s):
+                cur = {'item': int(s), 'code': code,
+                       'level': _oha_join([(x, t) for _, x, _, t in row if level_x <= x < text_x]).upper(),
+                       'segs': [(first[0], [(x, t) for _, x, _, t in row if text_x <= x < cos_x])],
+                       'cos': any(t.strip() == AGZ_CHECKED for _, x, _, t in row if cos_x <= x < rep_x),
+                       'repeat': any(t.strip() == AGZ_CHECKED for _, x, _, t in row if x >= rep_x)}
+                rep['items'].append(cur)
+            elif AGZ_COMMENT_RE.match(code):
+                cur = {'note': True, 'segs': [(first[0], [(x, t) for _, x, _, t in row if text_x <= x < cos_x])]}
+                rep['notes'].append(cur)
+            elif first[1] >= text_x and cur is not None:
+                cur['segs'].append((first[0], [(x, t) for _, x, _, t in row if x < cos_x]))
+            elif first[1] < text_x:
+                cur = {'note': True, 'segs': [(first[0], [(x, t) for _, x, _, t in row
+                                                          if t.strip() not in (AGZ_CHECKED, AGZ_BOX)])]}
+                rep['notes'].append(cur)
+        if grid_rows:
+            grid, titles = _agz_grid(grid_rows)
+            for k, v in grid.items():
+                rep['grid'].setdefault(k, v)
+            for k, v in titles.items():
+                rep['titles'].setdefault(k, v)
+        if rep['stopped']:
+            break
+    for it in rep['items']:
+        # the code's own title, then (after a wider gap) the inspector's words
+        title, words, last = [], [], None
+        for y, seg in it.pop('segs'):
+            if last is not None and (last - y > AGZ_PARA_GAP or words):
+                words.append(_oha_join(seg))
+            else:
+                title.append(_oha_join(seg))
+            last = y
+        it['title'] = ' '.join(t for t in title if t)
+        it['words'] = ' '.join(w for w in words if w)
+        it['text'] = ' '.join(t for t in (it['title'], it['words']) if t)
+    rep['notes'] = [w for w in (' '.join(_oha_join(seg) for _, seg in n['segs'] if seg) for n in rep['notes']) if w]
+    return rep
+
+
+def _agz_unread(rep):
+    """Why a report cannot be read as it stands, or ''."""
+    if not rep['date']:
+        return 'a report whose date does not read'
+    if not rep['street']:
+        return 'a report whose address does not read'
+    if not rep['types']:
+        return 'a report whose type of inspection does not read'
+    if len(rep['grid']) < 50:
+        return 'a report whose grid does not read'
+    if not rep['stopped']:
+        return 'a report that does not end where the form ends'
+    return ''
+
+
+def _agz_named(sentence):
+    """True when an inspector's sentence may name someone: a capitalised
+    word that is a first name and no word of the trade (`PN_FIRST`,
+    `PN_VOCAB`: 'Ashley fixed this', 'provided for Stefanie'), a first word
+    followed by 'is', 'was' ... that the reader does not know. Sentences in
+    capitals are read the same way word by word ('CORRECTED BY HEATHER')."""
+    _pn_load()
+    for w in re.findall(r"\b[A-Z][A-Za-z'’]+\b", sentence):
+        lw = re.sub(r"['’]s?$", '', w.lower())
+        if lw in PN_FIRST and lw not in PN_VOCAB:
+            return True
+    m = AGZ_NAME_VERB_RE.match(sentence)
+    return bool(m and m.group(1).lower() not in HNDR_PLAIN_WORDS | MDN_NOT_A_NAME
+                and m.group(1).lower() not in PN_VOCAB)
+
+
+def _agz_words(text):
+    """(the inspector's words with contacts cut and the sentences that may
+    name someone left out, how many were left out)."""
+    out, dropped = [], 0
+    for s in re.split(r'(?<=[.!?])\s+(?=[A-Z0-9"(])', _tp_strip_contacts(' '.join(str(text or '').split()))):
+        s = s.strip()
+        if not s:
+            continue
+        if _agz_named(s):
+            dropped += 1
+            continue
+        out.append(s)
+    return ' '.join(out), dropped
+
+
+def _agz_notes(rep):
+    """(the remarks as inspector's notes, sentences left out)."""
+    kept, dropped = [], 0
+    for para in rep['notes']:
+        words, n = _agz_words(para)
+        dropped += n
+        words = ' '.join(s for s in re.split(r'(?<=[.!?])\s+(?=[A-Z0-9"(])', words)
+                         if s.strip() and not OHA_NOTE_DROP_RE.search(s))
+        if words:
+            kept.append(words)
+    return note_lines(kept, min_words=3), dropped
+
+
+def _agz_line(it):
+    """'NN: <the code's title>. <the inspector's words>' and how many of the
+    words' sentences were left out."""
+    words, dropped = _agz_words(it['words'])
+    text = ' '.join(t for t in (' '.join(it['title'].split()), words) if t) or ' '.join(it['code'].split())
+    if it['cos'] and not re.search(r'\bcorrected\b|\bCOS\b', text, re.I):
+        text = f"{text.rstrip(' .')}. Corrected on site."
+    if it['repeat'] and not re.search(r'\brepeat\b', text, re.I):
+        text = f"{text.rstrip(' .')}. Repeat violation."
+    return f"{it['item']}: {text}"[:LINE_TEXT_MAX], dropped
+
+
+def _agz_lines(rep):
+    """(lines, priority count, core count, sentences left out): as
+    `_oha_lines` grades the Accela districts' reports, with the words read
+    by `_agz_line`."""
+    lines, worst, cited, dropped = [], {}, set(), 0
+    for it in rep['items']:
+        text, n = _agz_line(it)
+        dropped += n
+        if it['item'] in OHA_REVIEW_ITEMS:
+            lines.append([NOTE_CATEGORY, NOTE_TIER_ON_CITED, text])
+            continue
+        cited.add(it['item'])
+        tier = 'priority' if it['level'].startswith('C') else 'core'
+        lines.append([classify_violation(text)[0], tier, text])
+        key = f"item{it['item']}"
+        if key not in worst or tier == 'priority':
+            worst[key] = tier
+    for item, status in sorted(rep['grid'].items()):
+        if status == 'OUT' and item not in cited and item not in OHA_REVIEW_ITEMS:
+            text = _oha_title_line(item, rep['titles'].get(item))
+            tier = 'priority' if _oh_form_item_tier(item) == 'priority' else 'core'
+            lines.append([classify_violation(text)[0], tier, text])
+            worst[f'item{item}'] = tier
+    tiers = list(worst.values())
+    return lines, tiers.count('priority'), tiers.count('core'), dropped
+
+
+def _agz_record(place, url, rep):
+    """(record or None, why, sentences left out) for one report."""
+    why = _agz_unread(rep)
+    if why:
+        raise _AgzUnread(why)
+    if any(AGZ_SKIP_TYPE_RE.match(t) for t in rep['types']):
+        return None, 'a follow-up, complaint, foodborne, pre-licensing or consultation visit', 0
+    if not any(OHA_GRADED_TYPE_RE.match(t) for t in rep['types']):
+        return None, 'a visit of another type', 0
+    kind, why = _oha_kind(rep, place)
+    if kind is None:
+        return None, why, 0
+    lines, pv, cv, dropped = _agz_lines(rep)
+    notes, n = _agz_notes(rep)
+    dropped += n
+    risk = max(0, 100 - 5 * pv - cv)
+    rec = {
+        'name': place, 'address': _hh_title(' '.join(rep['street'].split())),
+        'city': _achd_town(rep['city']), 'state': 'OH', 'zip': rep['zip'],
+        'latitude': None, 'longitude': None, 'inspection_date': rep['date'],
+        'original_score': None, 'risk_score': None, 'priority_violations': pv,
+        'priority_foundation_violations': 0, 'core_violations': cv, 'total_violations': 0,
+        'violations': [], 'inspection_type': '/'.join(rep['types']), 'results': '',
+        'source': AGZ_SOURCE, 'source_url': url,
+        'source_id': _agz_source_id(rep, place), 'metro': '', 'facility_kind': kind,
+    }
+    everything = ' '.join(rep['notes'] + [it['text'] for it in rep['items']])
+    if OHA_CLOSED_RE.search(everything) and (not CCEH_NOT_HEALTH_RE.search(everything)
+                                             or CCEH_HAZARD_RE.search(everything)):
+        risk, rec['results'] = min(risk, VERDICT_FAIL_RISK_CAP), 'Closed'
+    cited = [v for v in lines if v[0] != NOTE_CATEGORY]
+    rec.update({'risk_score': risk, 'total_violations': len(cited), 'violations': lines + notes})
+    return rec, '', dropped
+
+
+def _agz_source_id(rep, place):
+    """Licence (else the page's name) and day, and a hash of what the report
+    says: a report posted twice under two file names ships once."""
+    body = '|'.join([f"{it['item']}:{it['code']}:{it['text']}" for it in rep['items']] + rep['notes'])
+    digest = hashlib.sha1(body.encode('utf-8')).hexdigest()[:8]
+    key = re.sub(r'[^0-9A-Za-z]+', '', rep['licence']) or re.sub(r'[^a-z0-9]+', '', place.lower())[:40]
+    return f"agz_{key}_{rep['date'].replace('-', '')}_{digest}"
+
+
+def _agz_links(html):
+    """[(place name, PDF URL, [dates the link carries])] from the page."""
+    out = []
+    for block in AGZ_ITEM_RE.findall(html or ''):
+        m = AGZ_TITLE_RE.search(block)
+        if not m:
+            continue
+        place = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group(1))).split())
+        for href, label in AGZ_LINK_RE.findall(block):
+            url = html_lib.unescape(href).strip()
+            if not AGZ_FILE_RE.match(url):
+                continue
+            days = []
+            text = ' '.join(re.sub(r'<[^>]+>', ' ', label).split())
+            for mm in re.finditer(r'\b(\d{1,2})/(\d{1,2})/(\d{4})\b', text):
+                days.append(f'{mm.group(3)}-{int(mm.group(1)):02d}-{int(mm.group(2)):02d}')
+            fm = AGZ_FILE_DATE_RE.search(url)
+            if fm:
+                days.append(f'{fm.group(3)}-{fm.group(1)}-{fm.group(2)}')
+            out.append((place, url, days))
+    return out
+
+
+def _agz_get(session, url):
+    last = None
+    for attempt in range(AGZ_TRIES):
+        try:
+            r = session.get(url, timeout=AGZ_TIMEOUT)
+        except requests.RequestException as e:
+            last = type(e).__name__
+        else:
+            if r.status_code == 200:
+                return r.content
+            last = f'HTTP {r.status_code}'
+            if r.status_code in (403, 404, 410, 429):
+                break
+        time.sleep(2 + 3 * attempt)
+    raise _AgzUnread(last or 'no answer')
+
+
+def fetch_auglaize_oh(since_date=None, limit=None):
+    """
+    Fetch food inspections of Auglaize County OH (Wapakoneta, St. Marys,
+    Minster, New Bremen; see the section notes). Window: since_date, never
+    later than AGZ_REREAD_DAYS ago; test mode the last AGZ_TEST_WINDOW_DAYS;
+    no since and no limit from AGZ_HISTORY_START. A backfill chunk ends at
+    its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=AGZ_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=AGZ_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = AGZ_HISTORY_START
+    start = max(start, AGZ_HISTORY_START)
+    until = min(_backfill_until('AGZ') or '9999-12-31', now.strftime(fmt))
+    log.info(f"Fetching {AGZ_GROUP} data (since={start}, until={until}, limit={limit})")
+    session = requests.Session()
+    session.headers.update({'User-Agent': AGZ_UA})
+    try:
+        html = _agz_get(session, AGZ_PAGE).decode('utf-8', 'replace')
+    except _AgzUnread as e:
+        _hold_window_start(AGZ_SOURCE, start, counted=False, key='list')
+        _set_group_status(AGZ_GROUP, 'error', f'the inspection page did not load ({e})')
+        return []
+    links = _agz_links(html)
+    places = len(AGZ_ITEM_RE.findall(html))
+    if places < AGZ_MIN_PLACES:
+        raise RuntimeError(f"{AGZ_GROUP}: the inspection page lists {places} places "
+                           f"(expected {AGZ_MIN_PLACES}+)")
+    early = (datetime.strptime(start, fmt) - timedelta(days=AGZ_LINK_MARGIN_DAYS)).strftime(fmt)
+    todo, seen = [], set()
+    for place, url, days in links:
+        if url in seen or not days or max(days) < early or min(days) > until:
+            continue
+        seen.add(url)
+        todo.append((place, url, max(d for d in days if d <= until) if min(days) <= until else min(days)))
+    todo.sort(key=lambda t: (t[2], t[1]))
+
+    def job(item):
+        place, url, day = item
+        if _past_deadline():
+            return ('cut', place, url, day)
+        time.sleep(AGZ_DELAY)
+        try:
+            pdf = _agz_get(session, url)
+        except _AgzUnread as e:
+            return ('download', place, url, day, str(e))
+        try:
+            rep = _agz_report(_oc_pdf_text_rows(pdf))
+        except Exception as e:                       # a PDF the reader cannot parse
+            return ('unread', place, url, day, type(e).__name__)
+        if rep['date'] and not (start <= rep['date'] <= until):
+            return ('outside', place, url, day)
+        try:
+            return ('ok', place, url, day) + _agz_record(place, url, rep)
+        except _AgzUnread as e:
+            return ('unread', place, url, day, str(e))
+
+    with ThreadPoolExecutor(max_workers=AGZ_WORKERS) as pool:
+        answers = list(pool.map(job, todo))
+    results, skipped, unread, downloads, cut, dropped, outside = [], collections_Counter(), \
+        collections_Counter(), [], 0, 0, 0
+    by_id = {}
+    for ans in answers:
+        if ans[0] == 'cut':
+            cut += 1
+        elif ans[0] == 'outside':
+            outside += 1
+        elif ans[0] == 'download':
+            downloads.append((ans[3], ans[2], ans[4]))
+        elif ans[0] == 'unread':
+            unread[ans[4]] += 1
+        else:
+            record, why, n = ans[4], ans[5], ans[6]
+            dropped += n
+            if record is None:
+                skipped[why] += 1
+            elif record['source_id'] not in by_id:
+                by_id[record['source_id']] = record
+    results = list(by_id.values())
+    for day, url, _why in downloads:
+        _hold_freshness(AGZ_SOURCE, max(start, min(day, until)), key=url.rsplit('/', 1)[-1])
+    if cut:
+        _hold_window_start(AGZ_SOURCE, start, key='reports')
+    log.info(f"{AGZ_GROUP}: {places} places, {len(todo)} reports to read since {start}, "
+             f"{len(results)} shipped, {outside} dated outside the window, {sum(unread.values())} unread, "
+             f"{len(downloads)} not downloaded, {cut} not tried")
+    if skipped:
+        log.info(f"{AGZ_GROUP}: reports that ship nothing: "
+                 + '; '.join(f'{n} {why}' for why, n in skipped.most_common(12)))
+    if unread:
+        log.warning(f"{AGZ_GROUP}: unread reports: " + '; '.join(f'{n} {why}' for why, n in unread.most_common(6)))
+    if dropped:
+        log.info(f"{AGZ_GROUP}: {dropped} remark sentences left out (they may name a person)")
+    total = len(results) + sum(unread.values())
+    if sum(unread.values()) >= AGZ_UNREAD_ERROR_MIN and sum(unread.values()) * 2 > total:
+        raise RuntimeError(f"{AGZ_GROUP}: {sum(unread.values())} of {total} reports do not read")
+    if downloads or sum(unread.values()) >= AGZ_UNREAD_ERROR_MIN:
+        _set_group_status(AGZ_GROUP, 'error', f'{len(downloads)} reports not downloaded, '
+                          f'{sum(unread.values())} that do not read')
+    elif cut:
+        _set_group_status(AGZ_GROUP, 'skipped', f'{cut} reports cut by the deadline')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not downloads and not cut and until >= now.strftime(fmt):
+        _note_source_lag(AGZ_GROUP, newest)
+    log.info(f"{AGZ_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── MICHIGAN DEPARTMENT OF AGRICULTURE (MiSafe: groceries, delis, gas-station kitchens) ──
 # MDARD licenses and inspects Michigan's grocery and convenience stores (their
 # delis, bakeries, meat and seafood counters, a gas station's roller grill and
@@ -92723,6 +93244,7 @@ def main():
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
             (('ohioaccela', 'franklincountyoh', 'warrencountyoh', 'springfieldoh'), OHA_GROUP,
              fetch_ohio_accela),
+            (('auglaize', 'auglaizeoh', 'wapakoneta', 'stmarysoh'), AGZ_GROUP, fetch_auglaize_oh),
             (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh',
               'merceroh', 'celinaoh', 'ashlandoh', 'hockingoh', 'loganoh'),
              YFS_GROUP, fetch_yourfoodsafety),

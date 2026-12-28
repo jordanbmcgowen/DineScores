@@ -324,6 +324,9 @@ the same YourFoodSafety site, since 2026-12-27)
 and Jefferson County WI (Fort Atkinson, Watertown, Jefferson, Lake Mills,
 Johnson Creek, Ixonia; the county and Watertown consortium's HealthSpace
 pages, since 2026-12-27)
+and Auglaize County OH (Wapakoneta, St. Marys, Minster, New Bremen,
+Cridersville, Waynesfield, New Knoxville; the Health Department's report
+PDFs, visits since 2025, since 2026-12-28)
 and the Farmington Valley CT (Avon, Simsbury, Farmington, Canton, Granby,
 East Granby, New Hartford, Barkhamsted; the Health District's ratings by
 town, ratings only, since 2026-12-22)
@@ -5494,6 +5497,48 @@ read yet. The ones worth building next:
   another licence and 23 whose grid did not read left out. Tests:
   `tests/test_ohio_accela.py` (rows
   in the PDF reader's shape, made-up places).
+- **Auglaize County OH posts one PDF per visit, Ohio's form as text from
+  The Baldwin Group's software; graded as the Accela districts are.**
+  `fetch_auglaize_oh` (`AGZ_`, group 'Auglaize County OH', slugs `auglaize` /
+  `auglaizeoh` / `wapakoneta` / `stmarysoh`, Sundays, 2026-12-28). One page,
+  auglaizehealth.org/restaurant-inspections (robots.txt allows all), lists
+  every licensed place as an accordion (its public name, about 180) with a
+  link per inspection, labelled with a date, to a PDF on the site builder's
+  file host irp.cdn-website.com (a label can be a year off: the report's own
+  date is used, and a link is read when its label or file-name date is in
+  the window, `AGZ_LINK_MARGIN_DAYS` early). The PDF is HEA 5302 as
+  `_oha_report` knows it, drawn differently: `_oc_pdf_text_rows` gives the
+  check boxes as \x01 (checked) / \x02, a point or two off their status
+  word's row, so `_agz_grid` pairs each box with the word to its right and
+  the nearest item number in its column; the observations table's columns
+  are set from its own header (some reports are drawn a dozen points left);
+  a row's first paragraph is the code's title, the next (16 points down,
+  `AGZ_PARA_GAP`) the inspector's words; 'Comment/ Obs' rows are remarks.
+  `_oha_header` reads the header. Graded by `_agz_lines`, `_oha_lines`'s
+  rule (critical priority, non-critical core, each item once at its worst,
+  grid OUT with no row ships its title, items 35-37 notes), 100 - 5P - C,
+  a present-tense closure capped at 65; Jev keeps the tiers
+  (`_healthspace_source`). Standard visits ship (with the 30 Day, critical
+  control point or process review boxes); a report with Follow Up checked
+  ships nothing, even beside Standard (its remarks read "All critical
+  violations were corrected"), nor do complaint, foodborne, pre-licensing
+  and consultation visits; `_oha_kind` leaves out convenience stores,
+  hotels, halls and churches by name as for the Accela districts. The
+  record's name is the page's (a report can name the licence holder's
+  company). **Inspectors name the staff who corrected things** ("corrected
+  by <first name>"): an inspector's sentence that holds a capitalised first
+  name from the Census list that is no word of the trade (`PN_FIRST`,
+  `PN_VOCAB`, also in capitals), or opens with an unknown word followed by
+  'is', 'was' ..., is left out of findings and remarks (`_agz_named`,
+  `_agz_words`; 13 of about 400 sentences in a trial, every one a name);
+  the code's title is never cut. No point (geocoded), `metro` ''. History
+  from `AGZ_HISTORY_START` (2025-01-01); every run rereads
+  `AGZ_REREAD_DAYS` (45; the county posts a week or two late). Trial over
+  every link since 2025 (2026-12-28): 712 reports, none unread, 509
+  inspections at 148 places shipped (A 448, B 59, C 2), 99 follow-up and
+  other visits and 110 convenience, hotel, hall and other places left out.
+  Tests: `tests/test_auglaize_oh.py` (rows built in the reader's shape,
+  made-up places and people).
 - **Columbus OH is EnvisionConnect too, on two press agents, and grades
   on the department's critical mark.** `fetch_columbus` (`EC_SITES`
   'columbus' and 'columbusretail', group 'Columbus OH', slugs `columbus` /
