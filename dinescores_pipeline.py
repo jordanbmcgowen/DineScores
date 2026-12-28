@@ -84878,14 +84878,16 @@ def _too_history(page):
     return list(zip(buttons, rows))
 
 
-def _too_violations(page):
+def _too_violations(page, keys=False):
     """[(code, title, words)] of one inspection's violation page: the cells
     after the 'Violation Code / Violation Title / Comments' header, three a
-    line (the first code can share the header's cell)."""
+    line (the first code can share the header's cell). keys=True: also each
+    line's comment record key ([...], None for a comment with no popup), for
+    `_too_whole_comments`."""
     i = page.find('Violation Code')
     if i < 0:
         raise _TooUnread('no violation table')
-    cells = []
+    cells, raws = [], []
     for _cls, val in re.findall(r'<td[^>]*class="(tre|ttc)"[^>]*>(.*?)</td>', page[i - 2000:], re.S):
         t = re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', val))).strip()
         if 'Violation Code' in t:
@@ -84893,9 +84895,58 @@ def _too_violations(page):
             if not t:
                 continue
         cells.append(t)
+        raws.append(val)
     if len(cells) % 3:
         raise _TooUnread('violation cells are not whole lines')
-    return [tuple(cells[k:k + 3]) for k in range(0, len(cells), 3)]
+    lines = [tuple(cells[k:k + 3]) for k in range(0, len(cells), 3)]
+    if not keys:
+        return lines
+    found = []
+    for k in range(2, len(raws), 3):
+        m = TOO_COMMENT_KEY_RE.search(html_lib.unescape(raws[k]))
+        found.append((m.group(1), m.group(2)) if m else None)
+    return lines, found
+
+
+# The comments column shows a comment's first 100 characters and '...'; the
+# whole comment opens in a popup that the page asks for from its own page
+# method (Jordan, 2026-12-09: an inspector's notes are never cut). Found
+# 2026-12-28: every longer Tooele comment had shipped cut.
+TOO_COMMENT_KEY_RE = re.compile(r'GetRecordFieldValue\(\\?"([^"\\]+)\\?",\s*\\?"([^"\\]+)\\?",\s*\\?"COMMENTS\\?"')
+TOO_CUT_RE = re.compile(r'(?:\.\.\.|\u2026)$')
+
+
+def _too_whole_comments(session, page_url, lines, keys):
+    """The lines with each cut comment ('...' at its end, with a popup key)
+    replaced by the whole comment from the page method. Returns (lines,
+    number of comments that stayed cut)."""
+    url = page_url.split('?')[0] + '/GetRecordFieldValue'
+    out, left = [], 0
+    for line, key in zip(lines, keys):
+        code, title, words = line
+        if key and TOO_CUT_RE.search(words or ''):
+            whole = None
+            for attempt in range(2):
+                try:
+                    r = session.post(url, timeout=TOO_TIMEOUT, headers={'Content-Type': 'application/json; charset=utf-8'},
+                                     data=json.dumps({'tableName': key[0], 'recordID': key[1], 'columnName': 'COMMENTS',
+                                                      'fieldName': 'COMMENTS', 'title': 'Comments', 'persist': False,
+                                                      'popupWindowHeight': 200, 'popupWindowWidth': 300,
+                                                      'popupWindowScrollBar': True}))
+                    d = r.json().get('d') if r.status_code == 200 else None
+                    if isinstance(d, list) and len(d) > 1 and isinstance(d[1], str):
+                        whole = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', d[1])).split())
+                    break
+                except (requests.RequestException, ValueError):
+                    time.sleep(2 * (attempt + 1))
+            time.sleep(TOO_DELAY)
+            # the whole comment begins as the cut one did
+            if whole and whole.startswith(TOO_CUT_RE.sub('', words).rstrip()[:60]):
+                words = whole
+            else:
+                left += 1
+        out.append((code, title, words))
+    return out, left
 
 
 def _too_record(row, hist_row, lines, url, nth=1):
@@ -85018,7 +85069,11 @@ def fetch_tooele(since_date=None, limit=None):
                     lines, url = [], hist.url
                 else:
                     vp = _too_post(s, hist.url, hist.text, button)
-                    lines, url = _too_violations(vp.text), vp.url
+                    lines, keys = _too_violations(vp.text, keys=True)
+                    lines, still_cut = _too_whole_comments(s, vp.url, lines, keys)
+                    url = vp.url
+                    if still_cut:
+                        unread['comments left cut'] += still_cut
                 rec, why = _too_record(row, hrow, lines, url, nth)
             except _TooUnread as e:
                 unread[str(e)] += 1

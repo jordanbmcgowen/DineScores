@@ -8121,8 +8121,17 @@ read yet. The ones worth building next:
   whole list is opened each run (about 20 minutes). No point (geocoded),
   `metro` ''. A visit's id is `too_<number>_<yyyymmdd>`, and a second visit
   of one day and type gets `_2` (`_too_numbered`, as Salt Lake's same-day
-  pairs; 2026-12-28). Live sample (60 places since 2025): 115 inspections,
-  A 110, B 4, C 1, none unread. Tests: `tests/test_tooele.py`.
+  pairs; 2026-12-28). **The comments column shows a comment's first 100
+  characters and '...'**: the whole comment is behind a rollover popup that
+  the page asks for from its own page method (POST JSON to
+  `ShowViolationsTable.aspx/GetRecordFieldValue` with the cell's table name
+  and record key, `TOO_COMMENT_KEY_RE`; answers `{"d": [title, text, ...]}`).
+  `_too_whole_comments` reads each cut one (one request each) and keeps the
+  whole text only when it begins as the cut one did; one it cannot read
+  ships cut and counts as 'comments left cut' (2026-12-28: every longer
+  comment had shipped cut, against Jordan's rule that notes are never cut).
+  Live sample (60 places since 2025): 115 inspections, A 110, B 4, C 1,
+  none unread. Tests: `tests/test_tooele.py`.
 - **Summit County UT's inspection map layer is a Survey123 form: one row
   per inspection, the county's score and each cited section filed under its
   tier.** `fetch_summit_ut` (`SUMUT_`, group 'Summit County UT', slugs
