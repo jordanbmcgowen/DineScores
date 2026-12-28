@@ -7471,7 +7471,12 @@ read yet. The ones worth building next:
   marked OUT, or COS (corrected on site) alone, is cited, and one with no
   comment ships its form title. A comment under an item in compliance (IN,
   N.O.) is a note, not counted; items 1 and 2 (the person in charge, the
-  certified manager) name people, so their remarks are dropped. Routine visits and
+  certified manager) name people, so their remarks are dropped. The
+  report's closing Comments box (the inspector's general remarks: "a deep
+  clean of facility must be conducted", the dish machine's readings) ships
+  a note per line since the audit of 2026-12-28 (`SSX_GENERAL_RE`); a line
+  about a certificate, a manager or the person in charge names someone and
+  is left out (`SSX_GENERAL_PERSON_RE`). Routine visits and
   follow-ups ship (a follow-up lowers a grade, never raises it); a field
   investigation (a complaint) does not. **One reader at a time**
   (`SSX_WORKERS` 1): the server answers 503 to a second reader at times,

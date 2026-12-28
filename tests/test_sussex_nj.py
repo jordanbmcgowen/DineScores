@@ -120,6 +120,22 @@ class SussexPagesTests(unittest.TestCase):
         self.assertEqual([v[1] for v in rec['violations']], ['note'])
         self.assertNotIn('Placeholder', str(rec))
 
+    def test_general_comments_ship_as_notes_without_names(self):
+        box = ('<table><tr>\n<th colspan="4"><p style="border:none; ">Comments</p></th>\n</tr>\n<tr>\n'
+               '<td colspan="4" style="height: 100px; vertical-align: top;">\n&nbsp;\n'
+               'A deep clean of facility must be conducted.<br /><br />All freezer items observed frozen.<br />'
+               'Mabel Otis SERV Safe Manager EXP 12/2026 (Must renew)\n</td>\n</tr>\n'
+               '<tr><td colspan="3">Person in Charge: Sample Holder</td><td>Date:<br />03/04/2026</td></tr></table>')
+        rep, why = P._ssx_report(report_page('03/04/2026', 'Routine', 'Satisfactory') + box)
+        self.assertEqual((why, rep['lines']), ('', []))
+        self.assertEqual(rep['notes'], ['A deep clean of facility must be conducted.',
+                                        'All freezer items observed frozen.'])
+        fac = {'name': 'HILLTOP DINER', 'address': '51 COUNTY ROAD 639', 'city': 'NEWTON', 'zip': '07860'}
+        rec = P._ssx_record(fac, ('300108', '2026-03-04', 'Satisfactory'), rep)
+        self.assertEqual(rec['risk_score'], 100)
+        self.assertNotIn('Mabel', str(rec))
+        self.assertNotIn('Sample Holder', str(rec))
+
     def test_corrected_on_site_alone_is_cited(self):
         rep, _ = P._ssx_report(report_page('03/04/2026', 'Routine', 'Satisfactory', cos=(22,),
                                            comments={22: 'Time log not in use; pies discarded.'}))

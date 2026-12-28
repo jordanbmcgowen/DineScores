@@ -35362,6 +35362,15 @@ SSX_REMARK_RE = re.compile(
     r'(\d{1,2})</td>\s*<td style="vertical-align: top;">(.*?)</td>', re.S)
 SSX_LAST_ITEM = 52
 SSX_PERSON_ITEMS = frozenset({1, 2})   # the person in charge, the certified manager: remarks name them
+# The report's closing "Comments" box: the inspector's general remarks, one
+# per <br />. A line about a certificate or the person in charge names
+# someone and is left out, as items 1 and 2 are.
+SSX_GENERAL_RE = re.compile(
+    r'<th colspan="4">\s*<p[^>]*>\s*Comments\s*</p>\s*</th>\s*</tr>\s*<tr>\s*'
+    r'<td colspan="4"[^>]*>(.*?)</td>', re.S | re.I)
+SSX_GENERAL_PERSON_RE = re.compile(
+    r'serv\s*-?\s*safe|certif|\bc\.?f\.?p\.?m\b|\bmanager\b|person in charge|\bp\.?i\.?c\b|'
+    r'food handler|sanitarian|inspector|\bowner\b|\bchef\b|\bemployee\b', re.I)
 
 
 def _ssx_list_url(first):
@@ -35462,6 +35471,12 @@ def _ssx_report(page):
             lines.append((n, _lake_text(code), words))
         elif n not in SSX_PERSON_ITEMS:
             notes.append(words)                    # a remark on an item in compliance: a note, not counted
+    gm = SSX_GENERAL_RE.search(page)
+    if gm:
+        for piece in re.split(r'<br\s*/?>', gm.group(1), flags=re.I):
+            words = _lake_text(piece)
+            if words and not SSX_GENERAL_PERSON_RE.search(words):
+                notes.append(words)
     cited = {l[0] for l in lines}
     for n in sorted(set(out) - cited):
         title = out[n]
