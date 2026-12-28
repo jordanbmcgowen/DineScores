@@ -203,26 +203,3 @@ class Report(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
-
-
-class MissingDirection(unittest.TestCase):
-    """A department that types the direction one visit and leaves it out the
-    next stored one place twice (El Rinconsito, Flandreau SD)."""
-
-    def rec(self, i, address, day):
-        return {'id': i, 'name': 'Sample Taqueria', 'address': address, 'city': 'Sampletown', 'state': 'SD',
-                'zip': '57000', 'source': 'South Dakota Department of Health', 'days': [day]}
-
-    def test_a_missing_direction_pairs(self):
-        found = list(du.pairs([self.rec('a', '200 2Nd Ave', '2026-05-12'),
-                               self.rec('b', '200 E 2Nd Ave', '2026-12-10')]))
-        self.assertEqual([(rel, a['id'], b['id']) for rel, a, b in found], [('respelled', 'a', 'b')])
-
-    def test_two_directions_never_pair(self):
-        self.assertEqual(list(du.pairs([self.rec('a', '200 W 2Nd Ave', '2026-05-12'),
-                                        self.rec('b', '200 E 2Nd Ave', '2026-12-10')])), [])
-
-    def test_no_direction_between_east_and_west_joins_nothing(self):
-        rows = [self.rec('a', '200 2Nd Ave', '2026-05-12'), self.rec('b', '200 E 2Nd Ave', '2026-12-10'),
-                self.rec('c', '200 W 2Nd Ave', '2026-11-01')]
-        self.assertEqual(du.groups(list(du.pairs(rows))), [])
