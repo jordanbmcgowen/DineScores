@@ -1664,6 +1664,19 @@
    },
    "latest": "2026-12-24"
   },
+  "Pasadena CA": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-24",
+    "records": 1199,
+    "run": "52204098014",
+    "status": "ok"
+   },
+   "latest": "2026-12-24"
+  },
   "Pearland TX": {
    "last_run": {
     "alert": false,
@@ -2436,8 +2449,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T015904Z_weekly.jsonl.gz",
-  "counted_notes": 104,
+  "cache_file": "jev_20261228T020156Z_weekly.jsonl.gz",
+  "counted_notes": 27,
   "decide": [
    "hazard",
    "summary"
@@ -2448,52 +2461,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 21,
-    "regex": 8
+    "jev": 1114,
+    "regex": 3412
    },
    "summary": {
-    "jev": 28,
-    "regex": 1
+    "jev": 4218,
+    "regex": 308
    }
   },
-  "distinct_texts": 29,
-  "elapsed_s": 129.1,
+  "distinct_texts": 3642,
+  "elapsed_s": 144.1,
   "f_vs_regex": {
-   "agree": 10,
-   "jev_only": 9,
-   "regex_only": 19
+   "agree": 1157,
+   "jev_only": 0,
+   "regex_only": 8
   },
-  "lines": 29,
-  "lines_with_judgment": 29,
+  "lines": 4526,
+  "lines_with_judgment": 4526,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 10,
-   "hazard_not_asked": 3,
-   "hazard_verified_alone": 1,
-   "input_tokens": 10821,
-   "latency_max": 0.45296645164489746,
-   "latency_total": 0.5264520645141602,
-   "lines_asked": 5,
-   "lines_cached": 24,
+   "hazard_changed_on_verify": 41,
+   "hazard_not_asked": 2478,
+   "hazard_verified_alone": 165,
+   "input_tokens": 5606437,
+   "latency_max": 1.9231104850769043,
+   "latency_total": 77.11098432540894,
+   "lines_asked": 3630,
+   "lines_cached": 12,
    "lines_fallback": 0,
-   "lines_judged": 5,
+   "lines_judged": 3630,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 2306,
+   "output_tokens": 1402162,
    "questions_asked": {
     "category": 0,
-    "hazard": 2,
-    "summary": 5
+    "hazard": 1152,
+    "summary": 3630
    },
    "request_failures": 0,
-   "requests": 2
+   "requests": 468
   },
   "record_errors": 0,
-  "records": 15,
-  "records_with_violations": 10,
+  "records": 1199,
+  "records_with_violations": 1165,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8049,6 +8062,10 @@
   "Outagamie County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-17"
+  },
+  "Pasadena Public Health Department": {
+   "group": "Pasadena CA",
+   "latest": "2026-12-24"
   },
   "Pennsylvania Dept of Agriculture": {
    "group": "Pennsylvania",
