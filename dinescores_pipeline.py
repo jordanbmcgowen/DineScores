@@ -40293,6 +40293,202 @@ def fetch_ny_agmarkets(since_date=None, limit=None):
     return records
 
 
+# ─── NEW YORK CITY SCHOOL CAFETERIAS (the Health Department's own file) ───
+# The city's Health Department inspects the cafeterias of public, charter,
+# private and parochial schools and posts them apart from its restaurant file
+# (which `nyc` reads and which holds none of them: 60 of these ids asked for
+# there, 0 found): data.cityofnewyork.us 5ery-qagt, "DOHMH School Cafeteria
+# Inspections (2020-Present)", refreshed daily, the last three years, found
+# in the open-data catalog sweep of 2026-12-28. One row per cited item of an
+# inspection, or one row with no item for an inspection that cited nothing.
+# About 2,290 cafeterias and 11,600 inspections.
+#   No score and no letter are published, so the score is the lines': 100 -
+# 5P - 2PF - C. A line's tier starts from the department's own Level: C
+# (critical), CH (critical, a public health hazard) and CP (critical, a
+# facility item) are never below priority foundation, as the restaurant
+# file's critical flag is read; G (general) and the administrative levels
+# (AV, NV, TV: a permit not posted, a nutrition label, a smoking sign) are
+# core, the department's own call, whatever a keyword says (the keyword
+# reader makes a priority item of a wash-hands sign and of a light fixture's
+# shield). The findings reader may move a critical line between priority
+# and priority foundation and nothing else (BOUNDED_TIER_SOURCES), and the
+# score follows (SCORE_FROM_TIERS_SOURCES): the restaurant file's policy.
+# The lines are the code's standard sentences, the restaurant file's own
+# (77 distinct), so the pest rule reads them as it does there: "Evidence of
+# mice or live mice" and "Live roaches" are an F.
+#   `permittee` is the permit holder's name, often a person's, and is NEVER
+# asked for: every query names its columns. A school's name is the
+# institution's. Ships as kind 'school' under the city 'New York', as `nyc`
+# does. A point of 0, 0 or outside the city ships as no point.
+NYCS_GROUP = 'NYC school cafeterias'
+NYCS_SOURCE = 'NYC Health Department (school cafeterias)'
+NYCS_URL = 'https://data.cityofnewyork.us/resource/5ery-qagt.json'
+NYCS_UA = 'DineScores/1.0 (+https://dinescores.com)'
+# The columns asked for. NEVER add permittee.
+NYCS_FIELDS = ('entityid', 'schoolname', 'number', 'street', 'borough', 'zipcode', 'inspectiondate',
+               'site_type', 'level', 'code', 'violationdescription', 'latitude', 'longitude')
+NYCS_NEEDED = frozenset({'entityid', 'schoolname', 'inspectiondate'})
+NYCS_CRITICAL_LEVELS = frozenset({'C', 'CH', 'CP'})
+NYCS_OTHER_LEVELS = frozenset({'G', 'AV', 'NV', 'TV'})
+NYCS_REREAD_DAYS = 60           # the weekly window never starts later than this many days ago
+NYCS_TEST_WINDOW_DAYS = 14
+NYCS_HISTORY_START = '2023-12-01'
+NYCS_MIN_ROWS = 10000           # the whole file; under this it has been cut or replaced
+NYCS_PAGE = 50000
+NYCS_BOUNDS = (40.45, 40.95, -74.30, -73.65)
+
+
+def _nycs_get(params, label):
+    try:
+        r = requests.get(NYCS_URL, params=params, headers=dict(_socrata_headers(), **{'User-Agent': NYCS_UA}),
+                         timeout=120)
+        r.raise_for_status()
+        return r.json()
+    except (requests.RequestException, ValueError) as e:
+        raise RuntimeError(f'{NYCS_GROUP}: {label} unreadable ({e}); nothing shipped') from e
+
+
+def fetch_nyc_schools(since_date=None, limit=None):
+    """
+    Fetch New York City's school cafeteria inspections (see the section
+    notes). With a since_date the window never starts later than
+    NYCS_REREAD_DAYS ago, unless the run carries an until date (a history
+    chunk reads exactly its days); without one, the last
+    NYCS_TEST_WINDOW_DAYS when `limit` is set, else everything from
+    NYCS_HISTORY_START. Returns oldest-first records; `limit` keeps the newest.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    until = _backfill_until() or today
+    requested = str(since_date)[:10] if since_date else None
+    if requested and _backfill_until():
+        since = requested
+    elif requested:
+        since = min(requested, (datetime.now() - timedelta(days=NYCS_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=NYCS_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else NYCS_HISTORY_START)
+    since = max(since, NYCS_HISTORY_START)
+    log.info(f"Fetching {NYCS_GROUP} data (since={since}, until={until}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(NYCS_GROUP, 'skipped', 'fetch deadline reached before the file was read')
+        return []
+
+    def count(where=None):
+        q = {'$select': 'count(*) as n'}
+        if where:
+            q['$where'] = where
+        got = _nycs_get(q, 'row count')
+        try:
+            return int(got[0]['n'])
+        except (IndexError, KeyError, TypeError, ValueError) as e:
+            raise RuntimeError(f'{NYCS_GROUP}: the row count did not come back; nothing shipped') from e
+
+    whole = count()
+    if whole < NYCS_MIN_ROWS:
+        raise RuntimeError(f'{NYCS_GROUP}: only {whole} rows in the file (under {NYCS_MIN_ROWS}); not shipping')
+    where = f"inspectiondate >= '{since}T00:00:00' AND inspectiondate <= '{until}T23:59:59'"
+    expected = count(where)
+    rows, offset = [], 0
+    while len(rows) < expected:
+        time.sleep(1.0)                  # the host asks crawlers for a second between requests
+        page = _nycs_get({'$select': ','.join(NYCS_FIELDS), '$where': where, '$order': ':id',
+                          '$limit': NYCS_PAGE, '$offset': offset}, f'rows from {offset}')
+        if not isinstance(page, list) or not page:
+            break
+        rows.extend(page)
+        offset += NYCS_PAGE
+        log.info(f"  {NYCS_GROUP}: {len(rows)} of {expected} rows")
+        if len(page) < NYCS_PAGE:
+            break
+    if len(rows) != expected:
+        raise RuntimeError(f'{NYCS_GROUP}: read {len(rows)} of {expected} rows; not shipping a partial file')
+    if rows and not NYCS_NEEDED <= set().union(*(r.keys() for r in rows[:500] if isinstance(r, dict))):
+        raise RuntimeError(f"{NYCS_GROUP}: the rows lack the file's columns; the file changed, not shipping")
+
+    visits = defaultdict(list)
+    for r in rows:
+        if not isinstance(r, dict):
+            raise RuntimeError(f'{NYCS_GROUP}: a row is not a record; the file changed, not shipping')
+        visits[(' '.join(str(r.get('entityid') or '').split()), str(r.get('inspectiondate') or '')[:10])].append(r)
+
+    skipped, odd_levels, records, newest = defaultdict(int), defaultdict(int), [], ''
+    for (entity, day), group in visits.items():
+        day = sane_inspection_date(day)
+        if not day or day > today:
+            skipped['no readable date'] += 1
+            continue
+        newest = max(newest, day)
+        first = group[0]
+        raw_name = ' '.join(str(first.get('schoolname') or '').split())
+        street = ' '.join(f"{first.get('number') or ''} {first.get('street') or ''}".split())
+        site_type = ' '.join(str(first.get('site_type') or '').split())
+        if not entity or not re.fullmatch(r'[A-Za-z0-9]{6,24}', entity):
+            skipped['no usable id'] += 1
+            continue
+        if not raw_name or not re.search(r'[A-Za-z]', raw_name) or not re.search(r'\d', street):
+            skipped['no name or street address'] += 1
+            continue
+        if institution_excluded(raw_name, site_type):
+            skipped['a kitchen that stays out (name)'] += 1
+            continue
+        violations, seen_items = [], set()
+        for r in sorted(group, key=lambda x: str(x.get('code') or '')):
+            text = ' '.join(str(r.get('violationdescription') or '').split())
+            if len(text) <= 5:
+                continue                 # the row of an inspection that cited nothing
+            code = ' '.join(str(r.get('code') or '').split()).upper()
+            if (code, text) in seen_items:
+                continue
+            seen_items.add((code, text))
+            level = ' '.join(str(r.get('level') or '').split()).upper()
+            cat, sev, _ = classify_violation(text)
+            if level in NYCS_CRITICAL_LEVELS:
+                if sev == 'core':
+                    sev = 'priority_foundation'
+            else:
+                sev = 'core'
+                if level not in NYCS_OTHER_LEVELS:
+                    odd_levels[level or '(none)'] += 1
+            violations.append([cat, sev, text[:LINE_TEXT_MAX]])
+        risk_score, pv, pfv, cv = calc_risk_score(violations)
+        lat, lon = _dfw_hole_coord(first.get('latitude')), _dfw_hole_coord(first.get('longitude'))
+        if lat is None or lon is None \
+                or not (NYCS_BOUNDS[0] <= lat <= NYCS_BOUNDS[1] and NYCS_BOUNDS[2] <= lon <= NYCS_BOUNDS[3]):
+            lat = lon = None
+        zip_code = ' '.join(str(first.get('zipcode') or '').split())
+        records.append({
+            'name': _wm_title(raw_name.upper()), 'address': _wm_address(street.upper()),
+            'city': 'New York', 'state': 'NY',
+            'zip': zip_code if re.fullmatch(r'\d{5}', zip_code) else '',
+            'latitude': lat, 'longitude': lon,
+            'inspection_date': day,
+            'original_score': None, 'risk_score': risk_score,
+            'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+            'total_violations': len(violations), 'violations': violations,
+            'inspection_type': 'Inspection', 'results': '',
+            'source': NYCS_SOURCE,
+            'source_url': soda_record_url(NYCS_URL, entityid=entity, inspectiondate=first.get('inspectiondate')),
+            'source_id': f"nycsch_{entity}_{day.replace('-', '')}",
+            'metro': '',
+            'facility_type': site_type,
+            'facility_kind': 'school',
+        })
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {NYCS_GROUP}: skipped {dict(skipped)}")
+    if odd_levels:
+        log.info(f"  {NYCS_GROUP}: levels off the department's list, counted as general: {dict(odd_levels)}")
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not _backfill_until():
+        _note_source_lag(NYCS_GROUP, newest)
+    log.info(f"{NYCS_GROUP}: {len(records)} inspections at "
+             f"{len({r['source_id'].split('_')[1] for r in records})} cafeterias "
+             f"({sum(1 for r in records if not r['violations'])} cited nothing; "
+             f"{sum(len(r['violations']) for r in records)} items; newest {newest or 'n/a'})")
+    return records
+
+
 # ─── MENDOCINO COUNTY CA (Tyler publicportals list, full reports) ───────
 # Mendocino County Environmental Health (Ukiah, Fort Bragg, Willits,
 # Mendocino) runs a Tyler publicportals tenant (probed 2026-11-30) that the
@@ -95755,6 +95951,7 @@ def main():
             (('dovernh',), DVR_GROUP, fetch_dover_nh),
             (('southeastutah', 'seutah', 'moab'), SEU_GROUP, fetch_southeast_utah),
             (('nyagmarkets', 'nyam', 'nystores'), NYAM_GROUP, fetch_ny_agmarkets),
+            (('nycschools', 'nycschoolcafeterias', 'nycs'), NYCS_GROUP, fetch_nyc_schools),
             (('fresno',), FRES_GROUP, fetch_fresno),
             (('merced',), MERC_GROUP, fetch_merced),
             (('sanmateo',), SMC_GROUP, fetch_san_mateo),

@@ -1899,6 +1899,9 @@ def summarize_violations(texts_or_joined, judgments=None, floors=None, use=None)
 SCORE_FROM_TIERS_SOURCES = frozenset({
     'Chicago Open Data', 'NYC Open Data', 'DataSF', 'Houston Health Dept',
     'Cincinnati Open Data', 'Delaware Open Data', 'Montgomery County Open Data',
+    # New York City's school cafeterias (2026-12-28): the same department,
+    # codes and sentences as its restaurant file, and no score published.
+    'NYC Health Department (school cafeterias)',
 })
 # Computed from tiers the SOURCE stated (levels, demerit bands): the score is
 # a function of the stored tiers, but Jev's category must not move them.
@@ -2552,7 +2555,12 @@ SOURCE_TIER_SOURCES = frozenset({
 # Sources whose tier was bounded by a per-item rule the stored row no longer
 # carries (Chicago's item number, NYC's critical flag): a stored core line
 # stays core and a stored non-core line never drops below priority_foundation.
-BOUNDED_TIER_SOURCES = frozenset({'Chicago Open Data', 'NYC Open Data'})
+BOUNDED_TIER_SOURCES = frozenset({
+    'Chicago Open Data', 'NYC Open Data',
+    # the department's Level per row: critical never below priority
+    # foundation, general and administrative rows core
+    'NYC Health Department (school cafeterias)',
+})
 MHD_SOURCE_SUFFIX = ' Health Dept'
 _TIER_RANK = {'core': 0, 'priority_foundation': 1, 'core_': 0, 'priority': 2}
 _MHD_DEMERIT = None
