@@ -801,12 +801,13 @@
   "HealthSpace Wisconsin": {
    "fail_streak": 8,
    "last_run": {
-    "alert": true,
-    "at": "2026-12-24",
-    "detail": "Rock County Public Health: 1 facilities or reports unread",
-    "fail_streak": 8,
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "Adams County Health and Human Services: fetch deadline reached; Ashland County Health and Human Services: fetch deadline reached; Barron County Department of Health and Human Services: fetch deadline reached; Bayfield County Health Department: fetch deadline reached; Buffalo County Health Department",
     "latest": "2026-12-21",
-    "records": 637,
+    "records": 7723,
+    "run": "52193113505",
     "status": "error"
    },
    "latest": "2026-12-21"
@@ -2373,11 +2374,13 @@
   },
   "Wichita Falls": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
     "latest": "2026-12-23",
-    "records": 118,
-    "run": "52135390252",
+    "records": 3136,
+    "run": "52220592292",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -2406,11 +2409,13 @@
   },
   "YourFoodSafety Ohio counties": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
     "latest": "2026-12-17",
-    "records": 109,
-    "run": "52135390252",
+    "records": 2808,
+    "run": "52193113505",
     "status": "ok"
    },
    "latest": "2026-12-17"
@@ -2464,7 +2469,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T040640Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T043344Z_weekly.jsonl.gz",
+  "counted_notes": 113,
   "decide": [
    "hazard",
    "summary"
@@ -2475,52 +2481,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 667,
-    "regex": 2589
+    "jev": 3893,
+    "regex": 1219
    },
    "summary": {
-    "jev": 2977,
-    "regex": 279
+    "jev": 4625,
+    "regex": 487
    }
   },
-  "distinct_texts": 2785,
-  "elapsed_s": 114.4,
+  "distinct_texts": 4883,
+  "elapsed_s": 115.0,
   "f_vs_regex": {
-   "agree": 370,
-   "jev_only": 2,
-   "regex_only": 5
+   "agree": 1742,
+   "jev_only": 8,
+   "regex_only": 0
   },
-  "lines": 3256,
-  "lines_with_judgment": 3256,
+  "lines": 5112,
+  "lines_with_judgment": 5112,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 15,
-   "hazard_verified_alone": 0,
-   "input_tokens": 23069,
-   "latency_max": 0.6074717044830322,
-   "latency_total": 1.1627347469329834,
-   "lines_asked": 18,
-   "lines_cached": 2767,
+   "hazard_not_asked": 192,
+   "hazard_verified_alone": 10,
+   "input_tokens": 324272,
+   "latency_max": 0.22008681297302246,
+   "latency_total": 3.2945544719696045,
+   "lines_asked": 231,
+   "lines_cached": 4652,
    "lines_fallback": 0,
-   "lines_judged": 18,
-   "lines_unnamed_alias": 0,
+   "lines_judged": 231,
+   "lines_unnamed_alias": 30,
    "mode": "decide",
-   "output_tokens": 6380,
+   "output_tokens": 86296,
    "questions_asked": {
     "category": 0,
-    "hazard": 3,
-    "summary": 18
+    "hazard": 39,
+    "summary": 231
    },
    "request_failures": 0,
-   "requests": 2
+   "requests": 30
   },
   "record_errors": 0,
-  "records": 397,
-  "records_with_violations": 377,
+  "records": 3136,
+  "records_with_violations": 1750,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3338,6 +3344,10 @@
    "group": "Arlington",
    "latest": "2026-12-23"
   },
+  "Ashland County Health Department (OH)": {
+   "group": "YourFoodSafety Ohio counties",
+   "latest": "2026-08-19"
+  },
   "Ashland County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-08"
@@ -3823,7 +3833,7 @@
   },
   "Brown County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-20"
   },
   "Buffalo County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -4172,7 +4182,7 @@
   },
   "City of Racine Public Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-15"
+   "latest": "2026-12-18"
   },
   "City of Rockwall Health Services": {
    "group": "Rockwall TX",
@@ -5344,6 +5354,10 @@
    "group": "MHD Ohio counties",
    "latest": "2026-12-16"
   },
+  "Hocking County Health Department (OH)": {
+   "group": "YourFoodSafety Ohio counties",
+   "latest": "2026-07-09"
+  },
   "Hood River County OR Health Dept": {
    "group": "MHD Oregon counties",
    "latest": "2026-12-09"
@@ -5470,7 +5484,7 @@
   },
   "Kenosha County Division of Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-18"
   },
   "Kent County Health Department (MI)": {
    "given_up": [
@@ -5712,7 +5726,7 @@
   },
   "Manitowoc County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-18"
   },
   "Marathon County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -7385,6 +7399,10 @@
    "group": "Merced County CA",
    "latest": "2026-12-23"
   },
+  "Mercer County Health District (OH)": {
+   "group": "YourFoodSafety Ohio counties",
+   "latest": "2026-12-07"
+  },
   "Mercer County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-12-22"
@@ -8075,7 +8093,7 @@
   },
   "Outagamie County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-18"
   },
   "Pasadena Public Health Department": {
    "group": "Pasadena CA",
@@ -8409,7 +8427,7 @@
   },
   "Racine County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-16"
+   "latest": "2026-12-18"
   },
   "Rhode Island Department of Health": {
    "given_up": [
@@ -8514,7 +8532,7 @@
      "2026-12-09|66AE2D759F03409C86258EC800643AF8": 2
     }
    },
-   "latest": "2026-12-08"
+   "latest": "2026-12-18"
   },
   "Ross County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -8653,7 +8671,7 @@
   },
   "Sheboygan County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-18"
   },
   "Sioux Falls Health Department": {
    "group": "Sioux Falls SD",
@@ -9137,15 +9155,15 @@
   },
   "Waukesha County Environmental Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-18"
   },
   "Waupaca County Health Services (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-15"
+   "latest": "2026-12-18"
   },
   "Waushara County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-07"
+   "latest": "2026-12-18"
   },
   "Wauwatosa Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -9172,11 +9190,11 @@
   },
   "West Allis Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-16"
+   "latest": "2026-12-18"
   },
   "West Milwaukee Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-09-08"
+   "latest": "2026-10-05"
   },
   "Whiteside County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
@@ -9207,7 +9225,7 @@
   },
   "Winnebago County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-18"
   },
   "Wisconsin DATCP Health Dept": {
    "group": "MHD metros (Thursday)",
