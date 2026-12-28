@@ -36,6 +36,10 @@ export const SEARCH_PAGES = new Set([
   'https://www.flowermound.gov/380/Food-Inspections',
   // Farmers Branch's public score report (Power BI): every place, no deep link
   'https://app.powerbigov.us/view?r=eyJrIjoiODY4OTA4NDMtMzhjNy00MzM1LWEzMjYtYTIwMGU1NWE0NzBlIiwidCI6IjkzNzA4MjNmLTM0MzYtNDg0OS04OWMyLWI0ZTU2NTNmODY4OCJ9',
+  // Southeast Utah's grade map page: the link of a visit with no report file
+  'https://seuhealth.gov/environmental-data',
+  // Riverside County's public 60-day downgrade and closure lists (Power BI): no deep link
+  'https://app.powerbigov.us/view?r=eyJrIjoiNWU5NGFjYWUtMTUyNy00NmY3LWI0MzQtZmRlYjFhMWFjYzY1IiwidCI6ImQ3ZjAzNDEwLWUwYTgtNDE1OS1iMzAwLTU0OTgwZWY2MDVkMCJ9',
   // San Angelo's monthly grade list PDF: every place, no deep link
   'https://www.sanangelo.gov/326/Health-Inspections',
   // Longview's monthly and weekly grade lists (Laserfiche archive): no deep link

@@ -395,6 +395,10 @@ and Pasadena CA (the city's own Public Health Department, not LA County's;
 its inspection site's scores and report PDFs, visits since November 2025,
 and the city's previous system for a place's visits of 2023 to 2025, since
 2026-12-28)
+and Moab, Price and Green River UT (the Southeast Utah Health Department:
+Grand, Carbon and Emery counties, also Helper, Wellington, Castle Dale,
+Huntington; the department's grade map layer, letter grades only with a
+link to each report, visits since about 2025, since 2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -664,7 +668,7 @@ Cloudflare Pages builds on deploy, serves public/
   Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, San Angelo, Rosenberg, Greenville TX, Mobile County AL, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
-  (Austin's visits not yet read from its portal, Sacramento, Monroe County IN) it links that site (`src/detailsRequest.js`, keyed by
+  (Austin's visits not yet read from its portal, Sacramento, Monroe County IN, Riverside County CA) it links that site (`src/detailsRequest.js`, keyed by
   source label, then source URL; `node tests/test_details_request.mjs`;
   `official_record` via `records_request` / `department_search`). Drop a
   source from the table once its findings ship. The restaurant page does the same, and lists
@@ -8288,6 +8292,69 @@ read yet. The ones worth building next:
   establishments listed, 136 routine reports, 86 shipped (A 82, B 4; 14
   school kitchens), none unread. Tests: `tests/test_alaska_dec.py` (rows
   and reports in the site's layout, made-up places and people).
+- **Southeast Utah (Moab, Price, Green River) ships the department's letter
+  grades from its grade map layer.** `fetch_southeast_utah` (`SEU_`, group
+  'Southeast Utah', source 'Southeast Utah Health Department', slugs
+  `southeastutah` / `seutah` / `moab`, Sundays, 2026-12-28). Found by a
+  search of ArcGIS Online's public catalog for inspection layers
+  (`sharing/rest/search`, 1,436 layers on 2026-12-28: every other current
+  one belonged to a place already covered; Mont Belvieu TX is logged in
+  docs/coverage-dead-ends.md). The department's Environmental Data page
+  embeds a "Restaurant Grades Map" of one hosted layer: each place's trade
+  name, street, town, ZIP, point, LATEST letter, date and a link to that
+  report (a Google Drive file), and a second layer, a table the map does
+  not show, with every inspection since December 2025 by permit number.
+  The department's scale is A 90-100, B 80-89, C 70-79, D 60-69, F under
+  60, so letters ship at band middles (A 95, B 85, C 75, D 65, F 55; the
+  letter-only rule of 2026-12-12), no findings. A permit's visits are the
+  table's rows plus the latest visit on its own row, one a day, the LOWEST
+  letter where a day has several rows. **Only the fields the map shows are
+  read: never the entity name (an owner's), the contact phone or e-mail.**
+  The reports are linked (`source_url`), never opened: Google's download
+  host turns every robot away. An instant at exactly midnight UTC is a
+  typed date; any other is its Mountain-time day. The street is the
+  department's "billing" field, which its map shows as the address: a row
+  outside Utah, a PO box, or a point over 25 km from its town's other
+  places (a school filed under its district's town) ships nothing. River
+  outfitters, tour companies and hotels go by name. First read: 304
+  inspections at 267 of 323 places (A 274, B 28, C 2; the two D's are
+  hotel breakfast rooms). Tests: `python3 -m unittest
+  tests.test_southeast_utah`.
+- **Riverside County CA: the reader is built and switched off.**
+  `fetch_riverside` (`RVC_`, group 'Riverside County CA', source 'Riverside
+  County Department of Environmental Health', slugs `riverside` /
+  `riversidecounty` / `riversideca`) is on NO weekly list and nothing is
+  loaded: a source that ships failed inspections and closures only is the
+  owner's call (card of 2026-12-28, thread "Close the hardest coverage
+  gaps"). On "Add them": put `riverside` on the Sunday and Thursday lists,
+  dispatch a first load and add the county to the coverage list above.
+  What the reader does: the county's grading site and both
+  report archives answer a bot challenge and are never read; its Power BI
+  "publish to web" report ("Public - Downgrade List", the Farmers Branch
+  service, read as DineScores) holds a Downgrade Table (every inspection of
+  the last 60 days that scored under 90, with the re-inspection's day and
+  score) and a Closure Table (reason, closure date, reopened date), each
+  with a map point and, through its 'Link Table', a link to the county's
+  report PDF, which ships as the record's link and is never opened here.
+  **A place that passes never appears**: `src/sourceNotes.js` says so on the
+  card, the restaurant page, `/api/v1` (`source_note`) and, since this
+  source, the city page of a town whose main department has a note. A
+  downgrade ships on the county's score ('Grade B'); a closure for a health
+  hazard (pests, sewage, water, hot water, plumbing) is an F (the 65 cap on
+  that day's inspection, or 65 alone), each reason a finding 'Closed by
+  Riverside County: <reason>.'; a closure over a permit, building work, a
+  fire, 'Other' or no reason ships nothing, and a reason the fetcher does
+  not know ships nothing and turns the group red. The Reopened Date (or,
+  when blank, a re-inspection that earned an A) is `cleared_to_reopen`; a
+  re-inspection that earned an A with no closure is `violations_corrected`.
+  The county's own filter on a table goes with the query (it hides a name),
+  and a filter the fetcher cannot send raises. Every run ships every row
+  (60 days is all there is); ids are a hash of name, address and day. A
+  record ages: nothing replaces a B or a C when the place later passes,
+  which the note says. The full records (about 11,000 facilities) need the
+  county to allow the crawler or send an extract
+  (docs/coverage-dead-ends.md). Tests: `python3 -m unittest
+  tests.test_riverside`.
 - **Pasadena CA is read from the city's own inspection site: the city's
   score, its marks as the tiers, and a report's findings only when the
   report checks.** `fetch_pasadena` (`PSD_`, group 'Pasadena CA', source

@@ -20,6 +20,7 @@ import {
 } from './seo.js';
 import { closuresPath, WINDOW_DAYS } from './closures.js';
 import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
+import { sourceNote } from '../../src/sourceNotes.js';
 import { needsReason, isF, rowReason, officialCell, officialSentence, readReasonFacts } from './grade_reason.js';
 
 // Fewer places than this and the city's page is noindex (build_seo.mjs's
@@ -312,10 +313,14 @@ export function renderCityDbPage({ state, slug, name, rows, now = new Date(), su
     ? `<p class="mut">The ${c.lowest.length} lowest of ${num(c.lowestTotal)} places graded C or F at an inspection in the last ${LOW_GRADE_MONTHS} months.</p>`
     : '';
   const table = (list, via) => cityRowsTable(list, st, name, via, facts);
+  // How the city's main health department publishes, where that changes how
+  // its grades read (src/sourceNotes.js: Riverside County posts failed
+  // inspections and closures only, so a town there lists no A)
+  const publishNote = c.sources.length ? sourceNote({ source: c.sources[0] }) : null;
   const heading = `
 <h1>${esc(name)}, ${esc(st)} restaurant health inspections</h1>
 <p class="mut">${c.latest ? `Newest inspection ${esc(formatDate(c.latest))}` : 'No dated inspection yet'}${c.sources.length ? ` &middot; Source: ${c.sources.map(esc).join(', ')}` : ''}</p>
-${leadSentence(c, { name, st, facts })}`;
+${publishNote ? `<p class="mut">${esc(publishNote)}</p>\n` : ''}${leadSentence(c, { name, st, facts })}`;
   // A town under MIN_CITY_PLACES places: its places and nothing else (the
   // page is noindex; the state page lists them too).
   const small = c.total < MIN_CITY_PLACES;

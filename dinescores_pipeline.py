@@ -39665,6 +39665,284 @@ def fetch_dover_nh(since_date=None, limit=None):
     return records
 
 
+# ─── SOUTHEAST UTAH (Moab, Price, Green River: the department's grade map) ───
+# The Southeast Utah Health Department (Grand, Carbon and Emery counties:
+# Moab, Price, Helper, Wellington, Green River, Castle Dale, Huntington)
+# shows a "Restaurant Grades Map" on its Environmental Data page (SEU_PAGE):
+# an ArcGIS map of one hosted layer (SEU_LAYER, anonymous) filtered to the
+# places with a letter and a date. Found 2026-12-28 by a search of ArcGIS
+# Online's public catalog. Each place (323 with a letter on 2026-12-28) has
+# its trade name, a street, town, state and ZIP, the LATEST inspection's
+# date, letter and a link to that inspection's report (a Google Drive file),
+# and a point. The service's second layer (SEU_VISITS, a table the map does
+# not show) lists every inspection since December 2025 (294) by permit
+# number: date, letter and report link.
+# The department's own scale (its Food Service Enforcement Guidelines):
+# A 90-100, B 80-89, C 70-79, D 60-69, F 59 or lower. No number is given, so
+# a letter ships at the middle of its band (SEU_LETTER_SCORE: A 95, B 85,
+# C 75, D 65 and F 55, both an F here; the owner's rule for letter-only
+# sources, 2026-12-12), `original_score` None, `results` 'Grade <letter>',
+# no findings. A letter not on the scale raises (a skipped D would leave a
+# place on its better grade).
+# Every run reads both layers whole. A place's visits are the table's rows
+# for its permit plus the latest visit on its own row, one visit a permit a
+# day; where a day has several rows (14 permit-days on 2026-12-28, five
+# reports at one permit on one of them) the LOWEST letter of the day ships
+# with its own report. Table rows with permit 0 or a permit the map does not
+# show ship nothing. Visits dated in the window ship, never later than
+# SEU_REREAD_DAYS ago.
+# What is read: the fields the map itself shows (SEU_PLACE_FIELDS) and the
+# table's permit, date, letter and report. NEVER the entity name (an owner's
+# or a company's), the contact phone and e-mail, or the editors' names.
+# The report files sit on Google Drive, whose download host turns every
+# robot away: they are linked (each visit's `source_url`, the card's link to
+# the department's record), never opened.
+# Dates are instants: one at exactly midnight UTC is a date typed with no
+# time and ships as that date, any other as its Mountain-time day.
+# The street is the department's "billing" field, which its own map shows
+# as the address. It is the site's own street for all but a few: a row
+# outside Utah, with a PO box or no street number, or whose point is over
+# SEU_TOWN_KM from the middle of its town's other places (a school listed
+# under its district's town, one on 2026-12-28) ships nothing.
+# River outfitters and tour companies (licensed for the meals of their
+# trips), hotels with no restaurant word, jails and club lodges go by name;
+# schools, senior centres, care homes, hospitals and day care ship tagged.
+SEU_GROUP = 'Southeast Utah'
+SEU_SOURCE = 'Southeast Utah Health Department'
+SEU_PAGE = 'https://seuhealth.gov/environmental-data/'
+SEU_SERVICE = ('https://services9.arcgis.com/wQQj57OtszWDhclO/arcgis/rest/services/'
+               'All_Food_Establishments/FeatureServer')
+SEU_LAYER = SEU_SERVICE + '/0'
+SEU_VISITS = SEU_SERVICE + '/1'
+SEU_WHERE = 'Letter_Grade IS NOT NULL AND Last_Inspection_Date IS NOT NULL'   # the map's own filter
+SEU_PLACE_FIELDS = ('OBJECTID', 'Permit_Number', 'Doing_Business_As', 'Billing_Address_Street',
+                    'Billing_Address_City', 'Billing_Address_State', 'Billing_Address_Zip',
+                    'Letter_Grade', 'Last_Inspection_Date', 'Last_Inspection_Report')
+SEU_VISIT_FIELDS = ('OBJECTID', 'permit_number', 'inspection_date', 'letter_grade', 'inspection_report')
+SEU_LETTER_SCORE = {'A': 95, 'B': 85, 'C': 75, 'D': 65, 'F': 55}
+SEU_REPORT_RE = re.compile(r'^https://drive\.google\.com/file/d/[A-Za-z0-9_-]{10,}(?:/[a-z]+)?(?:\?[\w=&-]*)?$')
+SEU_REREAD_DAYS = 120
+SEU_TEST_WINDOW_DAYS = 365
+SEU_HISTORY_START = '2023-01-01'
+SEU_MIN_ROWS = 200                     # 323 places with a letter on 2026-12-28
+SEU_TOWN_KM = 25
+SEU_BOUNDS = (38.3, 40.0, -111.5, -109.0)
+SEU_TOWN_FIXES = {'Greenriver': 'Green River', 'Castledale': 'Castle Dale',
+                  'Crescent Jct': 'Crescent Junction'}
+SEU_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:expeditions?|adventures?|rafting|outfitters?|tours?|o\.a\.r\.s|navtec|"
+    r"visitor\s+cent(?:er|re)|youth\s+garden|athletics)\b", re.I)
+SEU_HOTEL_RE = re.compile(r"\b(?:inn|hotel|motel|suites?|lodge|hyatt|wingate|voco|super\s*8)\b", re.I)
+
+
+def _seu_day(ms):
+    """The calendar day of one of the layer's instants (see the section
+    notes), '' when unreadable."""
+    if not isinstance(ms, (int, float)) or isinstance(ms, bool) or ms <= 0:
+        return ''
+    try:
+        u = datetime.fromtimestamp(ms / 1000, timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return ''
+    if (u.hour, u.minute, u.second) != (0, 0, 0):
+        mar = datetime(u.year, 3, 8, tzinfo=timezone.utc)
+        nov = datetime(u.year, 11, 1, tzinfo=timezone.utc)
+        dst_from = mar + timedelta(days=(6 - mar.weekday()) % 7, hours=9)    # 2 am MST
+        dst_to = nov + timedelta(days=(6 - nov.weekday()) % 7, hours=8)      # 2 am MDT
+        u -= timedelta(hours=6 if dst_from <= u < dst_to else 7)
+    return u.strftime('%Y-%m-%d')
+
+
+def _seu_letter(cell):
+    """The department's letter, '' when the cell is empty; raises on a
+    value that is not on its scale."""
+    c = ' '.join(str(cell or '').split()).upper()
+    if not c:
+        return ''
+    if c not in SEU_LETTER_SCORE:
+        raise RuntimeError(f"{SEU_GROUP}: unknown grade {cell!r}; not shipping")
+    return c
+
+
+def _seu_report(cell):
+    """The visit's report link when it is a Google Drive file link."""
+    u = str(cell or '').strip()
+    return u if SEU_REPORT_RE.match(u) else ''
+
+
+def _seu_town(cell):
+    t = ' '.join(str(cell or '').split()).title()
+    return SEU_TOWN_FIXES.get(t, t)
+
+
+def _seu_ships(name):
+    """(ships, why not, kind) for a Southeast Utah place by its name."""
+    if SEU_EXCLUDED_NAME_RE.search(name):
+        return False, 'outfitter, tour company or visitor centre (by name)', ''
+    if CITYTBL_EXCLUDED_NAME_RE.search(name) or DVR_EXCLUDED_NAME_RE.search(name):
+        return False, 'not a restaurant kitchen (by name)', ''
+    if (SGN_EXCLUDED_NAME_RE.search(name) or CITYTBL_HOTEL_RE.search(name) or SEU_HOTEL_RE.search(name)) \
+            and not CITYTBL_FOOD_WORD_RE.search(name):
+        return False, 'shop or hotel (by name)', ''
+    kind = institution_kind(name, state='UT') or ('care' if DVR_CARE_RE.search(name) else '')
+    if not kind and SJT_CHURCH_RE.search(name):
+        return False, 'church or lodge hall', ''
+    if institution_excluded(name):
+        return False, 'jail, pantry or warehouse', ''
+    return True, '', kind
+
+
+def _seu_km(a, b):
+    return math.hypot((a[0] - b[0]) * 111.0, (a[1] - b[1]) * 111.0 * math.cos(math.radians(a[0])))
+
+
+def _seu_read(layer, fields, where, label):
+    expected = _tx_layer_count(layer, where, label)
+    try:
+        rows = _arcgis_query_all(layer, where=where, out_fields=','.join(fields), page_size=1000, strict=True)
+    except Exception as e:
+        raise RuntimeError(f'{label}: layer unreadable ({e}); nothing shipped') from e
+    if len(rows) < expected:
+        raise RuntimeError(f'{label}: read {len(rows)} of {expected} rows; not shipping a partial layer')
+    out = []
+    for f in rows:
+        a = f.get('attributes') if isinstance(f, dict) else None
+        if not isinstance(a, dict) or any(k not in a for k in fields):
+            raise RuntimeError(f'{label}: a row lacks the layer fields; the layer changed, not shipping')
+        out.append((a, f.get('geometry') if isinstance(f.get('geometry'), dict) else {}))
+    return out
+
+
+def fetch_southeast_utah(since_date=None, limit=None):
+    """
+    Fetch the Southeast Utah Health Department's letter grades (see the
+    section notes): both layers each run, the visits dated in the window
+    shipped. With a since_date the window never starts later than
+    SEU_REREAD_DAYS ago; without one, the last SEU_TEST_WINDOW_DAYS when
+    `limit` is set, else everything from SEU_HISTORY_START. Returns
+    oldest-first records; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=SEU_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=SEU_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else SEU_HISTORY_START)
+    since = max(since, SEU_HISTORY_START)
+    today = datetime.now().strftime('%Y-%m-%d')
+    log.info(f"Fetching {SEU_GROUP} data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(SEU_GROUP, 'skipped', 'fetch deadline reached before the layers were read')
+        return []
+    places = _seu_read(SEU_LAYER, SEU_PLACE_FIELDS, SEU_WHERE, SEU_GROUP)
+    if len(places) < SEU_MIN_ROWS:
+        raise RuntimeError(f'{SEU_GROUP}: only {len(places)} places on the layer (under {SEU_MIN_ROWS}); '
+                           f'not shipping')
+    visits = _seu_read(SEU_VISITS, SEU_VISIT_FIELDS, '1=1', SEU_GROUP)
+
+    # every visit of a permit: {permit: {day: (letter, report)}}, the lowest letter of a day
+    by_permit = defaultdict(dict)
+
+    def note(permit, day, letter, report):
+        had = by_permit[permit].get(day)
+        if had is None or SEU_LETTER_SCORE[letter] < SEU_LETTER_SCORE[had[0]] \
+                or (letter == had[0] and report and not had[1]):
+            by_permit[permit][day] = (letter, report)
+
+    skipped = defaultdict(int)
+    for a, _ in visits:
+        permit, day, letter = a.get('permit_number'), _seu_day(a.get('inspection_date')), _seu_letter(a.get('letter_grade'))
+        if not permit or not day or not letter:
+            skipped['table row with no permit, date or letter'] += 1
+            continue
+        note(permit, day, letter, _seu_report(a.get('inspection_report')))
+
+    kept, points = [], defaultdict(list)
+    for a, geometry in places:
+        letter, day = _seu_letter(a.get('Letter_Grade')), _seu_day(a.get('Last_Inspection_Date'))
+        permit = a.get('Permit_Number')
+        if not letter or not day or not permit:
+            skipped['no permit, grade or date'] += 1
+            continue
+        lat, lon = _dfw_hole_coord(geometry.get('y')), _dfw_hole_coord(geometry.get('x'))
+        if lat is None or lon is None or not (SEU_BOUNDS[0] <= lat <= SEU_BOUNDS[1]
+                                              and SEU_BOUNDS[2] <= lon <= SEU_BOUNDS[3]):
+            lat = lon = None
+        town = _seu_town(a.get('Billing_Address_City'))
+        if lat is not None and town:
+            points[town].append((lat, lon))
+        kept.append((a, permit, letter, day, town, lat, lon))
+    centres = {t: (sorted(p[0] for p in v)[len(v) // 2], sorted(p[1] for p in v)[len(v) // 2])
+               for t, v in points.items()}
+
+    records, seen, newest = [], set(), ''
+    letters = defaultdict(int)
+    for a, permit, letter, day, town, lat, lon in kept:
+        raw_name = ' '.join(str(a.get('Doing_Business_As') or '').split())
+        name = _dvr_name(raw_name)
+        if not name or not re.search(r'[A-Za-z]', name):
+            skipped['no name'] += 1
+            continue
+        state = ' '.join(str(a.get('Billing_Address_State') or '').split()).upper()
+        zip_code = ' '.join(str(a.get('Billing_Address_Zip') or '').split())[:5]
+        street = ' '.join(str(a.get('Billing_Address_Street') or '').split())
+        if state != 'UT' or not re.fullmatch(r'84\d{3}', zip_code) or not town:
+            skipped['address outside Utah'] += 1
+            continue
+        if re.search(r'\bp\.?\s*o\.?\s*box\b', street, re.I) or not re.search(r'\d', street):
+            skipped['no street address'] += 1
+            continue
+        if lat is not None and _seu_km((lat, lon), centres[town]) > SEU_TOWN_KM:
+            skipped['point far from the listed town'] += 1
+            continue
+        ok, why, kind = _seu_ships(name)
+        if ok and raw_name != name:
+            ok, why, _ = _seu_ships(raw_name)
+        if not ok:
+            skipped[why] += 1
+            continue
+        address = _wm_address(street)
+        rid = make_restaurant_id(name, address, town)
+        note(permit, day, letter, _seu_report(a.get('Last_Inspection_Report')))
+        for vday, (vletter, report) in sorted(by_permit[permit].items()):
+            if vday > today or vday < '2015-01-01':
+                skipped['no readable date'] += 1
+                continue
+            newest = max(newest, vday)
+            if vday < since:
+                continue
+            if (rid, vday) in seen:
+                skipped['the same visit listed twice'] += 1
+                continue
+            seen.add((rid, vday))
+            letters[vletter] += 1
+            rec = {
+                'name': name, 'address': address, 'city': town, 'state': 'UT', 'zip': zip_code,
+                'latitude': lat, 'longitude': lon,
+                'inspection_date': vday,
+                'original_score': None, 'risk_score': SEU_LETTER_SCORE[vletter],
+                'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+                'total_violations': 0, 'violations': [],
+                'inspection_type': 'Inspection', 'results': f'Grade {vletter}',
+                'source': SEU_SOURCE, 'source_url': report or SEU_PAGE,
+                'source_id': f"seu_{permit}_{vday.replace('-', '')}",
+                'metro': '',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {SEU_GROUP}: skipped {dict(skipped)}")
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(SEU_GROUP, newest)
+    log.info(f"{SEU_GROUP}: {len(records)} inspections at {len({r['source_id'].split('_')[1] for r in records})} "
+             f"of {len(places)} places ({dict(letters)}; newest {newest or 'n/a'})")
+    return records
+
+
 # ─── MENDOCINO COUNTY CA (Tyler publicportals list, full reports) ───────
 # Mendocino County Environmental Health (Ukiah, Fort Bragg, Willits,
 # Mendocino) runs a Tyler publicportals tenant (probed 2026-11-30) that the
@@ -48769,6 +49047,400 @@ def fetch_farmers_branch(since_date=None, limit=None):
     elif not limit:
         _note_source_lag(FBR_GROUP, newest)
     log.info(f"{FBR_GROUP}: {len(records)} routine inspections of {len(rows)} rows (newest {newest or 'n/a'})")
+    return records
+
+
+# ─── RIVERSIDE COUNTY, CA (the county's 60-day downgrade and closure lists) ──
+# Riverside County's Department of Environmental Health inspects about
+# 10,000 fixed food facilities for 2.4 million people (Riverside, Moreno
+# Valley, Corona, Temecula, Murrieta, Hemet, Indio, Palm Springs and the
+# rest of the county). Its grading site and both of its report archives
+# answer a bot challenge, robots.txt included, and are never read
+# (docs/coverage-dead-ends.md). What the county publishes openly is a Power
+# BI "publish to web" report, "Public - Downgrade List", linked from its food
+# pages (no robots.txt on the report host; read as DineScores). It holds two
+# lists of the last 60 days:
+#   Downgrade Table   every inspection that scored under 90: city, name,
+#       address, ZIP, the day, the county's score and its letter (B 80-89,
+#       C 79 and below), and the re-inspection's day, score and letter once
+#       there is one.
+#   Closure Table     every facility the county closed: the reason or
+#       reasons, the closure date and, once entered, the day it reopened.
+# Both carry a map point and, through the report's 'Link Table', a link to
+# the county's own report PDF. That link is on the archive that turns robots
+# away: it ships as the record's link, for a reader's browser, and is never
+# opened here.
+# A PLACE THAT PASSES NEVER APPEARS. Every record of this source is a county
+# B or C or a closure, and a later passing inspection is not seen: the card,
+# the restaurant page and /api/v1 say so (src/sourceNotes.js).
+# What ships:
+#   - A downgrade, graded on the county's score (`original_score` too), the
+#     county's letter as its result ('Grade B'). The lists give no findings.
+#   - A closure for a health hazard (pests, sewage, no water or hot water,
+#     plumbing: RVC_HEALTH_REASON_RE) is an F: the 65 cap on that day's
+#     inspection, or 65 alone when the downgrade list has no inspection of
+#     that place that day. Each reason ships as a finding, 'Closed by
+#     Riverside County: <reason>.' A closure over a permit, building work, a
+#     fire, or with no reason or 'Other' is no verdict on the kitchen and
+#     ships nothing (owner, 2026-12-10); a reason the fetcher does not know
+#     ships nothing and turns the group red until it is read.
+#   - After a closure, the Reopened Date (or, when the county left it blank,
+#     the day of a re-inspection that earned an A) is the `cleared_to_reopen`
+#     follow-up. With no closure, a re-inspection that earned an A is the
+#     ungraded `violations_corrected` follow-up; any other ships nothing.
+# The county's own filter on a table (it hides one name from the downgrade
+# list) is sent with the query, so a row the county hides is never read; a
+# filter the fetcher cannot send raises. Every run reads both lists whole and
+# ships every row: 60 days is all there is, rows drop off by themselves, and
+# the re-inspection and reopening days are filled in after the first read. A
+# list that answers incomplete, or shorter than RVC_MIN_*, raises: a cut list
+# must never read as a quiet month. Ids are a hash of the name, the address
+# and the day, the same whether or not the links read.
+RVC_GROUP = 'Riverside County CA'
+RVC_SOURCE = 'Riverside County Department of Environmental Health'
+RVC_RESOURCE_KEY = '5e94acae-1527-46f7-b434-fdeb1a1acc65'
+RVC_API = 'https://wabi-us-gov-virginia-api.analysis.usgovcloudapi.net/public/reports'
+RVC_REPORT_URL = ('https://app.powerbigov.us/view?r=eyJrIjoiNWU5NGFjYWUtMTUyNy00NmY3LWI0MzQtZmRlYjFhMWFjYzY1Iiw'
+                  'idCI6ImQ3ZjAzNDEwLWUwYTgtNDE1OS1iMzAwLTU0OTgwZWY2MDVkMCJ9')
+RVC_UA = 'DineScores/1.0 (+https://dinescores.com)'
+RVC_PLACE_COLUMNS = ('city', 'name', 'Address', 'Zip', 'lat', 'lng')
+RVC_DOWNGRADES = ('DownGradeList', RVC_PLACE_COLUMNS + ('inspectionDate', 'score', 'grade', 'FollowUpDate',
+                                                        'FollowUpScore', 'FollowUpGrade'))
+RVC_CLOSURES = ('ClosureList', RVC_PLACE_COLUMNS + ('Reason', 'Closure Date', 'Reopened Date'))
+RVC_LINK_ENTITY, RVC_LINK_COLUMN = 'Link Table', 'Link'
+RVC_LINK_RE = re.compile(r'^https://weblink\.rivcoeh\.org/LFAPI/OpenDoc/\d+$')
+RVC_WINDOW = 30000
+RVC_TIMEOUT = 90
+RVC_TRIES = 3
+RVC_MIN_DOWNGRADES = 10                 # 56 on 2026-12-28
+RVC_MIN_CLOSURES = 3                    # 32
+RVC_HEALTH_REASON_RE = re.compile(
+    r'roach|rodent|vermin|infest|\bfl(?:y|ies)\b|sewage|waste ?water|\bwater\b|plumbing|refrigerat|'
+    r'unsanitary|restroom|toilet|contaminat', re.I)
+RVC_OTHER_REASON_RE = re.compile(r'permit|construction|remodel|renovat|\bfire\b|^other$', re.I)
+RVC_BOUNDS = (33.3, 34.2, -117.8, -114.4)       # the county, generously: south, north, west, east
+
+
+def _rvc_get(url, data=None):
+    """JSON of one GET (or POST of `data`) to the report service; raises after
+    RVC_TRIES."""
+    headers = {'Content-Type': 'application/json;charset=UTF-8', 'Accept': 'application/json',
+               'X-PowerBI-ResourceKey': RVC_RESOURCE_KEY, 'User-Agent': RVC_UA}
+    last = ''
+    for attempt in range(1, RVC_TRIES + 1):
+        try:
+            if data is None:
+                r = requests.get(url, headers=headers, timeout=RVC_TIMEOUT)
+            else:
+                r = requests.post(url, data=json.dumps(data), headers=headers, timeout=RVC_TIMEOUT)
+            if r.status_code == 200:
+                return r.json()
+            last = f'HTTP {r.status_code}'
+            if r.status_code in (401, 403, 404):
+                break
+        except (requests.RequestException, ValueError) as e:
+            last = type(e).__name__
+        if attempt < RVC_TRIES and not _past_deadline():
+            time.sleep(5 * attempt)
+    raise RuntimeError(f'{RVC_GROUP}: the county report did not answer ({last})')
+
+
+def _rvc_filters(raw, entity):
+    """The Where conditions of a table's own filters, on the alias 'p'.
+    Raises when a filter cannot be sent with the query: the county hides
+    rows with them, and a hidden row must never ship."""
+    try:
+        filters = json.loads(raw or '[]')
+    except ValueError:
+        raise RuntimeError(f"{RVC_GROUP}: the {entity} table's filters do not read; not shipping") from None
+    where = []
+    for f in filters if isinstance(filters, list) else []:
+        flt = (f or {}).get('filter') or {}
+        conditions = flt.get('Where') or []
+        if not conditions:
+            continue
+        froms = flt.get('From') or []
+        if len(froms) != 1 or froms[0].get('Entity') != entity or not froms[0].get('Name'):
+            raise RuntimeError(f'{RVC_GROUP}: a filter on the {entity} table the fetcher cannot send; not shipping')
+        text = json.dumps(conditions).replace(json.dumps({'Source': froms[0]['Name']}), json.dumps({'Source': 'p'}))
+        where += json.loads(text)
+    return where
+
+
+def _rvc_tables(exploration):
+    """(model id, dataset id, report id, {entity: (visual name, its filters'
+    Where conditions)}) of the report's two tables, from
+    modelsAndExploration; raises when either is gone."""
+    models = exploration.get('models') or []
+    ex = exploration.get('exploration') or {}
+    report = ex.get('report') or {}
+    if not models or not report.get('objectId'):
+        raise RuntimeError(f'{RVC_GROUP}: the report answered no model or report id; the report changed')
+    found = {}
+    for section in ex.get('sections') or []:
+        for vc in section.get('visualContainers') or []:
+            try:
+                cfg = json.loads(vc.get('config') or '{}')
+            except ValueError:
+                continue
+            sv = cfg.get('singleVisual') or {}
+            pq = sv.get('prototypeQuery') or {}
+            froms = pq.get('From') or []
+            if sv.get('visualType') != 'tableEx' or len(froms) != 1:
+                continue
+            props = {(sel.get('Column') or {}).get('Property') for sel in pq.get('Select') or []}
+            for entity, columns in (RVC_DOWNGRADES, RVC_CLOSURES):
+                if froms[0].get('Entity') == entity and set(columns) - {'lat', 'lng'} <= props:
+                    found[entity] = (cfg.get('name'), _rvc_filters(vc.get('filters'), entity))
+    missing = [e for e, _ in (RVC_DOWNGRADES, RVC_CLOSURES) if e not in found]
+    if missing:
+        raise RuntimeError(f'{RVC_GROUP}: no table of {missing} in the report; the report changed, not shipping')
+    return models[0].get('id'), models[0].get('dbName'), report['objectId'], found
+
+
+def _rvc_query(ids, entity, columns, visual, where, link=False):
+    """The querydata body asking one list for every row; with `link`, each
+    row's report link too (the least of its links: the inspection's own)."""
+    model_id, dataset_id, report_id = ids
+    src = {'SourceRef': {'Source': 'p'}}
+    froms = [{'Name': 'p', 'Entity': entity, 'Type': 0}]
+    select = [{'Column': {'Expression': src, 'Property': c}, 'Name': f'p.{c}'} for c in columns]
+    if link:
+        froms.append({'Name': 'l', 'Entity': RVC_LINK_ENTITY, 'Type': 0})
+        select.append({'Aggregation': {'Expression': {'Column': {'Expression': {'SourceRef': {'Source': 'l'}},
+                                                                 'Property': RVC_LINK_COLUMN}},
+                                       'Function': 3}, 'Name': 'Min(l.Link)'})
+    query = {'Version': 2, 'From': froms, 'Select': select}
+    if where:
+        query['Where'] = where
+    command = {'SemanticQueryDataShapeCommand': {
+        'Query': query,
+        'Binding': {'Primary': {'Groupings': [{'Projections': list(range(len(select)))}]},
+                    'DataReduction': {'DataVolume': 3, 'Primary': {'Window': {'Count': RVC_WINDOW}}},
+                    'Version': 1}}}
+    return {'version': '1.0.0', 'cancelQueries': [], 'modelId': model_id,
+            'queries': [{'Query': {'Commands': [command]}, 'QueryId': '',
+                         'ApplicationContext': {'DatasetId': dataset_id,
+                                                'Sources': [{'ReportId': report_id, 'VisualId': visual}]}}]}
+
+
+def _rvc_rows(ids, entity, columns, visual, where):
+    """The rows of one list, each a dict by column plus 'link' ('' when the
+    report gives none). The list itself must read, whole; its links are
+    asked for apart and may fail without costing a row."""
+    def ask(link):
+        answer = _rvc_get(f'{RVC_API}/querydata?synchronous=true',
+                          _rvc_query(ids, entity, columns, visual, where, link=link))
+        rows = _pbi_dsr_rows(answer['results'][0]['result']['data']['dsr'])
+        width = len(columns) + (1 if link else 0)
+        if any(len(r) != width for r in rows):
+            raise ValueError(f'a row is not {width} cells')
+        return rows
+    try:
+        rows = ask(False)
+    except (KeyError, IndexError, TypeError, ValueError) as e:
+        raise RuntimeError(f'{RVC_GROUP}: the {entity} table does not read ({e}); not shipping') from e
+    links = {}
+    try:
+        for r in ask(True):
+            if isinstance(r[-1], str) and RVC_LINK_RE.match(r[-1]):
+                links[json.dumps(r[:-1], sort_keys=True, default=str)] = r[-1]
+    except (RuntimeError, KeyError, IndexError, TypeError, ValueError) as e:
+        log.warning(f'  {RVC_GROUP}: the {entity} report links did not read ({e}); shipping without them')
+    out = []
+    for r in rows:
+        row = dict(zip(columns, r))
+        row['link'] = links.get(json.dumps(r, sort_keys=True, default=str), '')
+        out.append(row)
+    return out
+
+
+def _rvc_place(row):
+    """{name, address, city, zip, latitude, longitude} of a list row; None
+    without a name, a street or a town."""
+    name = ' '.join(str(row.get('name') or '').split()).strip(' ,/-')
+    address = ' '.join(str(row.get('Address') or '').split()).strip(' ,')
+    city = ' '.join(str(row.get('city') or '').split()).strip(' ,')
+    if not name or not address or not city:
+        return None
+    z = re.match(r'\d{5}', str(row.get('Zip') or '').strip())
+    try:                                # a point arrives as a number or as its text
+        lat, lng = float(row.get('lat')), float(row.get('lng'))
+    except (TypeError, ValueError):
+        lat = lng = None
+    south, north, west, east = RVC_BOUNDS
+    pinned = lat is not None and south <= lat <= north and west <= lng <= east
+    return {'name': name, 'address': address, 'city': city.title() if city.isupper() else city,
+            'zip': z.group(0) if z else '',
+            'latitude': round(lat, 6) if pinned else None,
+            'longitude': round(lng, 6) if pinned else None}
+
+
+def _rvc_key(place):
+    return (place['name'].lower(), place['address'].lower())
+
+
+def _rvc_reasons(raw):
+    """(health reasons, reasons the fetcher does not know) of a closure's
+    Reason cell; a permit, building work, a fire, 'Other' and a blank are
+    neither."""
+    health, odd = [], []
+    for part in str(raw or '').split(','):
+        part = ' '.join(part.split()).strip(' .')
+        if not part:
+            continue
+        if RVC_HEALTH_REASON_RE.search(part):
+            health.append(part)
+        elif not RVC_OTHER_REASON_RE.search(part):
+            odd.append(part)
+    return health, odd
+
+
+def _rvc_base(place, day, link, id_day=None, suffix=''):
+    digest = hashlib.sha1(f"{place['name'].lower()}|{place['address'].lower()}|{id_day or day}".encode('utf-8'))
+    rec = {'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'CA',
+           'zip': place['zip'], 'latitude': place['latitude'], 'longitude': place['longitude'],
+           'inspection_date': day, 'source': RVC_SOURCE, 'source_url': link or RVC_REPORT_URL, 'metro': '',
+           'source_id': f'rvc_{digest.hexdigest()[:14]}{suffix}'}
+    kind = institution_kind(place['name'], state='CA')
+    if kind:
+        rec['facility_kind'] = kind
+    return rec
+
+
+def _rvc_event(place, day, link, status, origin_day):
+    """The ungraded follow-up of the inspection or closure of `origin_day`."""
+    rec = _rvc_base(place, day, link, id_day=origin_day, suffix='_r' if status == REOPENING_STATUS else '_f')
+    rec.update({'followup_status': status, 'risk_score': None, 'violations': [], 'inspection_type': 'Re-inspection',
+                'results': REOPENING_RESULT if status == REOPENING_STATUS else 'Violations corrected'})
+    return rec
+
+
+def _rvc_closure_lines(reasons):
+    out = []
+    for reason in reasons:
+        text = f'Closed by Riverside County: {reason}.'
+        out.append([classify_violation(text)[0], 'priority', text])
+    return out
+
+
+def fetch_riverside(since_date=None, limit=None):
+    """
+    Fetch Riverside County, CA downgrades and closures from the county's
+    public 60-day lists (see the section notes). Both lists are read whole
+    each run and every row ships, whatever `since_date` says: 60 days is all
+    the county posts, and re-inspection and reopening days are filled in
+    after a row first appears. Returns oldest-first records; `limit` keeps
+    the newest.
+    """
+    log.info(f"Fetching {RVC_GROUP} data (the county's 60-day lists; since={since_date}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(RVC_GROUP, 'skipped', 'fetch deadline reached before the report was read')
+        return []
+    exploration = _rvc_get(f'{RVC_API}/{RVC_RESOURCE_KEY}/modelsAndExploration?preferReadOnlySession=true')
+    model_id, dataset_id, report_id, tables = _rvc_tables(exploration)
+    ids = (model_id, dataset_id, report_id)
+    down = _rvc_rows(ids, *RVC_DOWNGRADES, *tables[RVC_DOWNGRADES[0]])
+    closed = _rvc_rows(ids, *RVC_CLOSURES, *tables[RVC_CLOSURES[0]])
+    if len(down) < RVC_MIN_DOWNGRADES or len(closed) < RVC_MIN_CLOSURES:
+        raise RuntimeError(f'{RVC_GROUP}: {len(down)} downgrades and {len(closed)} closures on the lists '
+                           f'(under {RVC_MIN_DOWNGRADES} or {RVC_MIN_CLOSURES}); not shipping')
+    log.info(f"  {RVC_GROUP}: {len(down)} downgrades and {len(closed)} closures on the lists")
+    today = datetime.now().strftime('%Y-%m-%d')
+    skipped, unknown, newest = defaultdict(int), defaultdict(int), ''
+
+    def usable(row, day):
+        place = _rvc_place(row)
+        if place is None:
+            skipped['no name, street or town'] += 1
+        elif not day or day > today:
+            skipped['no date, or dated in the future'] += 1
+        elif institution_excluded(place['name']):
+            skipped['a kitchen that stays out (by name)'] += 1
+        else:
+            return place
+        return None
+
+    closures = defaultdict(list)
+    for row in closed:
+        day = _fbr_day(row.get('Closure Date'))
+        place = usable(row, day)
+        if place is None:
+            continue
+        health, odd = _rvc_reasons(row.get('Reason'))
+        if not health:
+            for reason in odd:
+                unknown[reason.lower()] += 1
+            if not odd:
+                skipped['a closure over a permit, building work or with no reason given'] += 1
+            continue
+        reopened = _fbr_day(row.get('Reopened Date'))
+        closures[_rvc_key(place)].append({'day': day, 'reasons': health, 'reopened': reopened, 'link': row['link'],
+                                          'place': place, 'used': False})
+    if unknown:
+        msg = f'closure reasons not known to the fetcher, not shipped: {dict(unknown)}'
+        log.warning(f'  {RVC_GROUP}: {msg}')
+        _set_group_status(RVC_GROUP, 'error', msg)
+
+    records = []
+    for row in down:
+        day = _fbr_day(row.get('inspectionDate'))
+        place = usable(row, day)
+        if place is None:
+            continue
+        score = row.get('score')
+        if isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 < score <= 100:
+            skipped['a downgrade with no score'] += 1
+            continue
+        score = int(score) if score == int(score) else float(score)
+        grade = ' '.join(str(row.get('grade') or '').split()).upper()
+        closure = next((c for c in closures.get(_rvc_key(place), []) if c['day'] == day and not c['used']), None)
+        lines = _rvc_closure_lines(closure['reasons']) if closure else []
+        rec = _rvc_base(place, day, row['link'] or (closure['link'] if closure else ''))
+        rec.update({
+            'original_score': score, 'risk_score': min(score, VERDICT_FAIL_RISK_CAP) if closure else score,
+            'priority_violations': len(lines), 'priority_foundation_violations': 0, 'core_violations': 0,
+            'total_violations': len(lines), 'violations': lines, 'inspection_type': 'Routine',
+            'results': 'Closed' if closure else (f'Grade {grade}' if grade else ''),
+        })
+        records.append(rec)
+        newest = max(newest, day)
+        again = _fbr_day(row.get('FollowUpDate'))
+        passed = bool(again and day < again <= today
+                      and ' '.join(str(row.get('FollowUpGrade') or '').split()).upper() == 'A')
+        if closure:
+            closure['used'] = True
+            reopened = closure['reopened'] or (again if passed else None)
+            if reopened and day < reopened <= today:
+                records.append(_rvc_event(place, reopened, '', REOPENING_STATUS, day))
+        elif passed:
+            records.append(_rvc_event(place, again, '', 'violations_corrected', day))
+    for items in closures.values():
+        for c in items:
+            if c['used']:
+                continue
+            lines = _rvc_closure_lines(c['reasons'])
+            rec = _rvc_base(c['place'], c['day'], c['link'])
+            rec.update({
+                'original_score': None, 'risk_score': VERDICT_FAIL_RISK_CAP,
+                'priority_violations': len(lines), 'priority_foundation_violations': 0, 'core_violations': 0,
+                'total_violations': len(lines), 'violations': lines, 'inspection_type': 'Closure',
+                'results': 'Closed',
+            })
+            records.append(rec)
+            newest = max(newest, c['day'])
+            if c['reopened'] and c['day'] < c['reopened'] <= today:
+                records.append(_rvc_event(c['place'], c['reopened'], '', REOPENING_STATUS, c['day']))
+    if skipped:
+        log.info(f"  {RVC_GROUP}: skipped {dict(skipped)}")
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(RVC_GROUP, newest)
+    graded = sum(1 for r in records if r.get('risk_score') is not None)
+    log.info(f"{RVC_GROUP}: {len(records)} records ({graded} downgrades and closures, "
+             f"{len(records) - graded} follow-ups; newest {newest or 'n/a'})")
     return records
 
 
@@ -92844,7 +93516,7 @@ FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
                                    HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE, MIAG_URL,
                                    TPC_LOOKUP, LCMO_PAGE, SJQ_PAGE, STAN_PAGE, ERPA_PAGE, SACP_PAGE, SPK_PAGE,
-                                   PSD_PAGE}) | YFS_PAGES | frozenset(
+                                   PSD_PAGE, RVC_REPORT_URL}) | YFS_PAGES | frozenset(
     f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail')) | frozenset(
     _oha_search_url(a) for a in OHA_AGENCIES)
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
@@ -94678,6 +95350,7 @@ def main():
             (('albuquerque', 'abq'), ABQ_GROUP, fetch_albuquerque),
             (('newhampshire',), NH_GROUP, fetch_new_hampshire),
             (('dovernh',), DVR_GROUP, fetch_dover_nh),
+            (('southeastutah', 'seutah', 'moab'), SEU_GROUP, fetch_southeast_utah),
             (('fresno',), FRES_GROUP, fetch_fresno),
             (('merced',), MERC_GROUP, fetch_merced),
             (('sanmateo',), SMC_GROUP, fetch_san_mateo),
@@ -94760,6 +95433,7 @@ def main():
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),
+            (('riverside', 'riversidecounty', 'riversideca'), RVC_GROUP, fetch_riverside),
             (('sanangelo',), SJT_GROUP, fetch_san_angelo),
             (('midland',), MDL_GROUP, fetch_midland),
             (('sugarland',), SGL_GROUP, fetch_sugar_land),
