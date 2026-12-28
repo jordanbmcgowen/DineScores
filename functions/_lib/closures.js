@@ -30,6 +30,7 @@ import { findingTitle } from '../../src/findingText.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
 import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
 import { areaFormHtml } from './alerts_ui.js';
+import { gradeReason, REASON_SCORE_MIN } from './grade_reason.js';
 
 // What a page lists: visits of the last WINDOW_DAYS days; "new" = came in
 // within NEW_DAYS. The table keeps two months (RECENT_LOW_DAYS).
@@ -230,6 +231,25 @@ const KIND_TEXT = {
 
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
+/**
+ * Why a visit at 70 or more is an F (live pests, sewage, a closure or a
+ * failed result in its own record), as the city pages say it; '' when the
+ * record names no cause (2026-12-28: "F 93" with no word on why).
+ */
+export function visitReasonHtml(e) {
+  const r = e.row;
+  const vs = Number(r.vs);
+  if (e.letter !== 'F' || r.vs === null || r.vs === undefined || !(vs >= REASON_SCORE_MIN)) return '';
+  const lines = parseJson(r.vlines, []);
+  const reason = gradeReason({
+    grade: 'F', score: vs, latestScore: vs,
+    summaries: r.d === r.rd ? parseJson(r.summaries, []) : [],
+    results: [r.vres].filter(Boolean),
+    lines: Array.isArray(lines) ? lines : [],
+  });
+  return reason ? `<span class="why">Why F: ${esc(reason.text)}</span>` : '';
+}
+
 function entryHtml(e, via) {
   const r = e.row;
   const name = displayName(r.name);
@@ -253,7 +273,7 @@ function entryHtml(e, via) {
   return `<article class="low">
 <h3><a href="${esc(restaurantPath(r.id, r.name))}"${ev}>${esc(name)}</a></h3>
 <p class="mut">${esc(where)}</p>
-<p>${gradeBadge(e.letter, Number.isFinite(Number(r.vs)) ? Number(r.vs) : null)} ${what} ${tags}</p>
+<p>${gradeBadge(e.letter, Number.isFinite(Number(r.vs)) ? Number(r.vs) : null)} ${what} ${tags}${visitReasonHtml(e)}</p>
 ${findings}${since.length ? `<p class="mut">Since then: ${since.join(' ')}</p>` : ''}
 </article>`;
 }

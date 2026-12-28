@@ -98,6 +98,18 @@ const GRADE_BANDS = { A: '90-100', B: '80-89', C: '70-79', F: 'below 70' };
 export const GRADE_WORDS = Object.fromEntries(
   Object.entries(GRADE_BANDS).map(([g, band]) => [g, `${g} (${GRADE_LABELS[g]}, ${band})`]),
 );
+// The same, leaving the band out when the score shown beside it falls
+// outside it (an F at 93 from live pests read "F (Avoid, below 70)" next to
+// the 93, 2026-12-28).
+export function gradeWords(grade, score) {
+  const words = GRADE_WORDS[grade];
+  if (!words) return '';
+  const s = Number(score);
+  if (score === null || score === undefined || score === '' || !Number.isFinite(s)) return words;
+  const r = Math.round(s);
+  const inBand = { A: r >= 90, B: r >= 80 && r < 90, C: r >= 70 && r < 80, F: r < 70 }[grade];
+  return inBand ? words : `${grade} (${GRADE_LABELS[grade]})`;
+}
 
 export function gradeBadge(grade, score) {
   const g = ['A', 'B', 'C', 'F'].includes(grade) ? grade : '';
@@ -148,7 +160,7 @@ h1{font-size:28px;line-height:32px;font-weight:800;letter-spacing:-.02em;margin:
 .mut{color:var(--mut)}.crumbs{font-size:14px;color:var(--mut);margin-top:8px}.crumbs a{color:var(--mut)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 16px;margin:12px 0;box-shadow:0 1px 2px rgba(15,23,42,.06)}
 table{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;color:var(--mut);font-weight:600}
+th{font-size:12px;color:var(--mut);font-weight:600}td.nw{white-space:nowrap}
 .g{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:8px;color:var(--on-dark);font-weight:800;font-size:15px}
 .g-A{background:var(--grade-a)}.g-B{background:var(--grade-b);color:var(--on-light)}.g-C{background:var(--grade-c)}.g-F{background:var(--grade-f)}.g-x{background:var(--grade-unrated)}
 .gl{display:block;line-height:1;text-box:trim-both cap alphabetic}
@@ -182,10 +194,12 @@ details.follow-d{margin:4px 0 10px}form.follow .area-in{font:inherit;font-size:1
 ul.sugg{position:absolute;z-index:30;left:0;right:0;top:100%;margin:4px 0 0;padding:4px 0;list-style:none;background:var(--surface-raised);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 12px rgba(15,23,42,.12);max-height:300px;overflow:auto}ul.sugg[hidden]{display:none}ul.sugg li{padding:9px 12px;cursor:pointer;font-size:14px;line-height:1.3}ul.sugg li[aria-selected=true],ul.sugg li:hover{background:var(--card)}ul.sugg li.gps{display:flex;align-items:center;gap:6px;color:var(--acc);font-weight:600}ul.sugg li.src{cursor:default;font-size:12px;color:var(--mut);padding:4px 12px}ul.sugg li.src:hover{background:none}
 .err{color:var(--fg);font-weight:700}
 a.addr{color:inherit;text-decoration:underline;text-underline-offset:3px}
-.hero-top{display:flex;align-items:center;gap:14px;margin-top:12px}.hero-word{margin:0;font-weight:800;font-size:20px;letter-spacing:-.01em;line-height:1;text-box:trim-both cap alphabetic}
+.hero-top{display:flex;align-items:center;gap:14px;margin-top:12px}.why-f{margin:12px 0 0;font-size:15px;line-height:22px}.hero-word{margin:0;font-weight:800;font-size:20px;letter-spacing:-.01em;line-height:1;text-box:trim-both cap alphabetic}
 .acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 6px}.acts details.follow-d{margin:0}.acts details[open]{flex:1 1 100%;order:3}
 .btn-map{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--ink);color:var(--surface);text-decoration:none;font-weight:700;font-size:16px;line-height:1.2;padding:14px 20px;border-radius:999px;box-shadow:0 1px 2px rgba(15,23,42,.06)}.btn-map:hover{opacity:.92}.btn-map svg{flex:none}
 @media (min-width:640px){.btn-map{flex:0 0 auto}}
+/* A city's places on a phone: one block per place, name first, then its grade and why, then the department's score and date (four columns read three words wide at 390 px, 2026-12-28) */
+@media (max-width:560px){table.places,table.places tbody,table.places tr,table.places td{display:block}table.places thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}table.places tr{padding:12px 0;border-bottom:1px solid var(--line)}table.places td{border:0;padding:0;vertical-align:baseline}table.places td:nth-child(2){margin-top:8px}table.places td:nth-child(3){display:inline-block;margin-top:6px;font-size:13px;color:var(--mut)}table.places td:nth-child(4){display:inline;font-size:13px;color:var(--mut)}table.places td:nth-child(3)::before{content:"Official score: "}table.places td:nth-child(4)::before{content:" · Inspected "}}
 .btn-2{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px;line-height:1.3;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;text-decoration:none}.btn-2 svg{width:16px;height:16px;flex:none}
 ul.fl{list-style:none;padding:0;margin:6px 0 10px}ul.fl li{padding:9px 0;border-top:1px solid var(--line)}ul.fl li:first-child{border-top:0}
 .sev{display:inline-block;font-size:11px;font-weight:700;line-height:16px;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:8px;margin-right:4px;vertical-align:1px}

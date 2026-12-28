@@ -72,7 +72,7 @@ const LIST_ROWS = 15;
 // "Updated" most days on pages that had not changed; Google trusts a
 // sitemap's dates only while they are true.
 export const PAGE_UPDATED = {
-  about: '2026-12-24',
+  about: '2026-12-28',
   developers: '2026-12-25',
   privacy: '2026-12-22',
   contact: '2026-12-22',
@@ -505,6 +505,14 @@ function aboutPage(generated, states) {
 <p class="mut">Updated ${esc(formatDate(PAGE_UPDATED.about))}</p>
 <p>DineScores collects restaurant health inspection results from city, county and state health departments and shows them on one map with a simple letter grade, so you can check a restaurant before you go.</p>
 ${TALLY_HTML}
+<h2 id="grades">What the grades mean</h2>
+<table><thead><tr><th>Grade</th><th>Score</th><th>Meaning</th></tr></thead><tbody>
+<tr><td class="nw">${gradeBadge('A')} <strong>${GRADE_LABELS.A}</strong></td><td class="nw">90 to 100</td><td>Few or minor findings</td></tr>
+<tr><td class="nw">${gradeBadge('B')} <strong>${GRADE_LABELS.B}</strong></td><td class="nw">80 to 89</td><td>Some findings worth a look</td></tr>
+<tr><td class="nw">${gradeBadge('C')} <strong>${GRADE_LABELS.C}</strong></td><td class="nw">70 to 79</td><td>Several or serious findings, or dead or trapped pests noted</td></tr>
+<tr><td class="nw">${gradeBadge('F')} <strong>${GRADE_LABELS.F}</strong></td><td class="nw">Below 70</td><td>Many serious findings, live pests, droppings or sewage, or a closure</td></tr>
+</tbody></table>
+<p>Three rules override the score. If the latest inspection on its own scores below 70, the grade is an F. A report or note of live roaches, rodents or their droppings, or of sewage, makes the grade an F whatever the score. A report of only dead or trapped pests, or of ants, caps the grade at C.</p>
 <h2 id="score">The score for one inspection</h2>
 <p>Every inspection gets a score from 0 to 100, worked out in three steps.</p>
 <ol>
@@ -515,13 +523,6 @@ ${TALLY_HTML}
 <h2 id="grade">The grade</h2>
 <p>The grade blends a restaurant's last three inspection days, 60% for the latest, 30% for the one before and 10% for the third, so one bad day does not define a place and a long record counts. When a department files several reports on one day, such as an inspection and a same-day follow-up, that day counts once, at its worst report.</p>
 <p>A follow-up or re-inspection checks only what an earlier visit found, not the whole kitchen, so it can lower a grade but never raise it. When a place fails and then passes its re-check, the re-check counts as a C until its next full inspection, the same as a reopening after a closure. The exceptions are departments whose re-inspection is a full inspection, such as New York City and North Carolina.</p>
-<table><thead><tr><th>Grade</th><th>Blended score</th><th>Meaning</th></tr></thead><tbody>
-<tr><td>${gradeBadge('A')} <strong>${GRADE_LABELS.A}</strong></td><td>90 to 100</td><td>Few or minor findings</td></tr>
-<tr><td>${gradeBadge('B')} <strong>${GRADE_LABELS.B}</strong></td><td>80 to 89</td><td>Some findings worth a look</td></tr>
-<tr><td>${gradeBadge('C')} <strong>${GRADE_LABELS.C}</strong></td><td>70 to 79</td><td>Several or serious findings, or dead or trapped pests noted</td></tr>
-<tr><td>${gradeBadge('F')} <strong>${GRADE_LABELS.F}</strong></td><td>Below 70</td><td>Many serious findings, live pests, droppings or sewage, or a closure</td></tr>
-</tbody></table>
-<p>Three rules override the blend. If the latest inspection on its own scores below 70, the grade is an F. A report or note of live roaches, rodents or their droppings, or of sewage, makes the grade an F whatever the score. A report of only dead or trapped pests, or of ants, caps the grade at C.</p>
 <h2 id="reopenings">Reopenings and follow-ups</h2>
 <p>A closure that comes out of an inspection makes that inspection an F. When the department then lets the restaurant reopen, the reopening visit counts as one of the three inspections. Most departments publish no score or findings for it, so DineScores counts it as a C, scored 70. While it is the latest visit the grade is a C; once a new inspection comes in, the reopening counts 30% and then 10% like any other. A reopening visit that does publish a score or findings is graded like any other inspection.</p>
 <p>A place that closed for a reason no inspection records, such as a renovation, a new owner or the off season, keeps the grade it had: its reopening is shown on the restaurant's page but does not change the grade.</p>
