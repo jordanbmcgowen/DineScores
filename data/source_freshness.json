@@ -323,6 +323,19 @@
    },
    "latest": "2026-12-17"
   },
+  "Burlington County NJ": {
+   "fail_streak": 0,
+   "last_run": {
+    "alert": true,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "0 list windows and 324 reports unread",
+    "latest": "",
+    "records": 0,
+    "run": "52230736502",
+    "status": "error"
+   }
+  },
   "Calhoun County MI": {
    "last_run": {
     "at": "2026-12-27",
@@ -2564,7 +2577,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T094118Z_weekly.jsonl.gz",
+  "cache_file": null,
   "counted_notes": 110,
   "decide": [
    "hazard",
@@ -2576,23 +2589,23 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 3470,
-    "regex": 18663
+    "jev": 0,
+    "regex": 0
    },
    "summary": {
-    "jev": 20246,
-    "regex": 1887
+    "jev": 0,
+    "regex": 0
    }
   },
-  "distinct_texts": 19298,
-  "elapsed_s": 175.8,
+  "distinct_texts": 0,
+  "elapsed_s": 0.3,
   "f_vs_regex": {
-   "agree": 3977,
+   "agree": 0,
    "jev_only": 22,
    "regex_only": 28
   },
-  "lines": 22133,
-  "lines_with_judgment": 22133,
+  "lines": 0,
+  "lines_with_judgment": 0,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
@@ -2605,7 +2618,7 @@
    "latency_max": 0.0,
    "latency_total": 0.0,
    "lines_asked": 0,
-   "lines_cached": 19298,
+   "lines_cached": 0,
    "lines_fallback": 0,
    "lines_judged": 0,
    "lines_unnamed_alias": 29,
@@ -2620,8 +2633,8 @@
    "requests": 0
   },
   "record_errors": 0,
-  "records": 4175,
-  "records_with_violations": 4027,
+  "records": 0,
+  "records_with_violations": 0,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
