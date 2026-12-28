@@ -79,6 +79,20 @@
    },
    "latest": "2026-11-24"
   },
+  "Allen County IN": {
+   "fail_streak": 0,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "0 place pages not read and 200 reports that do not read",
+    "latest": "2026-12-23",
+    "records": 2383,
+    "run": "52220447667",
+    "status": "error"
+   },
+   "latest": "2026-12-23"
+  },
   "Anchorage": {
    "last_run": {
     "at": "2026-12-27",
@@ -233,11 +247,11 @@
     "alert": false,
     "at": "2026-12-28",
     "backfill": true,
-    "detail": "0 names and 0 reports not read, 22 reports that do not read",
-    "latest": "2026-12-17",
-    "records": 830,
-    "run": "52205397846",
-    "status": "error"
+    "detail": "321 names or reports cut by the deadline",
+    "latest": "2026-07-16",
+    "records": 567,
+    "run": "52215878855",
+    "status": "skipped"
    },
    "latest": "2026-12-17"
   },
@@ -308,6 +322,19 @@
     "status": "error"
    },
    "latest": "2026-12-17"
+  },
+  "Burlington County NJ": {
+   "fail_streak": 0,
+   "last_run": {
+    "alert": true,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "0 list windows and 324 reports unread",
+    "latest": "",
+    "records": 0,
+    "run": "52230736502",
+    "status": "error"
+   }
   },
   "Calhoun County MI": {
    "last_run": {
@@ -432,13 +459,16 @@
    "latest": "2026-12-24"
   },
   "Contra Costa County CA": {
+   "fail_streak": 0,
    "last_run": {
-    "at": "2026-12-27",
-    "detail": "",
-    "latest": "2026-12-23",
-    "records": 650,
-    "run": "52135390252",
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "0 ZIPs, 0 facilities and 5219 reports unread",
+    "latest": "2026-02-02",
+    "records": 4175,
+    "run": "52222100723",
+    "status": "skipped"
    },
    "latest": "2026-12-23"
   },
@@ -1120,13 +1150,16 @@
    "latest": "2026-12-18"
   },
   "Louisiana": {
+   "fail_streak": 0,
    "last_run": {
-    "at": "2026-12-27",
-    "detail": "",
-    "latest": "2026-12-18",
-    "records": 6107,
-    "run": "52135390252",
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "search page(s) that error on every try were skipped and held: 2026-04-16 page 6",
+    "latest": "2026-12-07",
+    "records": 6927,
+    "run": "52195413960",
+    "status": "error"
    },
    "latest": "2026-12-18"
   },
@@ -1571,6 +1604,19 @@
    },
    "latest": "2026-12-23"
   },
+  "NYC school cafeterias": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-23",
+    "records": 11582,
+    "run": "52230715997",
+    "status": "ok"
+   },
+   "latest": "2026-12-23"
+  },
   "Nacogdoches": {
    "last_run": {
     "at": "2026-12-27",
@@ -1599,9 +1645,9 @@
     "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2026-11-30",
-    "records": 2079,
-    "run": "52212549278",
+    "latest": "2026-06-30",
+    "records": 3031,
+    "run": "52212570377",
     "status": "ok"
    },
    "latest": "2026-12-22"
@@ -1638,6 +1684,19 @@
     "status": "ok"
    },
    "latest": "2026-12-23"
+  },
+  "New York Agriculture & Markets": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2025-02-28",
+    "records": 3647,
+    "run": "52231693988",
+    "status": "ok"
+   },
+   "latest": "2026-11-24"
   },
   "North Carolina": {
    "last_run": {
@@ -1738,14 +1797,14 @@
   "Pennsylvania": {
    "fail_streak": 1,
    "last_run": {
-    "alert": true,
+    "alert": false,
     "at": "2026-12-28",
     "backfill": true,
-    "detail": "Pennsylvania 2026-11-30: the day's list could not be read completely",
-    "latest": "",
-    "records": 0,
-    "run": "52187476326",
-    "status": "error"
+    "detail": "",
+    "latest": "2026-12-13",
+    "records": 1649,
+    "run": "52217555107",
+    "status": "ok"
    },
    "latest": "2026-12-19"
   },
@@ -1855,14 +1914,16 @@
   },
   "Rhode Island": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
     "latest": "2026-12-23",
-    "records": 124,
-    "run": "52135390252",
+    "records": 487,
+    "run": "52222137676",
     "status": "ok"
    },
-   "latest": "2026-12-06"
+   "latest": "2026-12-23"
   },
   "Richardson": {
    "last_run": {
@@ -2248,6 +2309,20 @@
    },
    "latest": "2026-12-24"
   },
+  "Sussex County NJ": {
+   "fail_streak": 0,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "1 facilities and 0 reports unread",
+    "latest": "2026-12-21",
+    "records": 1906,
+    "run": "52220457204",
+    "status": "error"
+   },
+   "latest": "2026-12-21"
+  },
   "Tacoma-Pierce County WA": {
    "fail_streak": 4,
    "last_run": {
@@ -2515,7 +2590,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T062602Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T111430Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2526,52 +2601,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 171,
-    "regex": 1260
+    "jev": 2321,
+    "regex": 7812
    },
    "summary": {
-    "jev": 1237,
-    "regex": 194
+    "jev": 9341,
+    "regex": 792
    }
   },
-  "distinct_texts": 1290,
-  "elapsed_s": 112.6,
+  "distinct_texts": 8306,
+  "elapsed_s": 166.5,
   "f_vs_regex": {
-   "agree": 533,
-   "jev_only": 1,
-   "regex_only": 3
+   "agree": 924,
+   "jev_only": 14,
+   "regex_only": 0
   },
-  "lines": 1431,
-  "lines_with_judgment": 1431,
+  "lines": 10133,
+  "lines_with_judgment": 10133,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 6,
-   "hazard_not_asked": 618,
-   "hazard_verified_alone": 15,
-   "input_tokens": 993794,
-   "latency_max": 1.0009510517120361,
-   "latency_total": 13.832892656326294,
-   "lines_asked": 747,
-   "lines_cached": 543,
+   "hazard_changed_on_verify": 10,
+   "hazard_not_asked": 5059,
+   "hazard_verified_alone": 838,
+   "input_tokens": 11702226,
+   "latency_max": 0.6479980945587158,
+   "latency_total": 155.75055623054504,
+   "lines_asked": 7129,
+   "lines_cached": 1177,
    "lines_fallback": 0,
-   "lines_judged": 747,
+   "lines_judged": 7129,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 271972,
+   "output_tokens": 2960899,
    "questions_asked": {
     "category": 0,
-    "hazard": 129,
-    "summary": 747
+    "hazard": 2070,
+    "summary": 7129
    },
    "request_failures": 0,
-   "requests": 78
+   "requests": 1433
   },
   "record_errors": 0,
-  "records": 712,
-  "records_with_violations": 534,
+  "records": 3647,
+  "records_with_violations": 938,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3356,6 +3431,10 @@
     }
    },
    "latest": "2026-11-24"
+  },
+  "Allen County Department of Health (IN)": {
+   "group": "Allen County IN",
+   "latest": "2026-12-23"
   },
   "Allen County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -7698,6 +7777,10 @@
    "group": "New Hampshire",
    "latest": "2026-12-23"
   },
+  "NYC Health Department (school cafeterias)": {
+   "group": "NYC school cafeterias",
+   "latest": "2026-12-23"
+  },
   "NYC Open Data": {
    "group": "NYC",
    "latest": "2026-12-23"
@@ -7722,6 +7805,10 @@
   "Nevada County Environmental Health (CA)": {
    "group": "Nevada County CA",
    "latest": "2026-11-30"
+  },
+  "New York State Department of Agriculture and Markets": {
+   "group": "New York Agriculture & Markets",
+   "latest": "2026-11-24"
   },
   "Nicholas County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -8572,7 +8659,7 @@
      "2026-12-22|241346": 1
     }
    },
-   "latest": "2026-12-06"
+   "latest": "2026-12-23"
   },
   "Richardson Health Dept": {
    "group": "Richardson",
@@ -8866,6 +8953,10 @@
   "Summit County OH Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-12-23"
+  },
+  "Sussex County NJ Department of Environmental and Public Health Services": {
+   "group": "Sussex County NJ",
+   "latest": "2026-12-21"
   },
   "Tacoma-Pierce County Health Department": {
    "group": "Tacoma-Pierce County WA",
