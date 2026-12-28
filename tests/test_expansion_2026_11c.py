@@ -200,6 +200,28 @@ class SaltLakeTest(unittest.TestCase):
         self.assertIn('counts', why)
         self.assertIsNone(dp._sl_report_lines('<html>no table</html>'))
 
+    def test_two_reports_of_one_day_keep_two_ids(self):
+        # The portal lists two '01 - Routine' reports on 2026-12-17 (12 and
+        # 8 points, each with its own lines); one source_id kept the worse
+        # report only. The first row keeps the id it always had.
+        page = _read('salt_lake', 'history_two_routines_one_day.html')
+        est = dp._sl_establishment(page)
+        rows = dp._sl_numbered_rows(page)
+        self.assertEqual([(r[1][:3], r[2]) for r in rows[:3]],
+                         [(['12/17/2026', '01 - Routine', '12'], 1), (['12/17/2026', '01 - Routine', '8'], 2),
+                          (['2/20/2025', '01 - Routine', '8'], 1)])
+        crit = (True, 1)
+        first, _ = dp._sl_build(est, rows[0][1], [('3.1', 'a', *crit, 'A')] + [('4.1', f'b{i}', False, 1, 'B')
+                                                                               for i in range(6)], dp.SL_ROOT, rows[0][2])
+        second, _ = dp._sl_build(est, rows[1][1], [('3.1', 'a', *crit, 'A'), ('4.1', 'c', False, 1, 'C'),
+                                                   ('4.2', 'd', False, 1, 'D')], dp.SL_ROOT, rows[1][2])
+        old_id = 'sl_' + dp.hashlib.md5('SEVEN ELEVEN|414 E 200 S|SALT LAKE CITY|2026-12-17|01 - Routine'
+                                        .encode()).hexdigest()[:16]
+        self.assertEqual(first['source_id'], old_id)
+        self.assertNotEqual(second['source_id'], first['source_id'])
+        rid = dp.make_restaurant_id(first['name'], first['address'], first['city'])
+        self.assertNotEqual(dp._d1_report_identity(rid, first)[0], dp._d1_report_identity(rid, second)[0])
+
     def test_excluded_types(self):
         self.assertTrue(dp.SL_EXCLUDED_TYPE_RE.search('Mobiles: Mobile Food Units (Trucks)'))
         self.assertFalse(dp.SL_EXCLUDED_TYPE_RE.search('Restaurants: plated'))

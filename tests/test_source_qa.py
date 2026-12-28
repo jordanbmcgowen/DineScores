@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -181,6 +182,23 @@ class LinkTest(unittest.TestCase):
         self.assertIs(d, own)
         self.assertEqual(how, 'url')
 
+    def test_a_url_value_every_document_holds_does_not_link(self):
+        # Georgia's report links all carry rtype=food_2015 and dsn=DHD_87:
+        # a clean visit (no lines to tell pages apart) tied on them with every
+        # facility history and the smallest one won (2026-12-26 run).
+        def history(fsim, extra=''):
+            return ('{"inspections": [{"date": "12-09-2026", "printablePath": '
+                    f'"_report_full.cfm?fsimID={fsim}&rtype=food_2015&dsn=DHD_87"{extra}}}]}}')
+        others = [doc(history(57567000 + i), url=f'https://ga.example/API/inspectionsData/F{i}')
+                  for i in range(6)]
+        own = doc(history(57568138, ', "notes": "' + 'x' * 500 + '"'),
+                  url='https://ga.example/API/inspectionsData/OWN', ctype='application/json')
+        r = record(day='2026-12-09', source_id='ga_57568138',
+                   url='https://ga.example/_report_full.cfm?fsimID=57568138&rtype=food_2015&dsn=DHD_87')
+        d, text, how, picked = q.link(r, others + [own], {r['source_url']: 1})
+        self.assertIs(d, own)
+        self.assertEqual(how, 'id')
+
     def test_page_with_fewer_parameters(self):
         page = doc('Taco Place\n11/03/2026\nCold holding at 50F observed', url='https://a.example/fac?f=7')
         r = record(lines=['Cold holding at 50F observed'], url='https://a.example/fac?f=7&insp=3')
@@ -295,6 +313,148 @@ class LinkTest(unittest.TestCase):
         self.assertNotIn('FOOD CONTACT', part)
         self.assertEqual(doc('one line, of prose\nand another', ctype='text/plain').kind, 'text')
 
+class QaEmptiesTest(unittest.TestCase):
+    """The live Source QA runs of 2026-12-27: Kentucky's cited items only in
+    a hover box, its county pages served at session addresses, Hedgerow
+    checklists that never repeat their inspection id, and fetchers that
+    failed reading as an empty window."""
+
+    @staticmethod
+    def cdp_row(name, street, day, score, items):
+        # the page escapes a quote in the name and the items with a backslash
+        lis = ''.join(f'<li>{i}</li>' for i in items).replace("'", "\\'")
+        esc = name.replace("'", "\\'")
+        return (f'<tr><td class="ttc">{name} </td><td class="ttc">{street} </td><td class="ttc">MURRAY </td>'
+                f'<td class="ttc">{day} </td><td class="ttc"><span><a onclick=\'gPersist=true;\' '
+                f'onmouseover="SaveMousePosition(event); detailRolloverPopup(\'{esc}\', \'\', '
+                f'\'<ul>{lis}</ul>\', true, 300, 200, true);">{score}</a></span></td></tr>\n')
+
+    def cdp_page(self, rows, county):
+        url = f'https://public.cdpehs.com/KYEnvPBL/(S(abc{county}xyz))/VW_PUBLIC_EST_INSP/' \
+              f'ShowVW_PUBLIC_EST_INSPTable.aspx?COUNTY={county}'
+        return doc('<table>' + ''.join(self.cdp_row(*r) for r in rows) + '</table>', url=url)
+
+    def test_hover_items_are_part_of_the_page(self):
+        items = q.rollover_items("SaveMousePosition(event); detailRolloverPopup('JOE\\'S', '', "
+                                 "'<ul><li>Certified food protection manager</li><li>Owner\\'s sink &amp; "
+                                 "drain</li></ul>', true, 300, 200, true);")
+        self.assertEqual(items, ['Certified food protection manager', "Owner's sink & drain"])
+        self.assertEqual(q.rollover_items("detailRolloverPopup('X', '', '<ul></ul>', true)"), [])
+        page = self.cdp_page([('KOPAN', '1 MAIN ST.', '12/10/2026', 96,
+                               ['Food stored covered', 'Proper cold holding temperatures'])], 18)
+        text = page.text
+        self.assertIn('Proper cold holding temperatures', text)
+        self.assertLess(text.index('12/10/2026'), text.index('Food stored covered'))
+
+    def test_session_segment_is_not_part_of_the_address(self):
+        self.assertEqual(q.session_free('https://h.example/KY/(S(x1y2))/VW/T.aspx?COUNTY=17'),
+                         'https://h.example/KY/VW/T.aspx?COUNTY=17')
+        self.assertEqual(q.session_free('https://h.example/a/(A(p)S(q))/b'), 'https://h.example/a/b')
+        self.assertEqual(q.session_free('https://h.example/a/(menu)/b'), 'https://h.example/a/(menu)/b')
+
+    def test_the_county_page_at_the_records_own_address_wins(self):
+        # Pagliai's (Murray, county 18) linked to county 17's "PAGLIAI'S
+        # PIZZA" by name and date; the county list is the record's own
+        # address, shared by every place of the county
+        filler = [('ALPHA DINER', '2 A ST.', '12/7/2026', 100, []), ('BRAVO GRILL', '3 B ST.', '11/2/2026', 98, []),
+                  ('CHARLIE CAFE', '4 C ST.', '10/1/2026', 97, []), ('DELTA DONUTS', '5 D ST.', '9/9/2026', 100, [])]
+        own_url = ('https://public.cdpehs.com/KYEnvPBL/VW_PUBLIC_EST_INSP/'
+                   'ShowVW_PUBLIC_EST_INSPTable.aspx?COUNTY=18')
+        for lines in ([], ['Food stored covered', 'Proper cold holding temperatures']):
+            other = self.cdp_page([("PAGLIAI'S PIZZA", '9 E ST.', '6/17/2026', 95, ['Gloves used properly'])]
+                                  + filler, 17)
+            mine = self.cdp_page(filler + [("PAGLIAI'S", '970 CHESTNUT ST.', '12/7/2026', 73 if lines else 100,
+                                            lines)] + filler, 18)
+            recs = [record(name=n.title(), day='2026-12-07', url=own_url) for n, *_ in filler]
+            r = record(name="Pagliai's", address='970 Chestnut St.', city='Murray', day='2026-12-07',
+                       url=own_url, lines=lines)
+            d, text, how, _ = q.link(r, [other, mine], {own_url: 9}, names=q.NameIndex(recs + [r]))
+            self.assertIs(d, mine, lines)
+            self.assertEqual(how, 'name+date')
+            for line in lines:
+                self.assertIn(line, text)
+
+    def test_a_checklist_named_by_its_address_is_the_records(self):
+        # Hedgerow: inspectionResults/<inspection id> is a bare list of the
+        # form's items; the inspection's own JSON names the id and no item
+        iid = 'bf784b53-ed20-4f73-a0a1-834ecfe7540c'
+        base = 'https://ach-portal.example/api/disclosure/program'
+        details = doc(json.dumps({'id': iid, 'facilityName': 'Bay Leaf', 'date': '2026-12-03T10:00:00',
+                                  'score': 91}), url=f'{base}/inspectionDetails/{iid}', ctype='application/json')
+        checklist = doc(json.dumps([
+            {'id': 'c1', 'description': 'Hands clean and properly washed; gloves used properly',
+             'result': 'Out of Compliance', 'writtenComment': 'Employee did not wash hands before gloving.'},
+            {'id': 'c2', 'description': 'Proper hot and cold holding temperatures', 'result': 'In Compliance'}]),
+            url=f'{base}/inspectionResults/{iid}', ctype='application/json')
+        r = record(name='Bay Leaf', day='2026-12-03', source_id=f'alameda_{iid}',
+                   lines=['Hands clean and properly washed; gloves used properly: Employee did not wash '
+                          'hands before gloving.'])
+        d, text, how, _ = q.link(r, [details, checklist], {})
+        self.assertIs(d, checklist)
+        self.assertIn('did not wash hands', text)
+        # a JSON document whose address does not name the record gives nothing
+        self.assertEqual(q.excerpt(doc(checklist.raw, url=f'{base}/inspectionResults/other',
+                                       ctype='application/json'), [iid]), '')
+        # the Food Code paragraph a citation quotes is dropped by its path,
+        # the item's own title (also a 'description') is kept
+        text = '[0].description: Food contact surfaces: clean and sanitized\n' \
+               '[0].cannedComments[0].description: All food contact surfaces shall be clean and sanitized.'
+        allow = {('field', 'alameda'): [(re.compile(r'(?:^|\.)cannedComments\.description$', re.I), '', False)]}
+        kept = q.drop_fields(text, dict(UNIT, unit='alameda'), allow)
+        self.assertIn('clean and sanitized', kept)
+        self.assertNotIn('shall be', kept)
+        repo = q.load_allowlist()
+        self.assertEqual(q.drop_fields(text, dict(UNIT, unit='kentmi', labels=[]), repo), kept)
+
+    def test_a_failed_fetch_is_an_error_not_an_empty_window(self):
+        before = {'groups': {'Test': {'last_run': {'status': 'ok', 'at': '2026-12-20', 'run': '1'}}}}
+        with tempfile.TemporaryDirectory() as out:
+            self.assertIsNone(q.fetch_outcome(UNIT, before, out))           # nothing written
+            after = {'groups': {'Test': {'last_run': {'status': 'error', 'at': '2026-12-27', 'run': '2',
+                                                      'detail': 'licence list unread (HTTP 502)'}}}}
+            with open(os.path.join(out, 'freshness.json'), 'w') as f:
+                json.dump(after, f)
+            self.assertEqual(q.fetch_outcome(UNIT, before, out)['detail'], 'licence list unread (HTTP 502)')
+            self.assertIsNone(q.fetch_outcome(UNIT, after, out))            # the input's own outcome
+            self.assertIsNone(q.fetch_outcome(dict(UNIT, group=''), before, out))
+
+    def audit(self, outcome, recs, code=0):
+        before = {'groups': {'Test': {'last_run': {'status': 'ok', 'run': '1'}}}}
+        with tempfile.TemporaryDirectory() as root:
+            out_dir = os.path.join(root, UNIT['unit'])
+
+            def fake_run(unit, out_dir_, **kw):
+                os.makedirs(out_dir_, exist_ok=True)
+                if outcome:
+                    with open(os.path.join(out_dir_, 'freshness.json'), 'w') as f:
+                        json.dump({'groups': {'Test': {'last_run': outcome}}}, f)
+                return {'start': '2026-11-24', 'end': '2026-11-26', 'exit': code, 'seconds': 1,
+                        'records': recs, 'capture': os.path.join(out_dir_, 'capture'), 'log': ''}
+            check = {'verdict': 'empty' if not recs else 'pass', 'counts': {}, 'flags': {}, 'note': ''}
+            with unittest.mock.patch.object(q, 'run_unit', fake_run), \
+                    unittest.mock.patch.object(q, 'load_capture', return_value=[]), \
+                    unittest.mock.patch.object(q, 'check_unit', return_value=check), \
+                    unittest.mock.patch.object(q, 'settled_days', return_value=''), \
+                    unittest.mock.patch.object(q, 'write_packets', return_value=[]), \
+                    unittest.mock.patch.object(q, '_examples', return_value=[]):
+                return q.audit_unit(UNIT, root, DP, before, {}, days=3, minutes=20)
+
+    def test_audit_verdict_from_the_fetch_outcome(self):
+        res = self.audit({'status': 'error', 'run': '2', 'detail': 'licence list unread (HTTP 502)'}, [])
+        self.assertEqual(res['verdict'], 'error')
+        self.assertIn('fetch error: licence list unread (HTTP 502)', res['note'])
+        res = self.audit({'status': 'skipped', 'run': '2', 'detail': '442 facilities unread'}, [])
+        self.assertEqual(res['verdict'], 'error')
+        # a quiet window that read fine stays empty
+        self.assertEqual(self.audit({'status': 'ok', 'run': '2', 'detail': ''}, [])['verdict'], 'empty')
+        self.assertEqual(self.audit(None, [])['verdict'], 'empty')
+        # a partial read keeps its verdict and says so
+        res = self.audit({'status': 'skipped', 'run': '2', 'detail': 'fetch deadline reached'}, [record()])
+        self.assertEqual(res['verdict'], 'pass')
+        self.assertIn('partial read', res['note'])
+        self.assertEqual(self.audit(None, [], code='timeout')['verdict'], 'error')
+
+
 class PagedReportTest(unittest.TestCase):
     """A report filed as one page of text per address: every page of it is
     the record's, however short the line it holds."""
@@ -370,6 +530,12 @@ class CoverageTest(unittest.TestCase):
         # a numbered violation is not a count (Chicago, 2026-12-09 CI run)
         self.assertEqual(counts('FOUND VIOLATION #58 FROM PREVIOUS REPORT #2629765'), [])
         self.assertEqual(counts('SEE VIOLATION #29 FOR CITATION.'), [])
+        # a date is not a count (Pennsylvania's violation popup, 2026-12-26 run)
+        self.assertEqual(counts('Inspection Violations: 12/14/2026\nWYO FIT CLUBS'), [])
+        self.assertEqual(counts('Violations: 12-14-2026'), [])
+        self.assertEqual(counts('Violations: 12.14.2026'), [])
+        self.assertEqual(counts('Violation(s): 1\n'), [1])
+        self.assertEqual(counts('Total Violations: 3. 4-601.11 Keep surfaces clean'), [3])
 
     def test_out_marks_are_grid_marks_not_prose(self):
         def marks(text):
@@ -493,6 +659,66 @@ class CompareSiteTest(unittest.TestCase):
         flags = q.compare_site(record(lines=lines), [self.row(lines[:20])], DP, '2026-11-20')[0]
         self.assertEqual([(f[0], f[1]) for f in flags], [('info', 'stored_before_full_text')])
 
+    def test_one_report_of_a_day_stored_before_report_ids(self):
+        # LA County, 2026-09-27: an arena's stands are one place with a
+        # report per stand. A day written before 2026-12-08 has one row under
+        # the bare day id: the report it holds compares clean, the others are
+        # missing, never paired with that row (score_differs, lines missing).
+        rid = 'abcdef0123456789'
+        stand1 = record(name='Lakeside Arena', source_id='la_DA1', risk_score=91,
+                        lines=['Hot holding below 135F', 'Hand sink blocked'], day='2026-09-27')
+        stand2 = record(name='Lakeside Arena', source_id='la_DA2', risk_score=100, day='2026-09-27')
+        stand3 = record(name='Lakeside Arena', source_id='la_DA3', risk_score=97,
+                        lines=['Non-food contact surfaces not clean'], day='2026-09-27')
+        reads = [stand1, stand2, stand3]
+        legacy = dict(self.row(['Hot holding below 135F', 'Hand sink blocked'], rs=91, day='2026-09-27'),
+                      id=DP.make_inspection_id(rid, '2026-09-27'))
+        flags, row = q.compare_site(stand1, [legacy], DP, '2026-11-20', rid=rid, siblings=reads)
+        self.assertEqual(flags, [])
+        self.assertIs(row, legacy)
+        for other in (stand2, stand3):
+            flags, row = q.compare_site(other, [legacy], DP, '2026-11-20', rid=rid, siblings=reads)
+            self.assertEqual([(f[0], f[1]) for f in flags], [('fail', 'report_missing_on_site')])
+            self.assertIn('2026-12-08', flags[0][2])
+            self.assertIsNone(row)
+        # not settled yet: the next refresh reads the day again
+        flags, _ = q.compare_site(stand3, [legacy], DP, '2026-09-01', rid=rid, siblings=reads)
+        self.assertEqual([(f[0], f[1]) for f in flags], [('info', 'not_shipped_yet')])
+        # without ids or a restaurant id the old pairing stands
+        flags, _ = q.compare_site(stand3, [self.row(['Hot holding below 135F'], rs=91, day='2026-09-27')],
+                                  DP, '2026-11-20', siblings=reads)
+        self.assertIn('score_differs', [f[1] for f in flags])
+
+    def test_each_report_finds_its_own_row(self):
+        rid = 'abcdef0123456789'
+        a = record(source_id='la_DA1', risk_score=91, lines=['Hot holding below 135F'])
+        b = record(source_id='la_DA2', risk_score=98, lines=['Floors not clean'])
+        rows = [dict(self.row(['Hot holding below 135F'], rs=91), id=DP._d1_report_identity(rid, a)[0]),
+                dict(self.row(['Floors not clean'], rs=98), id=DP._d1_report_identity(rid, b)[0])]
+        for rec in (a, b):
+            flags, row = q.compare_site(rec, rows, DP, '2026-11-20', rid=rid, siblings=[a, b])
+            self.assertEqual(flags, [])
+            self.assertEqual(row['rs'], rec['risk_score'])
+        # b's row gone: b is missing, not compared with a's row
+        flags, row = q.compare_site(b, rows[:1], DP, '2026-11-20', rid=rid, siblings=[a, b])
+        self.assertEqual([(f[0], f[1]) for f in flags], [('fail', 'report_missing_on_site')])
+        # a row under an id this read does not make (a source id that changed)
+        # is still this report's to compare with
+        moved = dict(rows[1], id=f'{rid}_20261103_ffffffffffffffffffff')
+        flags, row = q.compare_site(b, [rows[0], moved], DP, '2026-11-20', rid=rid, siblings=[a, b])
+        self.assertEqual(flags, [])
+        self.assertIs(row, moved)
+
+    def test_two_reports_of_one_place_and_day_are_two_packets(self):
+        a = record(name='Lakeside Arena', source_id='la_DA1', lines=['Hot holding below 135F'])
+        b = record(name='Lakeside Arena', source_id='la_DA2', risk_score=100)
+        check = {'results': [{'record': r, 'flags': [], 'site_row': None, 'rid': 'abcdef0123456789',
+                              'how': 'unlinked', 'doc': None, 'text': ''} for r in (a, b)]}
+        with tempfile.TemporaryDirectory() as out:
+            written = q.write_packets(check, out)
+            self.assertEqual(len(set(written)), 2)
+            self.assertEqual(sorted(os.listdir(out)), sorted(os.path.basename(p) for p in written))
+
     def test_namesakes(self):
         r = record(name='Golden Lake Pavilion', address='55 Water Street')
         found = [{'i': 'a1', 'n': 'Golden Lake Pavilion', 'a': '55 Water St', 's': 'IL', 'd': '2026-10-01'},
@@ -500,6 +726,30 @@ class CompareSiteTest(unittest.TestCase):
                  {'i': 'self', 'n': 'Golden Lake Pavilion', 'a': '55 Water Street', 's': 'IL'},
                  {'i': 'a3', 'n': 'Golden Lake Pavilion', 'a': '55 Water St', 's': 'NY'}]
         self.assertEqual([x['i'] for x in q.namesakes(r, 'self', found)], ['a1'])
+
+
+class CountedNotesTest(unittest.TestCase):
+    def test_notes_jev_counted_are_not_a_score_difference(self):
+        # Jev counts a note that records a problem as a finding and takes its
+        # points off; the audit reads with Jev off (Tacoma, 2026-11-23: 100
+        # read, 98 on the site, one note counted as priority foundation)
+        note = 'Observed borderline temperatures in the walk-in cooler.'
+        r = record(lines=[], risk_score=100)
+        r['violations'] = [['note', 'note', note]]
+        site = {'date': '2026-11-03', 'type': 'Routine', 'rs': 98,
+                'v': [['note', 'note-priority_foundation', note]]}
+        flags = q.compare_site(r, [site], DP, '2026-11-20')[0]
+        self.assertEqual([f[:2] for f in flags], [('info', 'notes_counted')])
+        # a score the counted notes do not explain still fails
+        site['rs'] = 95
+        flags = q.compare_site(r, [site], DP, '2026-11-20')[0]
+        self.assertEqual([f[:2] for f in flags], [('fail', 'score_differs')])
+        self.assertIn('note(s) counted', flags[0][2])
+        # a counted note the read does not ship as a note is not taken off
+        r['violations'] = [['other', 'core', note]]
+        site['rs'] = 98
+        kinds = [f[1] for f in q.compare_site(r, [site], DP, '2026-11-20')[0]]
+        self.assertIn('score_differs', kinds)
 
 
 class CheckUnitTest(unittest.TestCase):
@@ -592,6 +842,33 @@ class CheckUnitTest(unittest.TestCase):
         kinds = {f[1] for f in chk['results'][0]['flags']}
         self.assertIn('missing_on_site', kinds)
         self.assertEqual(chk['verdict'], 'fail')
+
+    def test_reports_sharing_one_key_are_compared_as_the_one_stored(self):
+        # San Francisco's dataset gives two rows of one permit and day one key
+        # (no type, no id): D1 stores the worse under it, by design
+        clean = record(name='Prive', day='2026-11-01', source_id='06762877_2026-11-01', risk_score=100,
+                       inspection_type='')
+        worse = record(name='Prive', day='2026-11-01', source_id='06762877_2026-11-01', risk_score=98,
+                       inspection_type='', lines=['Maintain nonfood contact surfaces clean'])
+        only = record(name='Prive', day='2026-11-01', source_id='06762877_2026-11-01', risk_score=100,
+                      inspection_type='', lines=['Hand sink blocked by a mop bucket'])
+        row = {'date': '2026-11-01', 'type': '', 'rs': 98, 'v': [{'text': 'Maintain nonfood contact surfaces clean'}]}
+        merged = q.same_key_merges({'rid1': [clean, worse]}, DP)
+        self.assertIs(merged.get(id(clean)), worse)
+        self.assertNotIn(id(worse), merged)
+        chk = q.check_unit(UNIT, [clean, worse], [], DP, allow={}, site='https://site.example',
+                           settled='2026-11-20', fetch_history=lambda rid, site: [row],
+                           fetch_search=lambda name, site: [])
+        kinds = {f[1]: f[0] for res in chk['results'] for f in res['flags']}
+        self.assertNotIn('score_differs', kinds)
+        self.assertNotIn('line_not_in_source', kinds)
+        self.assertEqual(kinds.get('same_key_report'), 'info')
+        # a line only the merged-away report has is a review, not lost silently
+        flags = q.merged_report_flags(only, worse, row, [], DP, '2026-11-20')
+        self.assertIn(('review', 'same_key_line_dropped'), [f[:2] for f in flags])
+        # reports with keys of their own are compared one by one as before
+        other = dict(clean, source_id='06762877_2026-11-01_b')
+        self.assertEqual(q.same_key_merges({'rid1': [other, worse]}, DP), {})
 
     def test_branch_mode_reports_site_differences(self):
         recs = [record(name='Old Place', day='2026-11-01')]

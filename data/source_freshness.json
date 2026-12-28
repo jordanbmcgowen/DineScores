@@ -358,11 +358,13 @@
   },
   "Cincinnati": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
     "latest": "2026-11-23",
-    "records": 112,
-    "run": "52135390252",
+    "records": 13535,
+    "run": "52215394039",
     "status": "ok"
    },
    "latest": "2026-11-23"
@@ -1143,9 +1145,9 @@
     "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2026-10-26",
-    "records": 64,
-    "run": "52155882420",
+    "latest": "2025-01-29",
+    "records": 1,
+    "run": "52217506280",
     "status": "ok"
    },
    "latest": "2026-12-24"
@@ -2449,8 +2451,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T030528Z_weekly.jsonl.gz",
-  "counted_notes": 10,
+  "cache_file": "jev_20261228T033915Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2461,52 +2462,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 364,
-    "regex": 1478
+    "jev": 2,
+    "regex": 4
    },
    "summary": {
-    "jev": 1658,
-    "regex": 184
+    "jev": 6,
+    "regex": 0
    }
   },
-  "distinct_texts": 1737,
-  "elapsed_s": 117.7,
+  "distinct_texts": 6,
+  "elapsed_s": 109.9,
   "f_vs_regex": {
-   "agree": 290,
+   "agree": 1,
    "jev_only": 0,
-   "regex_only": 2
+   "regex_only": 0
   },
-  "lines": 1842,
-  "lines_with_judgment": 1842,
+  "lines": 6,
+  "lines_with_judgment": 6,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 58,
-   "hazard_verified_alone": 2,
-   "input_tokens": 104814,
-   "latency_max": 0.763892650604248,
-   "latency_total": 1.948662281036377,
-   "lines_asked": 74,
-   "lines_cached": 1663,
+   "hazard_not_asked": 4,
+   "hazard_verified_alone": 0,
+   "input_tokens": 6737,
+   "latency_max": 0.2394874095916748,
+   "latency_total": 0.2394874095916748,
+   "lines_asked": 5,
+   "lines_cached": 1,
    "lines_fallback": 0,
-   "lines_judged": 74,
+   "lines_judged": 5,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 27385,
+   "output_tokens": 1784,
    "questions_asked": {
     "category": 0,
-    "hazard": 16,
-    "summary": 74
+    "hazard": 1,
+    "summary": 5
    },
    "request_failures": 0,
-   "requests": 9
+   "requests": 1
   },
   "record_errors": 0,
-  "records": 298,
-  "records_with_violations": 292,
+  "records": 1,
+  "records_with_violations": 1,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"

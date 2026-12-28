@@ -132,8 +132,19 @@ def _q(v):
     return dp._sql_quote(v) if v is not None else 'NULL'
 
 
-def seed_sql(merges):
-    parts = [dp.D1_REDIRECTS_SCHEMA_SQL.strip()]
+def seed_sql(merges, now_iso=None):
+    import merge_places as mp
+    now_iso = now_iso or dp.datetime.now(dp.timezone.utc).isoformat()
+    parts = [dp.D1_REDIRECTS_SCHEMA_SQL.strip(), dp.D1_RECENT_LOWS_SCHEMA_SQL.strip(),
+             mp.FOLLOWS_SCHEMA_SQL.strip(), mp.QUIET_SCHEMA_SQL.strip()]
+    every = [m['keep']['id'] for m in merges] + [o['id'] for m in merges for o in m['olds']]
+    # a follow whose letter moves only because the copies were joined is told
+    # nothing (merge_places' rule): noted before any letter moves
+    for k in range(0, len(every), dp.D1_RECOUNT_IDS):
+        ids = ','.join(_q(x) for x in every[k:k + dp.D1_RECOUNT_IDS])
+        parts.append("INSERT OR IGNORE INTO merge_quiet_follows (id) SELECT f.id FROM alert_follows f "
+                     f"JOIN restaurants r ON r.id = f.restaurant_id WHERE f.restaurant_id IN ({ids}) "
+                     "AND f.last_grade IS r.vetted_grade;")
     cols = ('inspection_date, risk_score, original_score, inspection_type, results, '
             'violations, source_id, source_url')
     for m in merges:
@@ -165,6 +176,28 @@ def seed_sql(merges):
         ids = ','.join(_q(x) for x in keepers[k:k + dp.D1_RECOUNT_IDS])
         parts.append(f"UPDATE restaurants SET inspection_count = (SELECT COUNT(*) FROM inspections "
                      f"WHERE inspections.restaurant_id = restaurants.id) WHERE id IN ({ids});")
+    olds = [o['id'] for m in merges for o in m['olds']]
+    for k in range(0, len(olds), dp.D1_RECOUNT_IDS):
+        ids = ','.join(_q(x) for x in olds[k:k + dp.D1_RECOUNT_IDS])
+        # the city pages' low visits of a deleted copy go; the keeper's are read again
+        parts.append(f"DELETE FROM recent_lows WHERE restaurant_id IN ({ids}) "
+                     "AND NOT EXISTS (SELECT 1 FROM restaurants WHERE id = recent_lows.restaurant_id);")
+    parts += [x.strip() for x in dp._d1_recent_lows_sql(keepers, now_iso)]
+    # a followed copy: the follow moves to the record kept (one per address)
+    parts.append("UPDATE OR IGNORE alert_follows SET restaurant_id = (SELECT x.new_id FROM restaurant_redirects x "
+                 "WHERE x.old_id = alert_follows.restaurant_id) "
+                 "WHERE restaurant_id IN (SELECT old_id FROM restaurant_redirects) "
+                 "AND restaurant_id NOT IN (SELECT id FROM restaurants WHERE id = alert_follows.restaurant_id);")
+    parts.append("DELETE FROM alert_follows WHERE restaurant_id IN (SELECT old_id FROM restaurant_redirects) "
+                 "AND restaurant_id NOT IN (SELECT id FROM restaurants WHERE id = alert_follows.restaurant_id);")
+    for k in range(0, len(keepers), dp.D1_RECOUNT_IDS):
+        ids = ','.join(_q(x) for x in keepers[k:k + dp.D1_RECOUNT_IDS])
+        parts.append("UPDATE alert_follows SET last_grade = r.vetted_grade, last_date = r.inspection_date "
+                     "FROM restaurants r WHERE r.id = alert_follows.restaurant_id "
+                     f"AND alert_follows.restaurant_id IN ({ids}) "
+                     "AND alert_follows.id IN (SELECT id FROM merge_quiet_follows) "
+                     "AND alert_follows.last_grade IS NOT r.vetted_grade;")
+    parts.append("DELETE FROM merge_quiet_follows;")
     parts.append(dp.D1_CITY_INDEX_SQL.strip())
     return '\n'.join(parts) + '\n'
 

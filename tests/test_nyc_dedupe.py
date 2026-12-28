@@ -79,6 +79,42 @@ class NycDedupeTest(unittest.TestCase):
         self.assertEqual(db.execute('SELECT old_id, new_id, reason FROM restaurant_redirects').fetchall(),
                          [(OLD, NEW, 'nyc_dedupe')])
 
+    def test_follows_move_quietly_and_low_visits_follow_the_keeper(self):
+        import merge_places as mp
+        rows = self.rows()
+        merges, _ = nd.plan(rows)
+        db = sqlite3.connect(':memory:')
+        db.executescript(dp.D1_SCHEMA_SQL)
+        db.executescript(dp.D1_FOLLOWUP_SCHEMA_SQL)
+        db.executescript(dp.D1_RECENT_LOWS_SCHEMA_SQL)
+        db.executescript(mp.FOLLOWS_SCHEMA_SQL)
+        for r in rows:
+            db.execute('INSERT INTO restaurants (id, name, city, state, inspection_date, risk_score, '
+                       'weighted_score, vetted_grade) VALUES (?,?,?,?,?,?,?,?)',
+                       (r['id'], r['name'], r['city'], r['state'], r['inspection_date'], r['risk_score'],
+                        r['weighted_score'], r['vetted_grade']))
+            for i in r['inspections']:
+                db.execute('INSERT INTO inspections (id, restaurant_id, inspection_date, risk_score, '
+                           'results, source_id) VALUES (?,?,?,?,?,?)',
+                           (i['id'], r['id'], i['inspection_date'], i['risk_score'], i['results'],
+                            i['source_id']))
+        follows = [('f1', 'a1', OLD, 'F'),   # told the old copy's F: quiet, moves
+                   ('f2', 'a2', NEW, 'A'),   # told the keeper's A: quiet
+                   ('f3', 'a3', NEW, 'C'),   # a change still to be sent: left for the sender
+                   ('f4', 'a2', OLD, 'F')]   # a2 follows both copies: one follow stays
+        db.executemany("INSERT INTO alert_follows (id, address_id, restaurant_id, status, created_at, "
+                       "last_grade) VALUES (?, ?, ?, 'active', '2026-12-01', ?)", follows)
+        db.execute("INSERT INTO recent_lows VALUES (?, ?, 'New York', 'NY', '2026-03-01', '2026-03-05')",
+                   (f'{OLD}_20260301', OLD))
+        sql = nd.seed_sql(merges, now_iso='2026-12-28T00:00:00+00:00')
+        for _ in range(2):
+            db.executescript(sql)
+        self.assertEqual(sorted(db.execute('SELECT id, address_id, restaurant_id, last_grade FROM alert_follows')),
+                         [('f1', 'a1', NEW, 'B'), ('f2', 'a2', NEW, 'B'), ('f3', 'a3', NEW, 'C')])
+        self.assertEqual(db.execute('SELECT COUNT(*) FROM merge_quiet_follows').fetchone()[0], 0)
+        self.assertEqual(db.execute('SELECT COUNT(*) FROM recent_lows WHERE restaurant_id = ?',
+                                    (OLD,)).fetchone()[0], 0)
+
 
 class RedirectSqlTest(unittest.TestCase):
     def db(self, ids):

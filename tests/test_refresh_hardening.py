@@ -759,6 +759,66 @@ class VegasHoldTests(unittest.TestCase):
                          [self._recent(12), self._recent(3)])
 
 
+class VegasLatePostingTests(unittest.TestCase):
+    """A permit is listed under its current inspection's date, and the
+    district posts some inspections days late: a 12-09 visit posted after the
+    12-14 run was below the 12-20 run's window (12-12) and never read (source
+    QA of 2026-12-26: Noypitz, Barry's Downtown Prime). A weekly run also
+    reads the permits of the last SNHD_LATE_MARGIN_DAYS before its window,
+    after its own, holding none of them."""
+    SRC = VegasHoldTests.SRC
+    setUp, tearDown, _recent = VegasHoldTests.setUp, VegasHoldTests.tearDown, VegasHoldTests._recent
+
+    def _rows(self):
+        return [{'permit_number': pn, 'restaurant_name': pn, 'address': f'{n} Strip',
+                 'city_name': 'Las Vegas', 'date_current': self._recent(n)}
+                for n, pn in ((1, 'NEW'), (12, 'LATE'), (40, 'OLD'))]
+
+    def _fetch(self, rows, fail=(), since_days=8, known=()):
+        asked = []
+
+        def fake_get(url, params=None, retries=4, info=None):
+            if url == dp.SNHD_API:
+                return {'results': rows}
+            pn = url.rsplit('/', 1)[1]
+            asked.append(pn)
+            if pn in fail:
+                return None
+            row = next(r for r in rows if r['permit_number'] == pn)
+            return {'date_current': row['date_current'], 'current_grade': 'A',
+                    'current_demerits': 2, 'previous_inspections': []}
+        with mock.patch.object(dp, '_snhd_get', fake_get), \
+                mock.patch.object(dp, 'SNHD_DETAIL_WORKERS', 1), \
+                mock.patch.object(dp, 'SKIP_KNOWN_INSPECTIONS', set(known)):
+            out = dp.fetch_vegas(since_date=self._recent(since_days))
+        return out, asked
+
+    def test_the_margin_reaches_back_three_weeks(self):
+        self.assertGreaterEqual(dp.SNHD_LATE_MARGIN_DAYS, 21)
+
+    def test_a_permit_posted_late_is_read_after_the_window(self):
+        out, asked = self._fetch(self._rows())
+        self.assertEqual(asked, ['NEW', 'LATE'])            # the window's own first; never OLD
+        self.assertEqual(sorted(r['name'] for r in out), ['Late', 'New'])
+
+    def test_an_unread_margin_permit_holds_nothing(self):
+        out, _ = self._fetch(self._rows(), fail={'LATE'})
+        self.assertEqual([r['name'] for r in out], ['New'])
+        self.assertEqual(dp._FRESHNESS_HOLDS, {})
+        self.assertNotIn('Las Vegas', dp._GROUP_STATUS)
+
+    def test_a_margin_permit_already_stored_is_not_read(self):
+        late = self._rows()[1]
+        rid = dp.make_restaurant_id('Late', '12 Strip', 'Las Vegas')
+        _, asked = self._fetch(self._rows(), known={(rid, late['date_current'])})
+        self.assertEqual(asked, ['NEW'])
+
+    def test_a_history_chunk_reads_its_window_alone(self):
+        with mock.patch.dict(os.environ, {'BACKFILL_UNTIL_DATE': self._recent(0)}):
+            _, asked = self._fetch(self._rows())
+        self.assertEqual(asked, ['NEW'])
+
+
 class FailAlertTests(unittest.TestCase):
     """A failing group turns the run red on its second failing run in a row
     and every sixth after, not on every run (2026-11-30: the owner got an
