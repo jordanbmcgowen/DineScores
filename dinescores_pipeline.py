@@ -20026,7 +20026,9 @@ def _hh_violations(items, cfg=None):
     -> tier, None for a word it does not know (raises _HhTierError);
     'merge_same_observation' — identical lines (one
     observation cited under several paragraphs) count once, at the most
-    severe tier stated."""
+    severe tier stated; 'comment_fn' — text -> text, run on the
+    inspector's observation and location before the line is built (Houston
+    takes staff names out there, _hou_unname)."""
     if not isinstance(items, list):
         raise ValueError(f'unexpected inspectionResults shape: {str(items)[:80]}')
     cfg = cfg or {}
@@ -20057,6 +20059,10 @@ def _hh_violations(items, cfg=None):
             c = c if isinstance(c, dict) else {}
             obs = _hh_clean(c.get('observationComment')).rstrip(' .')
             loc = _hh_clean(c.get('locationComment')).rstrip(' .')
+            if cfg.get('comment_fn'):
+                # the inspector's own words, not the form's title: a portal
+                # whose comments name staff takes them out here
+                obs, loc = cfg['comment_fn'](obs), cfg['comment_fn'](loc)
             text = title
             if obs and obs.lower() != title.lower():
                 text = f'{title}: {obs}' if title else obs
@@ -57204,6 +57210,56 @@ def _hou_place(fac, row):
     return dict(fac, name=name, street=address, city=city)
 
 
+# Staff names in the inspectors' comments (found 2026-12-28 in the first
+# month of portal visits: about 15 first names in 13 of 2,756 comments,
+# "employee (Grecia)", "Person in charge (PIC) <name>", "PIC (<first>
+# <last>)", "expired food handler certificates (<name>, <name>)"). The
+# shared scrub (unname_people) wants a clue right beside a name and missed
+# them all, so the comments end in the strict net (`mark_unknown_names`, as
+# Pasadena and Nebraska do): every capitalised word that data/plain_words.txt
+# and this list lack is written '[name]'. The list is the city, the
+# department's abbreviations and the brands, dishes, streets and typing
+# slips seen in that month; first names that are also brands ('Mae' Ploy)
+# stay off it. `scanned` because inspectors here type whole comments in
+# capitals: a shouted word stays when it is a plain word, four letters or
+# fewer, or one letter off a plain word. The form's own titles never pass
+# through it ('comment_fn' takes the observation and location only).
+HOU_PLAIN_WORDS = frozenset('''houston tx harris texas tfer tac coh fda usda dshs tceq nsf ansi pic fsm fsmc fh gm cfpm
+haccp tcs rte jan feb mar apr jun jul aug sep sept oct nov dec quarantined quarantine quarintined quarintine
+breaches potholes clerks dealers bussers hadwashing esyablishment unitl reconfigure moderator hollowware pcv
+ms rusty ginger capital deluxe pacific stadium christmas madame uncle olla monte muffuletta chamoy brul
+nobu bomb arizona supernova earthcraft juicery customportal kungfu gulfton bissonnet prohibido fumar
+sysco ecolab costco heb kroger walmart starbucks cintas hobart'''.split())
+HOU_PAREN_RE = re.compile(r'\(([^()]*)\)')
+HOU_NAME_ITEM_RE = re.compile(r"\[name\]|[A-Za-z][A-Za-z'\u2019-]*(?: [A-Za-z][A-Za-z'\u2019-]*)?")
+
+
+def _hou_name_lists(text):
+    """A list in brackets with one of its items marked has them all marked:
+    "(Richard, German, Victor)" lets 'German' through the net (a plain
+    word), and a name typed in lower case ("(ester, Guillermina)") passes it
+    too. Only a bracket of one- or two-word items, letters alone, with one
+    marked; "(rice, flour, bread)" has none and stays."""
+    def fix(m):
+        inner = m.group(1).strip()
+        if PN_MARK not in inner:
+            return m.group(0)
+        parts = re.split(r'(\s*,\s*|\s+(?:and|&)\s+)', inner)
+        items = parts[0::2]
+        if not all(HOU_NAME_ITEM_RE.fullmatch(it) for it in items):
+            return m.group(0)
+        parts[0::2] = [PN_MARK] * len(items)
+        return '(' + ''.join(parts) + ')'
+    return HOU_PAREN_RE.sub(fix, text)
+
+
+def _hou_unname(text):
+    """An inspector's comment with staff names written '[name]' (see above)."""
+    if not text:
+        return text
+    return _hou_name_lists(mark_unknown_names(unname_people(text), HOU_PLAIN_WORDS, scanned=True))
+
+
 HH_PORTALS['houstonhh'] = {
     'group': 'Houston Portal', 'source': 'Houston Health Department', 'prefix': 'hhd',
     'base': 'https://hhd-portal-prod.hedgerowsoftware.com/api/v0/portal/',
@@ -57220,6 +57276,7 @@ HH_PORTALS['houstonhh'] = {
     'require_severity': True, 'title_rewrites': HH2_TITLE_REWRITES,
     'name_ships': _hou_name_ships,
     'address_fn': _hou_split_address, 'place_fn': _hou_place, 'coord_min_decimals': 4,
+    'comment_fn': _hou_unname,
     'supersedes': 'hou_',
 }
 
