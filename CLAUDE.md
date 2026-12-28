@@ -309,6 +309,12 @@ and Mahoning County OH (Boardman, Austintown, Canfield, Struthers, Poland;
 not Youngstown proper), Greene County OH (Xenia, Beavercreek, Fairborn) and
 Sandusky County OH (Fremont, Clyde; each county's YourFoodSafety site,
 visits since 2024, since 2026-12-22)
+and Mercer County OH (Celina, Coldwater, St. Henry, Fort Recovery), Ashland
+County OH (Ashland, Loudonville) and Hocking County OH (Logan, Laurelville;
+the same YourFoodSafety site, since 2026-12-27)
+and Jefferson County WI (Fort Atkinson, Watertown, Jefferson, Lake Mills,
+Johnson Creek, Ixonia; the county and Watertown consortium's HealthSpace
+pages, since 2026-12-27)
 and the Farmington Valley CT (Avon, Simsbury, Farmington, Canton, Granby,
 East Granby, New Hartford, Barkhamsted; the Health District's ratings by
 town, ratings only, since 2026-12-22)
@@ -361,7 +367,8 @@ of 2025, the items cited with no points or words, since 2026-12-24)
 and Weatherford TX (the city's permit site, each license's inspection scores
 and notes, visits since 2022, since 2026-12-28)
 and Pearland TX (the city's restaurant results list, each place's latest
-letter grade, since 2026-12-28)
+letter grade, and each place's report PDF, an older visit with the city's
+score and findings, since 2026-12-28)
 and Nebraska outside Omaha, Lincoln and Grand Island (Bellevue, Papillion,
 Kearney, Norfolk, Fremont, North Platte, Hastings, Columbus, Scottsbluff and
 every other town; the Department of Agriculture's inspection reports, which
@@ -2622,7 +2629,25 @@ read yet. The ones worth building next:
   its window, so holding the oldest unread one kept the window two months
   long (140 minutes of listing before the first notice) and Louisiana's
   latest sat at 2026-09-28 for a month. A manual refresh's
-  `louisiana_notice_minutes` input raises the budget for a catch-up. A Georgia row has no county: the
+  `louisiana_notice_minutes` input raises the budget for a catch-up.
+  **A notice already stored is not read or shipped again** (2026-12-27):
+  each run re-ships its window plus 14 days, and D1's upsert writes what
+  the run read over what it holds, so a notice the budget left unread went
+  out on its titles and wiped the narrative an earlier run had stored (the
+  weekly run of 2026-12-27 read 2,142 of 4,886 notices and re-shipped 2,742
+  on titles; that night D1 held 111,678 Louisiana inspections on titles
+  alone against 10,790 with the inspector's words, 16,639 of them a place's
+  latest visit). `data/louisiana_notices.json` (`LA_NOTICES_FILE`, set by
+  `refresh-data.yml`; source_id -> date, `LA_NOTICES_KEEP_DAYS` 400) lists
+  every notice read; an inspection on it with the same day is taken out of
+  the run's records (`_la_enrich_factory`), so the budget goes to notices
+  never read. The workflow commits the file with data.js and the freshness
+  file, only when D1 took the run, and `push_refresh_commit.sh` three-way
+  merges it like the freshness file. Unset (tests, the source QA audit),
+  every notice is read and shipped as before. A failed or unread notice is
+  not listed and is tried again while its day is in a window. Seeded from
+  the D1 export of 2026-12-27 (6,135 stored narratives since 2025-11-22).
+  Tests: `tests/test_louisiana.py` (`StoredNoticeTests`). A Georgia row has no county: the
   county EH phone (`GA_ATLANTA_EH_PHONES`) is the only 'Atlanta' signal, and
   Gwinnett/Newton/Rockdale are re-checked by county filter every run so they
   stay on the MHD `gwinnett` slug. **A list page that 500s on every try while
@@ -5725,7 +5750,10 @@ read yet. The ones worth building next:
   lists it (two reports on 2026-12-13): a report that matches the history
   once that code is left out is read (`HSP_UNCOUNTED_CODE_RE`), and the
   line still ships, as core. Sample (2026-11-12 on, eight departments): 152
-  routine inspections, A 97, B 41, C 11, F 3.
+  routine inspections, A 97, B 41, C 11, F 3. A client named for two places
+  escapes a sweep of county names: the Jefferson County / City of Watertown
+  consortium is `wi/JeffersonWatertown/web.nsf`, found and added 2026-12-27
+  (367 facilities; Sept 1 to Dec 27: 53 routine visits, 41 at 100).
 - **Kentucky is a snapshot list with the state's score and the cited
   items' titles, mixed with every other program.** `fetch_kentucky`
   (`public.cdpehs.com/KYEnvPBL`, `?COUNTY=<alphabetical number>`, one GET
@@ -9386,6 +9414,13 @@ read yet. The ones worth building next:
   licences, 183 records (Mahoning 140, Greene 43), A 130, B 34, C 7, F 2,
   10 corrected follow-ups, none unread. Tests: `tests/test_yourfoodsafety.py`
   (markup in the site's shape, made-up places).
+  Since 2026-12-27 also Mercer County Health District (slug `merceroh`),
+  Ashland County Health Department (`ashland`) and Hocking County Health
+  Department (`hchd`): the 2026-12-22 sweep asked for county names only, and
+  these use their department's short name. Slugs `merceroh` / `celinaoh` /
+  `ashlandoh` / `hockingoh` / `loganoh`. Trial (2026-01-01 to 12-27): 373
+  records (Mercer 59, newest 2026-12-07; Ashland 233, newest 2026-08-19;
+  Hocking 81, newest 2026-07-09: the two post late or in batches).
 - **The Farmington Valley Health District CT posts a rating per inspection
   on a page per town; a rating ships as the middle of its band.**
   `fetch_fvhd` (`FVHD_`, group 'Farmington Valley Health District CT', slugs
@@ -10090,14 +10125,38 @@ read yet. The ones worth building next:
   the blend); only 7 visits carry notes (most bodies are the attachment
   pointer or a label); one closure (Papa John's, 2025-03-10, no hot water).
   Tests: `tests/test_weatherford.py`.
-- **Pearland TX is the city's results list on its GIS host, letters
-  only** (`fetch_pearland`, `PRL_`, group 'Pearland TX', slug `pearland`,
-  Sundays, 2026-12-28). gis.pearlandtx.gov/Web/RestaurantOpenData (no
-  robots.txt; www.pearlandtx.gov is behind Akamai), 20 rows a page, newest
-  first with `sortOrder=date_desc`, each row a place's latest visit: name,
-  street, the posted letter, the date and a report PDF named for the
-  permit. The PDFs are never read: a sample of 20 found 7 missing and every
-  other one an older visit than the row's. The city's bands (A 92-100, B
+- **Pearland TX is the city's results list on its GIS host (letters) plus
+  each permit's report PDF (a score and findings)** (`fetch_pearland`,
+  `PRL_`, group 'Pearland TX', slug `pearland`, Sundays, 2026-12-28).
+  gis.pearlandtx.gov/Web/RestaurantOpenData (no robots.txt;
+  www.pearlandtx.gov is behind Akamai), 20 rows a page, newest first with
+  `sortOrder=date_desc`, each row a place's latest visit: name, street, the
+  posted letter, the date and a report PDF named for the permit
+  (`PRL_REPORTS` + '<permit>.pdf'). **The PDF is a visit of its own, mostly
+  older than the row's** (57 sampled on 2026-12-28: 16 missing, the rest
+  dated 2025): `_prl_report` reads it with `_oc_pdf_text_rows(...,
+  simple_tounicode=True)`, the date, SCORE and License from the header, each
+  of the 2017 FDA form's 56 items ('1a' permit, no 29) marked IN / OUT / NO /
+  NA / COS in the status column of its half of the page (`PRL_MARK_X`; a
+  mark a hair below its number's row is taken from the next row), and the
+  "Comments:" paragraphs ('22. Proper cold holding temperature: <words>',
+  the printed title cut by `_prl_words`). The items marked OUT are the
+  findings, at the printed point value's tier (`PRL_ITEM_PV`: 3 priority, 2
+  priority foundation, 1 core) and add up to the score; a COS item costs
+  nothing and ships too; words under an item marked IN ship as notes. Item
+  42's mark is in a font the reader cannot decode ('?') and counts only when
+  the score misses exactly its one point. The record is the list row's place
+  (one restaurant id), the city's score, `source_url` the PDF; a report
+  dated the row's own day replaces the row; one naming another permit, an
+  unreadable one (logged; 20% of 5+ raises) or one outside the window is
+  left out. The reports are read on a backfill, a test run and in a month's
+  first week (`_prl_read_reports`, `PRL_REPORT_DAY_MAX`), for the places in
+  the window, `PRL_REPORT_PAUSE` apart. Only the header's date, SCORE and
+  License, the item marks and the two comment sections are kept (nothing at
+  or after "IMMINENT HEALTH HAZARDS" is read), so the names the form prints
+  (the person in charge, the inspector) never are; the test
+  fixtures (`report_<permit>.json`, the reader's rows) leave out the rows
+  that name the person in charge or the inspector. The city's bands (A 92-100, B
   84-91, C 76-83, a number at 75 or below) are not DineScores', so a
   letter ships at the middle of DineScores' band for the same letter
   (`PRL_LETTER_SCORE` 95 / 85 / 75, the owner's 2026-12-12 rule for

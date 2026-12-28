@@ -1997,6 +1997,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Mahoning County Public Health (OH)',
     'Greene County Public Health (OH)',
     'Sandusky County Health Department (OH)',
+    'Mercer County Health District (OH)',
+    'Ashland County Health Department (OH)',
+    'Hocking County Health Department (OH)',
     # Iowa (2026-12-14): the state's old site (frozen 2026-10-14) publishes
     # no score; the P / PF / C each report prints on each cited provision,
     # each item and section once at its most severe, 100 - 5P - 2PF - C.
@@ -2378,6 +2381,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Mahoning County Public Health (OH)',
     'Greene County Public Health (OH)',
     'Sandusky County Health Department (OH)',
+    'Mercer County Health District (OH)',
+    'Ashland County Health Department (OH)',
+    'Hocking County Health Department (OH)',
     # Iowa (2026-12-14): each report prints P / PF / C on each cited
     # provision: never re-tiered or re-scored.
     'Iowa Department of Inspections, Appeals, and Licensing',

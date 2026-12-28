@@ -354,6 +354,10 @@ jobs:
           JEV_MINUTES: ${{ inputs.jev_minutes || '20' }}
           # Louisiana's notice budget (minutes); a manual catch-up may raise it.
           LA_PRINTABLE_MAX_MINUTES: ${{ inputs.louisiana_notice_minutes || '90' }}
+          # The Louisiana notices already read and stored: not read or shipped
+          # again, so an unread re-ship never puts item titles over stored
+          # narratives (committed below with data.js, only when D1 took the run).
+          LA_NOTICES_FILE: data/louisiana_notices.json
         run: |
           SINCE_ARGS=()
           if [ -n "$SINCE_DATE" ]; then
@@ -607,11 +611,13 @@ jobs:
           # The fail step reads its own copy of the freshness file.
           cp data/source_freshness.json /tmp/weekly_freshness.json
           git add data/jev_judgments data/orange_county_inspections.jsonl
+          # The Louisiana notice list says what D1 holds, so it goes with D1
+          # like data.js and the freshness file.
           if [ "$D1_OUTCOME" != "failure" ]; then
-            git add public/data.js data/source_freshness.json
+            git add public/data.js data/source_freshness.json data/louisiana_notices.json
           else
             echo "::warning::D1 update failed: data.js and the freshness file are not committed; next week's run refetches this window."
-            git checkout -- public/data.js data/source_freshness.json
+            git checkout -- public/data.js data/source_freshness.json data/louisiana_notices.json
           fi
           if git diff --staged --quiet; then
             echo "No changes to data.js — already up to date"
