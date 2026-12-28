@@ -260,6 +260,66 @@ class LinesTest(unittest.TestCase):
             self.assertNotIn(word, said)
 
 
+    def test_who_the_report_was_gone_through_with_never_ships(self):
+        report, _ = read(routine(cited=[COLD], comments=[
+            'The purpose of this visit was to conduct a routine inspection at the Example Kitchen following a change '
+            'of ownership.',
+            'Observed the mop sink blocked by boxes. The content of this report was discussed with Zzyzx Qwertov '
+            '(assistant manager) and Plughia (chef).',
+            'The results of the inspection were discussed with Mr. Qwertov. Keep the mop sink clear.']))
+        _, notes = P._psd_lines(report)
+        said = ' '.join(v[2] for v in notes)
+        self.assertIn('Observed the mop sink blocked by boxes.', said)
+        self.assertIn('Keep the mop sink clear.', said)
+        for word in ('Zzyzx', 'Qwertov', 'Plughia', '[name]', 'discussed', 'purpose of this visit'):
+            self.assertNotIn(word, said)
+
+
+class WordsTest(unittest.TestCase):
+    """People's names never ship: a capitalised word the reader does not know
+    is written '[name]' and the rest of the finding stays. (Made-up names.)"""
+
+    def test_a_word_the_reader_does_not_know_is_marked(self):
+        self.assertEqual(P._psd_words('Food handler cards were not available for Zzyzx, Qwertov, and Plughia.'),
+                         'Food handler cards were not available for [name], [name], and [name].')
+        self.assertEqual(P._psd_words('The manager (Zzyzx Qwertov) agreed to comply with the above.'),
+                         'The manager ([name]) agreed to comply with the above.')
+        # the shared scrub takes a name after a role; either way no name is left
+        said = P._psd_words('Operator Zzyzx Qwertov discarded 12 portions of lasagna.')
+        self.assertIn(said, ('Operator discarded 12 portions of lasagna.',
+                             'Operator [name] discarded 12 portions of lasagna.'))
+        self.assertEqual(P._psd_words('About 10 lbs of rice was discarded due to temperature abuse by Plughia.'),
+                         'About 10 lbs of rice was discarded due to temperature abuse by [name].')
+
+    def test_a_finding_keeps_every_other_word(self):
+        said = P._psd_words('Observed 3 dead American cockroaches in the floor sink next to the Zzyzx water shelf.')
+        self.assertEqual(said, 'Observed 3 dead American cockroaches in the floor sink next to the [name] water shelf.')
+        for words in ('Observed 4 rodent droppings in the NW corner of the scullery room.',
+                      'Mark the discard time on the food. Cherry tomatoes observed at 50 degrees F.',
+                      "Don't store food on the floor. Observed the TurboAir refrigerator at 45F.",
+                      'Observed no test strips for the QA sanitizer. Maintain PHF at 41F or below.'):
+            self.assertEqual(P._psd_words(words), words)
+
+    def test_a_first_name_that_is_also_a_word(self):
+        said = P._psd_words('Observed employee Rose rinsing lettuce in the hand sink.')
+        self.assertNotIn('Rose', said)
+        self.assertIn('rinsing lettuce in the hand sink', said)
+
+    def test_a_comment_typed_in_capitals(self):
+        self.assertEqual(P._psd_words('OBSERVED ZZYZX WASHING HANDS IN THE PREP SINK. PROVIDE SOAP AT THE HAND SINK.'),
+                         'Observed [name] washing hands in the prep sink. Provide soap at the hand sink.')
+
+    def test_a_sentence_about_e_mail_goes_whole(self):
+        self.assertEqual(P._psd_words('Email a picture of the relocated fly trap by 1/2/2024. Observed no soap at the '
+                                      'hand sink. Operator states the certificate will be emailed to the inspector.'),
+                         'Observed no soap at the hand sink.')
+
+    def test_a_title_does_not_end_a_sentence(self):
+        said = P._psd_words('The cooler was discussed with Mr. Qwertov. Observed grease on the floor.')
+        self.assertNotIn('Qwertov', said)
+        self.assertIn('Observed grease on the floor.', said)
+
+
 class RecordTest(unittest.TestCase):
     def test_a_routine_visit(self):
         rec, why = record(visit(), routine(cited=[COLD, HANDS, FLOOR]))
@@ -361,6 +421,165 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(jev_reader.tier_policy(P.PSD_SOURCE), 'fixed')
 
 
+def older_permit(name='EXAMPLE KITCHEN', street='100 E EXAMPLE BLVD', pid='PR0000001'):
+    return {'PermitCategory': 'Restaurant', 'CompanyName': name, 'FullAddressLine1': street,
+            'FullAddressLine2': 'PASADENA CA 91101', 'BlLicenseId': pid}
+
+
+def cited(code, title, words='', status='OU', points=1.0):
+    return {'ViolationCode': code, 'Score': points, 'ViolationItem': title,
+            'ViolationText': 'STANDARD TEXT OF THE CODE THAT NEVER SHIPS.', 'InspectorComments': words,
+            'ViolationStatus': status, 'IsOpenViolation': False}
+
+
+def older_visit(day='2024-05-06', kind='ROUTINE INSPECTION', code='100', lines=(), pid='PR0000001', score=None):
+    lines = list(lines)
+    return {'RegistrationId': pid, 'BlLicenseId': pid, 'Service': kind, 'ServiceCode': code,
+            'InspectionType': kind, 'InspectionDate': f'{day}T00:00:00',
+            'TotalViolationScore': sum(v['Score'] for v in lines),
+            'InspectionScore': 100.0 - sum(v['Score'] for v in lines) if score is None else score,
+            'Violations': lines}
+
+
+O_COLD = cited('K008', 'Proper cold holding temperatures', 'Observed cut melon at 52F in the prep cooler. Discard it.',
+               'C', 4.0)
+O_HANDS = cited('K006', 'Adequate handwashing facilities supplied & accessible',
+                'OBSERVED NO PAPER TOWELS AT THE KITCHEN HAND SINK. RESTOCK THE DISPENSER.', 'NC', 2.0)
+O_FLOOR = cited('K045', 'Floors, walls and ceilings: built and maintained', 'Observed broken floor tiles at the cook line')
+O_CLOSED = cited('K053', 'Imminent Health Hazard - Closure',
+                 'Your health permit is hereby suspended due to an imminent health hazard. The violations you are '
+                 'charged with include: &#149; 114259.1: Vermin infestation. You must close and remain closed until '
+                 'given written approval to reopen. Please call Environmental Health at (626)555-0100 when you are '
+                 'ready. You may submit a written request for a hearing within 15 calendar days.', 'OU', 26.0)
+O_ROACH = cited('K023', 'No rodents, insects, birds, or animals',
+                'Observed live cockroaches under the dish machine and at the cook line.', 'C', 4.0)
+
+
+class OlderMatchTest(unittest.TestCase):
+    def match(self, current, older):
+        return P._psd_env_match({r['BlLicenseId']: r for r in current}, {r['BlLicenseId']: r for r in older})
+
+    def test_the_same_name_at_the_same_street(self):
+        self.assertEqual(self.match([permit()], [older_permit(), older_permit('EXAMPLE NOODLES', pid='PR2')]),
+                         {'p-1': 'PR0000001'})
+        # the street typed another way, the name with its punctuation and store number off
+        self.assertEqual(self.match([permit(dba="EXAMPLE'S KITCHEN #1234", street='100 EAST EXAMPLE BOULEVARD')],
+                                    [older_permit('EXAMPLES KITCHEN')]), {'p-1': 'PR0000001'})
+
+    def test_another_spelling_keeps_its_first_word(self):
+        self.assertEqual(self.match([permit(dba='EXAMPLE KITCHEN - RESTAURANT')], [older_permit()]),
+                         {'p-1': 'PR0000001'})
+        self.assertEqual(self.match([permit(dba='SAMPLE KITCHEN HOUSE')], [older_permit('EXAMPLE KITCHEN HOUSE')]), {})
+
+    def test_a_new_business_at_the_address_has_no_older_visits(self):
+        self.assertEqual(self.match([permit(dba='ANOTHER DINER')], [older_permit()]), {})
+        self.assertEqual(self.match([permit(street='102 E EXAMPLE BLVD')], [older_permit()]), {})
+        self.assertEqual(self.match([permit(street='100 E SAMPLE BLVD')], [older_permit()]), {})
+
+    def test_two_permits_with_one_name_answer_nothing(self):
+        self.assertEqual(self.match([permit()], [older_permit(), older_permit(pid='PR2')]), {})
+        self.assertEqual(self.match([permit(), permit(pid='p-2')], [older_permit()]), {})
+
+
+class OlderRecordTest(unittest.TestCase):
+    def test_a_routine_visit(self):
+        rec, why = P._psd_env_record(PLACE, older_visit(lines=[O_COLD, O_HANDS, O_FLOOR]))
+        self.assertEqual(why, '')
+        self.assertEqual((rec['name'], rec['address'], rec['inspection_date'], rec['source_id']),
+                         ('Example Kitchen', '100 E Example Blvd', '2024-05-06', 'psd_PR0000001_2024-05-06_100'))
+        self.assertEqual((rec['original_score'], rec['risk_score'], rec['inspection_type'], rec['results']),
+                         (93, 93, 'Routine', ''))
+        self.assertEqual((rec['priority_violations'], rec['priority_foundation_violations'], rec['core_violations'],
+                          rec['total_violations']), (1, 1, 1, 3))
+        self.assertEqual([v[1:] for v in rec['violations']], [
+            ['priority', 'Proper cold holding temperatures: Observed cut melon at 52F in the prep cooler. Discard it.'],
+            ['priority_foundation', 'Adequate handwashing facilities supplied & accessible: Observed no paper towels '
+                                    'at the kitchen hand sink. Restock the dispenser.'],
+            ['core', 'Floors, walls and ceilings: built and maintained: Observed broken floor tiles at the cook line.'],
+        ])
+        self.assertNotIn('STANDARD TEXT', repr(rec))
+        self.assertEqual(rec['source'], P.PSD_SOURCE)
+
+    def test_a_violation_listed_twice_ships_once_and_a_title_alone_ships(self):
+        rec, _ = P._psd_env_record(PLACE, older_visit(lines=[O_FLOOR, dict(O_FLOOR), cited('K044', 'Premises')],
+                                                      score=98.0))
+        self.assertEqual([v[2] for v in rec['violations']],
+                         ['Floors, walls and ceilings: built and maintained: Observed broken floor tiles at the '
+                          'cook line.', 'Premises'])
+
+    def test_what_is_not_a_finding_never_ships_and_a_line_with_no_points_is_a_note(self):
+        rec, _ = P._psd_env_record(PLACE, older_visit(lines=[
+            O_FLOOR, cited('K048', 'Plan Review', 'Submit plans for the new hood before any work.', points=0.0),
+            cited('K052', 'Permit Suspension Hearing', 'A hearing has been set.', points=0.0),
+            cited('K006', 'Adequate handwashing facilities supplied & accessible',
+                  'Discussed keeping the hand sink stocked at all times.', points=0.0)]))
+        self.assertEqual(rec['total_violations'], 1)
+        self.assertEqual([v[1] for v in rec['violations']], ['core', P.NOTE_TIER])
+        self.assertIn('Discussed keeping the hand sink stocked', rec['violations'][1][2])
+        self.assertNotIn('Plan Review', repr(rec))
+        self.assertNotIn('hearing', repr(rec).lower())
+
+    def test_names_and_contacts_never_ship(self):
+        rec, _ = P._psd_env_record(PLACE, older_visit(lines=[cited(
+            'K050', 'Impoundment', 'Six bags of tamales impounded for lack of an approved source. Send the invoice to '
+            'Pat Placeholder (pat.placeholder@example.gov) for review. Contact Robin Placeholder at 626-555-0100 with '
+            'questions. The tamales stay impounded until then.')]))
+        text = rec['violations'][0][2]
+        self.assertEqual(text, 'Impoundment: Six bags of tamales impounded for lack of an approved source. '
+                               'The tamales stay impounded until then.')
+        self.assertNotIn('placeholder', repr(rec).lower().replace("'name': 'example kitchen'", ''))
+
+    def test_a_closure_is_an_f(self):
+        rec, _ = P._psd_env_record(PLACE, older_visit(lines=[O_ROACH, O_CLOSED]))
+        self.assertEqual((rec['original_score'], rec['risk_score'], rec['results']), (70, 65, 'Closed'))
+        closure = rec['violations'][1]
+        self.assertEqual(closure[1], 'priority')
+        self.assertTrue(closure[2].startswith('Imminent Health Hazard - Closure: Your health permit is hereby suspended'))
+        self.assertIn('114259.1: Vermin infestation.', closure[2])
+        for gone in ('555', 'hearing', '&#', '\x95', 'call Environmental'):
+            self.assertNotIn(gone, closure[2])
+        low, _ = P._psd_env_record(PLACE, older_visit(lines=[O_ROACH, O_COLD, O_HANDS, O_CLOSED,
+                                                             cited('K044', 'Premises', points=2.0)]))
+        self.assertEqual((low['original_score'], low['risk_score']), (62, 62))           # the cap only lowers
+
+    def test_a_permit_suspended_with_nothing_else_cited_ships_nothing(self):
+        bare = cited('K051', 'Permit Suspension', '', 'OU', 26.0)
+        self.assertEqual(P._psd_env_record(PLACE, older_visit(lines=[bare])),
+                         (None, 'a closure for a permit, or with no reason given'))
+        unpaid = cited('K051', 'Permit Suspension', 'Operating without a valid health permit. Pay the permit fees.',
+                       'OU', 26.0)
+        self.assertEqual(P._psd_env_record(PLACE, older_visit(lines=[unpaid, cited('K049', 'Permits Available')]))[0],
+                         None)
+        # with a hazard cited beside it, it is the closure
+        rec, _ = P._psd_env_record(PLACE, older_visit(lines=[
+            bare, cited('K021', 'Hot and cold water available', 'No hot water at any sink.', 'C', 4.0)]))
+        self.assertEqual((rec['original_score'], rec['risk_score'], rec['results']), (70, 65, 'Closed'))
+
+    def test_a_permit_suspended_on_a_complaint_visit(self):
+        rec, _ = P._psd_env_record(PLACE, older_visit(kind='COMPLAINT INVESTIGATION', code='106',
+                                                      lines=[O_ROACH, O_CLOSED]))
+        self.assertEqual((rec['original_score'], rec['risk_score'], rec['results'], rec['inspection_type']),
+                         (None, 65, 'Closed', 'Complaint Investigation'))
+        self.assertEqual(rec['source_id'], 'psd_PR0000001_2024-05-06_106')
+
+    def test_follow_ups(self):
+        rec, _ = P._psd_env_record(PLACE, older_visit(kind='INSPECTION FOLLOW-UP', code='102', lines=[
+            cited('K055', 'Permit reinstated', 'All major violations corrected. Permit reinstated.', points=0.0)]))
+        self.assertEqual((rec['followup_status'], rec['results'], rec['risk_score'], rec['violations']),
+                         (P.REOPENING_STATUS, P.REOPENING_RESULT, None, []))
+        for kind, code in (('INSPECTION FOLLOW-UP', '102'), ('BILLABLE FOLLOW-UP', '104'),
+                           ('COMPLAINT INVESTIGATION', '106')):
+            rec, why = P._psd_env_record(PLACE, older_visit(kind=kind, code=code, lines=[O_FLOOR]))
+            self.assertIsNone(rec)
+            self.assertTrue(why.startswith('not graded: '), why)
+
+    def test_visits_that_ship_nothing(self):
+        self.assertEqual(P._psd_env_record(PLACE, older_visit(day=''))[0], None)
+        self.assertEqual(P._psd_env_record(PLACE, older_visit(score=0.0)),
+                         (None, 'a routine inspection with no score'))
+        self.assertEqual(P._psd_env_record(PLACE, dict(older_visit(), InspectionScore=None))[0], None)
+
+
 class _Answer:
     def __init__(self, body=None, status=200, content=b''):
         self._body, self.status_code, self.content, self.text = body, status, content, ''
@@ -376,9 +595,10 @@ class _Site:
     """A stand-in for the city's site: permits by keyword, inspections by
     permit, report bytes by attachment."""
 
-    def __init__(self, permits, visits, reports=(), refuse=False, fail=()):
+    def __init__(self, permits, visits, reports=(), refuse=False, fail=(), older=(), older_visits=None):
         self.permits, self.visits, self.reports = permits, visits, dict(reports)
         self.refuse, self.fail, self.asked, self.headers = refuse, set(fail), [], {}
+        self.older, self.older_visits = list(older), dict(older_visits or {})
 
     def post(self, url, json=None, data=None, timeout=None):
         path = url.rsplit('/', 1)[-1]
@@ -395,6 +615,15 @@ class _Site:
             if body['entityId'] in self.fail:
                 return _Answer({'Success': False})
             return _Answer({'Success': True, 'Inspections': self.visits.get(body['entityId'], [])})
+        if path == 'SearchEnvisionPermits':
+            if 'older:' + body['keyword'] in self.fail:
+                return _Answer({'Success': False})
+            rows = [p for p in self.older if body['keyword'] in p['FullAddressLine2']]
+            return _Answer({'Success': True, 'Total': len(rows), 'Rows': rows})
+        if path == 'GetEnvisionInspections':
+            if body['entityId'] in self.fail:
+                return _Answer({'Success': False})
+            return _Answer({'Success': True, 'Inspections': self.older_visits.get(body['entityId'], [])})
         if body['AttachmentId'] in self.fail:
             return _Answer({}, 500)
         return _Answer(content=b'%PDF-' + body['AttachmentId'].encode())
@@ -404,7 +633,8 @@ class FetchTest(unittest.TestCase):
     def setUp(self):
         logging.disable(logging.CRITICAL)
         self.addCleanup(logging.disable, logging.NOTSET)
-        for name, value in (('PSD_DELAY', 0), ('PSD_WORKERS', 1), ('PSD_LIST_MIN', 1), ('PSD_TRIES', 2)):
+        for name, value in (('PSD_DELAY', 0), ('PSD_WORKERS', 1), ('PSD_LIST_MIN', 1), ('PSD_TRIES', 2),
+                            ('PSD_ENV_LIST_MIN', 1)):
             patch = mock.patch.object(P, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -468,6 +698,57 @@ class FetchTest(unittest.TestCase):
         self.assertEqual(sorted(opened), ['a1', 'draft', 'final', 'other'])    # no reinstatement, no old visit
         self.assertEqual((self.holds, self.status), ([], []))
         self.assertNotIn('placeholder', repr(recs).lower())
+
+    def older_site(self, **kw):
+        site = self.site(**kw)
+        site.older = [older_permit(pid='PR1'), older_permit('EXAMPLE NOODLE HOUSE', '200 N EXAMPLE AVE', 'PR2'),
+                      older_permit('CLOSED LONG AGO DINER', '900 E EXAMPLE BLVD', 'PR9')]
+        site.older_visits = {
+            'PR1': [older_visit('2024-05-06', lines=[O_COLD, O_FLOOR], pid='PR1'),
+                    older_visit('2022-03-01', lines=[O_FLOOR], pid='PR1'),            # before PSD_ENV_START
+                    older_visit('2025-12-02', lines=[O_HANDS], pid='PR1'),            # the current system lists it
+                    older_visit('2025-11-20', lines=[O_HANDS], pid='PR1'),
+                    older_visit('2023-08-09', 'INSPECTION FOLLOW-UP', '102', [O_FLOOR], pid='PR1')],
+            'PR2': [older_visit('2023-02-03', lines=[O_ROACH], pid='PR2')],
+            'PR9': [older_visit('2024-01-01', lines=[O_ROACH], pid='PR9')],
+        }
+        return site
+
+    def test_a_backfill_also_reads_the_older_system(self):
+        site = self.older_site()
+        recs = self.run_fetch(site, since_date='2023-01-01')
+        older = [(r['source_id'], r['name'], r['risk_score']) for r in recs if r['inspection_date'] < '2025-11-25']
+        self.assertEqual(older, [('psd_PR1_2024-05-06_100', 'Example Kitchen', 95),
+                                 ('psd_PR1_2025-11-20_100', 'Example Kitchen', 98)])
+        # 'Example Noodles' is not 'Example Noodle House', and the closed diner has no current permit
+        self.assertEqual([b['entityId'] for p, b in site.asked if p == 'GetEnvisionInspections'], ['PR1'])
+        self.assertEqual(len([r for r in recs if r['inspection_date'] == '2025-12-02']), 1)
+        self.assertEqual((self.holds, self.status), ([], []))
+        self.assertNotIn('placeholder', repr(recs).lower())
+
+    def test_a_backfill_chunk_before_the_change_ships_older_visits_alone(self):
+        site = self.older_site()
+        recs = self.run_fetch(site, since_date='2023-01-01', until_date='2024-12-31')
+        self.assertEqual([r['source_id'] for r in recs], ['psd_PR1_2024-05-06_100'])
+        self.assertEqual([p for p, b in site.asked if p == 'DownloadReport'], [])
+
+    def test_a_weekly_run_or_a_test_run_never_asks_the_older_system(self):
+        for kw in ({'since_date': self.day(10)}, {'limit': 5}, {}):
+            site = self.older_site()
+            self.run_fetch(site, **kw)
+            self.assertEqual([p for p, b in site.asked if 'Envision' in p], [], kw)
+
+    def test_an_older_list_that_fails_holds_the_window(self):
+        recs = self.run_fetch(self.older_site(fail={'PR1'}), since_date='2023-01-01')
+        self.assertTrue(all(not r['source_id'].startswith('psd_PR') for r in recs))
+        self.assertEqual(self.holds[0][1]['key'], 'lists')
+        self.assertEqual(self.status[0][:2], (P.PSD_GROUP, 'error'))
+
+    def test_the_older_permit_list_must_read_whole(self):
+        fail = {'older:' + k for k in ('PASADENA', '91104')}
+        recs = self.run_fetch(self.older_site(fail=fail), since_date='2023-01-01')
+        self.assertTrue(all(not r['source_id'].startswith('psd_PR') for r in recs))
+        self.assertEqual(self.status[0][:2], (P.PSD_GROUP, 'error'))
 
     def test_the_list_reads_by_zip_when_the_town_keyword_fails(self):
         recs = self.run_fetch(self.site(fail={'PASADENA'}), since_date=self.day(10))
