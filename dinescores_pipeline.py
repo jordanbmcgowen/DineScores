@@ -84291,11 +84291,88 @@ def unname_summaries(summaries):
     return changed
 
 
-def _unname_violation(v):
+# The strict net for sources whose inspectors write staff by a first name
+# the sitewide scrub cannot tell from any other word (2026-12-28, read on
+# each first load's lines before it was called done: "cleaned by <name>",
+# "went through the process with <name>", "<name> and <name> assisted the
+# inspection", "<name> at the state Department of Health", "PIC <name>
+# moved the milk", a manager's first name in brackets, an inspector's
+# initials signing a remark). After unname_people every capitalised word
+# that neither data/plain_words.txt nor STRICT_NAME_PLAIN holds is written
+# '[name]' (`mark_unknown_names`, as Pasadena and Nebraska do in their
+# readers), so a brand or a misspelling the list lacks reads '[name]' too:
+# never a name, at the cost of a few words. The place's own name and town
+# stay (`own`), a town or street that is a first name too stays beside
+# 'County', 'Blvd' and the like (STRICT_NAME_PLACES), and a few phrases that
+# hold a first name stay whole (STRICT_NAME_KEEP_RE: 'Sloppy Joe', 'Bain
+# Marie', 'Don't'). Measured on the trial reads: 4% of Fort Wayne's lines
+# change, 7% of Auglaize and Shelby's, 3% of Sussex's; the YourFoodSafety
+# counties' 13% is mostly the critical control point abbreviation, now on
+# the list.
+STRICT_NAME_PLAIN = frozenset('''aa bb bchd cc acca accucold achd acknoweldging alamo alimentum amay amazing ammounium apl argus
+arizona arkansas array arrow arrowroot ashland atosta attendees autofry avantco bally bananna basically beech beseder
+beveragair beverageair bicquit bk bloomfield blvd boardwalk bream btw buckeye buidup busch butterburst campbell ccp
+celsius chicago chilicothe chocolet cintas ckys cmn coa coc coffeemate colonel columbus comforts commissoner
+congratulations containersmust contaminaiton cookded corfu corp cos countys covid cpp creations creek crm crt
+crunchies cuisinart dandelion dd ddp decatur decemeber degreescovers deluxe demonstrationof dermoplast dew dialed
+dijon dispatcher dispite dr dumpter duo ebst ee emps endamame enfacare enfamil entails eph esure etl euhomy everest
+exlusion exterminating fiji fireball foh foilage franke fso furnish futher fyi ge gelee gentle gerber gfc gfs ghost
+glenco gm grandpa grest groen gushers hashizaki hatco hd headstrom hearings heatlh helados hershberger hicksville
+hnadwashing hocking hoshizake hoshizaki hppy huntington ics ii iii inconsistant innumerable instructured internation
+ironically ithis iv izumidai jarritos jergens jfc jj kd kegerattor kendamil kitchenaid kome kona kreyol kudos kulfi
+kyoto lakes lancer lays legacy lfood lil louvers lowe ltd lutjanus madai manafold maneger masters maxx maxxstor
+maysville mccoffee mcdonald mekong merrychef mex mexico miantain michigan micorwave milka milkb mistic monaco monteray
+moreover morever mr mt myanmar necessarily nefertiti nestle nj njac northwest nuisnace nut nutrl nyant oa oac oak oda
+odh oem osb pacific pangasianodon passageway pch ped pediasure phf phfs piazza pitco pkn plase playballs poisinous
+polytrap popeye popeyes porgy progressive proluxe providence prunes purel pwel quik rebagged recurrent redbud
+relabled rfe rhinegeist rite rl rsp saturdays scoot screiber seagate seamless seo servewell ses sevice shwan silveware
+similac soup spaceman sparkle spotmerch srnty starry stickie stoelting str strw sugar sunshine superlyte suppliets
+swpt taaph taaphc tablecloth tailored tango tapphc taw teethers tems tex thamaylee thanks thermoking thoroghly toast
+toddlers traulasen traulsen trausen truworld ttc turboair tvs ul united univex validation valley vantco vevor vi vii
+waive wilco winner wter yy zinger'''.split())
+STRICT_NAME_PLACES = frozenset('''allen anthony wendell wayne shelby boone jackson mercer logan sidney marion clinton
+warren franklin morgan grant hamilton madison harrison lincoln washington adams kendall troy newton vernon sussex
+celina anna houston russia lebanon jamestown advance thorntown sheridan'''.split())
+STRICT_NAME_SOURCES = frozenset({ALN_SOURCE, BNE_SOURCE, SSX_SOURCE}) | AGZ_SOURCES | YFS_SOURCES
+STRICT_NAME_KEEP_RE = re.compile(
+    r"\b(?:Sloppy Joes?|(?:Monterey|Monteray|Pepper|Jumping) Jack|Bain[- ]?Maries?|Members'? Mark|Taylor Ham|"
+    r"Cole ?Slaw|[A-Za-z]+n['’]t)\b", re.I)
+STRICT_NAME_SIGNOFF_RE = re.compile(r"(?<=[.!?])\s+\[name\]\.?\s*$")
+
+
+def strict_own_words(rec):
+    """The words of a record's own name and town, as the strict net reads
+    them (lower case, cut at an apostrophe)."""
+    words = PN_WORD_RE.findall(f"{rec.get('name') or ''} {rec.get('city') or ''}")
+    return frozenset(re.split(r"['’]", w.lower())[0] for w in words)
+
+
+def strict_unname(text, own=frozenset()):
+    """The text through the strict net (STRICT_NAME_PLAIN), or the text as
+    it was when the net found no one; an inspector's initials signing the
+    remark go."""
+    held = []
+
+    def hold(m):
+        held.append(m.group(0))
+        return f'qqheld{len(held) - 1}qq'
+    t = STRICT_NAME_KEEP_RE.sub(hold, text)
+    out = mark_unknown_names(t, STRICT_NAME_PLAIN, places=STRICT_NAME_PLACES, own=own)
+    if out.count(PN_MARK) <= t.count(PN_MARK):
+        return text
+    out = STRICT_NAME_SIGNOFF_RE.sub('', out)
+    return re.sub(r'qqheld(\d+)qq', lambda m: held[int(m.group(1))], out)
+
+
+def _unname_violation(v, strict=False, own=frozenset()):
     """One finding (a (category, tier, text) tuple or list, or a dict) with
-    the names taken out of its text, and the text before and after."""
+    the names taken out of its text, and the text before and after;
+    `strict`, the source's lines go through the strict net too."""
+    def clean(t):
+        t2 = unname_people(t)
+        return strict_unname(t2, own) if strict else t2
     if isinstance(v, (list, tuple)) and len(v) > 2 and isinstance(v[2], str):
-        new = unname_people(v[2])
+        new = clean(v[2])
         if new != v[2]:
             out = list(v)
             out[2] = new
@@ -84303,7 +84380,7 @@ def _unname_violation(v):
     elif isinstance(v, dict):
         for key in ('description', 'text'):
             if isinstance(v.get(key), str):
-                new = unname_people(v[key])
+                new = clean(v[key])
                 if new != v[key]:
                     out = dict(v)
                     out[key] = new
@@ -84325,8 +84402,10 @@ def unname_records(records):
         viol = rec.get('violations')
         if viol:
             new_list = None
+            strict = rec.get('source') in STRICT_NAME_SOURCES
+            own = strict_own_words(rec) if strict else frozenset()
             for i, v in enumerate(viol):
-                nv, old, new = _unname_violation(v)
+                nv, old, new = _unname_violation(v, strict, own)
                 if old is None:
                     continue
                 if new_list is None:

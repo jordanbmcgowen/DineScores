@@ -2050,7 +2050,23 @@ read yet. The ones worth building next:
   Pavilion, staff'). A new reader needs nothing of its own, but a field that
   is only a name (an inspector, a "received by") is still left out at the
   reader. The Jev cache files and seeds committed before 2026-12-27 still
-  hold the old text in git history. Tests: `python3 -m unittest
+  hold the old text in git history. **Some sources need the strict net**
+  (2026-12-28): inspectors who write staff by a first name the Census lists
+  lack ("cleaned by <name>", "<name> and <name> assisted the inspection",
+  "PIC <name> moved the milk") get past the clue rules. Pasadena and
+  Nebraska call `mark_unknown_names` in their readers; Fort Wayne / Allen
+  County IN, Boone County IN, Sussex County NJ, Auglaize and Shelby OH and
+  the YourFoodSafety Ohio counties are in `STRICT_NAME_SOURCES`, which
+  `unname_records` runs after the scrub (`strict_unname`): every
+  capitalised word neither data/plain_words.txt nor `STRICT_NAME_PLAIN`
+  holds becomes '[name]', the place's own name and town stay, a town or
+  street that is a first name too stays beside 'County' or 'Blvd'
+  (`STRICT_NAME_PLACES`), 'Sloppy Joe', 'Bain Marie' and "Don't" stay whole
+  (`STRICT_NAME_KEEP_RE`) and an inspector's initials signing a remark go.
+  It cannot go sitewide (14.6% of 133k lines would change). Read a new
+  comment-heavy source's first lines for names before calling its load
+  done; if one ships, add the source there and its brands and
+  abbreviations to the list, never a first name. Tests: `python3 -m unittest
   tests.test_unname_people` (made-up names only; never put a real
   person's name in a test, fixture, commit or PR).
 

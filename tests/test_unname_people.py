@@ -184,3 +184,67 @@ class StoredRowTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class StrictNetTests(unittest.TestCase):
+    """The strict net for sources whose inspectors write staff by a first
+    name the Census lists lack (made-up names only)."""
+
+    def setUp(self):
+        jr.TEXT_ALIASES.clear()
+
+    def tearDown(self):
+        jr.TEXT_ALIASES.clear()
+
+    def run_lines(self, source, lines, name='Test Diner', city='Wapakoneta'):
+        recs = [{'source': source, 'name': name, 'city': city,
+                 'violations': [('general', 'core', t) for t in lines]}]
+        dp.unname_records(recs)
+        return [v[2] for v in recs[0]['violations']]
+
+    def test_first_names_the_lists_lack(self):
+        out = self.run_lines(dp.AGZ_SOURCE, [
+            'This was cleaned at the time of inspection by Zorvath. Corrected on site.',
+            'Went through the process with Quillon which consists of reheating to 165.',
+            'Zorvath and Quillon assisted the inspection.',
+            'Inspector forwarded an e-mail from Zebadine at the State Department of Health.'])
+        for t in out:
+            self.assertNotRegex(t, r'Zorvath|Quillon|Zebadine')
+        self.assertEqual(out[2], '[name] and [name] assisted the inspection.')
+
+    def test_initials_signing_a_remark_go(self):
+        out = self.run_lines(dp.BNE_SOURCE, ['No violations at time of inspection. QZ',
+                                             'Discussed date marking with the GM. BCHD will follow up.'])
+        self.assertEqual(out, ['No violations at time of inspection.',
+                               'Discussed date marking with the GM. BCHD will follow up.'])
+
+    def test_words_that_hold_a_first_name_stay(self):
+        lines = ['Precooked Sloppy Joe and taco meat are out of date.',
+                 "3717-1-03.2(C) Packaged food: Don't store raw eggs over milk.",
+                 'Call the Allen County Department of Health after hours.',
+                 'Observed food from a kitchen on 7310 S Anthony Blvd.',
+                 'Grill Bain Marie holding sausage at 53F.',
+                 'Taylor ham in the prep unit was stored on top of hotel pans.',
+                 'Monteray Jack cheese at 59 F.',
+                 'CCP inspection: Hoshizaki cooler at 45 F, Traulsen freezer dirty.']
+        self.assertEqual(self.run_lines(dp.ALN_SOURCE, lines), lines)
+
+    def test_own_name_stays(self):
+        line = "Observed Zorvath's Grill sign over the hand sink."
+        self.assertEqual(self.run_lines(dp.SSX_SOURCE, [line], name="Zorvath's Grill", city='Newton'), [line])
+
+    def test_other_sources_untouched(self):
+        line = 'This was cleaned at the time of inspection by Zorvath.'
+        self.assertEqual(self.run_lines('Test County', [line]), [line])
+
+    def test_jev_alias_for_a_changed_line(self):
+        raw = 'Zorvath and Quillon assisted the inspection.'
+        out = self.run_lines(next(iter(dp.YFS_SOURCES)), [raw])
+        self.assertEqual(jr.TEXT_ALIASES[jr.normalize_text(out[0])], jr.normalize_text(raw))
+
+    def test_sources_are_the_five_readers(self):
+        self.assertTrue({dp.ALN_SOURCE, dp.BNE_SOURCE, dp.SSX_SOURCE} | dp.AGZ_SOURCES | dp.YFS_SOURCES
+                        <= dp.STRICT_NAME_SOURCES)
+        # never a first name on the plain list: it would let that name through
+        dp._pn_load()
+        self.assertFalse({'don', 'jack', 'joe', 'candy', 'wendy', 'taylor', 'mark'} & dp.STRICT_NAME_PLAIN)
