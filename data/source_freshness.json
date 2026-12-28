@@ -1120,13 +1120,16 @@
    "latest": "2026-12-18"
   },
   "Louisiana": {
+   "fail_streak": 0,
    "last_run": {
-    "at": "2026-12-27",
-    "detail": "",
-    "latest": "2026-12-18",
-    "records": 6107,
-    "run": "52135390252",
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "search page(s) that error on every try were skipped and held: 2026-04-16 page 6",
+    "latest": "2026-12-07",
+    "records": 6927,
+    "run": "52195413960",
+    "status": "error"
    },
    "latest": "2026-12-18"
   },
@@ -2515,7 +2518,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T070050Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T072515Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2526,52 +2529,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 688,
-    "regex": 1590
+    "jev": 12024,
+    "regex": 5931
    },
    "summary": {
-    "jev": 2094,
-    "regex": 184
+    "jev": 17008,
+    "regex": 947
    }
   },
-  "distinct_texts": 2148,
-  "elapsed_s": 204.1,
+  "distinct_texts": 5607,
+  "elapsed_s": 149.6,
   "f_vs_regex": {
-   "agree": 850,
-   "jev_only": 0,
-   "regex_only": 2
+   "agree": 5026,
+   "jev_only": 110,
+   "regex_only": 1
   },
-  "lines": 2278,
-  "lines_with_judgment": 2278,
+  "lines": 17955,
+  "lines_with_judgment": 17955,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 301,
-   "hazard_verified_alone": 9,
-   "input_tokens": 521236,
-   "latency_max": 0.341233491897583,
-   "latency_total": 9.42919373512268,
-   "lines_asked": 380,
-   "lines_cached": 1768,
+   "hazard_changed_on_verify": 4,
+   "hazard_not_asked": 3078,
+   "hazard_verified_alone": 91,
+   "input_tokens": 6628151,
+   "latency_max": 0.4127044677734375,
+   "latency_total": 60.06918168067932,
+   "lines_asked": 4571,
+   "lines_cached": 1036,
    "lines_fallback": 0,
-   "lines_judged": 380,
+   "lines_judged": 4571,
    "lines_unnamed_alias": 10,
    "mode": "decide",
-   "output_tokens": 139898,
+   "output_tokens": 1720889,
    "questions_asked": {
     "category": 0,
-    "hazard": 79,
-    "summary": 380
+    "hazard": 1493,
+    "summary": 4571
    },
    "request_failures": 0,
-   "requests": 41
+   "requests": 472
   },
   "record_errors": 0,
-  "records": 1649,
-  "records_with_violations": 852,
+  "records": 6927,
+  "records_with_violations": 5137,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
