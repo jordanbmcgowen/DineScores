@@ -15795,6 +15795,48 @@ def _arlington_visit_key(name, attrs, date_str):
     return f"arlington_{rid}_{date_str.replace('-', '')}"
 
 
+def _arlington_permit_keys(results):
+    """One place holding several permits (a kitchen and a bar, a grocery's
+    counters) is inspected permit by permit, often on one day, and the layer
+    names the permit only by its type. Those reports shared the place-and-day
+    key, so D1 kept one and dropped the rest (The Londoner Pub, 2026-11-11:
+    kitchen 83 stored, bar 91 lost; 219 such days in the layer on
+    2026-12-28). Every report of such a day gets its own key, built on the
+    permit type and still ending with the date (so D1 tells a follow-up from
+    an inspection by its type), and the day's old shared rows go once these
+    are written (supersedes_source_id: the old key, which no new key starts
+    with). A place-day of one permit keeps its key. Returns how many were
+    re-keyed."""
+    by_key = defaultdict(list)
+    for r in results:
+        if r.get('source_id'):
+            by_key[r['source_id']].append(r)
+    split = 0
+    for key, recs in by_key.items():
+        # several permits: two permit types, or two scored reports of one
+        # type (a closure and the reopening of one permit share a day and
+        # stay as they were)
+        scored = collections_Counter(str(r.get('inspection_type') or '').strip().lower()
+                                     for r in recs if r.get('original_score') is not None)
+        permits = {str(r.get('permit_type') or '').strip().lower() for r in recs} - {''}
+        if len(permits) < 2 and max(scored.values(), default=0) < 2:
+            continue
+        day = key.rsplit('_', 1)[1]
+        stem = key.rsplit('_', 1)[0].replace('arlington_', 'arlp_', 1)
+        recs.sort(key=lambda r: (str(r.get('permit_type') or '').lower(),
+                                 str(r.get('inspection_type') or '').lower(),
+                                 str(r.get('risk_score')), str(r.get('results') or '')))
+        seen = collections_Counter()
+        for r in recs:
+            slug = re.sub(r'[^a-z0-9]+', '-', str(r.get('permit_type') or '').lower()).strip('-') or 'permit'
+            seen[(slug, str(r.get('inspection_type') or '').strip().lower())] += 1
+            n = seen[(slug, str(r.get('inspection_type') or '').strip().lower())]
+            r['source_id'] = f"{stem}_{slug}{f'-{n}' if n > 1 else ''}_{day}"
+            r['supersedes_source_id'] = key
+            split += 1
+    return split
+
+
 def fetch_arlington(since_date=None, limit=None):
     """
     Fetch Arlington, TX food establishment inspections from the city's ArcGIS
@@ -15880,6 +15922,7 @@ def fetch_arlington(since_date=None, limit=None):
                         'source': 'Arlington Open Data',
                         'source_url': ARLINGTON_SOURCE_URL,
                         'source_id': _arlington_visit_key(name, a, date_str),
+                        'permit_type': (a.get('EstablishmentType') or '').strip(),
                         'metro': 'DFW',
                     })
                     continue
@@ -15898,6 +15941,7 @@ def fetch_arlington(since_date=None, limit=None):
                         'source': 'Arlington Open Data',
                         'source_url': ARLINGTON_SOURCE_URL,
                         'source_id': _arlington_visit_key(name, a, date_str),
+                        'permit_type': (a.get('EstablishmentType') or '').strip(),
                         'metro': 'DFW',
                     })
                 continue
@@ -15924,6 +15968,7 @@ def fetch_arlington(since_date=None, limit=None):
                 'source': 'Arlington Open Data',
                 'source_url': ARLINGTON_SOURCE_URL,
                 'source_id': _arlington_visit_key(name, a, date_str),
+                'permit_type': (a.get('EstablishmentType') or '').strip(),
                 'metro': 'DFW',
             })
             if limit and len(results) >= limit:
@@ -15932,8 +15977,11 @@ def fetch_arlington(since_date=None, limit=None):
             break
         offset += page_size
         time.sleep(0.5)
+    split = _arlington_permit_keys(results)
     reopened = sum(1 for r in results if r.get('followup_status'))
     closed = sum(1 for r in results if r.get('original_score') is None and not r.get('followup_status'))
+    if split:
+        log.info(f"Arlington: {split} reports of one place's permits on one day keep their own ids")
     log.info(f"Arlington: {len(results) - reopened - closed} scored food inspections, "
              f"{closed} unscored closures (F), {reopened} reopenings")
     return results

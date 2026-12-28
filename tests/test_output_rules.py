@@ -304,3 +304,38 @@ class ArlingtonKeyTests(unittest.TestCase):
                 db.executescript(open(path).read())
             self.assertEqual(db.execute('SELECT id FROM inspections').fetchall(), [(legacy,)])
             self.assertEqual(db.execute('SELECT inspection_count FROM restaurants').fetchone(), (1,))
+
+
+class ArlingtonPermitKeyTests(unittest.TestCase):
+    """A place's permits inspected on one day (a kitchen and a bar) keep one
+    report each; the shared row the old key stored goes once they are written."""
+
+    row = ArlingtonKeyTests.row
+    record = ArlingtonKeyTests.record
+
+    def test_each_permit_keeps_its_report(self):
+        kitchen = dict(self.record(self.row(1, 83), date='2026-11-11'), permit_type='Full Service Restaurant')
+        bar = dict(self.record(self.row(2, 91), date='2026-11-11'), permit_type='Bar / Lounge')
+        old_key = kitchen['source_id']
+        with sqlite3.connect(':memory:') as db, tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'run.sql')
+            dp.write_d1_sql([dict(kitchen)], path)                           # what the old code kept
+            db.executescript(open(path).read())
+            self.assertEqual(dp._arlington_permit_keys([kitchen, bar]), 2)
+            self.assertTrue(all(r['source_id'].startswith('arlp_') and r['source_id'].endswith('_20261111')
+                                for r in (kitchen, bar)))
+            for _ in range(2):                                               # a second run changes nothing
+                dp.write_d1_sql([dict(kitchen), dict(bar)], path)
+                db.executescript(open(path).read())
+            rows = db.execute('SELECT source_id, risk_score FROM inspections ORDER BY risk_score').fetchall()
+            self.assertEqual([s for _, s in rows], [83, 91])
+            self.assertNotIn(old_key, [k for k, _ in rows])
+            # the day's grade is still the lower report
+            self.assertEqual(db.execute('SELECT risk_score FROM restaurants').fetchone(), (83,))
+
+    def test_one_report_a_day_keeps_its_key(self):
+        rec = dict(self.record(self.row(1)), permit_type='Fast Food')
+        key = rec['source_id']
+        self.assertEqual(dp._arlington_permit_keys([rec]), 0)
+        self.assertEqual(rec['source_id'], key)
+        self.assertNotIn('supersedes_source_id', rec)
