@@ -2131,6 +2131,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Sussex County, NJ (2026-12-28): the same New Jersey form, read as
     # Camden's.
     'Sussex County NJ Department of Environmental and Public Health Services',
+    # Burlington County, NJ (2026-12-28): the same form items from the
+    # county's own report PDFs, graded as Camden's.
+    'Burlington County NJ Health Department',
     # Fairfax County VA (2026-12-10): no score; each report lists its cited
     # provisions under the department's Priority / Priority Foundation /
     # Core headings, each form item once (_ffx_fill).
@@ -2538,6 +2541,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Sussex County, NJ (2026-12-28): the same New Jersey form, read as
     # Camden's.
     'Sussex County NJ Department of Environmental and Public Health Services',
+    # Burlington County, NJ (2026-12-28): the same form items from the
+    # county's own report PDFs, graded as Camden's.
+    'Burlington County NJ Health Department',
     # 2026-12-07: the three statewide sources that publish each inspection's
     # cited lines beside the official score: North Carolina (the county's
     # (P) / (Pf) / (C) and demerits per item), Florida (High Priority /

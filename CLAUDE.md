@@ -203,6 +203,10 @@ Department inspects, from each place's newest report PDF, since
 and Sussex County NJ (Newton, Sparta, Vernon, Hopatcong, Hardyston,
 Hamburg, Franklin, Andover, Branchville, Stanhope; the county's own
 inspection pages, each place's last three visits, since 2026-12-28)
+and Burlington County NJ (Mount Laurel, Evesham / Marlton, Willingboro,
+Medford, Moorestown, Burlington, Bordentown, Maple Shade, Cinnaminson,
+Mount Holly; the Health Department's own inspection list and a report PDF
+per inspection, visits since 2025, since 2026-12-28)
 and Monroe County IN (Bloomington, Ellettsville, Stinesville, Unionville;
 the Health Department's dashboard layer, the county's counts per visit and
 no findings, visits since April 2025, since 2026-12-14)
@@ -7617,6 +7621,70 @@ read yet. The ones worth building next:
   items marked COS alone) and read since (A 6, B 1, C 1). Tests:
   `tests/test_sussex_nj.py` (pages built in the site's layout, made-up
   places).
+- **Burlington County NJ is the county's own list by date and a report PDF
+  per inspection; the server's error page is asked for again.**
+  `fetch_burlington_nj` (`BCNJ_`, group 'Burlington County NJ', slugs
+  `burlingtonnj` / `burlingtoncountynj` / `mountlaurelnj` / `bcnj`, Sundays,
+  2026-12-28) reads bcnj.co.burlington.nj.us/Views/HealthInspections/ (no
+  robots.txt; "Updated each Monday"), a host apart from the county's main
+  site: the county stood on the dead-ends list as posting nothing until the
+  Association of Food and Drug Officials' directory of inspection sites
+  named the page (afdo.org/resources/online-inspection-reports: check it
+  before calling a county closed). The list is a DevExpress grid holding
+  EVERY program's inspections (food, pools, body art, mobile vendors), 50
+  rows a page. A form post with a start and an end date lists start <= day
+  < end (**the end day is not included**), three days at a time
+  (`BCNJ_CHUNK_DAYS`); when the pager counts more rows than the page drew,
+  the grid's own page-size request (a WebForms callback,
+  `BCNJ_PAGE_SIZE_CALL`, sent with that page's `callbackState`) answers up
+  to 200, a window past 200 is split in two, and the rows read must equal
+  the pager's count or the window is held. `Report?id=` builds the
+  inspection's PDF on request (about four seconds; text, read by
+  `_oc_pdf_text_rows` with a y tolerance of 4.5, so a box drawn 3 points
+  off its item stays on its row). Only the RISK-BASED INSPECTION REPORT
+  ships; another program's form is skipped by its title. It is New Jersey's
+  retail food form: items 1-24 (IN / OUT / N.O. / N/A / COS / REPEAT boxes)
+  and 25-53 (OUT / COS / REPEAT), a checked box taken to the nearest column
+  heading; "Additional Remarks" (a remark whose box is empty was not
+  chosen); and the "Fail Notes Summary", a row per N.J.A.C. 8:24 section
+  with the inspector's words under each cited item. Graded as Camden's
+  (`_cam_record`, `CAM_ITEM_FDA`, capped by the result: Conditionally
+  Satisfactory 79, Unsatisfactory 65). **"Satisfactory with Recall" is the
+  county's Satisfactory with a return visit booked for the items cited: no
+  cap, and its items count as on any report** (`BCNJ_RATINGS`; `results`
+  keeps the county's words). Reasons Annual, Re-inspection and Recall ship
+  (a recall's type reads 'Recall (re-check)' so the site's follow-up rule
+  knows it: a follow-up lowers a grade, never raises it); Pre-opening and
+  any other reason is skipped. An item marked out with no fail note ships
+  its form title; a fail note under an item in compliance is a note that
+  costs nothing, and is dropped on items 1 and 2 (the person in charge, the
+  certified manager), where it names them. **The report prints people's
+  names** (the inspector after "REHS:", the business owner, the certified
+  manager): the reader takes only the date, the reason, the result, the
+  grid, the remarks and the fail notes, and the source is in
+  `STRICT_NAME_SOURCES`. The server answers a report with its error page
+  now and then (9 of 56 on 2026-12-28, each read on a second ask three
+  seconds later): `_bcnj_fetch_report` asks up to `BCNJ_TRIES` (3) times,
+  one reader, and a report still unread holds its day. The list has no
+  permit type: names that are not food businesses go as Lake County's do
+  (`_lake_ships`), and a row with no street (a mobile vendor) is skipped.
+  History from `BCNJ_HISTORY_START` (2025-01-01; the list goes back to 2019
+  at least): about 3,400 rows a year at five seconds a report, so load half
+  a year a lane run; every run rereads `BCNJ_REREAD_DAYS` (21). No point
+  (geocoded), `metro` ''. Trial over December 2026: 160 rows listed, 129
+  inspections at 129 places shipped (15 not food businesses by name, 6
+  mobile vendors, 4 pools, 3 body art, 3 pre-opening; none unread): by the
+  form A 97, B 10, C 22, and the sitewide pest rule makes two of them an F
+  (rodent droppings). Its lines go through the strict names net
+  (`STRICT_NAME_SOURCES`; 15 of 376 lines changed before the form's
+  abbreviations and the county's towns went on `STRICT_NAME_PLAIN`, 3
+  after). The trial found a manager written 'First Beach': the net marked
+  the first name and kept the surname, a plain word, so `strict_unname` now
+  takes a Title-case word the Census surname list holds with the mark before
+  it (`STRICT_NAME_TAIL_RE`; not what a street, a town or a firm ends in:
+  `STRICT_NAME_TAIL_KEEP`), for every strict source. Tests:
+  `tests/test_burlington_nj.py` (list pages and report text built in the
+  site's layout, made-up places and people).
 - **Monroe County IN (Bloomington) publishes the county's Priority /
   Priority Foundation / Core counts per visit and no finding; the report
   PDFs sit where robots may not go.** `fetch_monroe_in` (`MNR_`: `MC_`,

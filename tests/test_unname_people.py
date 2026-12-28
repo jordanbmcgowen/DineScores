@@ -248,3 +248,19 @@ class StrictNetTests(unittest.TestCase):
         # never a first name on the plain list: it would let that name through
         dp._pn_load()
         self.assertFalse({'don', 'jack', 'joe', 'candy', 'wendy', 'taylor', 'mark'} & dp.STRICT_NAME_PLAIN)
+
+    def test_a_surname_that_is_a_word_goes_with_the_first_name_before_it(self):
+        # made-up people: 'Beach' and 'Baker' are plain words, so the net kept
+        # them after it had marked the first name
+        self.assertEqual(dp.strict_unname('The covering manager, Zzyra Beach, said the drain was blocked.'),
+                         'The covering manager, [name], said the drain was blocked.')
+        self.assertEqual(dp.strict_unname('Spoke with Zzyra Baker. Cooler at 45F.'),
+                         'Spoke with [name]. Cooler at 45F.')
+        # a street, a town or a firm keeps its last word
+        self.assertEqual(dp.strict_unname('Sink at the Zzyra Street door had no soap.'),
+                         'Sink at the [name] Street door had no soap.')
+        self.assertEqual(dp.strict_unname('Bread from Zzyra Bakery was not labeled.'),
+                         'Bread from [name] Bakery was not labeled.')
+        # a word that is no surname stays
+        self.assertEqual(dp.strict_unname('Observed Zzyra Thermometer reading 45F.'),
+                         'Observed [name] Thermometer reading 45F.')
