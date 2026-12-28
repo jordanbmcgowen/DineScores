@@ -28,6 +28,7 @@ export const SEARCH_PAGES = new Set([
   'https://data.cityofnewyork.us/resource/43nn-pn8j.json',
   'https://health.data.ny.gov/Health/Food-Service-Establishment-Last-Inspection/cnih-y5dw',
   'https://health.data.ny.gov/resource/cnih-y5dw.json',
+  'https://health.data.ny.gov/resource/2hcc-shji.json',
   'https://www.phin.state.ok.us/inspections',
   'https://foodscores.state.al.us',
   'https://www.rowletttx.gov/164/Food-Establishment-Health-Scores',
@@ -170,6 +171,8 @@ export const SEARCH_PREFIXES = [
   'https://fvhd.org/environmental-health/food/food-ratings/',
   // Stanislaus County CA: the county's page opens on a search for the place and day
   'https://secure.stancounty.com/foodinspections',
+  // Pasadena CA: the city's inspection site is a search by the place's name
+  'https://healthinspectionreports.cityofpasadena.net',
   // Weatherford TX: the permit site's license search, by the place's street
   'https://permits.weatherfordtx.gov/ActivitySearchTool',
   // Pearland TX: the city's results list, searched for the place's name

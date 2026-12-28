@@ -200,6 +200,9 @@ and Monmouth County NJ (Middletown, Howell, Asbury Park, Red Bank,
 Marlboro, Neptune, Hazlet, Holmdel; the 35 towns the county Health
 Department inspects, from each place's newest report PDF, since
 2026-12-14)
+and Sussex County NJ (Newton, Sparta, Vernon, Hopatcong, Hardyston,
+Hamburg, Franklin, Andover, Branchville, Stanhope; the county's own
+inspection pages, each place's last three visits, since 2026-12-28)
 and Monroe County IN (Bloomington, Ellettsville, Stinesville, Unionville;
 the Health Department's dashboard layer, the county's counts per visit and
 no findings, visits since April 2025, since 2026-12-14)
@@ -215,6 +218,12 @@ late July 2025, since 2026-12-14)
 and Morgan County IN (Martinsville, Mooresville, Monrovia, Morgantown,
 Paragon; the Health Department's Inspect2Go report PDFs, visits since
 January 2026, since 2026-12-22)
+and Fort Wayne / Allen County IN (Fort Wayne, New Haven, Leo-Cedarville,
+Grabill, Harlan, Monroeville, Roanoke; the Department of Health's own
+inspection search, routine visits since 2025, since 2026-12-28)
+and Boone County IN (Zionsville, Lebanon, Whitestown, Thorntown, Jamestown,
+Advance; the Health Department's report PDFs, routine visits and follow-ups
+since April 2025, since 2026-12-28)
 and Iowa statewide (Des Moines, Cedar Rapids, Davenport, Sioux City, Iowa
 City and every county; the state's old inspection site, frozen at
 2026-10-14, routine visits since October 2024, loaded by hand since
@@ -374,6 +383,9 @@ Kearney, Norfolk, Fremont, North Platte, Hastings, Columbus, Scottsbluff and
 every other town; the Department of Agriculture's inspection reports, which
 are images: read by the form's layout and checked against each report's own
 totals, visits since 2023, since 2026-12-28)
+and Pasadena CA (the city's own Public Health Department, not LA County's;
+its inspection site's scores and report PDFs, visits since November 2025,
+since 2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -1873,7 +1885,8 @@ people covered per unit of work:
   (CID fonts, new parser needed), ids dense in upload order; **Tulsa
   (693k)**: Tyler ColdFusion portal with an inert date filter, inspection-id
   enumeration only, every result 'Compliant'; **Pasadena CA (138k)**: JSON
-  permits + SSRS PDF reports; **Iowa statewide**: the new SAFHER (Appian)
+  permits + SSRS PDF reports (shipped 2026-12-28, see the Pasadena
+  invariant); **Iowa statewide**: the new SAFHER (Appian)
   portal, a fragile SAIL protocol plus PDFs; **Franklin County OH** (Columbus
   itself shipped 2026-12-22 from the department's new EnvisionConnect
   portal, see the EnvisionConnect invariant): Franklin County's Accela
@@ -6896,6 +6909,36 @@ read yet. The ones worth building next:
   places in 664 seconds, none unread; A 165, B 4, C 1 (the one Needs
   Improvement); 2 with no ZIP. Tests: `tests/test_pinal.py` (pages built in
   the site's markup, made-up places).
+- **New York State is read from the state's FULL inspection file, one row
+  per cited item** (since 2026-12-27). `fetch_nys` (group 'NY State', slugs
+  `nys` / `newyorkstate`, Sundays) reads `health.data.ny.gov` `2hcc-shji`
+  ("Food Service Establishment Inspections Beginning 2005"): a row per
+  cited item (`violation_item`, `violation_description`, `critical_violation`
+  'Critical Violation' / 'Not Critical Violation'), one 'None' row for a
+  clean visit, each row repeating the visit's totals, comments and place.
+  Until then it read `cnih-y5dw` ("Last Inspection", one row per active
+  permit, its newest visit): 18,485 operations with a 2026 visit against
+  31,907 in the full file (Nassau 870 vs 3,289, Westchester 905 vs 3,059,
+  Albany 406 vs 1,293, Dutchess 368 vs 1,284), and no history. Every one of
+  the last-inspection file's 1,721 visits since 2026-11-15 was in the full
+  file with the same operation id, day, name, address, municipality, ZIP and
+  totals, and the same lines item for item (`_nys_text_items` reads the old
+  text; checked 2026-12-27), so restaurant ids and source ids
+  (`nys_<operation>_<day>`) did not change. Rows group by operation and day
+  (`_nys_group`); a second visit of the same day (an 'Inspection' and a
+  'Re-Inspection', about one day in 3,000) is its own record, its type in
+  the source id. Scored as before on the official totals, 100 - 5 x
+  critical - non-critical; items sorted by number, each line once. Rows are
+  read newest first (`date_of_inspection DESC, :id`); a cap that cuts the
+  oldest day drops that day. A first load with no since date reads from
+  `NYS_HISTORY_START` (2025-01-01); a history chunk takes `until_date`
+  (`NYS_UNTIL_DATE` / `BACKFILL_UNTIL_DATE`) and is uncapped. Most newly seen
+  permits have no coordinates in the file (74 of 1,130 new visits from Nov
+  15 to Dec 27): the weekly run geocodes them, a backfill chunk leaves them
+  to the geocode backlog. Records link the visit's rows
+  (`?nys_health_operation_id=...&date_of_inspection=...`). Suffolk and Erie
+  counties and New York City are in neither file (their own sources).
+  Tests: `tests/test_nys_full.py` (rows in the file's shape, made-up places).
 - **Suffolk County NY posts one table of cited violations a year; a
   weekly run never loads one, and a place ships for good under its first
   spelling.** `fetch_suffolk` (`SFK_`, group 'Suffolk County NY', slugs
@@ -7360,6 +7403,40 @@ read yet. The ones worth building next:
   247 school, child care, hospital and care kitchens; a weekly run after it
   downloaded 351 files and shipped 235. Tests: `tests/test_monmouth.py`
   (PDF forms and pages built in the site's layout, made-up places).
+- **Sussex County NJ lists every facility at once and keeps each place's
+  last three visits.** `fetch_sussex_nj` (`SSX_`, group 'Sussex County NJ',
+  slugs `sussexnj` / `newtonnj` / `spartanj`, Sundays, 2026-12-28) reads
+  nj.healthinspections.us/sussex (no robots.txt), the vendor's older layout
+  of Camden County's site. Its date search ignores the dates and lists all
+  1,897 facilities, ten a page (about 190 pages, 1.8 s each), with each
+  one's last inspection; a run opens the facility pages whose last visit is
+  in the window (the last three visits, date, rating and report id) and then
+  the reports. The report is New Jersey's form F-35 in another layout: the
+  header's Type ('Inspection Routine', 'Inspection Follow-Up', 'Inspection
+  Field Investigation'), the rating, a grid with check images (an 'R' in the
+  OUT box is a repeat) and a row per item with its N.J.A.C. 8:24 section and
+  "Comments:". Graded as Camden's (`CAM_ITEM_FDA`, `_cam_item_tier`, capped
+  by the rating, Conditionally Satisfactory 79, Unsatisfactory 65); an item
+  marked OUT, or COS (corrected on site) alone, is cited, and one with no
+  comment ships its form title. A comment under an item in compliance (IN,
+  N.O.) is a note, not counted; items 1 and 2 (the person in charge, the
+  certified manager) name people, so their remarks are dropped. Routine visits and
+  follow-ups ship (a follow-up lowers a grade, never raises it); a field
+  investigation (a complaint) does not. **One reader at a time**
+  (`SSX_WORKERS` 1): the server answers 503 to a second reader at times,
+  and more often to the DineScores user agent than to the Chrome one the
+  vendor readers share (`_lake_get`). The list has no permit type: names
+  that are not food businesses go as Lake County's do (`_lake_ships`). A
+  facility page that does not read holds the window start; a report that
+  does not read holds its day. History: the last three visits since
+  `SSX_HISTORY_START` (2024-01-01); every run rereads `SSX_REREAD_DAYS`
+  (14). No point (geocoded), `metro` ''. Trial over visits of 2026-09-01 to
+  12-27: 231 inspections at 211 places (A 208, B 9, C 13, F 1; 210 routine,
+  21 follow-ups; 16 pre-operational visits and 1 field investigation left
+  out); 8 reports did not read then (remarks under items in compliance,
+  items marked COS alone) and read since (A 6, B 1, C 1). Tests:
+  `tests/test_sussex_nj.py` (pages built in the site's layout, made-up
+  places).
 - **Monroe County IN (Bloomington) publishes the county's Priority /
   Priority Foundation / Core counts per visit and no finding; the report
   PDFs sit where robots may not go.** `fetch_monroe_in` (`MNR_`: `MC_`,
@@ -7714,6 +7791,66 @@ read yet. The ones worth building next:
   opened, 268 records (A 179, B 62, C 20, F 3, 4 corrected follow-ups),
   none unread; 42 school kitchens. Tests: `tests/test_morgan_in.py`
   (synthetic PDFs, made-up places).
+- **Fort Wayne / Allen County IN has no list of places: a run sweeps the
+  search by street.** `fetch_allen_in` (`ALN_`, group 'Allen County IN',
+  slugs `allencounty` / `fortwayne` / `allenin`, Sundays, 2026-12-28) reads
+  allencountyhealthinspector.acfw.net (the Department of Health's CakePHP
+  site; a 404 robots.txt; it answered a Cloudflare 403 on 2026-12-03 and a
+  DineScores user agent since 2026-12-27). The search refuses fewer than
+  three characters, so a run posts every street string '100' to '999' and
+  some street words (`ALN_SWEEP`, 939 posts, about 13 minutes) and keeps
+  each food place once (2,081 on 2026-12-27; under `ALN_MIN_PLACES`, 1,500,
+  raises). A result's "Last Routine Inspection" picks the places whose page
+  is read; only ROUTINE visits ship (follow-ups, openings, complaints and
+  "Other" ship nothing). The report is Indiana's 410 IAC 7-26 form as two
+  lists, "Not In Compliance" and "In Compliance"; their sum must equal the
+  visit list's count, or the report is unread (logged, not held: it reads
+  the same next week). A cited item holds one "Section <n>: <words>" block
+  per section cited, each its own finding counted once per (item, section)
+  at the form item's usual tier (`_floyd_item_tier`), 100 - 5P - 2PF - C;
+  "To be corrected: 90 days" and "Follow-up required" are taken off. Item 2
+  (the certified manager) ships a fixed wording, as its words name the
+  manager. The site stores a few U+FFFD characters for lost apostrophes.
+  Reports on the older 7-24 form (before mid-2025) are left out. Trial of
+  2026-10-01 to 12-27: 294 routine visits, A 181, B 55, C 20, F 38; one
+  report with neither list. Tests: `tests/test_allen_in.py` (pages built in
+  the site's layout, made-up places).
+- **Boone County IN answers one request every 2.5 s, and asks for each
+  place by its exact name.** `fetch_boone_in` (`BNE_`, group 'Boone County
+  IN', slugs `boonein` / `zionsville` / `lebanonin`, Thursdays, 2026-12-28)
+  reads the Health Department's page on boonecounty.in.gov (WordPress;
+  robots.txt allows all): a select of every establishment name (1,359), and
+  two admin-ajax actions that take the page's nonce: `get_inspections`
+  (exact name: inspection id, date and permit; the owner's and inspector's
+  names in the answer are never read) and `get_inspection_pdf` (the report
+  as base64, about 900 KB). The page is cached for days with a stale nonce
+  in it ('nonce verification failed'), so it is asked for with a query
+  string of the run's time. **About a dozen quick requests get 403s**: one
+  request at a time, 2.5 s apart (`BNE_DELAY`; about 70 minutes a run), and
+  a 403 stops the run ('blocked', held). Permits BCH-F ship; BCH-M (mobile)
+  and BCH-T (event stands) and visits dated after today (the county typed
+  some into 2027) do not. The report (read with `_hdn_lines`): name, date,
+  permit, 'Establishment Address' on one line (town by `BNE_TOWNS`, else the
+  ZIP's), Purpose, 'P n PF n Core n R n', then the findings table: the 410
+  IAC 7-26 section, the tier and a repeat mark at the left, the section's
+  title and 'Comment: <words>' in the narrative column (a finding's title is
+  the lines above its 'Comment:' back to the wider gap that ends the one
+  before), then the signatures and the general 'Comments:' (the inspector's
+  notes, the initials signing them taken off). Each section once at the
+  printed tier, 100 - 5P - 2PF - C; the findings must equal the summary's
+  counts and each section must have its comment, or the report is unread
+  (logged, not held). Routine visits and follow-ups ship ('Violation
+  Follow-up' lowers a grade, never raises it); complaints and openings ship
+  nothing; a report citing a 7-24 section is the older rule and ships
+  nothing. History from `BNE_HISTORY_START` (2025-04-01, as Hendricks).
+  Owner, person in charge, certified food handler, e-mail and signature
+  lines are never read. Records link the search page (a report has no
+  address of its own); metro Indianapolis, no point (geocoded).
+  Trial of 2026-12-28 (visits since 2026-10-01, the full name sweep, 78
+  minutes, no 403): 83 inspections at 75 places (72 routine, 11 follow-ups;
+  A 72, B 6, C 3, F 2), 216 lines, one report whose address does not read,
+  5 inspector's sentences left out. Tests: `tests/test_boone_in.py` (report PDFs built in
+  the county's layout, made-up places and people).
 - **Mohave County AZ publishes a rating per inspection in a monthly PDF
   list; a rating is graded at the middle of its band.** `fetch_mohave`
   (`MOH_`, group 'Mohave County AZ', slugs `mohave` / `kingman` /
@@ -7998,6 +8135,81 @@ read yet. The ones worth building next:
   establishments listed, 136 routine reports, 86 shipped (A 82, B 4; 14
   school kitchens), none unread. Tests: `tests/test_alaska_dec.py` (rows
   and reports in the site's layout, made-up places and people).
+- **Pasadena CA is read from the city's own inspection site: the city's
+  score, its marks as the tiers, and a report's findings only when the
+  report checks.** `fetch_pasadena` (`PSD_`, group 'Pasadena CA', source
+  'Pasadena Public Health Department', slugs `pasadena` / `pasadenaca`,
+  Sundays, 2026-12-28). Pasadena (138k) has its own health department: LA
+  County's data never held it. Logged on 2026-12-11 as a Blazor app with
+  no plain requests; the city has since replaced it with
+  `healthinspectionreports.cityofpasadena.net`, a small page whose script
+  posts JSON to its own host (no robots.txt: the path is a 404; no cookie,
+  token, sign-in or challenge; the honest user agent).
+  `/Inspection/SearchPermits` needs a keyword: 'PASADENA' lists every
+  permit in about a second (982 on 2026-12-28) and the six ZIP codes
+  answer the same list, so either reading is the whole list
+  (`_psd_permits`); a one-letter keyword takes half a minute and fails,
+  and a body that carries `city` or `zipCode` as null is an error.
+  `/Inspection/GetInspections {entityId}` lists a permit's visits since the
+  city changed systems in late 2025 (number, day, the city's 0-100 score,
+  rating, type, status, the report's attachment), and
+  `/Inspection/DownloadReport` (a form post) answers the report PDF, read
+  with `_oc_pdf_text_rows`. Every run asks every kept permit for its list
+  (about 900 small requests, two at a time) and opens the reports of the
+  visits in its window. **The owner's company on a permit row and the
+  header every report page repeats (owner, inspector, certified food
+  manager) are never read; the signature page is never read; comment
+  sentences that say who the report was reviewed with or e-mailed to, a
+  phone number, a fee or a hearing never ship (`PSD_COMMENT_DROP_RE`), and
+  `unname_people` runs over the rest.** There are two report forms, told
+  apart by the header (a Score, or a 'Number of Violations'). The routine
+  form's first page is the state form's 49 items each with a mark (IN, N/A,
+  N/O, or MAJ / MIN / OUT when cited: priority, priority foundation, core,
+  labels only since the city's score ships as it is,
+  `jev_reader.SOURCE_TIER_SOURCES`); its details give each cited item's
+  standard text, which ends in its '(CHSC ...)' sections and never ships
+  (item 24's names "rats, mice, cockroaches, flies" on every report that
+  cites it), then the inspector's words. A finding is '<item title>: <the
+  inspector's words>'. It reads only when the items detailed are exactly
+  the items the summary marks, its inspection number is the list's and its
+  score is the list's. **A report filed twice lists the visit twice, and
+  the earlier filing can be a draft with nothing marked, scored 100:
+  `read()` takes the filing that carries the list's score
+  (`PSD_REPORTS_MAX` 4; one convention centre stand lists 24,234 report
+  rows on a single inspection, so never loop over an inspection's rows).**
+  The other form (a complaint visit, a reinspection) has no summary: each
+  item is a paragraph 'ITEM TITLE: standard text (CHSC ...)' and the words
+  follow; it reads only when it details as many items as its header
+  counts, and its items take the form's tier (1-24 priority foundation,
+  the rest core). A routine visit whose report does not check, has no
+  attachment or does not download ships on the city's score with no
+  findings (counted; a failed download is held and read again).
+  Verdicts, the standing owner rule: a rating of 'Closed' or a status of
+  'Permit Suspended' caps at 65 and ships as 'Closed', on a routine visit
+  or a complaint visit (which has no score and ships at the cap);
+  'Conditional Pass' caps at 79. **A closure needs its report: one whose
+  report did not read ships nothing, and so does a suspension over the
+  permit itself (nothing cited but items 47-49 and words about an unpaid
+  or expired permit, `PSD_PERMIT_CLOSURE_RE`), a fire or building work.
+  The city scores any suspension about 70, so shipping the number alone
+  would grade an unpaid bill a C.** A 'Permit Reinstatement' (or any
+  status 'Permit Reinstated') is the `cleared_to_reopen` follow-up, a
+  'Reinspection' rated 'No Violations Observed' the `violations_corrected`
+  one; other reinspections, incidental visits and owner investigations
+  ship nothing. Stadium and convention centre stands, theaters, vending and
+  micro markets, shops and fuel stations go by name (`PSD_EXCLUDED_NAME_RE`
+  plus the shared rules; 127 of 982 permits); schools, hospitals and care
+  homes ship tagged. Measured on 2026-12-28: 982 permits, 1,372 visits
+  since November 2025 (about 110 a month), 48 of 49 sampled reports read
+  (the one left is an owner investigation, which ships nothing anyway).
+  **Not read yet:** visits before the change of systems, which the same
+  host serves as plain JSON back to 2014 (`/Inspection/SearchEnvisionPermits`,
+  `/Inspection/GetEnvisionInspections`, each with its score and the
+  inspector's comment per item): match those places to current permits by
+  address before loading them, or every place ships twice. The card links
+  the site's search page (`SEARCH_PAGES`, `FOLLOWUP_DATASET_URLS`,
+  functions/_lib/followups.js). Tests: `python3 -m unittest
+  tests.test_pasadena`.
 - **Nebraska's state reports are images: they are read by the form's
   layout, and a report ships only when the findings read number its own
   totals table.** `fetch_nebraska_ag` (`NDA_`, group 'Nebraska Dept of

@@ -92,6 +92,7 @@ HEAVY = {'maricopa': 60, 'oklahoma': 60, 'saltlake': 50, 'baltimore': 25,
          'georgia': 30, 'healthspacewi': 45, 'kankakee': 10, 'houston': 30,
          'florida': 25, 'pennsylvania': 20, 'snohomish': 15, 'anchorage': 15,
          'ventura': 20, 'newhampshire': 10, 'michigan': 20, 'oregoncounties': 20,
+         'allencounty': 15, 'boonein': 75,
          # ~900 facility pages whatever the window: 0.6 s each on a good day,
          # 10 s on 2026-12-27, when the 20-minute default read 448 of 890
          'fresno': 30}

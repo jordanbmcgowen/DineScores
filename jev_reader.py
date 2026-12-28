@@ -1974,6 +1974,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # each form item and section once at its most severe, 100 - 5P - 2PF - C.
     'Floyd County Health Department (IN)',
     'Morgan County Health Department (IN)',
+    # Allen County IN (2026-12-27): no score published; each cited form item
+    # takes its usual tier (as Floyd's 2025 reports), once, 100 - 5P - 2PF - C.
+    'Allen County Department of Health (IN)',
+    'Boone County Health Department (IN)',
     # Adair County MO (2026-12-21): no score published; the department's
     # Critical / Non-Critical heading on each line (priority / core), each
     # Food Code section once, 100 - 5P - C.
@@ -2117,6 +2121,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
     # by the county's Evaluation.
     'Camden County NJ Department of Health',
+    # Sussex County, NJ (2026-12-28): the same New Jersey form, read as
+    # Camden's.
+    'Sussex County NJ Department of Environmental and Public Health Services',
     # Fairfax County VA (2026-12-10): no score; each report lists its cited
     # provisions under the department's Priority / Priority Foundation /
     # Core headings, each form item once (_ffx_fill).
@@ -2130,6 +2137,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Richardson Health Dept', 'NYS Department of Health',
     # Orange County's printable tags every item MAJ / MIN / OUT (OC_TAG_SEVERITY).
     'Orange County Health Care Agency',
+    # Pasadena CA (2026-12-28): the city's own 0-100 score and the MAJ / MIN /
+    # OUT mark its report prints on each item: never re-tiered or re-scored.
+    'Pasadena Public Health Department',
     # Omaha: the inspector's own P/PF/C totals score the inspection. Its name
     # ends in MHD_SOURCE_SUFFIX but it is not a MyHealthDepartment county, so
     # without this entry score_policy would let a re-tier re-score it.
@@ -2359,6 +2369,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # citation of its report PDF: never re-tiered or re-scored.
     'Floyd County Health Department (IN)',
     'Morgan County Health Department (IN)',
+    # Allen County IN (2026-12-27): each form item's usual tier, in the
+    # fetcher: never re-tiered or re-scored.
+    'Allen County Department of Health (IN)',
+    'Boone County Health Department (IN)',
     # Adair County MO (2026-12-21): the department's Critical /
     # Non-Critical heading: never re-tiered or re-scored.
     'Adair County MO Health Department',
@@ -2510,6 +2524,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
     # by the county's Evaluation.
     'Camden County NJ Department of Health',
+    # Sussex County, NJ (2026-12-28): the same New Jersey form, read as
+    # Camden's.
+    'Sussex County NJ Department of Environmental and Public Health Services',
     # 2026-12-07: the three statewide sources that publish each inspection's
     # cited lines beside the official score: North Carolina (the county's
     # (P) / (Pf) / (C) and demerits per item), Florida (High Priority /

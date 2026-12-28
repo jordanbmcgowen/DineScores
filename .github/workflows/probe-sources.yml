@@ -392,7 +392,7 @@ jobs:
           probe "SNHD list (Las Vegas)" 'https://www.southernnevadahealthdistrict.org/wp-json/snhd-eh-restaurants/v1/restaurants?per_page=1&page=1'
           probe "King County (r878-4sxa)" 'https://data.kingcounty.gov/resource/r878-4sxa.json?$limit=1'
           probe "Austin Socrata" 'https://datahub.austintexas.gov/resource/ecmv-9xxi.json?$limit=1'
-          probe "NY State Socrata" 'https://health.data.ny.gov/resource/cnih-y5dw.json?$limit=1'
+          probe "NY State Socrata" 'https://health.data.ny.gov/resource/2hcc-shji.json?$limit=1'
           probe "Houston Tyler portal" 'https://houston-tx.healthinspections.us/'
           # Sources added 2026-11. Probed only from a cloud container before
           # shipping; this is where GitHub-runner reachability gets settled.
