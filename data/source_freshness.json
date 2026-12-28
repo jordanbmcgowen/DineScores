@@ -1542,6 +1542,19 @@
    },
    "latest": "2026-10-28"
   },
+  "Nebraska Dept of Agriculture": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 295,
+    "run": "52192296758",
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
+  },
   "Nevada County CA": {
    "last_run": {
     "at": "2026-12-27",
@@ -2414,8 +2427,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T000805Z_weekly.jsonl.gz",
-  "counted_notes": 1,
+  "cache_file": "jev_20261228T002253Z_weekly.jsonl.gz",
+  "counted_notes": 10,
   "decide": [
    "hazard",
    "summary"
@@ -2426,52 +2439,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1,
-    "regex": 7
+    "jev": 362,
+    "regex": 1456
    },
    "summary": {
-    "jev": 8,
-    "regex": 0
+    "jev": 1635,
+    "regex": 183
    }
   },
-  "distinct_texts": 6,
-  "elapsed_s": 76.5,
+  "distinct_texts": 1714,
+  "elapsed_s": 108.2,
   "f_vs_regex": {
-   "agree": 7,
+   "agree": 287,
    "jev_only": 0,
-   "regex_only": 0
+   "regex_only": 2
   },
-  "lines": 8,
-  "lines_with_judgment": 8,
+  "lines": 1818,
+  "lines_with_judgment": 1818,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 5,
-   "hazard_verified_alone": 0,
-   "input_tokens": 7636,
-   "latency_max": 0.09752368927001953,
-   "latency_total": 0.09752368927001953,
-   "lines_asked": 6,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 4,
+   "hazard_not_asked": 1280,
+   "hazard_verified_alone": 32,
+   "input_tokens": 2411683,
+   "latency_max": 0.5397751331329346,
+   "latency_total": 23.741130352020264,
+   "lines_asked": 1713,
+   "lines_cached": 1,
    "lines_fallback": 0,
-   "lines_judged": 6,
+   "lines_judged": 1713,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 2125,
+   "output_tokens": 633075,
    "questions_asked": {
     "category": 0,
-    "hazard": 1,
-    "summary": 6
+    "hazard": 433,
+    "summary": 1713
    },
    "request_failures": 0,
-   "requests": 1
+   "requests": 175
   },
   "record_errors": 0,
-  "records": 1793,
-  "records_with_violations": 7,
+  "records": 295,
+  "records_with_violations": 289,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -7586,6 +7599,10 @@
   "Navajo County AZ Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-16"
+  },
+  "Nebraska Department of Agriculture": {
+   "group": "Nebraska Dept of Agriculture",
+   "latest": "2026-12-22"
   },
   "Nevada County Environmental Health (CA)": {
    "group": "Nevada County CA",
