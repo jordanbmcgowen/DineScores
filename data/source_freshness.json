@@ -79,6 +79,20 @@
    },
    "latest": "2026-11-24"
   },
+  "Allen County IN": {
+   "fail_streak": 0,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "0 place pages not read and 200 reports that do not read",
+    "latest": "2026-12-23",
+    "records": 2383,
+    "run": "52220447667",
+    "status": "error"
+   },
+   "latest": "2026-12-23"
+  },
   "Anchorage": {
    "last_run": {
     "at": "2026-12-27",
@@ -2518,7 +2532,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T073217Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T074025Z_weekly.jsonl.gz",
   "counted_notes": 26,
   "decide": [
    "hazard",
@@ -2530,52 +2544,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 259,
-    "regex": 1231
+    "jev": 2228,
+    "regex": 9243
    },
    "summary": {
-    "jev": 1361,
-    "regex": 129
+    "jev": 10067,
+    "regex": 1404
    }
   },
-  "distinct_texts": 1351,
-  "elapsed_s": 130.4,
+  "distinct_texts": 9954,
+  "elapsed_s": 270.9,
   "f_vs_regex": {
-   "agree": 471,
-   "jev_only": 6,
-   "regex_only": 2
+   "agree": 1767,
+   "jev_only": 5,
+   "regex_only": 4
   },
-  "lines": 1490,
-  "lines_with_judgment": 1490,
+  "lines": 11471,
+  "lines_with_judgment": 11471,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 1,
-   "hazard_verified_alone": 0,
-   "input_tokens": 1343,
-   "latency_max": 0.11550664901733398,
-   "latency_total": 0.11550664901733398,
-   "lines_asked": 1,
-   "lines_cached": 1350,
+   "hazard_changed_on_verify": 4,
+   "hazard_not_asked": 7409,
+   "hazard_verified_alone": 229,
+   "input_tokens": 14079920,
+   "latency_max": 0.4266805648803711,
+   "latency_total": 111.66608333587646,
+   "lines_asked": 9933,
+   "lines_cached": 21,
    "lines_fallback": 0,
-   "lines_judged": 1,
-   "lines_unnamed_alias": 42,
+   "lines_judged": 9933,
+   "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 343,
+   "output_tokens": 3697024,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 1
+    "hazard": 2524,
+    "summary": 9933
    },
    "request_failures": 0,
-   "requests": 1
+   "requests": 1057
   },
   "record_errors": 0,
-  "records": 567,
-  "records_with_violations": 479,
+  "records": 2383,
+  "records_with_violations": 1776,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3360,6 +3374,10 @@
     }
    },
    "latest": "2026-11-24"
+  },
+  "Allen County Department of Health (IN)": {
+   "group": "Allen County IN",
+   "latest": "2026-12-23"
   },
   "Allen County OH Health Dept": {
    "group": "MHD Ohio counties",
