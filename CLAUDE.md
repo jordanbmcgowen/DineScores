@@ -395,6 +395,10 @@ and Pasadena CA (the city's own Public Health Department, not LA County's;
 its inspection site's scores and report PDFs, visits since November 2025,
 and the city's previous system for a place's visits of 2023 to 2025, since
 2026-12-28)
+and Riverside County CA (Riverside, Moreno Valley, Corona, Temecula,
+Murrieta, Hemet, Indio, Palm Springs; the county's public 60-day lists of
+inspections that scored under 90 and of closures: failed inspections and
+closures only, a place that passes is never listed, since 2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -664,7 +668,7 @@ Cloudflare Pages builds on deploy, serves public/
   Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, San Angelo, Rosenberg, Greenville TX, Mobile County AL, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
-  (Austin's visits not yet read from its portal, Sacramento, Monroe County IN) it links that site (`src/detailsRequest.js`, keyed by
+  (Austin's visits not yet read from its portal, Sacramento, Monroe County IN, Riverside County CA) it links that site (`src/detailsRequest.js`, keyed by
   source label, then source URL; `node tests/test_details_request.mjs`;
   `official_record` via `records_request` / `department_search`). Drop a
   source from the table once its findings ship. The restaurant page does the same, and lists
@@ -8203,6 +8207,37 @@ read yet. The ones worth building next:
   establishments listed, 136 routine reports, 86 shipped (A 82, B 4; 14
   school kitchens), none unread. Tests: `tests/test_alaska_dec.py` (rows
   and reports in the site's layout, made-up places and people).
+- **Riverside County CA ships failed inspections and closures only, from
+  the county's public 60-day lists.** `fetch_riverside` (`RVC_`, group
+  'Riverside County CA', source 'Riverside County Department of
+  Environmental Health', slugs `riverside` / `riversidecounty` /
+  `riversideca`, Sundays and Thursdays). The county's grading site and both
+  report archives answer a bot challenge and are never read; its Power BI
+  "publish to web" report ("Public - Downgrade List", the Farmers Branch
+  service, read as DineScores) holds a Downgrade Table (every inspection of
+  the last 60 days that scored under 90, with the re-inspection's day and
+  score) and a Closure Table (reason, closure date, reopened date), each
+  with a map point and, through its 'Link Table', a link to the county's
+  report PDF, which ships as the record's link and is never opened here.
+  **A place that passes never appears**: `src/sourceNotes.js` says so on the
+  card, the restaurant page, `/api/v1` (`source_note`) and, since this
+  source, the city page of a town whose main department has a note. A
+  downgrade ships on the county's score ('Grade B'); a closure for a health
+  hazard (pests, sewage, water, hot water, plumbing) is an F (the 65 cap on
+  that day's inspection, or 65 alone), each reason a finding 'Closed by
+  Riverside County: <reason>.'; a closure over a permit, building work, a
+  fire, 'Other' or no reason ships nothing, and a reason the fetcher does
+  not know ships nothing and turns the group red. The Reopened Date (or,
+  when blank, a re-inspection that earned an A) is `cleared_to_reopen`; a
+  re-inspection that earned an A with no closure is `violations_corrected`.
+  The county's own filter on a table goes with the query (it hides a name),
+  and a filter the fetcher cannot send raises. Every run ships every row
+  (60 days is all there is); ids are a hash of name, address and day. A
+  record ages: nothing replaces a B or a C when the place later passes,
+  which the note says. The full records (about 11,000 facilities) need the
+  county to allow the crawler or send an extract
+  (docs/coverage-dead-ends.md). Tests: `python3 -m unittest
+  tests.test_riverside`.
 - **Pasadena CA is read from the city's own inspection site: the city's
   score, its marks as the tiers, and a report's findings only when the
   report checks.** `fetch_pasadena` (`PSD_`, group 'Pasadena CA', source

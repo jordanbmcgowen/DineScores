@@ -302,6 +302,16 @@ export const DETAILS_SOURCES = [
     agency: 'the Erie County Department of Health',
     url: 'https://eriecountypa.viewpointcloud.com/search',
   },
+  {
+    // The county's public lists give the score and the closure reason; each
+    // inspection's report is on its Facility Records Portal, which turns
+    // robots away (2026-12-28), so a reader opens it there.
+    sources: ['Riverside County Department of Environmental Health'],
+    urlPrefix: 'https://weblink.rivcoeh.org/',
+    how: 'online',
+    agency: 'Riverside County',
+    url: 'https://weblink.rivcoeh.org/',
+  },
 ];
 
 /**

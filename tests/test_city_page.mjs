@@ -149,6 +149,17 @@ await test('dates on the page are the data\'s, never the build\'s', () => {
   assert.match(html, /Newest inspection/);
 });
 
+await test('a city page says how its main health department publishes, when that changes how grades read', () => {
+  const rows = [1, 2, 3, 4].map(i => ({
+    id: hex(i), name: `P${i}`, vetted_grade: i === 1 ? 'F' : 'B', weighted_score: i === 1 ? 65 : 84, inspection_date: ago(10 + i),
+    source: i === 4 ? 'X Dept' : 'Riverside County Department of Environmental Health',
+  }));
+  const html = renderCityDbPage({ state: 'CA', slug: 'hemet', name: 'Hemet', rows, now: NOW });
+  assert.match(html, /Riverside County posts only the inspections that scored under 90 and the places it closed/);
+  const plain = rows.map(r => ({ ...r, source: 'X Dept' }));
+  assert.doesNotMatch(renderCityDbPage({ state: 'CA', slug: 'hemet', name: 'Hemet', rows: plain, now: NOW }), /posts only/);
+});
+
 await test('names are escaped', () => {
   const rows = [1, 2, 3].map(i => ({ id: hex(i), name: i === 1 ? '<script>alert(1)</script> Cafe' : `P${i}`, address: '"><b>', vetted_grade: 'A', weighted_score: 95, inspection_date: ago(3) }));
   const html = renderCityDbPage({ state: 'GA', slug: 'suwanee', name: 'Suwanee', rows, now: NOW });

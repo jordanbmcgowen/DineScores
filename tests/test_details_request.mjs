@@ -37,6 +37,8 @@ test('falls back to the source URL', () => {
   assert.equal(detailsSource({ source: 'Erie County Department of Health (PA)' }).url, 'https://eriecountypa.viewpointcloud.com/search');
   assert.equal(detailsSource({ url: 'https://eriecountypa.gov/food-facility-inspection-reports/' }).how, 'online');
   assert.equal(detailsSource({ source: 'Erie County Department of Health (NY)' }), null);
+  assert.equal(detailsSource({ source: 'Riverside County Department of Environmental Health' }).how, 'online');
+  assert.equal(detailsSource({ url: 'https://weblink.rivcoeh.org/LFAPI/OpenDoc/1' }).agency, 'Riverside County');
 });
 
 test('a source that publishes findings, or none at all, is null', () => {
