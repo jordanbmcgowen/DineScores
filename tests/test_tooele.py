@@ -92,5 +92,74 @@ class TooeleTests(unittest.TestCase):
         self.assertEqual(second['source_id'], 'too_45-000001_20260514_2')
 
 
+def popup_cell(record_id, shown):
+    """A comments cell as the site writes a long one: the first 100
+    characters and '...', the whole comment behind a rollover popup."""
+    call = ('PageMethods.GetRecordFieldValue(\\&quot;sample.Business.INSPECTION_VIOLATIONTable, sample.Business'
+            f'\\&quot;,\\&quot;%3ckey%3e%3cv%3e{record_id}%3c%2fv%3e%3c%2fkey%3e\\&quot;, \\&quot;COMMENTS\\&quot;, '
+            '\\&quot;COMMENTS\\&quot;, \\&quot;Comments\\&quot;, false, 200, 300, true, PopupDisplayWindowCallBackWith20);')
+    return f"<span><a onmouseover='SaveMousePosition(event); delayRolloverPopup(&quot;{call}&quot;, 500);'>{shown}</a></span>"
+
+
+class FakeResponse:
+    def __init__(self, status, payload):
+        self.status_code, self.payload = status, payload
+
+    def json(self):
+        return self.payload
+
+
+class FakeSession:
+    def __init__(self, whole):
+        self.whole, self.calls = whole, []
+
+    def post(self, url, **kw):
+        import json
+        body = json.loads(kw['data'])
+        self.calls.append((url, body['recordID']))
+        text = self.whole.get(body['recordID'])
+        return FakeResponse(200, {'d': ['Comments', text, False, 300, 200, True, None]} if text else {'d': None})
+
+
+class WholeCommentTests(unittest.TestCase):
+    """The comments column cuts a long comment at 100 characters; the whole
+    comment is read from the page's popup method (Jordan's rule: an
+    inspector's notes are never cut)."""
+
+    LONG = ('Ensure you have a written procedure for employees to follow when responding to diarrheal events. '
+            'The current plan addresses vomit events only.')
+
+    def page(self):
+        return violations_page([('2-501.11', 'CLEAN-UP for VOMITING and DIARRHEAL EVENTS',
+                                 popup_cell(11, self.LONG[:100] + '...')),
+                                ('4-501.11', 'GOOD REPAIR', 'Door gasket torn on the reach-in.')])
+
+    def test_keys_line_up_with_the_lines(self):
+        lines, keys = dp._too_violations(self.page(), keys=True)
+        self.assertEqual(lines[0][2], self.LONG[:100] + '...')
+        self.assertEqual(keys[0][1], '%3ckey%3e%3cv%3e11%3c%2fv%3e%3c%2fkey%3e')
+        self.assertIsNone(keys[1])
+
+    def test_a_cut_comment_is_read_whole(self):
+        lines, keys = dp._too_violations(self.page(), keys=True)
+        session = FakeSession({'%3ckey%3e%3cv%3e11%3c%2fv%3e%3c%2fkey%3e': self.LONG})
+        out, left = dp._too_whole_comments(session, 'https://x/ShowViolationsTable.aspx?a=1', lines, keys)
+        self.assertEqual((out[0][2], left), (self.LONG, 0))
+        self.assertEqual(out[1], lines[1])
+        self.assertEqual(session.calls[0][0], 'https://x/ShowViolationsTable.aspx/GetRecordFieldValue')
+        self.assertEqual(len(session.calls), 1, 'a short comment is not asked for')
+
+    def test_a_popup_that_fails_leaves_the_comment_and_counts_it(self):
+        lines, keys = dp._too_violations(self.page(), keys=True)
+        out, left = dp._too_whole_comments(FakeSession({}), 'https://x/p.aspx', lines, keys)
+        self.assertEqual((out, left), (lines, 1))
+
+    def test_another_comment_is_never_put_in_its_place(self):
+        lines, keys = dp._too_violations(self.page(), keys=True)
+        session = FakeSession({'%3ckey%3e%3cv%3e11%3c%2fv%3e%3c%2fkey%3e': 'Sliced ham at 47 F in the prep cooler.'})
+        out, left = dp._too_whole_comments(session, 'https://x/p.aspx', lines, keys)
+        self.assertEqual((out[0][2], left), (lines[0][2], 1))
+
+
 if __name__ == '__main__':
     unittest.main()
