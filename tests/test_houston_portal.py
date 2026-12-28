@@ -120,6 +120,26 @@ class HoustonPortalTest(unittest.TestCase):
                       'Ice machine QUARANTINED until cleaned', ''):
             self.assertEqual(un(plain), plain)
 
+    def test_wichita_falls_unname(self):
+        # the same net on Wichita Falls' comments, with its own word list
+        # (the names here are made up)
+        un = dp._wfalls_unname
+        self.assertIs(dp.HH_PORTALS['wichitafalls']['comment_fn'], un)
+        # the shared scrub writes 'staff' for the tail of a list it knows
+        self.assertEqual(un('Employees Odalys, Bertram, Quinlan could not provide food handler cards'),
+                         'Employees [name], staff could not provide food handler cards')
+        # a made-up name one typing slip from a word is still a name here
+        self.assertNotIn('Deonta', un('Gloves were changed by Deonta before handling raw chicken'))
+        self.assertEqual(un('Jasmine V, Odalys could not provide valid cards'),
+                         '[name], [name] could not provide valid cards')
+        self.assertEqual(un('UPDATE: Bertram via phone stated the part was ordered'),
+                         'UPDATE: [name] via phone stated the part was ordered')
+        for plain in ('Observed multiple flies in the kitchen area, Terminix is used for pest control',
+                      'Thermometer not observed (Hotpoint freezer in the back)',
+                      'Jasmine rice stored on the floor of the walk-in cooler',
+                      'The Wichita Falls-Wichita County Public Health District requires a CFM'):
+            self.assertEqual(un(plain), plain)
+
     def test_address(self):
         split = dp._hou_split_address
         self.assertEqual(split('3407 MONTROSE BLVD, B3A HOUISTON TX 77006'),

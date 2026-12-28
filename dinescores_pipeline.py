@@ -57138,6 +57138,9 @@ nobu bomb arizona supernova earthcraft juicery customportal kungfu gulfton bisso
 sysco ecolab costco heb kroger walmart starbucks cintas hobart'''.split())
 HOU_PAREN_RE = re.compile(r'\(([^()]*)\)')
 HOU_NAME_ITEM_RE = re.compile(r"\[name\]|[A-Za-z][A-Za-z'\u2019-]*(?: [A-Za-z][A-Za-z'\u2019-]*)?")
+# a first name with a last initial ("Jasmine V, ..."): the net keeps a
+# first name that opens a sentence and is a plain word too
+HH_NAME_INITIAL_RE = re.compile(r"\b([A-Z][a-z]+) [A-Z]\b(?=\s*[,.;]|\s+(?:and|&)\b)")
 
 
 def _hou_name_lists(text):
@@ -57159,11 +57162,31 @@ def _hou_name_lists(text):
     return HOU_PAREN_RE.sub(fix, text)
 
 
-def _hou_unname(text):
-    """An inspector's comment with staff names written '[name]' (see above)."""
+def _hh_strict_unname(text, plain):
+    """A portal comment with staff names written '[name]': the shared
+    scrub, a first name with a last initial, the strict net with the
+    portal's own plain words, then a bracketed list with one name marked
+    has them all marked. Comments typed in capitals: a word in capitals
+    stays when the Census lists do not hold it and it has four letters or
+    fewer (an abbreviation) or is one typing slip from a plain word
+    ('QUARINTINED'); not `scanned`, which lets a typed name of six letters
+    or more one slip from a plain word through in any case."""
     if not text:
         return text
-    return _hou_name_lists(mark_unknown_names(unname_people(text), HOU_PLAIN_WORDS, scanned=True))
+    _pn_load()
+    t = unname_people(text)
+    t = HH_NAME_INITIAL_RE.sub(lambda m: PN_MARK if m.group(1).lower() in PN_FIRST else m.group(0), t)
+    caps = set()
+    for w in re.findall(r"\b[A-Z][A-Z'\u2019]+\b", t):
+        lw = re.split(r"['\u2019]", w.lower())[0]
+        if lw and lw not in PN_FIRST and lw not in PN_LAST and (len(lw) <= 4 or _pn_one_slip(lw)):
+            caps.add(lw)
+    return _hou_name_lists(mark_unknown_names(t, plain | caps if caps else plain))
+
+
+def _hou_unname(text):
+    """An inspector's comment with staff names written '[name]' (see above)."""
+    return _hh_strict_unname(text, HOU_PLAIN_WORDS)
 
 
 HH_PORTALS['houstonhh'] = {
@@ -57185,6 +57208,28 @@ HH_PORTALS['houstonhh'] = {
     'comment_fn': _hou_unname,
     'supersedes': 'hou_',
 }
+
+
+# Wichita Falls' comments name staff too (read 2026-12-28: about 40 people
+# in 15 of its ~1,900 stored comments since 2024-08, "Employees <a>, <b>,
+# <c> ... could not provide", "<first> <last initial>", "UPDATE: <name> via
+# phone stated"), so they end in the same net as Houston's with this list:
+# the city and district, brands, equipment makers and typing slips seen in
+# them. Surnames that are brands (Campbell's soup, a Thomson freezer) and
+# first names that are words ('Don' gloves) stay off it.
+WFALLS_PLAIN_WORDS = frozenset('''wichita falls wfisd wfwcphd wfwc tx texas cfm fh pic fda tfer jan feb mar apr jun jul
+aug sep sept oct nov dec bobs mccafe rentakil starkist cheetos roma thanksgiving lifetime caravell dollar mk dusty
+tilework dinex whirl fridigaire chronic reliance terminix parkview gherkins amana aerobic tice cer thw dad elm
+bud saver sheppard favor olaf gridiron homespun lowes christmas similac sprites cuates marshals advantico
+manifests lighing itemes refrigeator refrigarator premimum gnants certifi certificat evidenc emplyees mnager cocacola levella groutlines silverking hotpoint flonase sysco ecolab cintas hobart'''.split())
+
+
+def _wfalls_unname(text):
+    """A Wichita Falls comment with staff names written '[name]' (see above)."""
+    return _hh_strict_unname(text, WFALLS_PLAIN_WORDS)
+
+
+HH_PORTALS['wichitafalls']['comment_fn'] = _wfalls_unname
 
 
 def fetch_houston_portal(since_date=None, limit=None):
