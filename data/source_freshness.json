@@ -846,11 +846,11 @@
     "alert": false,
     "at": "2026-12-28",
     "backfill": true,
-    "detail": "Adams County Health and Human Services: fetch deadline reached; Ashland County Health and Human Services: fetch deadline reached; Barron County Department of Health and Human Services: fetch deadline reached; Bayfield County Health Department: fetch deadline reached; Buffalo County Health Department",
-    "latest": "2026-12-21",
-    "records": 7723,
-    "run": "52193113505",
-    "status": "error"
+    "detail": "",
+    "latest": "2026-12-16",
+    "records": 436,
+    "run": "52226464211",
+    "status": "ok"
    },
    "latest": "2026-12-21"
   },
@@ -2513,8 +2513,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T053646Z_weekly.jsonl.gz",
-  "counted_notes": 151,
+  "cache_file": "jev_20261228T055642Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2525,52 +2524,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1849,
-    "regex": 14480
+    "jev": 324,
+    "regex": 1008
    },
    "summary": {
-    "jev": 15238,
-    "regex": 1091
+    "jev": 1195,
+    "regex": 137
    }
   },
-  "distinct_texts": 12205,
-  "elapsed_s": 132.8,
+  "distinct_texts": 1189,
+  "elapsed_s": 107.7,
   "f_vs_regex": {
-   "agree": 3044,
-   "jev_only": 3,
-   "regex_only": 14
+   "agree": 284,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 16329,
-  "lines_with_judgment": 16329,
+  "lines": 1332,
+  "lines_with_judgment": 1332,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 1851,
-   "hazard_verified_alone": 47,
-   "input_tokens": 2746000,
-   "latency_max": 0.2852356433868408,
-   "latency_total": 35.320069789886475,
-   "lines_asked": 2117,
-   "lines_cached": 10088,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 991,
+   "hazard_verified_alone": 4,
+   "input_tokens": 1390124,
+   "latency_max": 0.31226682662963867,
+   "latency_total": 12.470751762390137,
+   "lines_asked": 1124,
+   "lines_cached": 65,
    "lines_fallback": 0,
-   "lines_judged": 2117,
-   "lines_unnamed_alias": 509,
+   "lines_judged": 1124,
+   "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 763452,
+   "output_tokens": 396333,
    "questions_asked": {
     "category": 0,
-    "hazard": 266,
-    "summary": 2117
+    "hazard": 133,
+    "summary": 1124
    },
    "request_failures": 0,
-   "requests": 224
+   "requests": 98
   },
   "record_errors": 0,
-  "records": 3383,
-  "records_with_violations": 3061,
+  "records": 436,
+  "records_with_violations": 284,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -5481,6 +5480,10 @@
    ],
    "group": "Jefferson County AL",
    "latest": "2026-12-22"
+  },
+  "Jefferson County Environmental Public Health Consortium (WI)": {
+   "group": "HealthSpace Wisconsin",
+   "latest": "2026-12-16"
   },
   "Jefferson County OR Health Dept": {
    "group": "MHD Oregon counties",
