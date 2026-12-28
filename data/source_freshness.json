@@ -1932,12 +1932,12 @@
   "Salt Lake County": {
    "last_run": {
     "alert": false,
-    "at": "2026-12-25",
+    "at": "2026-12-28",
     "backfill": true,
     "detail": "",
     "latest": "2026-12-23",
-    "records": 12644,
-    "run": "51745220491",
+    "records": 88,
+    "run": "52215396437",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -2513,7 +2513,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T045938Z_weekly.jsonl.gz",
+  "cache_file": null,
   "counted_notes": 1,
   "decide": [
    "hazard",
@@ -2525,52 +2525,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1324,
-    "regex": 5643
+    "jev": 260,
+    "regex": 159
    },
    "summary": {
-    "jev": 6161,
-    "regex": 806
+    "jev": 387,
+    "regex": 32
    }
   },
-  "distinct_texts": 6610,
-  "elapsed_s": 138.2,
+  "distinct_texts": 220,
+  "elapsed_s": 80.8,
   "f_vs_regex": {
-   "agree": 1188,
-   "jev_only": 7,
-   "regex_only": 1
+   "agree": 82,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 6967,
-  "lines_with_judgment": 6967,
+  "lines": 419,
+  "lines_with_judgment": 419,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 4554,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 0,
    "hazard_verified_alone": 268,
-   "input_tokens": 9063269,
-   "latency_max": 0.4924170970916748,
-   "latency_total": 116.63525128364563,
-   "lines_asked": 6173,
-   "lines_cached": 437,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 220,
    "lines_fallback": 0,
-   "lines_judged": 6173,
-   "lines_unnamed_alias": 3,
+   "lines_judged": 0,
+   "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 2354113,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 1619,
-    "summary": 6173
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 783
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 1319,
-  "records_with_violations": 1196,
+  "records": 88,
+  "records_with_violations": 82,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
