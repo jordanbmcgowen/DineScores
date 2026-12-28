@@ -39001,6 +39001,210 @@ def fetch_new_hampshire(since_date=None, limit=None):
     log.info(f"{NH_GROUP}: {len(results)} full inspections")
     return results
 
+# ─── DOVER, NH (the city's inspection map layer: letter grades) ──────────────
+# Dover is one of New Hampshire's 15 self-inspecting towns, so the state's
+# list (NH_ above) does not reach it. The city's Health Inspection page
+# (DVR_PAGE) embeds an ArcGIS web map whose layer, HealthInspectionsView
+# (DVR_LAYER, an anonymous hosted view), lists every licensed place (211 on
+# 2026-12-28): its name (EstabName), its street with no town (FullAddress,
+# from the city's address points), its LATEST inspection's date (InspectDate,
+# midnight Eastern) and letter (Score) and a point. The page gives the
+# city's scale, the state's scoring form: 90-100 A, 80-89 B, 70-79 C, and
+# below 70 "would require immediate intervention" (the layer's D). There is
+# no number and no finding: the letters ship at the middle of DineScores'
+# band for the same letter (DVR_LETTER_SCORE: A 95, B 85, C 75, D 65, an F;
+# the owner's rule for letter-only sources, 2026-12-12), `original_score`
+# None and `results` 'Grade <letter>'. A place with no letter yet (4 on
+# 2026-12-28) ships nothing; any other value raises (a skipped D would
+# leave a place on its better grade). 2026-12-28: A 191, B 11, C 4, D 1,
+# dated 2021 to 2026 (193 in 2026).
+# The layer is read whole every run and the rows dated in the window ship,
+# never later than DVR_REREAD_DAYS ago; history builds up week by week, as
+# the layer keeps only each place's latest visit. A short layer (under
+# DVR_MIN_ROWS) or one read short of its count raises.
+# Names are the city's: a company before '•' goes ('JFE Franchising Inc •
+# Snowfox' ships 'Snowfox'), '<company> dba <name>' ships the trade name, and
+# a trailing legal suffix goes with the owner's name before it ('Dover
+# Travel Stop, R&P Singh, L.L.C.' ships 'Dover Travel Stop'). Shops with no
+# kitchen (a pharmacy, hardware, paint, a cigar or beer store), hotels, the
+# county jail, a warehouse, a pasta plant, pantries, lodge, legion and church
+# halls, ball-field and arena stands and anything mobile go by name
+# (DVR_EXCLUDED_NAME_RE and the city-table rules); schools, care homes, the
+# senior centre and the hospital's cafés ship tagged. Every street address in
+# Dover is ZIP 03820 (03821 and 03822 are PO boxes).
+DVR_GROUP = 'Dover NH'
+DVR_SOURCE = 'City of Dover Health Inspection (NH)'
+DVR_PAGE = ('https://www.dover.nh.gov/government/city-operations/planning/inspection-services/'
+            'health-inspection/')
+DVR_LAYER = ('https://services7.arcgis.com/TU3PYSEKN2lZWCyH/arcgis/rest/services/'
+             'HealthInspectionsView/FeatureServer/0')
+DVR_NAME_FIELD = 'Dover_DBO_HealthInspections_201'
+DVR_SCORE_FIELD = 'Dover_DBO_HealthInspections_202'
+DVR_DATE_FIELD = 'Dover_DBO_HealthInspections_203'
+DVR_ADDRESS_FIELD = 'DoverVersion_DBO_AddressPoints_'
+DVR_LETTER_SCORE = {'A': 95, 'B': 85, 'C': 75, 'D': 65}
+DVR_ZIP = '03820'
+DVR_REREAD_DAYS = 120
+DVR_TEST_WINDOW_DAYS = 365
+DVR_HISTORY_START = '2020-01-01'
+DVR_MIN_ROWS = 150                     # 211 places on 2026-12-28
+DVR_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:house of correction|jail|hardware|paint|varnish|manufacturing|warehouse|distribution center|"
+    r"herbal|discount beverages?|pantry|daily bread|arena|field|mobile|food truck|trailer)\b", re.I)
+DVR_CARE_RE = re.compile(
+    r"\b(?:rehab\w*|living cent(?:er|re)|senior care|assisted living|children'?s home|rest home|"
+    r"retirement)\b", re.I)
+DVR_COMPANY_RE = re.compile(r'\b(?:inc|llc|l\.l\.c|corp|co|ltd)\b\.?', re.I)
+DVR_OWNER_SUFFIX_RE = re.compile(
+    r'^(?P<name>[^,]+?),\s*(?P<owner>[^,]+?),?\s*(?:l\.?\s?l\.?\s?c|inc|corp|ltd)\.?\s*$', re.I)
+
+
+def _dvr_name(raw):
+    """A Dover place's name (see the section notes)."""
+    n = ' '.join(str(raw or '').split())
+    if '•' in n:
+        before, after = (p.strip(' ,.-') for p in n.split('•', 1))
+        if after and DVR_COMPANY_RE.search(before):
+            n = after
+    m = DVR_OWNER_SUFFIX_RE.match(n)
+    if m and not DVR_COMPANY_RE.fullmatch(m.group('owner').strip()):
+        n = m.group('name')
+    n = _sheet_trade_name(n)
+    if n == n.upper():
+        n = _wm_title(n)
+    n = re.sub(r'\(\s+', '(', re.sub(r'\s+\)', ')', n))
+    return ' '.join(SGN_SUFFIX_RE.sub('', n).split()).strip(' ,.-')
+
+
+def _dvr_ships(name):
+    """(ships, why not, kind) for a Dover place by its name."""
+    if DVR_EXCLUDED_NAME_RE.search(name) or CITYTBL_EXCLUDED_NAME_RE.search(name):
+        return False, 'not a restaurant kitchen (by name)', ''
+    if (SGN_EXCLUDED_NAME_RE.search(name) or CITYTBL_HOTEL_RE.search(name)) \
+            and not CITYTBL_FOOD_WORD_RE.search(name):
+        return False, 'shop or hotel (by name)', ''
+    kind = institution_kind(name, state='NH') or ('care' if DVR_CARE_RE.search(name) else '')
+    if not kind and SJT_CHURCH_RE.search(name):
+        return False, 'church or lodge hall', ''
+    if institution_excluded(name):
+        return False, 'jail, pantry or warehouse', ''
+    return True, '', kind
+
+
+def _dvr_score(cell):
+    """(risk, original, results) for the layer's letter, None when there is none yet."""
+    c = ' '.join(str(cell or '').split()).upper()
+    if not c:
+        return None
+    if c not in DVR_LETTER_SCORE:
+        raise RuntimeError(f"{DVR_GROUP}: unknown grade {cell!r}; not shipping")
+    return DVR_LETTER_SCORE[c], None, f'Grade {c}'
+
+
+def fetch_dover_nh(since_date=None, limit=None):
+    """
+    Fetch Dover, NH from the city's inspection map layer (see the section
+    notes): every place each run, the latest visits dated in the window
+    shipped. With a since_date the window never starts later than
+    DVR_REREAD_DAYS ago; without one, the last DVR_TEST_WINDOW_DAYS when
+    `limit` is set, else everything from DVR_HISTORY_START. Returns
+    oldest-first records; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=DVR_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=DVR_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else DVR_HISTORY_START)
+    since = max(since, DVR_HISTORY_START)
+    today = datetime.now().strftime('%Y-%m-%d')
+    log.info(f"Fetching {DVR_GROUP} data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(DVR_GROUP, 'skipped', 'fetch deadline reached before the layer was read')
+        return []
+    expected = _tx_layer_count(DVR_LAYER, '1=1', DVR_GROUP)
+    try:
+        rows = _arcgis_query_all(DVR_LAYER, where='1=1', out_fields='*', page_size=1000, strict=True)
+    except Exception as e:
+        raise RuntimeError(f'{DVR_GROUP}: layer unreadable ({e}); nothing shipped') from e
+    if len(rows) < expected:
+        raise RuntimeError(f'{DVR_GROUP}: read {len(rows)} of {expected} rows; not shipping a partial layer')
+    if len(rows) < DVR_MIN_ROWS:
+        raise RuntimeError(f'{DVR_GROUP}: only {len(rows)} places on the layer (under {DVR_MIN_ROWS}); '
+                           f'not shipping')
+
+    records, seen, newest = [], set(), ''
+    skipped, letters = defaultdict(int), defaultdict(int)
+    for f in rows:
+        a = f.get('attributes') if isinstance(f, dict) else None
+        if not isinstance(a, dict) or any(
+                k not in a for k in (DVR_NAME_FIELD, DVR_SCORE_FIELD, DVR_DATE_FIELD, DVR_ADDRESS_FIELD)):
+            raise RuntimeError(f'{DVR_GROUP}: a row lacks the layer fields; the layer changed, not shipping')
+        scored = _dvr_score(a.get(DVR_SCORE_FIELD))
+        if scored is None:
+            skipped['no grade yet'] += 1
+            continue
+        ms = a.get(DVR_DATE_FIELD)
+        day = _us_eastern_date(ms) if isinstance(ms, (int, float)) and ms > 0 else ''
+        if not day or day > today or day < '2015-01-01':
+            skipped['no readable date'] += 1
+            continue
+        newest = max(newest, day)
+        if day < since:
+            continue
+        raw_name = ' '.join(str(a.get(DVR_NAME_FIELD) or '').split())
+        name = _dvr_name(raw_name)
+        address = _wm_address(a.get(DVR_ADDRESS_FIELD))
+        if not name or not re.search(r'[A-Za-z]', name):
+            skipped['no name'] += 1
+            continue
+        if not re.search(r'\d', address):
+            skipped['no street address'] += 1
+            continue
+        ok, why, kind = _dvr_ships(name)
+        if ok and raw_name != name:
+            ok, why, _ = _dvr_ships(raw_name)
+        if not ok:
+            skipped[why] += 1
+            continue
+        rid = make_restaurant_id(name, address, 'Dover')
+        if (rid, day) in seen:
+            skipped['the same visit listed twice'] += 1
+            continue
+        seen.add((rid, day))
+        risk, original, results = scored
+        letters[results[-1]] += 1
+        geometry = f.get('geometry') if isinstance(f.get('geometry'), dict) else {}
+        lon, lat = _dfw_hole_coord(geometry.get('x')), _dfw_hole_coord(geometry.get('y'))
+        if lon is None or lat is None or not (42.0 <= lat <= 45.5 and -72.6 <= lon <= -70.5):
+            lat = lon = None
+        rec = {
+            'name': name, 'address': address, 'city': 'Dover', 'state': 'NH', 'zip': DVR_ZIP,
+            'latitude': lat, 'longitude': lon,
+            'inspection_date': day,
+            'original_score': original, 'risk_score': risk,
+            'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+            'total_violations': 0, 'violations': [],
+            'inspection_type': 'Inspection', 'results': results,
+            'source': DVR_SOURCE, 'source_url': DVR_PAGE,
+            'source_id': f"dvr_{rid}_{day.replace('-', '')}",
+            'metro': '',
+        }
+        if kind:
+            rec['facility_kind'] = kind
+        records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {DVR_GROUP}: skipped {dict(skipped)}")
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(DVR_GROUP, newest)
+    log.info(f"{DVR_GROUP}: {len(records)} inspections of {len(rows)} places "
+             f"({dict(letters)}; newest {newest or 'n/a'})")
+    return records
+
+
 # ─── MENDOCINO COUNTY CA (Tyler publicportals list, full reports) ───────
 # Mendocino County Environmental Health (Ukiah, Fort Bragg, Willits,
 # Mendocino) runs a Tyler publicportals tenant (probed 2026-11-30) that the
@@ -93318,6 +93522,7 @@ def main():
             (('siouxfalls',), SXF_GROUP, fetch_sioux_falls),
             (('albuquerque', 'abq'), ABQ_GROUP, fetch_albuquerque),
             (('newhampshire',), NH_GROUP, fetch_new_hampshire),
+            (('dovernh',), DVR_GROUP, fetch_dover_nh),
             (('fresno',), FRES_GROUP, fetch_fresno),
             (('merced',), MERC_GROUP, fetch_merced),
             (('sanmateo',), SMC_GROUP, fetch_san_mateo),

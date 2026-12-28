@@ -330,6 +330,8 @@ PDFs, visits since 2025, since 2026-12-28)
 and Shelby County OH (Sidney, Anna, Botkins, Fort Loramie, Russia, Houston,
 Kettlersville; the Sidney-Shelby County Health Department's report PDFs,
 visits since late 2025, since 2026-12-28)
+and Dover NH (one of the state's self-inspecting towns; the city's
+inspection map layer, each place's latest letter grade, since 2026-12-28)
 and the Farmington Valley CT (Avon, Simsbury, Farmington, Canton, Granby,
 East Granby, New Hartford, Barkhamsted; the Health District's ratings by
 town, ratings only, since 2026-12-22)
@@ -6391,6 +6393,29 @@ read yet. The ones worth building next:
   care homes, churches and dairy-farm licences ('DFA - ') go by name, a
   licence outside NH by state. No holds; `NH_REREAD_DAYS` (60) back.
   Tests: `tests/test_albuquerque_nh.py`.
+- **Dover NH is read from the city's inspection map layer, letters only**
+  (`fetch_dover_nh`, `DVR_`, slug `dovernh`, Sundays, 2026-12-28). Dover is
+  one of the 15 self-inspecting towns the state's list leaves out. Its
+  Health Inspection page embeds an ArcGIS web map whose hosted view
+  `HealthInspectionsView` (`DVR_LAYER`, anonymous) lists every licensed
+  place (211): name, street with no town, the LATEST inspection's date
+  (midnight Eastern, `_us_eastern_date`) and letter, and a point. The
+  city's scale is the state form's: 90-100 A, 80-89 B, 70-79 C, below 70
+  "immediate intervention" (the layer's D). No number and no finding, so
+  the letters ship at DineScores' band middles (`DVR_LETTER_SCORE` A 95,
+  B 85, C 75, D 65, an F), `original_score` None, `results` 'Grade <letter>';
+  no letter yet ships nothing, an unknown one raises. The layer is read
+  whole each run and rows dated in the window ship, never later than
+  `DVR_REREAD_DAYS` (120) back, so history builds week by week. Names: a
+  company before '•' goes, '<company> dba <name>' ships the trade name, a
+  trailing owner and legal suffix go ('<name>, <owner>, L.L.C.'). Shops,
+  hotels, the county jail, a warehouse, a pasta plant, pantries, beer
+  stores, lodge and church halls and field and arena stands go by name
+  (`DVR_EXCLUDED_NAME_RE` plus the city-table rules); schools, care homes
+  and the hospital's cafés ship tagged. ZIP 03820 for every street address
+  (03821 and 03822 are PO boxes). First read 2026-12-28: 176 places shipped
+  (A 162, B 9, C 4, D 1), 35 left out by name or with no letter. Tests:
+  `tests/test_dover_nh.py`.
 - **Fresno County CA is read from one text PDF per inspection.**
   `fetch_fresno` (`FRES_`, slug `fresno`, Sundays, 2026-12-07) reads the
   county's Environmental Health Document Portal
