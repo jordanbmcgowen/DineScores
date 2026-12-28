@@ -7347,7 +7347,10 @@ read yet. The ones worth building next:
   OUT box is a repeat) and a row per item with its N.J.A.C. 8:24 section and
   "Comments:". Graded as Camden's (`CAM_ITEM_FDA`, `_cam_item_tier`, capped
   by the rating, Conditionally Satisfactory 79, Unsatisfactory 65); an item
-  marked OUT with no comment ships its form title. Routine visits and
+  marked OUT, or COS (corrected on site) alone, is cited, and one with no
+  comment ships its form title. A comment under an item in compliance (IN,
+  N.O.) is a note, not counted; items 1 and 2 (the person in charge, the
+  certified manager) name people, so their remarks are dropped. Routine visits and
   follow-ups ship (a follow-up lowers a grade, never raises it); a field
   investigation (a complaint) does not. **One reader at a time**
   (`SSX_WORKERS` 1): the server answers 503 to a second reader at times,
@@ -7357,7 +7360,11 @@ read yet. The ones worth building next:
   facility page that does not read holds the window start; a report that
   does not read holds its day. History: the last three visits since
   `SSX_HISTORY_START` (2024-01-01); every run rereads `SSX_REREAD_DAYS`
-  (14). No point (geocoded), `metro` ''. TRIAL_NUMBERS Tests:
+  (14). No point (geocoded), `metro` ''. Trial over visits of 2026-09-01 to
+  12-27: 231 inspections at 211 places (A 208, B 9, C 13, F 1; 210 routine,
+  21 follow-ups; 16 pre-operational visits and 1 field investigation left
+  out); 8 reports did not read then (remarks under items in compliance,
+  items marked COS alone) and read since (A 6, B 1, C 1). Tests:
   `tests/test_sussex_nj.py` (pages built in the site's layout, made-up
   places).
 - **Monroe County IN (Bloomington) publishes the county's Priority /
