@@ -2265,6 +2265,20 @@
    },
    "latest": "2026-12-24"
   },
+  "Sussex County NJ": {
+   "fail_streak": 0,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "1 facilities and 0 reports unread",
+    "latest": "2026-12-21",
+    "records": 1906,
+    "run": "52220457204",
+    "status": "error"
+   },
+   "latest": "2026-12-21"
+  },
   "Tacoma-Pierce County WA": {
    "fail_streak": 4,
    "last_run": {
@@ -2532,8 +2546,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T074025Z_weekly.jsonl.gz",
-  "counted_notes": 26,
+  "cache_file": "jev_20261228T090811Z_weekly.jsonl.gz",
+  "counted_notes": 73,
   "decide": [
    "hazard",
    "summary"
@@ -2544,52 +2558,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2228,
-    "regex": 9243
+    "jev": 927,
+    "regex": 9928
    },
    "summary": {
-    "jev": 10067,
-    "regex": 1404
+    "jev": 10479,
+    "regex": 376
    }
   },
-  "distinct_texts": 9954,
-  "elapsed_s": 270.9,
+  "distinct_texts": 8335,
+  "elapsed_s": 137.2,
   "f_vs_regex": {
-   "agree": 1767,
-   "jev_only": 5,
-   "regex_only": 4
+   "agree": 1825,
+   "jev_only": 6,
+   "regex_only": 15
   },
-  "lines": 11471,
-  "lines_with_judgment": 11471,
+  "lines": 10855,
+  "lines_with_judgment": 10855,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 4,
-   "hazard_not_asked": 7409,
-   "hazard_verified_alone": 229,
-   "input_tokens": 14079920,
-   "latency_max": 0.4266805648803711,
-   "latency_total": 111.66608333587646,
-   "lines_asked": 9933,
-   "lines_cached": 21,
+   "hazard_changed_on_verify": 9,
+   "hazard_not_asked": 7432,
+   "hazard_verified_alone": 73,
+   "input_tokens": 9967666,
+   "latency_max": 0.7033638954162598,
+   "latency_total": 91.85261297225952,
+   "lines_asked": 8253,
+   "lines_cached": 82,
    "lines_fallback": 0,
-   "lines_judged": 9933,
+   "lines_judged": 8253,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 3697024,
+   "output_tokens": 2909022,
    "questions_asked": {
     "category": 0,
-    "hazard": 2524,
-    "summary": 9933
+    "hazard": 821,
+    "summary": 8253
    },
    "request_failures": 0,
-   "requests": 1057
+   "requests": 761
   },
   "record_errors": 0,
-  "records": 2383,
-  "records_with_violations": 1776,
+  "records": 1906,
+  "records_with_violations": 1846,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8888,6 +8902,10 @@
   "Summit County OH Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-12-23"
+  },
+  "Sussex County NJ Department of Environmental and Public Health Services": {
+   "group": "Sussex County NJ",
+   "latest": "2026-12-21"
   },
   "Tacoma-Pierce County Health Department": {
    "group": "Tacoma-Pierce County WA",
