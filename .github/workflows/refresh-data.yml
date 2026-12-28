@@ -115,6 +115,14 @@ on:
           k-th. Run the n slices one after another in one lane.
         required: false
         default: ''
+      hsp_clients:
+        description: >-
+          Optional, Wisconsin HealthSpace (healthspacewi) only: a
+          comma-separated list of client paths from HSP_CLIENTS
+          ('wi/JeffersonWatertown/web.nsf'), for a history chunk that loads
+          one department instead of all fifty-seven.
+        required: false
+        default: ''
 
 # Shared with poll-orange-county.yml, storefront-pins.yml and
 # geocode-backlog.yml so no two jobs push at once. `queue: max` (GitHub, May
@@ -352,6 +360,7 @@ jobs:
           TP_HISTORY: ${{ inputs.tp_history }}
           FACILITY_SLICE: ${{ inputs.facility_slice }}
           NC_COUNTIES: ${{ inputs.nc_counties }}
+          HSP_CLIENTS: ${{ inputs.hsp_clients }}
           FETCH_MINUTES: ${{ inputs.fetch_minutes || '300' }}
           JEV_MINUTES: ${{ inputs.jev_minutes || '20' }}
           # Louisiana's notice budget (minutes); a manual catch-up may raise it.
@@ -375,6 +384,10 @@ jobs:
           fi
           if [ -n "$NC_COUNTIES" ]; then
             [[ "$NC_COUNTIES" =~ ^[A-Za-z][A-Za-z\ ,]*$ ]] || { echo "nc_counties is county names and commas"; exit 1; }
+          fi
+          if [ -n "$HSP_CLIENTS" ]; then
+            [[ "$HSP_CLIENTS" =~ ^[A-Za-z0-9/._,-]+$ ]] || { echo "hsp_clients is client paths and commas"; exit 1; }
+            [ -n "$BACKFILL_UNTIL_DATE" ] || { echo "hsp_clients needs until_date"; exit 1; }
           fi
           if [ -n "$MHD_ONLY_PURPOSES" ]; then
             [[ "$MHD_ONLY_PURPOSES" =~ ^[A-Za-z][A-Za-z\ ,-]*$ ]] || { echo "mhd_purposes is words, commas and hyphens"; exit 1; }

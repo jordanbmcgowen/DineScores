@@ -5960,6 +5960,11 @@ read yet. The ones worth building next:
   escapes a sweep of county names: the Jefferson County / City of Watertown
   consortium is `wi/JeffersonWatertown/web.nsf`, found and added 2026-12-27
   (367 facilities; Sept 1 to Dec 27: 53 routine visits, 41 at 100).
+  A history load of all 57 departments does not fit one run (since
+  2026-01-01 it read 7,723 visits in 240 minutes and left Milwaukee,
+  Jefferson and five more unread, 2026-12-28): load one department with
+  `refresh-data.yml`'s `hsp_clients` input (env `HSP_CLIENTS`, client
+  paths, needs `until_date`) in a lane.
 - **Kentucky is a snapshot list with the state's score and the cited
   items' titles, mixed with every other program.** `fetch_kentucky`
   (`public.cdpehs.com/KYEnvPBL`, `?COUNTY=<alphabetical number>`, one GET
