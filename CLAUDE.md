@@ -362,6 +362,11 @@ and Weatherford TX (the city's permit site, each license's inspection scores
 and notes, visits since 2022, since 2026-12-28)
 and Pearland TX (the city's restaurant results list, each place's latest
 letter grade, since 2026-12-28)
+and Nebraska outside Omaha, Lincoln and Grand Island (Bellevue, Papillion,
+Kearney, Norfolk, Fremont, North Platte, Hastings, Columbus, Scottsbluff and
+every other town; the Department of Agriculture's inspection reports, which
+are images: read by the form's layout and checked against each report's own
+totals, visits since 2025, since 2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -7918,6 +7923,121 @@ read yet. The ones worth building next:
   establishments listed, 136 routine reports, 86 shipped (A 82, B 4; 14
   school kitchens), none unread. Tests: `tests/test_alaska_dec.py` (rows
   and reports in the site's layout, made-up places and people).
+- **Nebraska's state reports are images: they are read by the form's
+  layout, and a report ships only when the findings read number its own
+  totals table.** `fetch_nebraska_ag` (`NDA_`, group 'Nebraska Dept of
+  Agriculture', slugs `nebraskaag` / `nebraskastate`, Wednesdays,
+  2026-12-28). The Department of Agriculture inspects every retail food
+  business outside Douglas, Lancaster and Hall / Hamilton / Merrick
+  counties (Omaha, Lincoln and Grand Island have their own sources) and a
+  few stores inside them, and posts each report in an OnBase public viewer
+  (`ecmp.nebraska.gov/agr-fspav/`, no robots.txt, the honest `NDA_UA`). Its
+  JSON search (`_nda_search`: `POST api/CustomQuery/KeywordSearch`, query
+  711, keyword 1333 = the inspection date with `KeywordOperator` '>=' and
+  '<=') lists date, firm name, owner, street and town, about 420 rows a
+  month statewide, read a week at a time, the newest week first; columns
+  are found by heading and the OWNER COLUMN IS NEVER READ (often a
+  person). A row's document (`GET api/Document/<id>/`, the id is a token
+  that differs per search) is a PDF of ONE IMAGE A PAGE, 1700 x 2200, with
+  no text layer: the listed dead end of 2026-12-24 ("scans"). It is a
+  printed form, not handwriting, so `_nda_scan` reads its STRUCTURE from
+  pixels and only then its words (Pillow plus the tesseract program, which
+  `refresh-data.yml` and `source-qa.yml` install only for a run whose
+  cities name `nebraska`; without them the group reports itself skipped):
+  - each item of the form has four answer circles (Y, N, N/O, N/A), one
+    filled. The filled marks (`_nda_dots`: solid dark blobs in the right
+    22%) are counted: 55 on the form numbered like the 2013 FDA form (item
+    55 'Other violations'; every sampled report through November 2025) and 56 on the
+    one numbered like the 2017 form (both in December 2025, every report
+    from January 2026). Mark k is item k, so no word is read to number an
+    item. Another count, or a mark outside the four columns
+    (`_nda_statuses`), is not a form the reader knows (the 2021 layouts)
+    and the report is not read;
+  - what was cited sits in gray boxes under an item's row (`_nda_bands`:
+    rows with no white from margin to margin). Each box is cut out and
+    read on its own: read with the whole page, tesseract dropped lines
+    inside the gray. A box belongs to the item whose mark is the last
+    above it. A box split by the page break is white at the foot of the
+    first page, which is read too and counts only when it opens on a code
+    section and the next page's box does not;
+  - a box holds one finding or several, each '<code section> <the
+    inspector's words> - (R) - (COS) - (Core|PF|P)' (`_nda_chunks`): a
+    finding ends at its tier mark, and a line that opens on a code section
+    (Food Code or the Nebraska Pure Food Act's '81-2,272.01') starts the
+    next. The Food Code's own '(Pf)' inside a sentence is not a mark: a
+    mark follows a dash. 'Comment: ...' boxes are the inspector's notes on
+    an item;
+  - the last page prints a totals table (Priority / Priority Foundation /
+    Core / Total, each with corrected on site and repeat). **Every report
+    is checked against it** (`_nda_parse`, `_nda_totals`): each column
+    must add up to its total (one row the reader lost is the total less
+    the others), and the findings read must number exactly its priority,
+    priority foundation and core counts. The form cuts a mark at the
+    box's edge now and then ('- (P'): such a finding takes the one tier the
+    table still misses; with two tiers open, more findings than the table
+    or fewer, the report is NOT READ: logged and counted, never guessed,
+    never held (it would read the same next week). The table's ruled
+    lines are erased before it is read (`_nda_unrule`: dark runs of 40+
+    px across or down; with them a cell border read as '|' or ')' and one
+    report in eight failed the check), and a zero that still reads '6)' or
+    'O' counts as zero only because the sums must then agree. Two rare
+    layouts are handled: a 1703 x 2201 page with a box drawn round every
+    header field (the header is unruled too) and 850 x 1100 half-size
+    pages (doubled first; the one sampled still failed its totals and
+    stayed unread). Measured before shipping on 308 reports, 14 a month
+    from January 2025 to October 2026: 305 records, 2 rows with no street
+    left out, 1 unread, 0.6 s a report on four threads.
+  The header gives the date (it must be the listed day), the purpose and
+  the ZIP; nothing else of it is kept. 'Regular' ships as Routine;
+  'FOLLOW-UP' ships as `inspection_type` 'Follow-up' with its own findings
+  (`source_id` + '_f'), which the sitewide rule keeps from lifting a
+  grade; any other purpose ships nothing. The firm number, owner,
+  corporation, telephone, e-mail, inspector and person in charge are never
+  parsed out: the additional comments ship only up to the 'Person in
+  Charge' label, and when that label did not read nothing of the foot
+  ships. Inspectors type staff names and their training certificate
+  numbers into the remarks ("<first name> has taken manager ServSafe
+  Cert: <number>"): `_nda_words` puts 'Staff' for a first name that opens
+  a sentence and goes on with something a person does (`NDA_LEAD_NAME_RE`,
+  the Census first names decide; the sitewide scrub wants a role or a
+  speech verb beside a lone first name and left 2 in 305 reports) and
+  drops a certificate or verification number (`NDA_CERT_NO_RE`); the
+  sitewide scrub then runs as for every source. Towns that are also first
+  names (Lincoln, Columbus, David City, Wilber) stay. Name, street and town are the listing's own text (capitals:
+  `_dvs_case`, 'X, THE', `NDA_TOWNS` for 'S SIOUX CITY' and 'MC COOK'); a
+  row with no street ships nothing. No score is published: each item once
+  at its worst printed tier, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SCORE_SOURCES`; never re-tiered). A line is 'NN: <code>
+  <the inspector's words>' plus "Corrected on site." / "Repeat
+  violation." from the marks (an item's form title when a box has a code
+  and no words, the pest and sewage items in the registered wording);
+  item comments, 'Placed off sale: ...' and the additional comments are
+  notes. Closure words in the inspector's text ("has agreed to stay
+  closed", "asked to voluntarily close") cap the visit at 65 with result
+  'Closed', by the reader's own rule (`NDA_CLOSED_RE`, `_nda_closed`,
+  sentence by sentence): the shared 'remain closed' pattern made closures
+  of two sampled reports that said dumpster lids and the back door must
+  remain closed, so a sentence about lids, doors, containers or a
+  conditional ("if ...", "failure to ...") is never one. The Food Code
+  sentence these reports print for 5-403.12 ("... other non-sewage
+  liquids shall be drained from point of discharge ...") read as sewage
+  to the sitewide regex and would have been an F on 2 of the 305 whenever
+  Jev's budget ran out: `SEWAGE_ISSUE_RE` no longer takes "non-sewage" /
+  "nonsewage" for sewage, for every source (`src/grading.js` too; Jev had
+  called 390 of the 392 such lines in its caches "conditions only"; tests
+  in `tests/test_grading_rules.py` and `tests/test_grading.mjs`). Words come from an
+  image, so a letter can be wrong ("Asign" for "A sign", "2110°F" for
+  "≥110°F"): the counts are what the totals check guards, and the card
+  links the state's viewer. `source_id` is 'nda_' + the place's id + the
+  day (never the firm number, which is read from the image). `metro` '',
+  no point (geocoded). Every run re-reads `NDA_REREAD_DAYS` (21: reports
+  reach the viewer one to two weeks after the visit); history from
+  `NDA_HISTORY_START` (2025-01-01), `NDA_WORKERS` 4, about a second a
+  report. An image-reading source like this one is how the other
+  scan-only departments in `docs/coverage-dead-ends.md` could be read, but
+  only where the form prints something to check the read against. Tests:
+  `tests/test_nebraska_ag.py` (made-up places; the image tests draw a
+  three-page report and need Pillow, which `pipeline-tests.yml` installs).
 - **Kitsap County WA posts every inspection on a public page per
   establishment; its score is Washington's points divided by four, and
   the site ships the points.** `fetch_kitsap` (`KIT_`, group 'Kitsap

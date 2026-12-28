@@ -158,7 +158,7 @@ class PestDenialTests(unittest.TestCase):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'grading.js'),
                   encoding='utf-8') as f:
             js = f.read()
-        for name, flags in (('PEST_DEAD_OR_TRAPPED_RE', 'i'), ('PEST_LIVE_EVIDENCE_RE', 'i'),
+        for name, flags in (('SEWAGE_ISSUE_RE', 'i'), ('PEST_DEAD_OR_TRAPPED_RE', 'i'), ('PEST_LIVE_EVIDENCE_RE', 'i'),
                             ('PEST_OTHER_THAN_ANTS_RE', 'i'), ('PEST_DENIAL_RE', 'gi'),
                             ('PEST_DENIAL_PLAIN_RE', 'i'), ('PEST_DENIAL_COUNT_RE', 'i'),
                             ('PEST_DENIAL_TURN_RE', 'i'), ('PEST_DENIAL_OR_RE', 'i'), ('PEST_DENIAL_VERB_RE', 'i'),
@@ -170,6 +170,29 @@ class PestDenialTests(unittest.TestCase):
                             ('PEST_OTHER_EVIDENCE_RE', 'gi'), ('PEST_MODIFIER_RE', 'i'),
                             ('PEST_SIGHTING_VERB_RE', 'i'), ('PEST_COUNTED_RE', 'i'), ('PEST_LIST_ITEM_RE', '')):
             self.assertIn(f'const {name} = /' + getattr(dp, name).pattern + f'/{flags};', js, name)
+
+
+class NonSewageTests(unittest.TestCase):
+    """The Food Code's "non-sewage liquids" (5-403.12) are not sewage."""
+
+    STOCK = ('50: 5-403.12 Condensate drainage and other non-sewage liquids shall be drained from point of '
+             'discharge to disposal according to law. (Please do not dump waste water on the ground outside.)')
+
+    def test_stock_sentence_is_no_sewage_finding(self):
+        for line in (self.STOCK,
+                     'Improper disposal of condensation and other nonsewage liquids. Mop water poured outside.',
+                     'Ice bin drips into a pail: non sewage liquid is not drained to a floor drain.',
+                     'Leaking condensate line; nonsewage liquids pooled by the cooler'):
+            self.assertFalse(dp.has_active_pest_or_sewage(line), line)
+            self.assertIsNone(dp.regex_text_cap(line), line)
+
+    def test_sewage_still_forces_the_f(self):
+        for line in ('Sewage backing up from the floor drain in the kitchen',
+                     'Raw sewage on the floor of the mop room',
+                     'Floor drain overflowing with sewage',
+                     self.STOCK + ' Sewage is backing up at the floor sink.'):
+            self.assertTrue(dp.has_active_pest_or_sewage(line), line)
+            self.assertEqual(dp.regex_text_cap(line), 'F', line)
 
 
 class PestRuleTests(unittest.TestCase):

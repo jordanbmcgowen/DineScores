@@ -143,6 +143,14 @@ jobs:
 
       - run: pip install requests
 
+      - name: Install the image reader
+        # Nebraska's reports are images (see refresh-data.yml).
+        if: contains(needs.plan.outputs.units, 'nebraska')
+        run: |
+          pip install pillow
+          (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends tesseract-ocr) \
+            || echo "::warning::tesseract did not install; Nebraska's reports will not be read"
+
       - name: The sizes the plan used
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
