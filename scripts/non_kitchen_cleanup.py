@@ -7,8 +7,9 @@ pools that were stored as restaurants. Stdlib only.
         [--report report.csv] [--seed data/d1_seed_<date>_non_kitchens.sql.gz] \\
         [--data-js public/data.js --write-data-js]
 
---export is a grades export (export-d1.yml with `grades`), whose records list
-each place's stored visits with their types.
+--export is a grades export (export-d1.yml with `grades`) or a history
+export of the sources concerned (`sources`): each lists a place's stored
+visits with their types.
 
 Until 2026-12-27 the MyHealthDepartment reader shipped a tenant's body-art,
 tattoo, campground, hotel and pool inspections as kitchen visits when the
@@ -82,13 +83,22 @@ def plan(rows):
 
 
 def read_export(path):
+    """Records with `visits` [[day, score, type]...], newest first, from a
+    grades export or a history export (export-d1.yml `sources`)."""
     with gzip.open(path, 'rt', encoding='utf-8') as f:
         head = json.loads(f.readline())
-        if not head.get('grades'):
-            raise SystemExit(f"{path} is not a grades export")
+        if not (head.get('grades') or head.get('history')):
+            raise SystemExit(f"{path} is neither a grades nor a history export")
         for line in f:
-            if line.strip():
-                yield json.loads(line)
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            if head.get('history'):
+                rec['visits'] = [[i.get('inspection_date'), i.get('risk_score'), i.get('inspection_type')]
+                                 for i in sorted(rec.get('inspections') or [],
+                                                 key=lambda i: str(i.get('inspection_date') or ''),
+                                                 reverse=True)]
+            yield rec
 
 
 def _chunks(items, n=IDS_PER_STATEMENT):
