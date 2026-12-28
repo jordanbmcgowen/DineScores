@@ -324,6 +324,14 @@ the same YourFoodSafety site, since 2026-12-27)
 and Jefferson County WI (Fort Atkinson, Watertown, Jefferson, Lake Mills,
 Johnson Creek, Ixonia; the county and Watertown consortium's HealthSpace
 pages, since 2026-12-27)
+and Auglaize County OH (Wapakoneta, St. Marys, Minster, New Bremen,
+Cridersville, Waynesfield, New Knoxville; the Health Department's report
+PDFs, visits since 2025, since 2026-12-28)
+and Shelby County OH (Sidney, Anna, Botkins, Fort Loramie, Russia, Houston,
+Kettlersville; the Sidney-Shelby County Health Department's report PDFs,
+visits since late 2025, since 2026-12-28)
+and Dover NH (one of the state's self-inspecting towns; the city's
+inspection map layer, each place's latest letter grade, since 2026-12-28)
 and the Farmington Valley CT (Avon, Simsbury, Farmington, Canton, Granby,
 East Granby, New Hartford, Barkhamsted; the Health District's ratings by
 town, ratings only, since 2026-12-22)
@@ -5495,6 +5503,73 @@ read yet. The ones worth building next:
   another licence and 23 whose grid did not read left out. Tests:
   `tests/test_ohio_accela.py` (rows
   in the PDF reader's shape, made-up places).
+- **Auglaize and Shelby counties OH post one PDF per visit, Ohio's form as
+  text from The Baldwin Group's software; graded as the Accela districts
+  are.** `fetch_auglaize_oh` (`AGZ_`, `AGZ_TENANTS`, group 'Auglaize and
+  Shelby counties OH', one source label per county, slugs `auglaize` /
+  `auglaizeoh` / `wapakoneta` / `stmarysoh` / `shelbyoh` / `sidneyoh`, one
+  run reads both, Sundays, 2026-12-28). Auglaize's page,
+  auglaizehealth.org/restaurant-inspections (robots.txt allows all), lists
+  every licensed place as an accordion (its public name, about 180) with a
+  link per inspection, labelled with a date, to a PDF on the site builder's
+  file host irp.cdn-website.com (a label can be a year off: the report's own
+  date is used, and a link is read when its label or file-name date is in
+  the window, `AGZ_LINK_MARGIN_DAYS` early). The PDF is HEA 5302 as
+  `_oha_report` knows it, drawn differently: `_oc_pdf_text_rows` gives the
+  check boxes as \x01 (checked) / \x02, a point or two off their status
+  word's row, so `_agz_grid` pairs each box with the word to its right and
+  the nearest item number in its column; the observations table's columns
+  are set from its own header (some reports are drawn a dozen points left);
+  a row's first paragraph is the code's title, the next (16 points down,
+  `AGZ_PARA_GAP`) the inspector's words; 'Comment/ Obs' rows are remarks.
+  `_oha_header` reads the header. Graded by `_agz_lines`, `_oha_lines`'s
+  rule (critical priority, non-critical core, each item once at its worst,
+  grid OUT with no row ships its title, items 35-37 notes), 100 - 5P - C,
+  a present-tense closure capped at 65; Jev keeps the tiers
+  (`_healthspace_source`). Standard visits ship (with the 30 Day, critical
+  control point or process review boxes); a report with Follow Up checked
+  ships nothing, even beside Standard (its remarks read "All critical
+  violations were corrected"), nor do complaint, foodborne, pre-licensing
+  and consultation visits; `_oha_kind` leaves out convenience stores,
+  hotels, halls and churches by name as for the Accela districts. A
+  Variance box beside Standard does not stop a visit shipping. **Shelby**
+  (shelbycountyhealthdept.org/inspection-reports/, robots.txt allows all
+  but /wp-admin/) lists about 580 links, 'Name M-D-YY'; only the files its
+  software names `<name>-<licence>-inspection-MM-DD-YYYY-<types>.pdf`
+  (about 170, from late 2025) are text and read (`AGZ_FILE_RE['shelby']`),
+  the older scans are not. Shelby's software prints the signature block
+  ("Person in Charge") on every page and the observations go on after it,
+  so the reader stops a page there, not the report. Town spellings 'Ft
+  Loramie' / 'Ft. Loramie' ship as Fort Loramie (`_agz_town`). A page that
+  lists fewer entries than its floor (100 Auglaize, 300 Shelby) fails the
+  run. **Auglaize's page files some reports under the wrong place**
+  (Captain D's under Casa Lupita, a Wapakoneta Wendy's under the New
+  Bremen one) and lists some under two, so each report takes the page
+  name that fits it (`_agz_page_name`): one listing the link that shares a
+  word with the report's own name, then one sharing a word with its file
+  name, then any page name all of whose words are in the report's name,
+  then the one listing it; never a name that names another town
+  (`AGZ_TOWN_WORDS`). In a trial every one of 712 reports found a page
+  name. Shelby's records take the report's own name (`_oha_place`: a DBA
+  name, no company suffix). **Inspectors name the staff who corrected things** ("corrected
+  by <first name>"): an inspector's sentence that holds a capitalised first
+  name from the Census list that is no word of the trade (`PN_FIRST`,
+  `PN_VOCAB`, also in capitals), or opens with an unknown word followed by
+  'is', 'was' ..., is left out of findings and remarks (`_agz_named`,
+  `_agz_words`; 13 of about 400 sentences in a trial, every one a name;
+  'Jackson Center', the village, 'Gordon Food Service' and 'Columbus' are
+  not names, `AGZ_NOT_A_PERSON_RE`);
+  the code's title is never cut. No point (geocoded), `metro` ''. History
+  from `AGZ_HISTORY_START` (2025-01-01); every run rereads
+  `AGZ_REREAD_DAYS` (45; the counties post a week or two late). Trial over
+  every link since 2025 (2026-12-28): 879 reports (Auglaize 712, Shelby
+  167), one unread (a Shelby report whose date does not read); Auglaize
+  511 inspections at 151 places (A 449, B 58, C 4), Shelby 114 at 74
+  places (A 103, B 10, C 1); 120 follow-up and other visits and about 125
+  convenience, hotel, hall and other places left out; 82 inspector's
+  sentences left out.
+  Tests: `tests/test_auglaize_oh.py` (rows built in the reader's shape,
+  made-up places and people).
 - **Columbus OH is EnvisionConnect too, on two press agents, and grades
   on the department's critical mark.** `fetch_columbus` (`EC_SITES`
   'columbus' and 'columbusretail', group 'Columbus OH', slugs `columbus` /
@@ -6319,6 +6394,29 @@ read yet. The ones worth building next:
   care homes, churches and dairy-farm licences ('DFA - ') go by name, a
   licence outside NH by state. No holds; `NH_REREAD_DAYS` (60) back.
   Tests: `tests/test_albuquerque_nh.py`.
+- **Dover NH is read from the city's inspection map layer, letters only**
+  (`fetch_dover_nh`, `DVR_`, slug `dovernh`, Sundays, 2026-12-28). Dover is
+  one of the 15 self-inspecting towns the state's list leaves out. Its
+  Health Inspection page embeds an ArcGIS web map whose hosted view
+  `HealthInspectionsView` (`DVR_LAYER`, anonymous) lists every licensed
+  place (211): name, street with no town, the LATEST inspection's date
+  (midnight Eastern, `_us_eastern_date`) and letter, and a point. The
+  city's scale is the state form's: 90-100 A, 80-89 B, 70-79 C, below 70
+  "immediate intervention" (the layer's D). No number and no finding, so
+  the letters ship at DineScores' band middles (`DVR_LETTER_SCORE` A 95,
+  B 85, C 75, D 65, an F), `original_score` None, `results` 'Grade <letter>';
+  no letter yet ships nothing, an unknown one raises. The layer is read
+  whole each run and rows dated in the window ship, never later than
+  `DVR_REREAD_DAYS` (120) back, so history builds week by week. Names: a
+  company before '•' goes, '<company> dba <name>' ships the trade name, a
+  trailing owner and legal suffix go ('<name>, <owner>, L.L.C.'). Shops,
+  hotels, the county jail, a warehouse, a pasta plant, pantries, beer
+  stores, lodge and church halls and field and arena stands go by name
+  (`DVR_EXCLUDED_NAME_RE` plus the city-table rules); schools, care homes
+  and the hospital's cafés ship tagged. ZIP 03820 for every street address
+  (03821 and 03822 are PO boxes). First read 2026-12-28: 176 places shipped
+  (A 162, B 9, C 4, D 1), 35 left out by name or with no letter. Tests:
+  `tests/test_dover_nh.py`.
 - **Fresno County CA is read from one text PDF per inspection.**
   `fetch_fresno` (`FRES_`, slug `fresno`, Sundays, 2026-12-07) reads the
   county's Environmental Health Document Portal
@@ -7374,7 +7472,12 @@ read yet. The ones worth building next:
   marked OUT, or COS (corrected on site) alone, is cited, and one with no
   comment ships its form title. A comment under an item in compliance (IN,
   N.O.) is a note, not counted; items 1 and 2 (the person in charge, the
-  certified manager) name people, so their remarks are dropped. Routine visits and
+  certified manager) name people, so their remarks are dropped. The
+  report's closing Comments box (the inspector's general remarks: "a deep
+  clean of facility must be conducted", the dish machine's readings) ships
+  a note per line since the audit of 2026-12-28 (`SSX_GENERAL_RE`); a line
+  about a certificate, a manager or the person in charge names someone and
+  is left out (`SSX_GENERAL_PERSON_RE`). Routine visits and
   follow-ups ship (a follow-up lowers a grade, never raises it); a field
   investigation (a complaint) does not. **One reader at a time**
   (`SSX_WORKERS` 1): the server answers 503 to a second reader at times,
