@@ -253,6 +253,108 @@
         "field": "^(?:lPermitPosted|lSanPPM|lSanitizerType|lFoodSafetyCert|lFoodHandlersCardComp|lTempHotHolding|lTempRefrigHolding|lTempHotWater|lTransFatLabeling|lNumPrevViols|lNumPrevViolsCor|lNumMinorViols|lNumMajorViols)$",
         "reason": "the form's own boxes (codes and readings typed by the inspector: 'N/A', 'See below', a temperature) and the counts, which are checked against the violations; not sentences"
       }
+    ],
+    "alameda": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "lubbock": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "kentmi": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "pima": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "mesquite": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "wichitafalls": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "dhd10": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "monroemi": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "bloomingtonmn": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "nevadaca": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "swdhid": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "lincolnne": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "barryeaton": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "calhounmi": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "dhd4": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "jacksonmi": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
+    ],
+    "bhsj": [
+      {
+        "field": "(?:^|\\.)cannedComments\\.description$",
+        "reason": "the Food Code paragraph a Hedgerow citation quotes ('...shall be clean and sanitized. (113984(e), ...)'): it never ships, only its short rule name when the inspector wrote no observation (_hh_violations); the item's title and the inspector's observation and location are the line. Seen once the checklist (inspectionResults/<id>, which never repeats the id) was read as the record's, 2026-12-28"
+      }
     ]
   },
   "dates": {
@@ -433,6 +535,18 @@
         "end": "^Facility: ",
         "reason": "the report file lists every facility in the county, each under a 'Facility' line: a place's rows end at the next facility's line, also when that facility is one the fetcher leaves out (a food truck, a stadium stand, a pharmacy); each facility's 'Address' line follows its name, so a row that does not hold the record's street is a namesake's (\"Mac Daddy's\" and \"Mac Daddy's Pub & Grill\")",
         "street": true
+      }
+    ],
+    "southdakota": [
+      {
+        "end": "^Inspection Violations:",
+        "reason": "the state's results page prints the findings panel of each row asked for, headed 'Inspection Violations: <date>', after the grid: a place's row ends at the next panel's heading, also when that panel is a place fetch_south_dakota leaves out (a lodging's pool and spa, a campground: seen under a Wendy's and a Little Caesars on 2026-12-27)"
+      }
+    ],
+    "northdakota": [
+      {
+        "end": "^Inspection Violations:",
+        "reason": "the same results page as South Dakota's (both are read by _fetch_sfi): a place's row ends at the next findings panel's 'Inspection Violations: <date>' heading"
       }
     ]
   }

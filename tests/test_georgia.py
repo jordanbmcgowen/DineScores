@@ -92,6 +92,7 @@ class FakePortal:
         self.newest_rows = newest_rows if newest_rows is not None else []
         self.excluded = excluded or {}
         self.shift_once = set(shift_once)      # days whose first read comes back reversed
+        self.fail_days = set()                 # single days whose every list page answers 500
         self.calls = []
         self.searches = []                     # (filters, page)
         self.list_fail = None                  # status to answer every search page with
@@ -112,6 +113,8 @@ class FakePortal:
             self.searches.append((filters, page))
             if self.list_fail or (self.county_fail and filters.get('county')):
                 return _Resp(None, status=self.list_fail or self.county_fail, text='<html>down</html>')
+            if filters.get('to') in self.fail_days:
+                return _Resp(None, status=500, text='<html>error</html>')
             if page in self.fail_pages and filters.get('to'):
                 return _Resp(None, status=500, text='<html>error</html>')
             rows = self._rows_for(filters)
@@ -161,11 +164,13 @@ def _portal(**kw):
     return FakePortal({day or DAY: rows}, histories, **kw)
 
 
-def _fetch(portal, since=None, limit=None, workers=None):
+def _fetch(portal, since=None, limit=None, workers=None, margin=0):
     """fetch_georgia against the fake portal; workers=1 makes the detail
-    call order deterministic for the tests that assert it."""
+    call order deterministic for the tests that assert it. The late-entry
+    listing margin is off unless `margin` names one (LateEntryTests)."""
     with mock.patch.object(dp.requests, 'Session', return_value=portal), \
             mock.patch.object(dp.time, 'sleep'), \
+            mock.patch.object(dp, 'GA_LISTING_MARGIN_DAYS', margin), \
             mock.patch.object(dp, 'TP_WORKERS', workers or dp.TP_WORKERS):
         return dp.fetch_georgia(since_date=since, limit=limit)
 
@@ -724,6 +729,85 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(dp._tp_abs_url(dp.GA_PORTAL, '../../_templates/87/x.cfm?fsimID=1&dsn=DHD_87'),
                          'https://ga.healthinspections.us/_templates/87/x.cfm?fsimID=1&dsn=DHD_87')
         self.assertEqual(dp._tp_abs_url(dp.GA_PORTAL, ''), dp.GA_PORTAL)
+
+
+class LateEntryTests(GeorgiaTestCase):
+    """Counties enter a visit days after it, and the list is filtered on the
+    facility's last inspection: a weekly window that starts at the last
+    shipped day never listed a visit entered after the run that read its
+    day (source QA of 2026-12-26: Retreat at Loganville, 2026-12-08, entered
+    on 12-17; the 12-20 run listed from 12-10). A weekly window lists back
+    GA_LISTING_MARGIN_DAYS, after the requested days; a margin day or
+    facility that cannot be read is skipped, never raised or held."""
+
+    def setUp(self):
+        super().setUp()
+        self._env = mock.patch.dict(os.environ, {}, clear=False)
+        self._env.start()
+        for k in ('BACKFILL_UNTIL_DATE', 'TP_HISTORY'):
+            os.environ.pop(k, None)
+
+    def tearDown(self):
+        self._env.stop()
+        super().tearDown()
+
+    def test_the_constant_reaches_back_three_weeks(self):
+        self.assertGreaterEqual(dp.GA_LISTING_MARGIN_DAYS, 21)
+
+    def test_a_visit_entered_late_ships_on_the_next_weekly_run(self):
+        late = _days_before(TODAY, 10)              # before the window, inside the margin
+        portal = _portal(day=late)
+        self.assertEqual(_fetch(portal, since=YESTERDAY), [])      # no margin: never listed
+        portal = _portal(day=late)
+        records = _fetch(portal, since=YESTERDAY, margin=21)
+        self.assertEqual(len(records), 8)
+        self.assertTrue(all(r['inspection_date'] <= late for r in records))
+        self.assertEqual(dp._FRESHNESS_HOLDS, {})
+
+    def test_the_requested_days_are_listed_first_then_the_margin(self):
+        portal = _portal(day=YESTERDAY)
+        _fetch(portal, since=YESTERDAY, margin=5)
+        days = []
+        for f, _ in portal.searches:
+            if f.get('to') and f['to'] not in days:
+                days.append(f['to'])
+        self.assertEqual(days, [YESTERDAY, TODAY] + [_days_before(TODAY, n) for n in range(5, 1, -1)])
+
+    def test_an_older_start_is_kept(self):
+        portal = _portal(day=YESTERDAY)
+        start = _days_before(TODAY, 30)
+        _fetch(portal, since=start, margin=21)
+        self.assertEqual(min(f['to'] for f, _ in portal.searches if f.get('to')), start)
+
+    def test_a_margin_day_that_cannot_be_listed_is_skipped_not_raised(self):
+        late = _days_before(TODAY, 10)
+        portal = _portal(day=YESTERDAY)
+        portal.days[late] = []
+        portal.fail_days.add(late)
+        records = _fetch(portal, since=YESTERDAY, margin=21)
+        self.assertEqual(len(records), 8)
+        self.assertEqual(dp._FRESHNESS_HOLDS, {})
+        self.assertNotIn('Georgia', dp._GROUP_STATUS)
+
+    def test_a_requested_day_that_cannot_be_listed_still_raises(self):
+        portal = _portal(day=YESTERDAY)
+        portal.fail_days.add(YESTERDAY)
+        with self.assertRaises(RuntimeError):
+            _fetch(portal, since=YESTERDAY, margin=21)
+
+    def test_a_margin_facility_whose_history_fails_is_not_held(self):
+        late = _days_before(TODAY, 10)
+        portal = _portal(day=late)
+        portal.histories[MARGARITAS] = 503
+        records = _fetch(portal, since=YESTERDAY, margin=21)
+        self.assertEqual(len(records), 7)
+        self.assertEqual(dp._FRESHNESS_HOLDS, {})
+
+    def test_a_history_chunk_lists_its_window_exactly(self):
+        portal = _portal(day=YESTERDAY)
+        with mock.patch.dict(os.environ, {'BACKFILL_UNTIL_DATE': TODAY}):
+            _fetch(portal, since=YESTERDAY, margin=21)
+        self.assertEqual(sorted({f['to'] for f, _ in portal.searches if f.get('to')}), [YESTERDAY, TODAY])
 
 
 if __name__ == '__main__':

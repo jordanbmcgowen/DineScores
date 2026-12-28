@@ -112,10 +112,29 @@ inventory`).
    what the card shows:
    - `missing_on_site` (fail): a settled inspection the site does not have.
      Only records before their source's settled day are sampled.
+   - `report_missing_on_site` (fail): the site has the day, but not this
+     report of it. A record is compared with its own row, found by D1's
+     report id (`_d1_report_identity`), never with another report of the
+     same place and day: a stadium's stands or a store's departments are one
+     place with a report each. A day stored before 2026-12-08 has one row
+     under the bare day id (`<id>_<YYYYMMDD>`) for all of them; that row is
+     the report it matches best (score, then lines), and the others are
+     this flag. They come in only when the day is read again (LA County,
+     2026-12-27: about 7,650 reports of 2024-01 to 2026-09 at about 1,470
+     places, a history re-read).
    - `filed_under_another_id` (fail): the site has the place under another
      id with the same name and street number. The agency re-spelled the name
      or address; the next refresh adds a second place.
    - `score_differs`, `official_score_differs` (fail).
+   - `notes_counted` (note): the scores differ only by the inspector's
+     notes Jev counts as findings (`note-<tier>` on the site, 5 / 2 / 1
+     points off; `jev_reader.count_problem_notes`). The re-read runs Jev
+     off, so its notes are plain and its score the department's.
+   - `same_key_report` (note): the source gives two reports of a place and
+     day one key (San Francisco's permit and day, Arlington's place and
+     day), so D1 stores one row, the worse (`_same_day_rank`); the report
+     merged away is compared as the one kept. A line only it has is
+     `same_key_line_dropped` (review).
    - `line_missing_on_site`, `line_cut_on_site`, `line_not_in_source`
      (fail): the card's lines are not the source's lines.
    - `line_changed_at_source` (review): a card line and a source line that
@@ -129,7 +148,22 @@ inventory`).
 
 Verdicts: **FAIL** (the site and the source disagree), **REVIEW** (text a
 person must judge), **PASS**, **EMPTY** (nothing in the window), **ERROR**
-(the re-read itself failed: see `pipeline.log` in the artifact).
+(the re-read itself failed: see `pipeline.log` in the artifact). A re-read
+that read nothing because its fetcher recorded an error, a block or a skip
+for the unit's fetch group (in the run's scratch `freshness.json`) is an
+ERROR whose note quotes the fetcher's reason, not an EMPTY (2026-12-28:
+Marion County's 502, Fresno's deadline and Vermont's empty last chunk had
+all read as empty windows); one that read some records says "partial read".
+
+Two document shapes the linker knows: a CDP list (Kentucky's county pages)
+shows each row's cited items only in its
+hover box (`detailRolloverPopup`), which `html_text` reads as the row's
+text; and a page served at an ASP.NET session address (`/(S(...))/`) is
+the record's own page when it is that address without the segment
+(`session_free`): of the pages that print a record's name and date, the one
+at its own address comes first. A JSON document whose address names the
+record and whose body never repeats the id (a Hedgerow checklist,
+`inspectionResults/<id>`) is the record's whole.
 
 ## The weekly rotation
 

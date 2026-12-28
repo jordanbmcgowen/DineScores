@@ -137,6 +137,41 @@ class BellCountyTest(_Clean):
         self.assertEqual(len(fetched), 10)
         self.assertTrue(all('%20' in u for u in fetched))
 
+    def test_root_level_report_links(self):
+        # 2026-12-15: four weeks linked at the site root, which 302s to
+        # cms3.revize.com (the session follows it); the old folder still
+        # holds the rest. A name linked in both places is read once, at its
+        # newest upload; the sewage-program PDFs are not reports.
+        base = 'https://www.bellcountyhealth.org/Documents/Environmental Health/Retail Food/Inspection Reports/'
+        page = ''.join(f'<a href="{base}week{i}.pdf?t=2026{9 + i // 30:02d}{1 + i % 30:02d}1200000">w</a>'
+                       for i in range(25))
+        page += ('<a href="https://www.bellcountyhealth.org/Documents/Environmental Health/On Site Sewage '
+                 'Facilities/BCPHD_APP_2024_FILLABLE_UPDATED.pdf">ossf</a>'
+                 '<a href="https://www.bellcountyhealth.org/Documents/Environmental Health/Retail Food/'
+                 'Oct 10 thru 17.pdf?t=202611161342350">old folder</a>'
+                 '<a href="https://www.bellcountyhealth.org/November 1 thru 7 26.pdf?t=202612151714270">n</a>'
+                 '<a href="https://www.bellcountyhealth.org/Dec 6 thru Dec 12 26.pdf?t=202612151749230">d</a>'
+                 f'<a href="{base}Dec 6 thru Dec 12 26.pdf?t=202612101200000">d, older copy</a>'
+                 '<a href="https://www.bellcountyhealth.org/index.php">home</a>')
+        fetched = []
+
+        def fake_get(session, url, delay, tries=3, pdf=False):
+            if not pdf:
+                return page
+            fetched.append(url)
+            return b''
+
+        with mock.patch.object(dp, '_acr_get', side_effect=fake_get), \
+                mock.patch.object(dp, '_acr_records', return_value=([], [], ('', ''))):
+            dp.fetch_bell_county(since_date='2026-11-25')
+        # uploaded on or after 2026-11-18; the older copy of Dec 6-12 is not read
+        self.assertCountEqual(fetched, [
+            'https://www.bellcountyhealth.org/November%201%20thru%207%2026.pdf',
+            'https://www.bellcountyhealth.org/Dec%206%20thru%20Dec%2012%2026.pdf'])
+        self.assertIsNone(dp.BELL_LINK_RE.search(
+            '<a href="https://www.bellcountyhealth.org/Documents/Environmental Health/On Site Sewage '
+            'Facilities/x.pdf">'))
+
 
 class VictoriaCountyTest(_Clean):
 

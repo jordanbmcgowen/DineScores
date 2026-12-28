@@ -2541,13 +2541,50 @@ read yet. The ones worth building next:
   row whose purpose is a follow-up or re-inspection ships its type as
   '<inspectionType> (<purpose>)' (`MHD_FOLLOWUP_PURPOSE_RE`).
 - **A snapshot source re-reads instead of holding.** Williamson County's
-  zip is one GET holding the whole history, and a pre-opening inspection
-  appears in it months before its business row, so the fetcher drops the
-  orphan WITHOUT a hold and instead never starts its window later than
-  `WM_REREAD_DAYS` (180) ago: a hold would pin the group's latest at the
-  orphan's date (a false STALE flag) and give the record up after three runs,
-  sooner than the source resolves it. Re-shipping a few hundred rows a week
-  costs nothing; the merge and the D1 upserts are idempotent.
+  feed is one GET holding the whole history, and a row can be entered late,
+  so the fetcher never starts its window later than `WM_REREAD_DAYS` (180)
+  ago instead of holding: a hold would pin the group's latest at the row's
+  date (a false STALE flag) and give the record up after three runs.
+  Re-shipping a few hundred rows a week costs nothing; the merge and the D1
+  upserts are idempotent.
+- **Williamson County reads the district's Quickbase export; the zip's
+  permit table keeps every place on its record** (2026-12-27). The zip on
+  Google Cloud Storage froze on 2026-11-23 (newest row 2026-11-20); the
+  Inspection Scores page now embeds a Quickbase app whose "WCCHD Public
+  Inspections" table exports a CSV to anyone (`WM_CSV_URL`, three
+  cookie-setting redirects; 3,068 visits from 2024-12-26 to 2026-12-22 on
+  2026-12-27). `_wm_export_rows` turns each row into the zip's
+  inspections.csv row and the rest of the reader is unchanged, so the
+  grading is too (the score, 100 minus the demerits, which the export
+  checks against its own column; an Imminent Health Hazard is capped to F).
+  Against the frozen zip on the 2,857 permit-days both hold: the same
+  number of visits each day and, on the 2,852 with one, the same score; Passed, Failure (Unsatisfactory), Imminent Health Hazard and
+  Compliance read Pass, Fail, IHH and Pass (the zip's word on all ten
+  Compliance visits); Compliance Inspection is the follow-up, every routine
+  type (' (OLD)' marks visits moved from the old system) Routine. **The
+  export spells a quarter of the places differently** ('115 SUNDANCE PKWY
+  340 ROUND ROCK TX 78681', '(OUT OF BUSINESS)' and '(CHOW)' after names),
+  and a restaurant's id hashes the spelling, so a permit the zip shipped
+  takes its stored spelling from `data/williamson_permits.json`
+  (`scripts/williamson_permit_table.py`: the 2,040 food permits the frozen
+  zip held inspections for, as its businesses.csv spelled them, and 17 it no
+  longer listed as `d1_seed_2026-11-03_williamson` stored them); a missing
+  or short table stops the run. Two permits the export renumbered keep the
+  zip's number (`WM_PERMIT_RENUMBERED`). Any other permit has no record yet
+  and is placed from the export: the name less the district's notes
+  (`WM_STATUS_NOTE_RE`), the street cut at the last known town (`WM_TOWNS`
+  and the table's); most of them unplaceable means the column changed and
+  the run raises. Measured with the old reader on the frozen zip and the new
+  one on the live export: all 2,326 shared visits carry the same source id,
+  restaurant id and score; two results the department has since changed
+  from Pass to Failure (at 100, so their grade stays A), one visit the
+  export moved from 2026-01-13 to 2025-10-24 (2023-453-FFE: the old date
+  stays in D1), and 135 visits the zip never held ship. Between the
+  2026-10-29 and 2026-11-23 copies of the zip the district respelled 44
+  permits, most by a note after the name ('Donut Crown (Out of Business)'),
+  so a zip-reader run in between may have filed those places' recent visits
+  under a second record; `merge-duplicates.yml` is the place to fold them.
+  Tests: `python3 -m unittest tests.test_williamson`.
 - **McKinney's `total_score` is demerit points, and the item columns must add
   up.** The city's ArcGIS layer carries 47 TX-form item columns that are
   each 0 or the item's weight (3 / 2 / 1 → priority / priority foundation /
@@ -2971,7 +3008,11 @@ read yet. The ones worth building next:
   Data') when new splits pile up. Its seed also writes each old id's
   `restaurant_redirects` row, so the old URL 301s to the merged record
   (`data/d1_seed_2026-12-07_restaurant_redirects.sql.gz` added them for the
-  2026-12-03 merge).
+  2026-12-03 merge). Since 2026-12-28 the seed also moves a followed copy's
+  alert follow to the record kept, quietly as `merge_places` does (a letter
+  that moves with the merge is told to no one), and drops the deleted
+  copies' `recent_lows`; the second run (191 permits, 49 old copies showing
+  F's) is `data/d1_seed_2026-12-28_nyc_dedupe.sql.gz`.
 - **Houston is read from the health department's Hedgerow portal since
   2026-12-27; the Tyler search's reader is off the weekly list, and its copy
   of a visit is replaced, never kept beside the portal's.** The department
@@ -4954,6 +4995,12 @@ read yet. The ones worth building next:
   count and the rest to its non-critical count (397 of 397 did); otherwise
   it is unread, dropped and held. Mobile units, schools and temporary events
   are left out by establishment type. metro is '' like Utah County's.
+  A history can list two reports of one date and type (Seven Eleven, 414 E
+  200 S: two '01 - Routine' rows on 2026-12-17, 12 and 8 points, each with
+  its own lines); the second and later take their place among those rows in
+  the source_id (`_sl_numbered_rows`, counted from the top before any skip;
+  the first keeps its old id). With one id the store kept the worse report
+  alone and the other's lines were lost (Source QA, 2026-12-27).
 - **Marin County CA is Socrata (73zb-z5me), one row per cited violation,
   no score.** Major = priority; a minor CalCode section below 114095
   (employees, handwashing, temperatures, food protection) = priority
@@ -10182,7 +10229,16 @@ read yet. The ones worth building next:
   its window (`BELL_HISTORY_START` 2024-07-01 is the first). A report that
   does not download holds the window at a week before its upload. The
   Hat Creek Burger Co visit of 2026-10-15 prints 94 over items worth 8: the
-  county's own slip, left unread. **Victoria** (`fetch_victoria_county`):
+  county's own slip, left unread. **Some weeks are linked at the site
+  root** since the page's 2026-12-15 update
+  (`bellcountyhealth.org/Dec 6 thru Dec 12 26.pdf`, a 302 to
+  `cms3.revize.com/revize/bellcountyhealthtx/`), not under
+  `/Documents/Environmental Health/Retail Food/`: `BELL_LINK_RE` reads
+  both, and a file name linked twice is read once, at its newest upload.
+  Until 2026-12-27 it read only the folder, and the newest stored day sat at
+  2026-11-20 (Nov 1-7, Nov 22-28, Nov 29 - Dec 5 and Dec 6-12 missed). The
+  file named "Nov 29 thru Dec 5 26" is a copy of Nov 22-28 (same bytes,
+  checked 2026-12-27), so that week is not posted yet. **Victoria** (`fetch_victoria_county`):
   the Document Center's folder listing is served from `/Admin/`, which
   robots.txt keeps crawlers out of, so reports are found by document id:
   `/DocumentCenter/View/<id>` answers a 301 to '<id>/<title>' (weekly

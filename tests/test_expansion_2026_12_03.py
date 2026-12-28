@@ -219,6 +219,33 @@ class HealthSpaceFetchTests(unittest.TestCase):
         hold_window.assert_called_once()
         self.assertEqual(hold_window.call_args.kwargs['key'], 'list')
 
+    def test_deadline_before_a_client_reads_nothing(self):
+        # Past the deadline a client's list is not read at all: Milwaukee's
+        # list alone can take half an hour, and the Source QA re-read of
+        # 2026-12-27 ran into its timeout that way with nothing saved.
+        session = _HsSession()
+        with mock.patch.object(dp, '_past_deadline', return_value=True):
+            records, status, _, hold_window = _hs_run(session)
+        self.assertEqual((records, session.calls), ([], []))
+        self.assertEqual(status[dp.HSP_GROUP][0], 'skipped')
+        self.assertEqual(hold_window.call_args.kwargs, {'counted': False, 'key': 'list'})
+
+    def test_deadline_stops_the_list_between_pages(self):
+        session = _HsSession(pages=[_hs_page(50), HS_LAST])
+        with mock.patch.object(dp, '_past_deadline', return_value=True):
+            with self.assertRaisesRegex(dp._HspUnread, 'deadline'):
+                dp._hsp_list(session, 'https://x/clients/wi/Wauwatosa/Web.nsf')
+        self.assertEqual(session.posts, 0)
+
+    def test_reports_after_the_until_date_are_not_opened(self):
+        # a history chunk or the Source QA re-read ends at its until date
+        for until, read in (('2026-11-16', False), ('2026-11-17', True)):
+            session = _HsSession()
+            with mock.patch.dict(os.environ, {'BACKFILL_UNTIL_DATE': until, 'HSP_UNTIL_DATE': ''}):
+                records, status, _, _ = _hs_run(session)
+            self.assertEqual(any(r['name'] == 'Belair Cantina Tosa' for r in records), read, until)
+            self.assertEqual(any('formInspection.xsp' in u for _, u in session.calls), read, until)
+
     def test_jev_policy(self):
         label = 'City of Milwaukee Health Department (WI)'
         self.assertEqual(jev_reader.score_policy(label), 'source_tiers')
