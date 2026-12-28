@@ -1143,9 +1143,9 @@
     "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2025-10-01",
-    "records": 1,
-    "run": "52154222406",
+    "latest": "2026-10-26",
+    "records": 64,
+    "run": "52155882420",
     "status": "ok"
    },
    "latest": "2026-12-24"
@@ -1163,12 +1163,12 @@
   "MHD metros (midweek)": {
    "last_run": {
     "alert": false,
-    "at": "2026-12-25",
+    "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2024-12-31",
-    "records": 3693,
-    "run": "51674996806",
+    "latest": "2026-10-05",
+    "records": 15,
+    "run": "52155872635",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -1504,11 +1504,13 @@
   },
   "NY State": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
-    "latest": "2026-12-04",
-    "records": 263,
-    "run": "52135390252",
+    "latest": "2026-09-30",
+    "records": 12167,
+    "run": "52205231740",
     "status": "ok"
    },
    "latest": "2026-12-04"
@@ -1552,9 +1554,9 @@
     "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2026-12-22",
-    "records": 295,
-    "run": "52192296758",
+    "latest": "2026-11-30",
+    "records": 2067,
+    "run": "52195117731",
     "status": "ok"
    },
    "latest": "2026-12-22"
@@ -1658,6 +1660,19 @@
     "latest": "2026-12-24",
     "records": 891,
     "run": "52135390252",
+    "status": "ok"
+   },
+   "latest": "2026-12-24"
+  },
+  "Pasadena CA": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-24",
+    "records": 1199,
+    "run": "52204098014",
     "status": "ok"
    },
    "latest": "2026-12-24"
@@ -2434,7 +2449,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T015531Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T020301Z_weekly.jsonl.gz",
+  "counted_notes": 136,
   "decide": [
    "hazard",
    "summary"
@@ -2445,52 +2461,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 52,
-    "regex": 83
+    "jev": 23138,
+    "regex": 29340
    },
    "summary": {
-    "jev": 124,
-    "regex": 11
+    "jev": 49419,
+    "regex": 3059
    }
   },
-  "distinct_texts": 133,
-  "elapsed_s": 113.8,
+  "distinct_texts": 12821,
+  "elapsed_s": 203.0,
   "f_vs_regex": {
-   "agree": 28,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 11113,
+   "jev_only": 8,
+   "regex_only": 24
   },
-  "lines": 135,
-  "lines_with_judgment": 135,
+  "lines": 52478,
+  "lines_with_judgment": 52478,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 75,
-   "hazard_verified_alone": 7,
-   "input_tokens": 158109,
-   "latency_max": 0.1666581630706787,
-   "latency_total": 1.8330137729644775,
-   "lines_asked": 100,
-   "lines_cached": 33,
+   "hazard_changed_on_verify": 12,
+   "hazard_not_asked": 10207,
+   "hazard_verified_alone": 79,
+   "input_tokens": 13945951,
+   "latency_max": 0.785099983215332,
+   "latency_total": 147.04069447517395,
+   "lines_asked": 11397,
+   "lines_cached": 1424,
    "lines_fallback": 0,
-   "lines_judged": 100,
-   "lines_unnamed_alias": 1,
+   "lines_judged": 11397,
+   "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 39150,
+   "output_tokens": 4010529,
    "questions_asked": {
     "category": 0,
-    "hazard": 25,
-    "summary": 100
+    "hazard": 1190,
+    "summary": 11397
    },
    "request_failures": 0,
-   "requests": 16
+   "requests": 1029
   },
   "record_errors": 0,
-  "records": 38,
-  "records_with_violations": 28,
+  "records": 12167,
+  "records_with_violations": 11145,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8046,6 +8062,10 @@
   "Outagamie County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-17"
+  },
+  "Pasadena Public Health Department": {
+   "group": "Pasadena CA",
+   "latest": "2026-12-24"
   },
   "Pennsylvania Dept of Agriculture": {
    "group": "Pennsylvania",
