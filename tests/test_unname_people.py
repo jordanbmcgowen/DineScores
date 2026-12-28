@@ -248,11 +248,11 @@ class StrictNetTests(unittest.TestCase):
     def test_first_name_that_is_a_plain_word_before_a_marked_surname(self):
         # 'Mark' is an ordinary word, so only the surname was marked and the
         # first name stayed beside it (made-up people)
-        out = self.run_lines(dp.GCNJ_SOURCE, [
+        out = self.run_lines(dp.BCNJ_SOURCE, [
             'The food manager certificate of Mark Zorvath expired in October.',
             'Will Zorvath treat the kitchen this week?',
             'Food from The Zorvath is temped on receipt.',
-            'Mark the date on every container.'], city='Deptford')
+            'Mark the date on every container.'], city='Marlton')
         self.assertEqual(out[0], 'The food manager certificate of [name] expired in October.')
         self.assertEqual(out[1], 'Will [name] treat the kitchen this week?')
         self.assertEqual(out[2], 'Food from The [name] is temped on receipt.')
