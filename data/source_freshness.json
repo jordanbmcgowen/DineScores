@@ -1588,6 +1588,19 @@
    },
    "latest": "2026-12-23"
   },
+  "NYC school cafeterias": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-23",
+    "records": 11582,
+    "run": "52230715997",
+    "status": "ok"
+   },
+   "latest": "2026-12-23"
+  },
   "Nacogdoches": {
    "last_run": {
     "at": "2026-12-27",
@@ -2548,7 +2561,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T091914Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T092316Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2559,52 +2572,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1007,
-    "regex": 519
+    "jev": 15710,
+    "regex": 1097
    },
    "summary": {
-    "jev": 1423,
-    "regex": 103
+    "jev": 16156,
+    "regex": 651
    }
   },
-  "distinct_texts": 1421,
-  "elapsed_s": 108.3,
+  "distinct_texts": 70,
+  "elapsed_s": 142.7,
   "f_vs_regex": {
-   "agree": 390,
-   "jev_only": 8,
+   "agree": 7605,
+   "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 1526,
-  "lines_with_judgment": 1526,
+  "lines": 16807,
+  "lines_with_judgment": 16807,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 28,
-   "hazard_verified_alone": 5,
-   "input_tokens": 96502,
-   "latency_max": 0.656113862991333,
-   "latency_total": 2.527708053588867,
-   "lines_asked": 52,
-   "lines_cached": 1369,
+   "hazard_not_asked": 3,
+   "hazard_verified_alone": 0,
+   "input_tokens": 3519,
+   "latency_max": 0.35791659355163574,
+   "latency_total": 0.35791659355163574,
+   "lines_asked": 3,
+   "lines_cached": 67,
    "lines_fallback": 0,
-   "lines_judged": 52,
-   "lines_unnamed_alias": 1,
+   "lines_judged": 3,
+   "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 21859,
+   "output_tokens": 1023,
    "questions_asked": {
     "category": 0,
-    "hazard": 24,
-    "summary": 52
+    "hazard": 0,
+    "summary": 3
    },
    "request_failures": 0,
-   "requests": 10
+   "requests": 1
   },
   "record_errors": 0,
-  "records": 487,
-  "records_with_violations": 398,
+  "records": 11582,
+  "records_with_violations": 7605,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -7733,6 +7746,10 @@
   },
   "NH DHHS Food Protection": {
    "group": "New Hampshire",
+   "latest": "2026-12-23"
+  },
+  "NYC Health Department (school cafeterias)": {
+   "group": "NYC school cafeterias",
    "latest": "2026-12-23"
   },
   "NYC Open Data": {
