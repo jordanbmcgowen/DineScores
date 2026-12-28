@@ -217,13 +217,61 @@ class RecordTest(unittest.TestCase):
         # towns that are also first names, and words that only look like one
         for said in ('A new one can be obtained by calling the Lincoln office.',
                      'There is a course being offered in Columbus on September 15th.',
-                     'Wilber has a new water tower.',
                      'Mark the containers with the date.',
                      'Firm has rebuilt the clubhouse.',
                      'Certificate expires 2028.',
                      'License number 1234567 posted.',
                      '81-2,272.01 Maintain foods at 41 degrees F or below.'):
             self.assertEqual(dp._nda_words(said), said)
+
+    def test_a_capitalised_word_the_reader_does_not_know_is_marked(self):
+        # made-up names the Census lists do not hold
+        for said, ships in (
+                ('Store Manager Zorvana Quibblex has the food manager certificate.',
+                 ('Store Manager has the food manager certificate.',
+                  'Store Manager [name] has the food manager certificate.')),
+                ('At the end of the inspection they got ahold of Zorvana.',
+                 ('At the end of the inspection they got ahold of [name].',)),
+                ('Phone conversation with Quibblex regarding the ice machine.',
+                 ('Phone conversation with [name] regarding the ice machine.',))):
+            self.assertIn(dp._nda_words(said), ships)
+        # the image reader's slips, shouted words and a misspelt pest stay
+        for said in ('Qbserved mold in the ice machine. Asink was blocked by boxes.',
+                     'Food shall be Bonstructed of safe materials. UNPACKAGED food was DISCADED.',
+                     'Observed Cockaroaches behind the Kearney store cooler.',
+                     'Per the Nebraska Pure Food Act the permit is posted.'):
+            self.assertEqual(dp._nda_words(said), said)
+        # the firm's own name and town are public already
+        self.assertEqual(dp._nda_words('Initial inspection for Zorvana taco truck in Quibblex.',
+                                       frozenset({'zorvana', 'quibblex'})),
+                         'Initial inspection for Zorvana taco truck in Quibblex.')
+
+    def test_a_bar_named_for_its_owner_does_not_let_the_owner_through(self):
+        own = frozenset({'pat', 'placeholder', 'tavern'})
+        # the firm's name as it is written stays
+        for said in ("Initial inspection for Pat's Tavern.", 'The Pat Placeholder Tavern sign is posted.'):
+            self.assertEqual(dp._nda_words(said, own), said)
+        # the first name alone is a person
+        self.assertNotIn('Pat', dp._nda_words('The cooler was fixed and Pat will call the office.', own))
+
+    def test_a_town_that_is_a_first_name_stays_only_as_a_town(self):
+        for said in ('The course is offered in Wayne on August 12.', 'Call the Wayne office to schedule.',
+                     'Licensed in Thomas County.', 'A sister store in Gordon, NE holds the records.',
+                     'The Lincoln office has the plans.', 'The Kearney store ships the meat.'):
+            self.assertEqual(dp._nda_words(said), said)
+        for said in ('The cooler was fixed and Wayne will call the office.',
+                     'Left a copy with Gordon at the front counter.'):
+            out = dp._nda_words(said)
+            self.assertNotIn('Wayne', out)
+            self.assertNotIn('Gordon', out)
+
+    def test_a_name_typed_in_capitals_is_marked(self):
+        out = dp._nda_words('THIS INSPECTION WAS DONE OVER THE PHONE TALKING TO PAT ZORVANA')
+        self.assertNotIn('PAT', out.split())
+        self.assertNotIn('ZORVANA', out)
+        self.assertIn('[name]', out)
+        said = 'THE PVB MUST BE INSTALLED. UNPACKAGED FOOD WAS DISCADED.'
+        self.assertEqual(dp._nda_words(said), said)
 
     def test_the_food_codes_non_sewage_sentence_is_no_sewage_finding(self):
         boxes = [{'after': 50, 'text': ('5-403.12 Condensate drainage and other non-sewage liquids shall be drained from '
