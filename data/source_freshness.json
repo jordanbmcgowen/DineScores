@@ -128,14 +128,29 @@
   },
   "Arlington": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
     "latest": "2026-12-23",
-    "records": 43,
-    "run": "52135390252",
+    "records": 3386,
+    "run": "52222090627",
     "status": "ok"
    },
    "latest": "2026-12-23"
+  },
+  "Auglaize and Shelby counties OH": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-18",
+    "records": 625,
+    "run": "52209157810",
+    "status": "ok"
+   },
+   "latest": "2026-12-18"
   },
   "Austin": {
    "last_run": {
@@ -211,6 +226,20 @@
     "status": "ok"
    },
    "latest": "2026-12-13"
+  },
+  "Boone County IN": {
+   "fail_streak": 0,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "0 names and 0 reports not read, 22 reports that do not read",
+    "latest": "2026-12-17",
+    "records": 830,
+    "run": "52205397846",
+    "status": "error"
+   },
+   "latest": "2026-12-17"
   },
   "Boston": {
    "last_run": {
@@ -536,6 +565,19 @@
     "status": "ok"
    },
    "latest": "2026-12-22"
+  },
+  "Dover NH": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 172,
+    "run": "52209157810",
+    "status": "ok"
+   },
+   "latest": "2026-12-11"
   },
   "Eastern Idaho": {
    "last_run": {
@@ -1146,9 +1188,9 @@
     "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2025-01-29",
-    "records": 1,
-    "run": "52217506280",
+    "latest": "2025-09-14",
+    "records": 1319,
+    "run": "52217521255",
     "status": "ok"
    },
    "latest": "2026-12-24"
@@ -1557,9 +1599,9 @@
     "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2026-12-22",
-    "records": 298,
-    "run": "52212341018",
+    "latest": "2026-11-30",
+    "records": 2079,
+    "run": "52212549278",
     "status": "ok"
    },
    "latest": "2026-12-22"
@@ -1720,11 +1762,13 @@
   },
   "Philadelphia": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
     "latest": "2026-12-24",
-    "records": 209,
-    "run": "52135390252",
+    "records": 596,
+    "run": "52194534469",
     "status": "ok"
    },
    "latest": "2026-12-24"
@@ -2469,8 +2513,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T043344Z_weekly.jsonl.gz",
-  "counted_notes": 113,
+  "cache_file": "jev_20261228T045938Z_weekly.jsonl.gz",
+  "counted_notes": 1,
   "decide": [
    "hazard",
    "summary"
@@ -2481,52 +2525,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 3893,
-    "regex": 1219
+    "jev": 1324,
+    "regex": 5643
    },
    "summary": {
-    "jev": 4625,
-    "regex": 487
+    "jev": 6161,
+    "regex": 806
    }
   },
-  "distinct_texts": 4883,
-  "elapsed_s": 115.0,
+  "distinct_texts": 6610,
+  "elapsed_s": 138.2,
   "f_vs_regex": {
-   "agree": 1742,
-   "jev_only": 8,
-   "regex_only": 0
+   "agree": 1188,
+   "jev_only": 7,
+   "regex_only": 1
   },
-  "lines": 5112,
-  "lines_with_judgment": 5112,
+  "lines": 6967,
+  "lines_with_judgment": 6967,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 192,
-   "hazard_verified_alone": 10,
-   "input_tokens": 324272,
-   "latency_max": 0.22008681297302246,
-   "latency_total": 3.2945544719696045,
-   "lines_asked": 231,
-   "lines_cached": 4652,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 4554,
+   "hazard_verified_alone": 268,
+   "input_tokens": 9063269,
+   "latency_max": 0.4924170970916748,
+   "latency_total": 116.63525128364563,
+   "lines_asked": 6173,
+   "lines_cached": 437,
    "lines_fallback": 0,
-   "lines_judged": 231,
-   "lines_unnamed_alias": 30,
+   "lines_judged": 6173,
+   "lines_unnamed_alias": 3,
    "mode": "decide",
-   "output_tokens": 86296,
+   "output_tokens": 2354113,
    "questions_asked": {
     "category": 0,
-    "hazard": 39,
-    "summary": 231
+    "hazard": 1619,
+    "summary": 6173
    },
    "request_failures": 0,
-   "requests": 30
+   "requests": 783
   },
   "record_errors": 0,
-  "records": 3136,
-  "records_with_violations": 1750,
+  "records": 1319,
+  "records_with_violations": 1196,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3356,6 +3400,10 @@
    "group": "MHD Ohio counties",
    "latest": "2026-12-23"
   },
+  "Auglaize County Health Department (OH)": {
+   "group": "Auglaize and Shelby counties OH",
+   "latest": "2026-12-17"
+  },
   "Austin Open Data": {
    "group": "Austin",
    "latest": "2026-11-24"
@@ -3800,6 +3848,10 @@
    "group": "MHD West Virginia counties",
    "latest": "2026-12-23"
   },
+  "Boone County Health Department (IN)": {
+   "group": "Boone County IN",
+   "latest": "2026-12-17"
+  },
   "Boone County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-12-08"
@@ -4115,6 +4167,10 @@
   "City of Corinth Health Inspections": {
    "group": "Corinth TX",
    "latest": "2025-12-18"
+  },
+  "City of Dover Health Inspection (NH)": {
+   "group": "Dover NH",
+   "latest": "2026-12-11"
   },
   "City of El Paso Public Health": {
    "group": "El Paso",
@@ -8671,6 +8727,10 @@
   },
   "Sheboygan County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
+   "latest": "2026-12-18"
+  },
+  "Sidney-Shelby County Health Department (OH)": {
+   "group": "Auglaize and Shelby counties OH",
    "latest": "2026-12-18"
   },
   "Sioux Falls Health Department": {

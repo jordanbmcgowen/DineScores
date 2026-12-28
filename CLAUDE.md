@@ -5964,6 +5964,11 @@ read yet. The ones worth building next:
   escapes a sweep of county names: the Jefferson County / City of Watertown
   consortium is `wi/JeffersonWatertown/web.nsf`, found and added 2026-12-27
   (367 facilities; Sept 1 to Dec 27: 53 routine visits, 41 at 100).
+  A history load of all 57 departments does not fit one run (since
+  2026-01-01 it read 7,723 visits in 240 minutes and left Milwaukee,
+  Jefferson and five more unread, 2026-12-28): load one department with
+  `refresh-data.yml`'s `hsp_clients` input (env `HSP_CLIENTS`, client
+  paths, needs `until_date`) in a lane.
 - **Kentucky is a snapshot list with the state's score and the cited
   items' titles, mixed with every other program.** `fetch_kentucky`
   (`public.cdpehs.com/KYEnvPBL`, `?COUNTY=<alphabetical number>`, one GET
@@ -8184,8 +8189,17 @@ read yet. The ones worth building next:
   whole list is opened each run (about 20 minutes). No point (geocoded),
   `metro` ''. A visit's id is `too_<number>_<yyyymmdd>`, and a second visit
   of one day and type gets `_2` (`_too_numbered`, as Salt Lake's same-day
-  pairs; 2026-12-28). Live sample (60 places since 2025): 115 inspections,
-  A 110, B 4, C 1, none unread. Tests: `tests/test_tooele.py`.
+  pairs; 2026-12-28). **The comments column shows a comment's first 100
+  characters and '...'**: the whole comment is behind a rollover popup that
+  the page asks for from its own page method (POST JSON to
+  `ShowViolationsTable.aspx/GetRecordFieldValue` with the cell's table name
+  and record key, `TOO_COMMENT_KEY_RE`; answers `{"d": [title, text, ...]}`).
+  `_too_whole_comments` reads each cut one (one request each) and keeps the
+  whole text only when it begins as the cut one did; one it cannot read
+  ships cut and counts as 'comments left cut' (2026-12-28: every longer
+  comment had shipped cut, against Jordan's rule that notes are never cut).
+  Live sample (60 places since 2025): 115 inspections, A 110, B 4, C 1,
+  none unread. Tests: `tests/test_tooele.py`.
 - **Summit County UT's inspection map layer is a Survey123 form: one row
   per inspection, the county's score and each cited section filed under its
   tier.** `fetch_summit_ut` (`SUMUT_`, group 'Summit County UT', slugs
