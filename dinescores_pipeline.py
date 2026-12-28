@@ -65488,9 +65488,18 @@ def fetch_ohio_accela(since_date=None, limit=None, agencies=None):
 # year off the report's own date, which is the one used); a report that
 # does not download holds its day. History from `AGZ_HISTORY_START`; every
 # run rereads `AGZ_REREAD_DAYS` (the county posts a week or two late).
-AGZ_GROUP = 'Auglaize County OH'
-AGZ_SOURCE = 'Auglaize County Health Department (OH)'
-AGZ_PAGE = 'https://www.auglaizehealth.org/restaurant-inspections'
+AGZ_GROUP = 'Auglaize and Shelby counties OH'
+# tenant: (source label, list page, how the page lists its reports, fewest
+# entries the page lists when it reads)
+AGZ_TENANTS = {
+    'auglaize': ('Auglaize County Health Department (OH)',
+                 'https://www.auglaizehealth.org/restaurant-inspections', 'accordion', 100),
+    'shelby': ('Sidney-Shelby County Health Department (OH)',
+               'https://shelbycountyhealthdept.org/inspection-reports/', 'list', 300),
+}
+AGZ_SOURCE = AGZ_TENANTS['auglaize'][0]
+AGZ_SOURCES = frozenset(v[0] for v in AGZ_TENANTS.values())
+AGZ_PAGE = AGZ_TENANTS['auglaize'][1]
 AGZ_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
 AGZ_HISTORY_START = '2025-01-01'
 AGZ_REREAD_DAYS = 45
@@ -65500,21 +65509,31 @@ AGZ_WORKERS = 2
 AGZ_DELAY = 0.5
 AGZ_TIMEOUT = 60
 AGZ_TRIES = 3
-AGZ_MIN_PLACES = 100
 AGZ_UNREAD_ERROR_MIN = 10
 AGZ_CHECKED, AGZ_BOX = '\x01', '\x02'
 AGZ_PARA_GAP = 12.0            # rows of one paragraph are 8 points apart; a new one starts 16 below
 AGZ_STATUS = ('IN', 'OUT', 'N/A', 'N/O')
-AGZ_FILE_RE = re.compile(r'^https://irp\.cdn-website\.com/[0-9a-f]+/files/uploaded/[^"<>\s]+\.pdf$', re.I)
+AGZ_FILE_RE = {
+    'auglaize': re.compile(r'^https://irp\.cdn-website\.com/[0-9a-f]+/files/uploaded/[^"<>\s]+\.pdf$', re.I),
+    # the text reports Shelby's software files ('<name>-<licence>-inspection-
+    # MM-DD-YYYY-<types>.pdf', since late 2025); the rest of its list is scans
+    'shelby': re.compile(r'^https://shelbycountyhealthdept\.org/wp-content/uploads/\d{4}/\d{2}/'
+                         r'[^"<>\s/]+-\d{7}-inspection-\d{2}-\d{2}-\d{4}[^"<>\s/]*\.pdf$', re.I),
+}
 AGZ_ITEM_RE = re.compile(r'<li class="accordion-item">(.*?)</li>', re.S)
 AGZ_TITLE_RE = re.compile(r'<h3[^>]*>(.*?)</h3>', re.S)
 AGZ_LINK_RE = re.compile(r'<a\b[^>]*\bhref="([^"]+)"[^>]*>(.*?)</a>', re.S)
-AGZ_FILE_DATE_RE = re.compile(r'(\d{2})(\d{2})(\d{4})(?:-[0-9a-f]*)?\.pdf$', re.I)
-AGZ_SKIP_TYPE_RE = re.compile(r'^(?:follow|foodborne|complaint|pre-?licens|consult|variance)', re.I)
+AGZ_FILE_DATE_RE = re.compile(r'(?:(\d{2})(\d{2})(\d{4})(?:-[0-9a-f]*)?\.pdf$|-inspection-(\d{2})-(\d{2})-(\d{4}))', re.I)
+AGZ_LABEL_DATE_RE = re.compile(r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})\s*$')
+AGZ_SKIP_TYPE_RE = re.compile(r'^(?:follow|foodborne|complaint|pre-?licens|consult)', re.I)
 AGZ_COMMENT_RE = re.compile(r'^comment\s*/?\s*obs', re.I)
 AGZ_NAME_VERB_RE = re.compile(
     r"^([A-Z][a-z'’]+)\s+(?:is|was|has|had|will|would|said|says|stated|states|did|does|needs|should|must|can|"
     r"could|took|asked|told|called|reported|explained|indicated|agreed|knows|understands)\b")
+# a first name that is a place or a supplier here ('Jackson Center', the
+# village; 'Gordon Food Service'; 'Knights of Columbus'), not a person
+AGZ_NOT_A_PERSON_RE = re.compile(r"\b(?:Jackson\s+Center|Gordon(?:['’]s|\s+Food)|Columbus)\b", re.I)
+AGZ_TOWN_FIXES = ((re.compile(r'^Ft\.?\s+', re.I), 'Fort '), (re.compile(r'^St\.?\s+(?=Marys\b)', re.I), 'St. '))
 # the column bounds of the observations table, from its header's labels
 # (Item No., Code Section, Priority Level, Comment, COS, R) as drawn on most
 # reports; a report whose header sits elsewhere sets its own
@@ -65622,7 +65641,10 @@ def _agz_report(pages):
                     grid_rows.append(row)
                 continue
             if any(b and t.strip() == 'Person in Charge' for _, _, b, t in row):
+                # the signature block; Shelby's software prints one on every
+                # page, and the observations go on after it on the next page
                 rep['stopped'] = True
+                in_obs = False
                 break
             head = {t.strip(): x for _, x, b, t in row if b and t.strip() in AGZ_OBS_HEADER}
             if 'Item No.' in head and len(head) == len(AGZ_OBS_HEADER):
@@ -65658,8 +65680,6 @@ def _agz_report(pages):
                 rep['grid'].setdefault(k, v)
             for k, v in titles.items():
                 rep['titles'].setdefault(k, v)
-        if rep['stopped']:
-            break
     for it in rep['items']:
         # the code's own title, then (after a wider gap) the inspector's words
         title, words, last = [], [], None
@@ -65698,6 +65718,7 @@ def _agz_named(sentence):
     followed by 'is', 'was' ... that the reader does not know. Sentences in
     capitals are read the same way word by word ('CORRECTED BY HEATHER')."""
     _pn_load()
+    sentence = AGZ_NOT_A_PERSON_RE.sub(' ', sentence)
     for w in re.findall(r"\b[A-Z][A-Za-z'’]+\b", sentence):
         lw = re.sub(r"['’]s?$", '', w.lower())
         if lw in PN_FIRST and lw not in PN_VOCAB:
@@ -65705,6 +65726,14 @@ def _agz_named(sentence):
     m = AGZ_NAME_VERB_RE.match(sentence)
     return bool(m and m.group(1).lower() not in HNDR_PLAIN_WORDS | MDN_NOT_A_NAME
                 and m.group(1).lower() not in PN_VOCAB)
+
+
+def _agz_town(city):
+    """'Ft Loramie' and 'Ft. Loramie' are Fort Loramie, 'St Marys' St. Marys."""
+    town = _achd_town(city)
+    for rx, to in AGZ_TOWN_FIXES:
+        town = rx.sub(to, town)
+    return town
 
 
 def _agz_words(text):
@@ -65774,8 +65803,70 @@ def _agz_lines(rep):
     return lines, tiers.count('priority'), tiers.count('core'), dropped
 
 
-def _agz_record(place, url, rep):
-    """(record or None, why, sentences left out) for one report."""
+# the words that name a town in Auglaize's page names ('Subway SM Fortman
+# Dr', "Wendy's - New Bremen") and in its file names
+AGZ_TOWN_WORDS = {
+    'Wapakoneta': ('wapakoneta', 'wapak'), 'St. Marys': ('marys', 'sm'), 'New Bremen': ('bremen', 'nb'),
+    'Minster': ('minster',), 'Cridersville': ('cridersville',), 'Waynesfield': ('waynesfield',),
+}
+AGZ_NAME_STOP = frozenset({'the', 'and', 'inc', 'llc', 'of', 'at', 'co', 'st', 'new', 'saint', 'dba', 'store'})
+
+
+def _agz_name_words(text):
+    """A name's words that tell places apart: no town, no 'the', 'inc' ...,
+    apostrophes, hyphens and a plural s left out ("Captain D's" ->
+    {'captain'}; 'McDonalds' and "MCDONALD'S" -> {'mcdonald'}; 'WAL-MART'
+    -> {'walmart'})."""
+    towns = {w for ws in AGZ_TOWN_WORDS.values() for w in ws}
+    text = re.sub(r"(?<=\w)-(?=\w)|['’]", '', (text or '').lower().replace('+', ' '))
+    words = {w[:-1] if len(w) >= 5 and w.endswith('s') else w for w in re.findall(r'[a-z0-9]+', text)
+             if w not in AGZ_NAME_STOP and w not in towns}
+    return {w for w in words if len(w) >= 3 and not w.isdigit()}
+
+
+def _agz_name_town(name):
+    """The town a page name names, or ''."""
+    words = set(re.findall(r'[a-z]+', (name or '').lower()))
+    hits = [town for town, ws in AGZ_TOWN_WORDS.items() if words & set(ws)]
+    return hits[0] if len(hits) == 1 else ''
+
+
+def _agz_page_name(rep, url, listing, names):
+    """The page's name for one Auglaize report. The county files some links
+    under the wrong place (Captain D's reports under Casa Lupita's, a Dairy
+    Queen's in St. Marys under the New Bremen one, a drive-thru's under the
+    VFW's) and lists some under two. In turn: a name that lists this link
+    and shares a word with the report's own name (the most words, then the
+    most with its file name); one that lists it and shares a word with the
+    file name ('Buffalo Wild Wings', whose report names the company); any
+    name on the page whose every word is in the report's own name ("Captain
+    D's" for 'CAPTAIN D'S SEAFOOD'); a name that lists it ("CJ's Pizza",
+    whose reports name the company). A name that names another town than
+    the report's is never taken. None: '' (the report's own name ships)."""
+    where, _why = _oha_place(dict(rep, street=rep.get('street') or '1', city=rep.get('city') or 'x'), '')
+    own = _agz_name_words(where['name'] if where else rep.get('name'))
+    filed = _agz_name_words(url.rsplit('/', 1)[-1].rsplit('.', 1)[0])
+    city = _agz_town(rep.get('city'))
+
+    def fits(name):
+        town = _agz_name_town(name)
+        return not (town and city and town != city)
+
+    def best(cands, need):
+        scored = [((len(_agz_name_words(n) & own), len(_agz_name_words(n) & filed)), n)
+                  for n in cands if fits(n)]
+        scored = [(k, n) for k, n in scored if k[need]]
+        return max(scored)[1] if scored else ''
+
+    within = [n for n in sorted(set(names)) if fits(n) and _agz_name_words(n) and _agz_name_words(n) <= own]
+    within = max(within, key=lambda n: (len(_agz_name_words(n)), len(_agz_name_words(n) & filed), n)) if within else ''
+    return (best(listing, 0) or best(listing, 1) or within
+            or next((n for n in listing if fits(n)), ''))
+
+
+def _agz_record(place, url, rep, tenant='auglaize'):
+    """(record or None, why, sentences left out) for one report; `place` is
+    the name the department's page gives it ('' to use the report's)."""
     why = _agz_unread(rep)
     if why:
         raise _AgzUnread(why)
@@ -65783,22 +65874,22 @@ def _agz_record(place, url, rep):
         return None, 'a follow-up, complaint, foodborne, pre-licensing or consultation visit', 0
     if not any(OHA_GRADED_TYPE_RE.match(t) for t in rep['types']):
         return None, 'a visit of another type', 0
-    kind, why = _oha_kind(rep, place)
-    if kind is None:
+    where, why = _oha_place(rep, place)
+    if where is None:
         return None, why, 0
     lines, pv, cv, dropped = _agz_lines(rep)
     notes, n = _agz_notes(rep)
     dropped += n
     risk = max(0, 100 - 5 * pv - cv)
     rec = {
-        'name': place, 'address': _hh_title(' '.join(rep['street'].split())),
-        'city': _achd_town(rep['city']), 'state': 'OH', 'zip': rep['zip'],
+        'name': where['name'], 'address': where['address'], 'city': _agz_town(where['city']),
+        'state': 'OH', 'zip': where['zip'],
         'latitude': None, 'longitude': None, 'inspection_date': rep['date'],
         'original_score': None, 'risk_score': None, 'priority_violations': pv,
         'priority_foundation_violations': 0, 'core_violations': cv, 'total_violations': 0,
         'violations': [], 'inspection_type': '/'.join(rep['types']), 'results': '',
-        'source': AGZ_SOURCE, 'source_url': url,
-        'source_id': _agz_source_id(rep, place), 'metro': '', 'facility_kind': kind,
+        'source': AGZ_TENANTS[tenant][0], 'source_url': url,
+        'source_id': _agz_source_id(rep, where['name'], tenant), 'metro': '', 'facility_kind': where['kind'],
     }
     everything = ' '.join(rep['notes'] + [it['text'] for it in rep['items']])
     if OHA_CLOSED_RE.search(everything) and (not CCEH_NOT_HEALTH_RE.search(everything)
@@ -65809,36 +65900,58 @@ def _agz_record(place, url, rep):
     return rec, '', dropped
 
 
-def _agz_source_id(rep, place):
-    """Licence (else the page's name) and day, and a hash of what the report
-    says: a report posted twice under two file names ships once."""
+def _agz_source_id(rep, place, tenant='auglaize'):
+    """Tenant, licence (else the name) and day, and a hash of what the
+    report says: a report posted twice under two file names ships once."""
     body = '|'.join([f"{it['item']}:{it['code']}:{it['text']}" for it in rep['items']] + rep['notes'])
     digest = hashlib.sha1(body.encode('utf-8')).hexdigest()[:8]
     key = re.sub(r'[^0-9A-Za-z]+', '', rep['licence']) or re.sub(r'[^a-z0-9]+', '', place.lower())[:40]
-    return f"agz_{key}_{rep['date'].replace('-', '')}_{digest}"
+    return f"agz_{tenant}_{key}_{rep['date'].replace('-', '')}_{digest}"
 
 
-def _agz_links(html):
-    """[(place name, PDF URL, [dates the link carries])] from the page."""
-    out = []
-    for block in AGZ_ITEM_RE.findall(html or ''):
-        m = AGZ_TITLE_RE.search(block)
-        if not m:
-            continue
-        place = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group(1))).split())
-        for href, label in AGZ_LINK_RE.findall(block):
-            url = html_lib.unescape(href).strip()
-            if not AGZ_FILE_RE.match(url):
+def _agz_link_days(url, text):
+    """The dates a link carries: its label's, then its file name's."""
+    days = []
+    m = AGZ_LABEL_DATE_RE.search(text)
+    if m:
+        year = m.group(3) if len(m.group(3)) == 4 else f'20{m.group(3)}'
+        days.append(f'{year}-{int(m.group(1)):02d}-{int(m.group(2)):02d}')
+    fm = AGZ_FILE_DATE_RE.search(url)
+    if fm:
+        mm, dd, yy = fm.group(1, 2, 3) if fm.group(1) else fm.group(4, 5, 6)
+        days.append(f'{yy}-{mm}-{dd}')
+    return days
+
+
+def _agz_links(html, tenant='auglaize'):
+    """([(place name, PDF URL, [dates the link carries])], entries the page
+    lists). Auglaize names a place once, over its links; Shelby's list is a
+    link per report, 'Name M-D-YY', and the report's own name is used."""
+    out, file_re = [], AGZ_FILE_RE[tenant]
+    if AGZ_TENANTS[tenant][2] == 'accordion':
+        blocks = AGZ_ITEM_RE.findall(html or '')
+        for block in blocks:
+            m = AGZ_TITLE_RE.search(block)
+            if not m:
                 continue
-            days = []
-            text = ' '.join(re.sub(r'<[^>]+>', ' ', label).split())
-            for mm in re.finditer(r'\b(\d{1,2})/(\d{1,2})/(\d{4})\b', text):
-                days.append(f'{mm.group(3)}-{int(mm.group(1)):02d}-{int(mm.group(2)):02d}')
-            fm = AGZ_FILE_DATE_RE.search(url)
-            if fm:
-                days.append(f'{fm.group(3)}-{fm.group(1)}-{fm.group(2)}')
-            out.append((place, url, days))
-    return out
+            place = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group(1))).split())
+            place = re.sub(r'\s*\d{1,2}/\d{1,2}/\d{2,4}\s*$', '', place)    # 'Tokyo 21203/24/2025'
+            for href, label in AGZ_LINK_RE.findall(block):
+                url = html_lib.unescape(href).strip()
+                if file_re.match(url):
+                    text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', label)).split())
+                    out.append((place, url, _agz_link_days(url, text)))
+        return out, len(blocks)
+    listed = 0
+    for href, label in AGZ_LINK_RE.findall(html or ''):
+        url = html_lib.unescape(href).strip()
+        if not url.lower().endswith('.pdf'):
+            continue
+        listed += 1
+        if file_re.match(url):
+            text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', label)).split())
+            out.append(('', url, _agz_link_days(url, text)))
+    return out, listed
 
 
 def _agz_get(session, url):
@@ -65861,10 +65974,10 @@ def _agz_get(session, url):
 def fetch_auglaize_oh(since_date=None, limit=None):
     """
     Fetch food inspections of Auglaize County OH (Wapakoneta, St. Marys,
-    Minster, New Bremen; see the section notes). Window: since_date, never
-    later than AGZ_REREAD_DAYS ago; test mode the last AGZ_TEST_WINDOW_DAYS;
-    no since and no limit from AGZ_HISTORY_START. A backfill chunk ends at
-    its until date.
+    Minster, New Bremen) and Shelby County OH (Sidney, Anna, Botkins; see the
+    section notes). Window: since_date, never later than AGZ_REREAD_DAYS ago;
+    test mode the last AGZ_TEST_WINDOW_DAYS; no since and no limit from
+    AGZ_HISTORY_START. A backfill chunk ends at its until date.
     """
     now = datetime.now()
     fmt = '%Y-%m-%d'
@@ -65879,60 +65992,66 @@ def fetch_auglaize_oh(since_date=None, limit=None):
     log.info(f"Fetching {AGZ_GROUP} data (since={start}, until={until}, limit={limit})")
     session = requests.Session()
     session.headers.update({'User-Agent': AGZ_UA})
-    try:
-        html = _agz_get(session, AGZ_PAGE).decode('utf-8', 'replace')
-    except _AgzUnread as e:
-        _hold_window_start(AGZ_SOURCE, start, counted=False, key='list')
-        _set_group_status(AGZ_GROUP, 'error', f'the inspection page did not load ({e})')
-        return []
-    links = _agz_links(html)
-    places = len(AGZ_ITEM_RE.findall(html))
-    if places < AGZ_MIN_PLACES:
-        raise RuntimeError(f"{AGZ_GROUP}: the inspection page lists {places} places "
-                           f"(expected {AGZ_MIN_PLACES}+)")
     early = (datetime.strptime(start, fmt) - timedelta(days=AGZ_LINK_MARGIN_DAYS)).strftime(fmt)
-    todo, seen = [], set()
-    for place, url, days in links:
-        if url in seen or not days or max(days) < early or min(days) > until:
+    todo, seen, listed, failed_pages = [], set(), {}, []
+    listing, names = {}, {}               # link -> the page's names over it; tenant -> every name
+    for tenant, (source, page, _kind, least) in AGZ_TENANTS.items():
+        try:
+            html = _agz_get(session, page).decode('utf-8', 'replace')
+        except _AgzUnread as e:
+            _hold_window_start(source, start, counted=False, key='list')
+            failed_pages.append(f'{tenant} ({e})')
             continue
-        seen.add(url)
-        todo.append((place, url, max(d for d in days if d <= until) if min(days) <= until else min(days)))
+        links, listed[tenant] = _agz_links(html, tenant)
+        if listed[tenant] < least:
+            raise RuntimeError(f"{AGZ_GROUP}: {tenant}'s inspection page lists {listed[tenant]} entries "
+                               f"(expected {least}+)")
+        names[tenant] = sorted({place for place, _u, _d in links if place})
+        for place, url, days in links:
+            if place:
+                listing.setdefault(url, []).append(place)
+            if url in seen or not days or max(days) < early or min(days) > until:
+                continue
+            seen.add(url)
+            day = max(d for d in days if d <= until) if min(days) <= until else min(days)
+            todo.append((tenant, url, day))
     todo.sort(key=lambda t: (t[2], t[1]))
 
     def job(item):
-        place, url, day = item
+        tenant, url, day = item
         if _past_deadline():
-            return ('cut', place, url, day)
+            return ('cut', tenant, url, day)
         time.sleep(AGZ_DELAY)
         try:
             pdf = _agz_get(session, url)
         except _AgzUnread as e:
-            return ('download', place, url, day, str(e))
+            return ('download', tenant, url, day, str(e))
         try:
             rep = _agz_report(_oc_pdf_text_rows(pdf))
         except Exception as e:                       # a PDF the reader cannot parse
-            return ('unread', place, url, day, type(e).__name__)
+            return ('unread', tenant, url, day, type(e).__name__)
         if rep['date'] and not (start <= rep['date'] <= until):
-            return ('outside', place, url, day)
+            return ('outside', tenant, url, day)
+        place = _agz_page_name(rep, url, listing.get(url, []), names[tenant]) if names[tenant] else ''
         try:
-            return ('ok', place, url, day) + _agz_record(place, url, rep)
+            return ('ok', tenant, url, day) + _agz_record(place, url, rep, tenant)
         except _AgzUnread as e:
-            return ('unread', place, url, day, str(e))
+            return ('unread', tenant, url, day, str(e))
 
     with ThreadPoolExecutor(max_workers=AGZ_WORKERS) as pool:
         answers = list(pool.map(job, todo))
-    results, skipped, unread, downloads, cut, dropped, outside = [], collections_Counter(), \
-        collections_Counter(), [], 0, 0, 0
-    by_id = {}
+    skipped, unread, downloads, cut, dropped, outside = collections_Counter(), collections_Counter(), [], 0, 0, 0
+    by_id, cut_tenants = {}, set()
     for ans in answers:
         if ans[0] == 'cut':
             cut += 1
+            cut_tenants.add(ans[1])
         elif ans[0] == 'outside':
             outside += 1
         elif ans[0] == 'download':
-            downloads.append((ans[3], ans[2], ans[4]))
+            downloads.append((ans[1], ans[3], ans[2], ans[4]))
         elif ans[0] == 'unread':
-            unread[ans[4]] += 1
+            unread[f'{ans[1]}: {ans[4]}'] += 1
         else:
             record, why, n = ans[4], ans[5], ans[6]
             dropped += n
@@ -65941,12 +66060,13 @@ def fetch_auglaize_oh(since_date=None, limit=None):
             elif record['source_id'] not in by_id:
                 by_id[record['source_id']] = record
     results = list(by_id.values())
-    for day, url, _why in downloads:
-        _hold_freshness(AGZ_SOURCE, max(start, min(day, until)), key=url.rsplit('/', 1)[-1])
-    if cut:
-        _hold_window_start(AGZ_SOURCE, start, key='reports')
-    log.info(f"{AGZ_GROUP}: {places} places, {len(todo)} reports to read since {start}, "
-             f"{len(results)} shipped, {outside} dated outside the window, {sum(unread.values())} unread, "
+    for tenant, day, url, _why in downloads:
+        _hold_freshness(AGZ_TENANTS[tenant][0], max(start, min(day, until)), key=url.rsplit('/', 1)[-1])
+    for tenant in cut_tenants:
+        _hold_window_start(AGZ_TENANTS[tenant][0], start, key='reports')
+    n_unread = sum(unread.values())
+    log.info(f"{AGZ_GROUP}: pages list {listed}; {len(todo)} reports to read since {start}, "
+             f"{len(results)} shipped, {outside} dated outside the window, {n_unread} unread, "
              f"{len(downloads)} not downloaded, {cut} not tried")
     if skipped:
         log.info(f"{AGZ_GROUP}: reports that ship nothing: "
@@ -65954,20 +66074,20 @@ def fetch_auglaize_oh(since_date=None, limit=None):
     if unread:
         log.warning(f"{AGZ_GROUP}: unread reports: " + '; '.join(f'{n} {why}' for why, n in unread.most_common(6)))
     if dropped:
-        log.info(f"{AGZ_GROUP}: {dropped} remark sentences left out (they may name a person)")
-    total = len(results) + sum(unread.values())
-    if sum(unread.values()) >= AGZ_UNREAD_ERROR_MIN and sum(unread.values()) * 2 > total:
-        raise RuntimeError(f"{AGZ_GROUP}: {sum(unread.values())} of {total} reports do not read")
-    if downloads or sum(unread.values()) >= AGZ_UNREAD_ERROR_MIN:
-        _set_group_status(AGZ_GROUP, 'error', f'{len(downloads)} reports not downloaded, '
-                          f'{sum(unread.values())} that do not read')
+        log.info(f"{AGZ_GROUP}: {dropped} inspector's sentences left out (they may name a person)")
+    total = len(results) + n_unread
+    if n_unread >= AGZ_UNREAD_ERROR_MIN and n_unread * 2 > total:
+        raise RuntimeError(f"{AGZ_GROUP}: {n_unread} of {total} reports do not read")
+    if failed_pages or downloads or n_unread >= AGZ_UNREAD_ERROR_MIN:
+        _set_group_status(AGZ_GROUP, 'error', f"pages not loaded: {', '.join(failed_pages) or 'none'}; "
+                          f'{len(downloads)} reports not downloaded, {n_unread} that do not read')
     elif cut:
         _set_group_status(AGZ_GROUP, 'skipped', f'{cut} reports cut by the deadline')
     results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
     if limit:
         results = results[-limit:]
     newest = max((r['inspection_date'] for r in results), default='')
-    if not limit and not downloads and not cut and until >= now.strftime(fmt):
+    if not limit and not downloads and not cut and not failed_pages and until >= now.strftime(fmt):
         _note_source_lag(AGZ_GROUP, newest)
     log.info(f"{AGZ_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
     return results
@@ -93244,7 +93364,8 @@ def main():
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
             (('ohioaccela', 'franklincountyoh', 'warrencountyoh', 'springfieldoh'), OHA_GROUP,
              fetch_ohio_accela),
-            (('auglaize', 'auglaizeoh', 'wapakoneta', 'stmarysoh'), AGZ_GROUP, fetch_auglaize_oh),
+            (('auglaize', 'auglaizeoh', 'wapakoneta', 'stmarysoh', 'shelbyoh', 'sidneyoh'), AGZ_GROUP,
+             fetch_auglaize_oh),
             (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh',
               'merceroh', 'celinaoh', 'ashlandoh', 'hockingoh', 'loganoh'),
              YFS_GROUP, fetch_yourfoodsafety),

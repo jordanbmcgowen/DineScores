@@ -2589,13 +2589,13 @@ def _healthspace_source(source):
     """The Wisconsin HealthSpace departments (one source label each, from
     the pipeline's HSP_CLIENTS), the Illinois departments and Delaware County
     PA on CDP's site (ILC_DEPTS, DCPA_SOURCE), the Ohio districts on the
-    state's Accela site (OHA_AGENCIES) and Auglaize County OH, which files
-    the same Ohio form (AGZ_SOURCE): no score published, risk computed
+    state's Accela site (OHA_AGENCIES) and Auglaize and Shelby counties OH, which file
+    the same Ohio form (AGZ_SOURCES): no score published, risk computed
     from the tier each line carries (the department's own, the Food Code
     section's or the form item's), so never re-tiered."""
     dp = _pipeline()
     return (source in dp.HSP_SOURCES or source in dp.ILC_SOURCES or source == dp.DCPA_SOURCE
-            or source in dp.OHA_SOURCES or source == dp.AGZ_SOURCE)
+            or source in dp.OHA_SOURCES or source in dp.AGZ_SOURCES)
 
 
 def score_policy(source, original_score=None):
