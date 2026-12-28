@@ -1661,12 +1661,12 @@
   "Pearland TX": {
    "last_run": {
     "alert": false,
-    "at": "2026-12-27",
+    "at": "2026-12-28",
     "backfill": true,
-    "detail": "source's own newest row is 2026-09-18 (100d old); nothing newer published",
+    "detail": "source's own newest row is 2026-09-18 (101d old); nothing newer published",
     "latest": "2026-09-18",
-    "records": 473,
-    "run": "52190224206",
+    "records": 728,
+    "run": "52195704363",
     "status": "ok"
    },
    "latest": "2026-09-18"
@@ -2431,7 +2431,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T002848Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T004607Z_weekly.jsonl.gz",
+  "counted_notes": 7,
   "decide": [
    "hazard",
    "summary"
@@ -2442,52 +2443,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 151,
-    "regex": 547
+    "jev": 115,
+    "regex": 673
    },
    "summary": {
-    "jev": 640,
-    "regex": 58
+    "jev": 660,
+    "regex": 128
    }
   },
-  "distinct_texts": 675,
-  "elapsed_s": 115.7,
+  "distinct_texts": 741,
+  "elapsed_s": 107.5,
   "f_vs_regex": {
-   "agree": 232,
+   "agree": 208,
    "jev_only": 0,
-   "regex_only": 0
+   "regex_only": 1
   },
-  "lines": 698,
-  "lines_with_judgment": 698,
+  "lines": 788,
+  "lines_with_judgment": 788,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 8,
-   "hazard_verified_alone": 0,
-   "input_tokens": 15134,
-   "latency_max": 0.21535706520080566,
-   "latency_total": 0.21535706520080566,
-   "lines_asked": 11,
-   "lines_cached": 664,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 593,
+   "hazard_verified_alone": 34,
+   "input_tokens": 1014959,
+   "latency_max": 0.2654154300689697,
+   "latency_total": 10.905382871627808,
+   "lines_asked": 733,
+   "lines_cached": 8,
    "lines_fallback": 0,
-   "lines_judged": 11,
+   "lines_judged": 733,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 3992,
+   "output_tokens": 275626,
    "questions_asked": {
     "category": 0,
-    "hazard": 3,
-    "summary": 11
+    "hazard": 140,
+    "summary": 733
    },
    "request_failures": 0,
-   "requests": 1
+   "requests": 96
   },
   "record_errors": 0,
-  "records": 272,
-  "records_with_violations": 232,
+  "records": 728,
+  "records_with_violations": 209,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
