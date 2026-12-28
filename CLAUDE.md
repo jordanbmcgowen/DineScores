@@ -8427,8 +8427,9 @@ read yet. The ones worth building next:
   written, a possessive or beside another word of the name. Because the
   text is read off an image: a word one typing slip from a plain word
   stays when it has six letters or more and the Census lists do not hold
-  it ('Bonstructed', 'Inpsector'; the form's 'A sink' closed up as 'Asink'
-  and 'Qbserved' at any length), a word in capitals stays when it is a
+  it ('Bonstructed', 'Inpsector'; at any length the form's 'A sink' closed
+  up as 'Asink' and the image reader's own letters: 'Qbserved' for O,
+  'Eoods' for F, 'Miake' for M), a word in capitals stays when it is a
   plain word, four letters or fewer or such a slip, and a Census name in
   capitals is marked. Towns and counties (`NDA_TOWN_WORDS`) stay, but the
   forty that are first names too (Wayne, Gordon, Thomas, Howard, Aurora)
@@ -8436,7 +8437,7 @@ read yet. The ones worth building next:
   Wayne office", "Thomas County", "Gordon, NE"; `PN_PLACE_BEFORE_RE`,
   `PN_PLACE_AFTER_RE`); Lincoln, Columbus, Denver, Cheyenne, Dakota and
   Jefferson always stay (`NDA_TOWN_ALWAYS`). Measured on the July to
-  November 2026 load's 10,553 lines: 272 change, 280 of 23,971 sentences
+  November 2026 load's 10,553 lines: about 270 change, 263 of 23,971 sentences
   carry a mark (brands and Spanish words among them: the price of the
   net), no Census name is left outside a place or the plain words, and no
   line's pest or sewage reading moves. Those lines were taken out of the

@@ -84230,6 +84230,10 @@ def mark_unknown_names(text, plain=frozenset(), scanned=False, places=frozenset(
             return True         # 'Asink', 'Acopy': the form's 'A sink', closed up
         if lw[0] == 'q' and 'o' + lw[1:] in vocab:
             return True         # 'Qpen', 'Qbserved'
+        if lw[0] == 'e' and 'f' + lw[1:] in vocab:
+            return True         # 'Eoods', 'Eollow': the image reader's F
+        if lw[:2] == 'mi' and 'm' + lw[2:] in vocab and 'm' + lw[2:] not in PN_FIRST:
+            return True         # 'Miake sure', 'Miop water': its M
         # a short word one letter off a plain word is as likely a first name
         return len(lw) >= 6 and (lw[1:] in vocab or _pn_one_slip(lw))
 
