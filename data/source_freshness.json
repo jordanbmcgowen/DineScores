@@ -1599,9 +1599,9 @@
     "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2026-11-30",
-    "records": 2079,
-    "run": "52212549278",
+    "latest": "2026-06-30",
+    "records": 3031,
+    "run": "52212570377",
     "status": "ok"
    },
    "latest": "2026-12-22"
@@ -2515,7 +2515,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T062602Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T064950Z_weekly.jsonl.gz",
+  "counted_notes": 150,
   "decide": [
    "hazard",
    "summary"
@@ -2526,52 +2527,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 171,
-    "regex": 1260
+    "jev": 3357,
+    "regex": 15989
    },
    "summary": {
-    "jev": 1237,
-    "regex": 194
+    "jev": 17223,
+    "regex": 2123
    }
   },
-  "distinct_texts": 1290,
-  "elapsed_s": 112.6,
+  "distinct_texts": 16911,
+  "elapsed_s": 180.2,
   "f_vs_regex": {
-   "agree": 533,
-   "jev_only": 1,
-   "regex_only": 3
+   "agree": 2947,
+   "jev_only": 7,
+   "regex_only": 15
   },
-  "lines": 1431,
-  "lines_with_judgment": 1431,
+  "lines": 19346,
+  "lines_with_judgment": 19346,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 6,
-   "hazard_not_asked": 618,
-   "hazard_verified_alone": 15,
-   "input_tokens": 993794,
-   "latency_max": 1.0009510517120361,
-   "latency_total": 13.832892656326294,
-   "lines_asked": 747,
-   "lines_cached": 543,
+   "hazard_changed_on_verify": 21,
+   "hazard_not_asked": 12836,
+   "hazard_verified_alone": 281,
+   "input_tokens": 22589581,
+   "latency_max": 0.41695261001586914,
+   "latency_total": 174.6436083316803,
+   "lines_asked": 16488,
+   "lines_cached": 423,
    "lines_fallback": 0,
-   "lines_judged": 747,
+   "lines_judged": 16488,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 271972,
+   "output_tokens": 6039513,
    "questions_asked": {
     "category": 0,
-    "hazard": 129,
-    "summary": 747
+    "hazard": 3652,
+    "summary": 16488
    },
    "request_failures": 0,
-   "requests": 78
+   "requests": 1655
   },
   "record_errors": 0,
-  "records": 712,
-  "records_with_violations": 534,
+  "records": 3031,
+  "records_with_violations": 2969,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
