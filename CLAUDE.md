@@ -374,6 +374,9 @@ Kearney, Norfolk, Fremont, North Platte, Hastings, Columbus, Scottsbluff and
 every other town; the Department of Agriculture's inspection reports, which
 are images: read by the form's layout and checked against each report's own
 totals, visits since 2023, since 2026-12-28)
+and Pasadena CA (the city's own Public Health Department, not LA County's;
+its inspection site's scores and report PDFs, visits since November 2025,
+since 2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -1873,7 +1876,8 @@ people covered per unit of work:
   (CID fonts, new parser needed), ids dense in upload order; **Tulsa
   (693k)**: Tyler ColdFusion portal with an inert date filter, inspection-id
   enumeration only, every result 'Compliant'; **Pasadena CA (138k)**: JSON
-  permits + SSRS PDF reports; **Iowa statewide**: the new SAFHER (Appian)
+  permits + SSRS PDF reports (shipped 2026-12-28, see the Pasadena
+  invariant); **Iowa statewide**: the new SAFHER (Appian)
   portal, a fragile SAIL protocol plus PDFs; **Franklin County OH** (Columbus
   itself shipped 2026-12-22 from the department's new EnvisionConnect
   portal, see the EnvisionConnect invariant): Franklin County's Accela
@@ -7951,6 +7955,81 @@ read yet. The ones worth building next:
   establishments listed, 136 routine reports, 86 shipped (A 82, B 4; 14
   school kitchens), none unread. Tests: `tests/test_alaska_dec.py` (rows
   and reports in the site's layout, made-up places and people).
+- **Pasadena CA is read from the city's own inspection site: the city's
+  score, its marks as the tiers, and a report's findings only when the
+  report checks.** `fetch_pasadena` (`PSD_`, group 'Pasadena CA', source
+  'Pasadena Public Health Department', slugs `pasadena` / `pasadenaca`,
+  Sundays, 2026-12-28). Pasadena (138k) has its own health department: LA
+  County's data never held it. Logged on 2026-12-11 as a Blazor app with
+  no plain requests; the city has since replaced it with
+  `healthinspectionreports.cityofpasadena.net`, a small page whose script
+  posts JSON to its own host (no robots.txt: the path is a 404; no cookie,
+  token, sign-in or challenge; the honest user agent).
+  `/Inspection/SearchPermits` needs a keyword: 'PASADENA' lists every
+  permit in about a second (982 on 2026-12-28) and the six ZIP codes
+  answer the same list, so either reading is the whole list
+  (`_psd_permits`); a one-letter keyword takes half a minute and fails,
+  and a body that carries `city` or `zipCode` as null is an error.
+  `/Inspection/GetInspections {entityId}` lists a permit's visits since the
+  city changed systems in late 2025 (number, day, the city's 0-100 score,
+  rating, type, status, the report's attachment), and
+  `/Inspection/DownloadReport` (a form post) answers the report PDF, read
+  with `_oc_pdf_text_rows`. Every run asks every kept permit for its list
+  (about 900 small requests, two at a time) and opens the reports of the
+  visits in its window. **The owner's company on a permit row and the
+  header every report page repeats (owner, inspector, certified food
+  manager) are never read; the signature page is never read; comment
+  sentences that say who the report was reviewed with or e-mailed to, a
+  phone number, a fee or a hearing never ship (`PSD_COMMENT_DROP_RE`), and
+  `unname_people` runs over the rest.** There are two report forms, told
+  apart by the header (a Score, or a 'Number of Violations'). The routine
+  form's first page is the state form's 49 items each with a mark (IN, N/A,
+  N/O, or MAJ / MIN / OUT when cited: priority, priority foundation, core,
+  labels only since the city's score ships as it is,
+  `jev_reader.SOURCE_TIER_SOURCES`); its details give each cited item's
+  standard text, which ends in its '(CHSC ...)' sections and never ships
+  (item 24's names "rats, mice, cockroaches, flies" on every report that
+  cites it), then the inspector's words. A finding is '<item title>: <the
+  inspector's words>'. It reads only when the items detailed are exactly
+  the items the summary marks, its inspection number is the list's and its
+  score is the list's. **A report filed twice lists the visit twice, and
+  the earlier filing can be a draft with nothing marked, scored 100:
+  `read()` takes the filing that carries the list's score
+  (`PSD_REPORTS_MAX` 4; one convention centre stand lists 24,234 report
+  rows on a single inspection, so never loop over an inspection's rows).**
+  The other form (a complaint visit, a reinspection) has no summary: each
+  item is a paragraph 'ITEM TITLE: standard text (CHSC ...)' and the words
+  follow; it reads only when it details as many items as its header
+  counts, and its items take the form's tier (1-24 priority foundation,
+  the rest core). A routine visit whose report does not check, has no
+  attachment or does not download ships on the city's score with no
+  findings (counted; a failed download is held and read again).
+  Verdicts, the standing owner rule: a rating of 'Closed' or a status of
+  'Permit Suspended' caps at 65 and ships as 'Closed', on a routine visit
+  or a complaint visit (which has no score and ships at the cap);
+  'Conditional Pass' caps at 79. **A closure needs its report: one whose
+  report did not read ships nothing, and so does a suspension over the
+  permit itself (nothing cited but items 47-49 and words about an unpaid
+  or expired permit, `PSD_PERMIT_CLOSURE_RE`), a fire or building work.
+  The city scores any suspension about 70, so shipping the number alone
+  would grade an unpaid bill a C.** A 'Permit Reinstatement' (or any
+  status 'Permit Reinstated') is the `cleared_to_reopen` follow-up, a
+  'Reinspection' rated 'No Violations Observed' the `violations_corrected`
+  one; other reinspections, incidental visits and owner investigations
+  ship nothing. Stadium and convention centre stands, theaters, vending and
+  micro markets, shops and fuel stations go by name (`PSD_EXCLUDED_NAME_RE`
+  plus the shared rules; 127 of 982 permits); schools, hospitals and care
+  homes ship tagged. Measured on 2026-12-28: 982 permits, 1,372 visits
+  since November 2025 (about 110 a month), 48 of 49 sampled reports read
+  (the one left is an owner investigation, which ships nothing anyway).
+  **Not read yet:** visits before the change of systems, which the same
+  host serves as plain JSON back to 2014 (`/Inspection/SearchEnvisionPermits`,
+  `/Inspection/GetEnvisionInspections`, each with its score and the
+  inspector's comment per item): match those places to current permits by
+  address before loading them, or every place ships twice. The card links
+  the site's search page (`SEARCH_PAGES`, `FOLLOWUP_DATASET_URLS`,
+  functions/_lib/followups.js). Tests: `python3 -m unittest
+  tests.test_pasadena`.
 - **Nebraska's state reports are images: they are read by the form's
   layout, and a report ships only when the findings read number its own
   totals table.** `fetch_nebraska_ag` (`NDA_`, group 'Nebraska Dept of
