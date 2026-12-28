@@ -373,7 +373,7 @@ and Nebraska outside Omaha, Lincoln and Grand Island (Bellevue, Papillion,
 Kearney, Norfolk, Fremont, North Platte, Hastings, Columbus, Scottsbluff and
 every other town; the Department of Agriculture's inspection reports, which
 are images: read by the form's layout and checked against each report's own
-totals, visits since 2025, since 2026-12-28)
+totals, visits since 2023, since 2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -8060,10 +8060,18 @@ read yet. The ones worth building next:
   day (never the firm number, which is read from the image). `metro` '',
   no point (geocoded). Every run re-reads `NDA_REREAD_DAYS` (21: reports
   reach the viewer one to two weeks after the visit); history from
-  `NDA_HISTORY_START` (2025-01-01), `NDA_WORKERS` 4, about a second a
-  report. An image-reading source like this one is how the other
-  scan-only departments in `docs/coverage-dead-ends.md` could be read, but
-  only where the form prints something to check the read against. Tests:
+  `NDA_HISTORY_START` (2023-01-01 since the 2022 to 2024 sample of
+  2026-12-28, five reports a month: 2023 read 60 of 60, 2024 59 of 60;
+  January to August 2022 lost 12 of 40 to "no comments heading after
+  the last item", an older print of the form, so 2022 is not loaded),
+  `NDA_WORKERS` 4. On the GitHub runner a report takes 2.7 s, most of it
+  the state's download, so a history load is HALF A YEAR a run (about
+  two hours; fetch_minutes 200), never two lanes at once. An
+  image-reading source like this one is how the other scan-only
+  departments in `docs/coverage-dead-ends.md` could be read, but only a
+  PRINTED form that prints something to check the read against: Grant
+  County IN and Naugatuck Valley CT, sampled 2026-12-28, fill their
+  forms in by hand and cannot be read this way. Tests:
   `tests/test_nebraska_ag.py` (made-up places; the image tests draw a
   three-page report and need Pillow, which `pipeline-tests.yml` installs).
 - **Kitsap County WA posts every inspection on a public page per
