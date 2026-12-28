@@ -212,6 +212,18 @@ class StrictNetTests(unittest.TestCase):
             self.assertNotRegex(t, r'Zorvath|Quillon|Zebadine')
         self.assertEqual(out[2], '[name] and [name] assisted the inspection.')
 
+    def test_first_names_that_are_plain_words(self):
+        # made-up sentences; 'flo' and 'peg' are in data/plain_words.txt
+        out = self.run_lines(dp.AGZ_SOURCE, [
+            'The shelf was cleaned by Flo at the time of inspection.',
+            'Peg rail is loose. Wipe the flo valve.',
+            'Water sample is due by April.'])
+        self.assertEqual(out[0], 'The shelf was cleaned by [name] at the time of inspection.')
+        self.assertEqual(out[1], 'Peg rail is loose. Wipe the flo valve.')
+        self.assertEqual(out[2], 'Water sample is due by April.')
+        out = self.run_lines(dp.AGZ_SOURCE, ['Grill at Chez Flo was cleaned.'], name='Chez Flo')
+        self.assertEqual(out, ['Grill at Chez Flo was cleaned.'])
+
     def test_initials_signing_a_remark_go(self):
         out = self.run_lines(dp.BNE_SOURCE, ['No violations at time of inspection. QZ',
                                              'Discussed date marking with the GM. BCHD will follow up.'])

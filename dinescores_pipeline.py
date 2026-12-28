@@ -86110,6 +86110,14 @@ STRICT_NAME_KEEP_RE = re.compile(
     r"\b(?:Sloppy Joes?|(?:Monterey|Monteray|Pepper|Jumping) Jack|Bain[- ]?Maries?|Members'? Mark|Taylor Ham|"
     r"Cole ?Slaw|[A-Za-z]+n['’]t)\b", re.I)
 STRICT_NAME_SIGNOFF_RE = re.compile(r"(?<=[.!?])\s+\[name\]\.?\s*$")
+# first names that data/plain_words.txt also holds as words ('matt' as in a
+# matt finish), so mark_unknown_names keeps them: in these sources a
+# Title-case one past a sentence's first word is a person ("cleaned by
+# <name>"), unless it is a word of the place's own name. Lower case stays.
+STRICT_NAME_WORD_NAMES = frozenset('''matt bev damien donn flo marie mary sean vera keila
+pattie peg'''.split())
+STRICT_NAME_WORD_NAME_RE = re.compile(
+    r"(?<=[A-Za-z0-9,;:)] )(" + '|'.join(sorted(w.title() for w in STRICT_NAME_WORD_NAMES)) + r")\b(?!['’])")
 
 
 def strict_own_words(rec):
@@ -86130,6 +86138,8 @@ def strict_unname(text, own=frozenset()):
         return f'qqheld{len(held) - 1}qq'
     t = STRICT_NAME_KEEP_RE.sub(hold, text)
     out = mark_unknown_names(t, STRICT_NAME_PLAIN, places=STRICT_NAME_PLACES, own=own)
+    out = STRICT_NAME_WORD_NAME_RE.sub(lambda m: m.group(0) if m.group(1).lower() in own else PN_MARK, out)
+    out = re.sub(r'\[name\](?:\s+\[name\])+', PN_MARK, out)
     if out.count(PN_MARK) <= t.count(PN_MARK):
         return text
     out = STRICT_NAME_SIGNOFF_RE.sub('', out)
