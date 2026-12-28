@@ -2134,9 +2134,6 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Burlington County, NJ (2026-12-28): the same form items from the
     # county's own report PDFs, graded as Camden's.
     'Burlington County NJ Health Department',
-    # Gloucester County, NJ (2026-12-28): the same form items from the
-    # county's Tyler portal reports, graded as Camden's.
-    'Gloucester County NJ Department of Health',
     # Fairfax County VA (2026-12-10): no score; each report lists its cited
     # provisions under the department's Priority / Priority Foundation /
     # Core headings, each form item once (_ffx_fill).
@@ -2547,9 +2544,6 @@ SOURCE_TIER_SOURCES = frozenset({
     # Burlington County, NJ (2026-12-28): the same form items from the
     # county's own report PDFs, graded as Camden's.
     'Burlington County NJ Health Department',
-    # Gloucester County, NJ (2026-12-28): the same form items from the
-    # county's Tyler portal reports, graded as Camden's.
-    'Gloucester County NJ Department of Health',
     # 2026-12-07: the three statewide sources that publish each inspection's
     # cited lines beside the official score: North Carolina (the county's
     # (P) / (Pf) / (C) and demerits per item), Florida (High Priority /

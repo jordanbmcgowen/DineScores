@@ -207,10 +207,6 @@ and Burlington County NJ (Mount Laurel, Evesham / Marlton, Willingboro,
 Medford, Moorestown, Burlington, Bordentown, Maple Shade, Cinnaminson,
 Mount Holly; the Health Department's own inspection list and a report PDF
 per inspection, visits since 2025, since 2026-12-28)
-and Gloucester County NJ (Deptford, Sewell, Williamstown, Woodbury,
-Glassboro, Turnersville, Mullica Hill, Swedesboro, Pitman, Paulsboro; the
-county's Tyler self-service portal, a report PDF per inspection, visits
-since 2025, since 2026-12-28)
 and Monroe County IN (Bloomington, Ellettsville, Stinesville, Unionville;
 the Health Department's dashboard layer, the county's counts per visit and
 no findings, visits since April 2025, since 2026-12-14)
@@ -7694,59 +7690,6 @@ read yet. The ones worth building next:
   `STRICT_NAME_TAIL_KEEP`), for every strict source. Tests:
   `tests/test_burlington_nj.py` (list pages and report text built in the
   site's layout, made-up places and people).
-- **Gloucester County NJ is the county's Tyler self-service portal: the
-  day a visit was booked for lists it, the report says when it was done.**
-  `fetch_gloucester_nj` (`GCNJ_`, group 'Gloucester County NJ', slugs
-  `gloucesternj` / `gloucestercountynj` / `deptfordnj` / `gcnj`, Sundays,
-  2026-12-28) reads
-  gloucestercountyhealthnj-energovweb.tylerhost.net/apps/selfservice (no
-  robots.txt, a 404), the same Tyler EnerGov API as Champaign-Urbana
-  (`CUPHD_`): the tenant headers (`GCNJ_HEADERS`), a day's inspections
-  from `todaysinspections` (`_gcnj_day`), the report's name per inspection
-  type, and `report/single`, which builds the inspection's PDF. **The
-  report call needs `tenantId=1` in its query string** (the portal's own
-  script sends it; without it the answer is a 404, which is how the county
-  came to stand on the dead-ends list from 2026-12-03 as answering nothing)
-  **and answers 403 without the tenant headers, so a record's `source_url`
-  is the portal's inspection page** (`GCNJ_PAGE_URL`), never the report's
-  address. **The list's day is the day the visit was BOOKED for; the report
-  prints the day it was done, days or weeks either side** (two of 141 were
-  over 45 days off): so every run lists `GCNJ_REREAD_DAYS` (45) back and
-  `GCNJ_AHEAD_DAYS` (45) ahead, a report is tied to its row by its printed
-  Inspection Number (`"another inspection's report"` holds it), and only a
-  date after today is refused. A row still 'Scheduled' has no report yet.
-  The list carries every program: only the Retail Foods Operational /
-  Routine and Re-Inspection / Follow-Up types ship (`GCNJ_SHIP_TYPES`);
-  complaints, pre-operational visits, emergency responses, pools, body art
-  and the mobile-vendor type are skipped, as are a row with no street and a
-  name `_lake_ships` rejects. The report is New Jersey's 52-item form in
-  Camden's numbering: page 1 is the grid (a check glyph per item, `GCNJ_CHECK`;
-  under `GCNJ_MIN_MARKS` checks is not a grid read), the later pages a block
-  per cited item (the item number, the N.J.A.C. section, the law's text, the
-  inspector's "Observation:" words) and "Inspection Comments:". **The count
-  of checks in the OUT columns must equal the items cited** ("N items
-  checked OUT, M cited" holds the report). Graded as Camden's
-  (`_cam_record`, `CAM_ITEM_FDA`; the status caps: Conditionally
-  Satisfactory 79, Unsatisfactory 65); comments ship as notes. **The report
-  ends with people's names** ("Received by", "Inspected by", "Health
-  Officer": the reader stops at the first of them, `GCNJ_END_RE`) **and the
-  list names each inspector** (`_gcnj_day` keeps `GCNJ_ROW_FIELDS` alone);
-  the source is in `STRICT_NAME_SOURCES`. Names in the list carry a risk
-  prefix ('3R-<name>': stripped, `GCNJ_NAME_PREFIX_RE`), a ZIP that does
-  not start 08 is a typo and dropped, 'Willaimstown' is Williamstown
-  (`GCNJ_CITY_FIXES`). History from `GCNJ_HISTORY_START` (2025-01-01; the
-  list answers back to January 2024); three readers, about a second a
-  report. No point (geocoded), `metro` ''. Trial 2026-12-28, the list from
-  2026-11-13 to 2027-02-11: 141 retail food inspections with a result, 128
-  shipped at 116 places, none unread (8 not food businesses by name, 4 with
-  no street; 119 rows still Scheduled): by the form A 91, B 12, C 23, F 2,
-  and the sitewide text rules cap 5 at an F and 3 at a C. All 612 distinct lines
-  were read for people's names after the strict net: none left. The trial
-  found 'Mark <surname>': 'Mark' is an ordinary word, so only the surname
-  was marked; `strict_unname` now also takes a Title-case Census first name
-  standing before a mark (`STRICT_NAME_HEAD_RE`; not Will, May or German),
-  for every strict source. Tests: `tests/test_gloucester_nj.py` (list rows
-  and report text built in the portal's layout, made-up places and people).
 - **Monroe County IN (Bloomington) publishes the county's Priority /
   Priority Foundation / Core counts per visit and no finding; the report
   PDFs sit where robots may not go.** `fetch_monroe_in` (`MNR_`: `MC_`,
@@ -9198,6 +9141,30 @@ read yet. The ones worth building next:
   1 unread; A 67, B 41, C 12, F 2; 3 Yellow placards. Tests:
   `tests/test_champaign_il.py` (rows in the PDF reader's shape, made-up
   places).
+- **A Tyler self-service portal that asks its visitors for a browser check
+  is closed, even when the calls behind the check answer.** Tyler's newer
+  portals show "We couldn't verify your browser" (Cloudflare Turnstile)
+  until a visitor passes: the page's first call, `api/tenants/gettenantslist`,
+  answers 403 with `X-Cloudflare-Challenge-Required: true` and
+  `{"errorCode":"challenge-required"}`. On Gloucester County NJ's portal
+  (gloucestercountyhealthnj-energovweb.tylerhost.net; Deptford, Sewell,
+  Williamstown, Woodbury) the daily list and the report call still answered
+  a plain request that named the tenant, and a reader was built on them on
+  2026-12-28 (PR 456), tried over six weeks of reports, merged, and taken
+  out within the hour, its loads cancelled before one ran: nothing reached
+  the database. **Reading behind a check a visitor must pass is a way
+  around a block, whatever the inner calls answer** (the owner's rule: look
+  for another official source or a records request, never a way around).
+  `_tyler_gate_closed(base)` makes the page's first call as the page does;
+  `fetch_champaign_il` calls it before anything else and stops as blocked
+  the day Champaign's portal asks (it does not: 2026-12-28). **Before
+  building on any Tyler portal, make that call first**: Jefferson County
+  WA's (selfservice-op.jeffcowa.us, where the county says its restaurant
+  inspections are) asks too; Allen TX's and Baytown TX's do not, and hold
+  nothing to grade (Allen: Pass / Fail by address, no report; Baytown: no
+  routine food visits). A `challenge-required` anywhere in a probe is the
+  moment to stop and read the portal's page for the check, not a header to
+  get past. Tests: `tests/test_champaign_il.py` (`BrowserCheckTest`).
 - **McHenry County IL's site is a name search that answers 20 rows; a
   window is read by splitting the search, and the report's entries are
   form XObjects, not page text.** `fetch_mchenry` (`PHM_`, group 'McHenry

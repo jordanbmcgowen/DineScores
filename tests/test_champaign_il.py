@@ -1,6 +1,7 @@
 """Champaign-Urbana Public Health District: report rows into records (rows
 in the shape the PDF reader gives, made-up places and people)."""
 import unittest
+from unittest import mock
 
 import dinescores_pipeline as P
 
@@ -93,6 +94,51 @@ class ChampaignTest(unittest.TestCase):
 
     def test_routine_only(self):
         self.assertEqual(P.CUPHD_SHIP_TYPES, frozenset({'Routine Inspection'}))
+
+
+class _Answer:
+    def __init__(self, status, headers=None, text=''):
+        self.status_code, self.headers, self.text = status, headers or {}, text
+
+
+class BrowserCheckTest(unittest.TestCase):
+    """A portal that asks its visitors for a browser check is closed: the
+    reader makes the page's own first call and stops when it is refused."""
+
+    def gate(self, answer):
+        with mock.patch.object(P.requests, 'get', return_value=answer) as get:
+            closed = P._tyler_gate_closed(P.CUPHD_BASE)
+        sent = get.call_args
+        self.assertTrue(sent.args[0].endswith('/api/tenants/gettenantslist'))
+        # sent as the page sends it: no tenant is named yet
+        self.assertFalse({'tenantId', 'tenantName', 'Tyler-TenantUrl'} & set(sent.kwargs['headers']))
+        return closed
+
+    def test_check_header_closes_it(self):
+        self.assertTrue(self.gate(_Answer(403, {P.TYLER_GATE_HEADER: 'true'}, '{"errorCode":"challenge-required"}')))
+
+    def test_check_code_alone_closes_it(self):
+        self.assertTrue(self.gate(_Answer(403, {}, '{"errorCode":"challenge-required"}')))
+
+    def test_an_open_portal_reads(self):
+        self.assertFalse(self.gate(_Answer(200, {}, '{"Result":[{"TenantID":1}]}')))
+        self.assertFalse(self.gate(_Answer(500, {}, 'Server Error')))
+
+    def test_a_call_that_cannot_be_made_is_not_a_check(self):
+        with mock.patch.object(P.requests, 'get', side_effect=P.requests.ConnectionError('down')):
+            self.assertFalse(P._tyler_gate_closed(P.CUPHD_BASE))
+
+    def test_fetch_stops_before_any_list_call(self):
+        P._GROUP_STATUS.pop(P.CUPHD_GROUP, None)
+        with mock.patch.object(P, '_tyler_gate_closed', return_value=True), \
+                mock.patch.object(P, '_cuphd_day') as day, \
+                mock.patch.object(P, '_hold_window_start') as hold:
+            self.assertEqual(P.fetch_champaign_il(since_date='2026-12-01', until_date='2026-12-03'), [])
+        day.assert_not_called()
+        hold.assert_called_once()
+        status, detail = P._GROUP_STATUS.pop(P.CUPHD_GROUP)
+        self.assertEqual(status, 'blocked')
+        self.assertIn('browser check', detail)
 
 
 if __name__ == '__main__':
