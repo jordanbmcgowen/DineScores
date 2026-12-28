@@ -133,12 +133,27 @@ export function foldTown(name) {
     .join(' ');
 }
 
+// The search box matches every city on every keystroke (about 16,000 of
+// them): each name's lower-cased and folded forms are kept, keyed by the
+// name itself, so a key press no longer lower-cases and folds them all
+// again (about 70 ms a key on a mid-range phone, 2026-12-27)
+const FORMS = new Map();
+function formsOf(label) {
+  let f = FORMS.get(label);
+  if (f === undefined) {
+    if (FORMS.size > 60000) FORMS.clear();
+    const lower = label.toLowerCase();
+    f = { lower, folded: foldTown(lower) };
+    FORMS.set(label, f);
+  }
+  return f;
+}
+
 function nameTier(label, name) {
-  const l = label.toLowerCase();
+  const { lower: l, folded: fl } = formsOf(label);
   if (l === name) return 0;
   if (l.startsWith(name)) return 1;
-  const fl = foldTown(l);
-  const fn = foldTown(name);
+  const fn = formsOf(name).folded;
   if (!fn) return -1;
   if (fl === fn) return 0;
   if (fl.startsWith(fn)) return 1;

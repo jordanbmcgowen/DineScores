@@ -2010,6 +2010,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # item of the state's 50-item form takes the usual tier of the FDA form
     # item it stands for, each item once, 100 - 5P - 2PF - C, in the fetcher.
     'Alaska Department of Environmental Conservation',
+    # Nebraska Agriculture (2026-12-28): no score published; the report's own
+    # Priority / Priority Foundation / Core on each finding, each item once
+    # at its worst, 100 - 5P - 2PF - C, in the fetcher.
+    'Nebraska Department of Agriculture',
     # Michigan Agriculture (MiSafe, 2026-12-24): the department's Priority /
     # Priority Foundation / Core on each cited section, each section once,
     # 100 - 5P - 2PF - C, in the fetcher.
@@ -2383,6 +2387,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Alaska DEC (2026-12-24): each cited item at its form item's usual
     # tier, set by the fetcher: never re-tiered or re-scored.
     'Alaska Department of Environmental Conservation',
+    # Nebraska Agriculture (2026-12-28): the report's own tier on each
+    # finding, checked against its totals table: never re-tiered or re-scored.
+    'Nebraska Department of Agriculture',
     # Michigan Agriculture (2026-12-24): the department's Criticality on each
     # cited section: never re-tiered or re-scored.
     'Michigan Department of Agriculture and Rural Development',

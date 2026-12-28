@@ -44,6 +44,10 @@ for (const c of DENIALS.real.minor) assert.equal(pestFindingIsMinor(c.text), tru
 assert.equal(DENIALS.real.serious.length, 15);
 for (const c of DENIALS.real.serious) assert.equal(pestFindingIsMinor(c.text), false, c.why);
 assert.equal(textCap('Floors dirty'), null);
+// "non-sewage liquids" (Food Code 5-403.12) are not sewage
+assert.equal(textCap('50: 5-403.12 Condensate drainage and other non-sewage liquids shall be drained from point of discharge to disposal according to law.'), null);
+assert.equal(textCap('Improper disposal of condensation and other nonsewage liquids. Mop water poured on the floor.'), null);
+assert.equal(textCap('Raw sewage on the floor of the mop room'), 'F');
 assert.deepEqual([95, 85, 75, 65].map(s => calculateGrade(s)), ['A', 'B', 'C', 'F']);
 // an inspector's note: sentences reporting an earlier problem fixed are not
 // read by the pest / sewage rule (mirrors note_hazard_text)
