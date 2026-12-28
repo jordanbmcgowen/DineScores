@@ -2986,7 +2986,11 @@ read yet. The ones worth building next:
   Data') when new splits pile up. Its seed also writes each old id's
   `restaurant_redirects` row, so the old URL 301s to the merged record
   (`data/d1_seed_2026-12-07_restaurant_redirects.sql.gz` added them for the
-  2026-12-03 merge).
+  2026-12-03 merge). Since 2026-12-28 the seed also moves a followed copy's
+  alert follow to the record kept, quietly as `merge_places` does (a letter
+  that moves with the merge is told to no one), and drops the deleted
+  copies' `recent_lows`; the second run (191 permits, 49 old copies showing
+  F's) is `data/d1_seed_2026-12-28_nyc_dedupe.sql.gz`.
 - **Houston is read from the health department's Hedgerow portal since
   2026-12-27; the Tyler search's reader is off the weekly list, and its copy
   of a visit is replaced, never kept beside the portal's.** The department
