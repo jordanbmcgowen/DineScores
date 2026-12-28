@@ -422,7 +422,8 @@ class CommittedTableTest(unittest.TestCase):
             for city, shown in m.items():
                 self.assertNotEqual(city, shown)
                 self.assertNotIn(shown, m, f'{st}: {city!r} is shown as {shown!r}, itself folded')   # no chains
-                self.assertEqual(cs.town_key(city), cs.town_key(shown), (st, city, shown))
+                if cs.HAND_FOLDS.get(st, {}).get(city) != shown:
+                    self.assertEqual(cs.town_key(city), cs.town_key(shown), (st, city, shown))
                 self.assertEqual(cs.tidy(shown), shown, (st, shown))
                 self.assertTrue(shown.strip())
 
@@ -432,6 +433,11 @@ class CommittedTableTest(unittest.TestCase):
             self.assertEqual(dp.canonical_city('St Petersburg', 'FL'), 'St. Petersburg')
             self.assertEqual(dp.canonical_city('Winston Salem', 'NC'), 'Winston-Salem')
             self.assertEqual(dp.canonical_city('Mt Pleasant', 'SC'), 'Mount Pleasant')
+            # New York's state file shortens town names (2026-12-28)
+            self.assertEqual(dp.canonical_city('Saratoga Spgs.', 'NY'), 'Saratoga Springs')
+            self.assertEqual(dp.canonical_city('No. Tonawanda', 'NY'), 'North Tonawanda')
+            self.assertEqual(dp.canonical_city('Ft. Edward', 'NY'), 'Fort Edward')
+            self.assertEqual(dp.canonical_city('Fort Edward', 'NY'), 'Fort Edward')
 
     def test_building_it_again_adds_nothing(self):
         # every spelling the table knows, at one place each: nothing new folds

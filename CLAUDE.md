@@ -3699,7 +3699,18 @@ read yet. The ones worth building next:
   person. Twelve folds that rule leaves alone were checked and are in the
   table by hand: eleven with no pin (Sweet Water AL, Labelle FL, Olive Hill
   KY ...) and 'S.T Augustine' FL, one place 30 km from the middle of Saint
-  Augustine's 548. What the table holds is kept on every rebuild. Edit the
+  Augustine's 548. New York's state file shortens town names ('Saratoga
+  Spgs.', 'No. Tonawanda', 'Mt. Vernon', 'N. Hempstead', 'Ger. Flats'), so
+  Saratoga Springs and Mount Vernon could not be found by name; since
+  2026-12-28 the table shows them in full (NY's 41 entries, renamed in D1 by
+  `data/d1_seed_2026-12-28_ny_town_names.sql.gz`; 'Ft. Edward' is now shown
+  as 'Fort Edward', the other way round from 2026-12-12). The ones whose
+  letters differ under the rule ('No.', 'Gr.', 'Cr.', 'Val.', 'Lk.', German
+  Flatts, Eastchester) are listed in `HAND_FOLDS`, which the table test
+  exempts: widening the word lists folds towns elsewhere ('Lake View' and
+  'Lakeview' AL are two places). The file names the town (municipality),
+  not the post office: Great Neck and Manhasset are North Hempstead, Lake
+  Placid is North Elba. What the table holds is kept on every rebuild. Edit the
   table by hand to show a town another way. It knows only the spellings seen so far: run `table --write` and
   `seed --write` again when new ones pile up, or after a refresh that
   started on older code wrote old spellings back. First seed:
