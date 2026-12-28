@@ -31,6 +31,11 @@
  * on it, so every place of this source is a B, a C or an F, and a later
  * passing inspection is not seen.
  *
+ * New York Agriculture and Markets (2026-12-28): the state's file lists
+ * what an inspection found only when it found a critical deficiency (its B
+ * and C letters). An A lists nothing, so its general deficiencies never
+ * reach DineScores.
+ *
  * Matched on the record's source label (`src` in data.js and the API,
  * `source` in D1). Pure. Tests: node tests/test_source_notes.mjs
  */
@@ -54,6 +59,10 @@ export const SOURCE_NOTES = {
     'Riverside County posts only the inspections that scored under 90 and the places it closed, each for 60 days. '
     + 'A place that passes is never listed, so every Riverside County place on DineScores has a B, a C or an F, '
     + 'and a later passing inspection does not show here. The county usually inspects a place again within a week.',
+  'New York State Department of Agriculture and Markets':
+    "New York's Department of Agriculture and Markets inspects grocery stores, delis and bakeries, and gives each "
+    + 'inspection a letter: A for no critical deficiency, B when every critical one was fixed during the inspection, '
+    + 'C when one was not. It lists what it found only for a B or a C, so an A here shows no findings.',
 };
 
 /** The note for a record's health department, or null. */
