@@ -48705,11 +48705,29 @@ def fetch_greenville_tx(since_date=None, limit=None):
 # on 2026-12-27, 495 rows), each row a place's LATEST inspection: name, street
 # (in capitals, no town or ZIP), Result (the posted letter) and Date of
 # Inspection ('9/18/2026'), and a link to a report PDF named for the permit.
-# The PDFs are not read: a sample of 20 on 2026-12-27 found 7 missing (404) and
-# the rest an older visit than the one listed (Killen's Steakhouse: listed A on
-# 2025-09-11, the PDF of 2025-01-29, 89), so they would put another visit's
-# findings under the listed one. The city's search page for the place's name
-# (?SearchString=) is the record's official link.
+# The city's search page for the place's name (?SearchString=) is a list
+# row's official link.
+# The report PDF (PRL_REPORTS + '<permit>.pdf', one file a permit) is a
+# visit of its own, mostly older than the one listed: of 57 sampled on
+# 2026-12-28, 16 were missing (404) and the rest dated 2025 (Killen's
+# Steakhouse: listed A on 2025-09-11, the PDF of 2025-01-29, 89). Each one read
+# ships as that visit, with the city's printed score and its findings
+# (_prl_report): Crystal Reports' "RETAIL FOOD INSPECTION REPORT", the 2017
+# FDA form's 56 items with '1a' (permit) and without 29, each marked IN, OUT,
+# NO or NA beside its printed point value (3, 2 or 1: PRL_ITEM_PV, the Texas
+# form's priority, priority foundation and core), then "Comments:", one
+# paragraph an item ('22. Proper cold holding temperature: <the inspector's
+# words>'). The cited items are the ones marked OUT, which add up to the
+# score (100 - points; an item marked COS, out and corrected during the
+# visit, costs nothing and ships too); the inspectors also write under items marked IN
+# ("Please post food manager certification"), and those ship as their notes.
+# Item 42's mark is drawn in a font the reader cannot decode on every report:
+# it counts as OUT only when the score misses exactly its point. A report
+# dated the day the list shows replaces that row. The reports are read on a
+# backfill and in a month's first week (PRL_REPORT_DAY_MAX), for the places
+# whose list row is in the window. Only the header's date, SCORE and License,
+# the marks and the two comment sections are kept, so the names the form
+# prints (the person in charge, the inspector) never are.
 # The city's letters (ordinance of 2018: A 92-100, B 84-91, C 76-83, and no
 # letter at 75 or below, where the number is posted) ship at the middle of
 # DineScores' band for the same letter (PRL_LETTER_SCORE: A 95, B 85, C 75;
@@ -48737,6 +48755,57 @@ PRL_TEST_WINDOW_DAYS = 120
 PRL_MIN_ROWS = 300                     # 495 dated rows on 2026-12-27
 PRL_PAGE_MAX = 80                      # 25 pages on 2026-12-27
 PRL_PAUSE = 2.0
+PRL_REPORTS = 'https://gis.pearlandtx.gov/web/Health_Inspection_Reports/'
+PRL_REPORT_PAUSE = 1.0
+PRL_REPORT_DAY_MAX = 7                 # the reports are read in a month's first week (and a backfill)
+PRL_TEST_REPORTS = 5
+PRL_PERMIT_RE = re.compile(r'^FP\d{2}-\d{3,6}$')
+# The form's printed point value of each item (3 priority, 2 priority
+# foundation, 1 core), the same on every report.
+PRL_ITEM_PV = {
+    '1': 2, '1a': 2, '2': 2, '3': 3, '4': 2, '5': 2, '6': 1, '7': 1, '8': 3, '9': 3, '10': 2,
+    '11': 3, '12': 1, '13': 2, '14': 1, '15': 3, '16': 3, '17': 1, '18': 3, '19': 3, '20': 3,
+    '21': 3, '22': 3, '23': 3, '24': 3, '25': 2, '26': 1, '27': 2, '28': 2, '30': 1, '31': 1,
+    '32': 1, '33': 2, '34': 2, '35': 1, '36': 1, '37': 1, '38': 1, '39': 3, '40': 1, '41': 1,
+    '42': 1, '43': 1, '44': 1, '45': 1, '46': 1, '47': 1, '48': 1, '49': 1, '50': 2, '51': 2,
+    '52': 2, '53': 1, '54': 1, '55': 1, '56': 1}
+# The titles Pearland prints, to cut from the front of a comment; a cited
+# item ships under ACR_FDA17_TITLES' wording when the inspector wrote nothing.
+PRL_ITEM_TITLES = {
+    '1a': 'Permit to operate valid', '2': 'CFM/FH certifications valid, present',
+    '3': 'Mgmt, regular/conditional employees; knowledge, responsibilities, reporting',
+    '4': 'Proper use exclusion/restriction', '5': 'Procedures--vomiting/diarrheal events',
+    '6': 'Proper eating/drinking/tobacco/vape use', '7': 'No discharge from eyes/nose/mouth',
+    '8': 'Hands clean, properly washed',
+    '9': 'No bare hand contact with RTE, approved alternate procedures followed',
+    '10': 'Adequate handwashing facilities--properly supplied/accessible/used',
+    '13': 'Food good condition/safe/unadulterated foods.', '15': 'Food separated, protected from contamination',
+    '16': 'Food contact surfaces cleaned, sanitized', '17': 'Proper disposition returned/unsafe food',
+    '18': 'Proper cooking time/temperature', '20': 'Proper cooling time/temperature',
+    '21': 'Proper hot holding/temperature', '22': 'Proper cold holding temperature',
+    '23': 'Proper date marking, disposition', '24': 'Time as PH control procedures, records',
+    '25': 'Consumer advisory provided for raw & undercooked foods',
+    '26': 'Pasteurized food used; prohibited food not offered', '27': 'Food additives approved/properly used',
+    '28': 'Toxics properly identified/stored/used', '32': 'Variance obtained specialized processing',
+    '34': 'Plant food proper cook for hot holding', '36': 'Thermometers provided, accurate',
+    '37': 'Food properly labeled; original container', '38': 'Insects/rodents/animals/sign not present',
+    '39': 'Contamination prevented during food preparation/storage/display',
+    '40': 'Personal hygiene, jewelry, hair restraints', '41': 'Wiping cloths properly used, stored',
+    '43': 'In-use utensils properly stored/handled',
+    '44': 'Utensils, equipment, & linens: properly stored /dried/handled',
+    '45': 'Single-use/service; proper storage, use',
+    '47': 'Food/nonfood surfaces cleanable, properly designed /constructed used',
+    '48': 'Warewashing facilities installed, maintained/used test strips present',
+    '49': 'Nonfood contact surfaces clean', '50': 'Hot/cold water available, safe pressure',
+    '51': 'Plumbing installed, backflow devices', '52': 'Sewage/wastewater proper disposal',
+    '53': 'Toilet facilities properly constructed/supplied/used',
+    '54': 'Garbage/refuse proper disposal, maint.', '55': 'Physical facilities installed/clean/maint.',
+    '56': 'Adequate ventilation/lighting, food only in designed areas'}
+PRL_ITEM_RE = re.compile(r'^(\d{1,2}a?)\.(?:\s|$)')
+PRL_STATUSES = ('IN', 'OUT', 'NO', 'NA', 'COS')
+PRL_MARK_X = ((200, 270), (490, 550))     # the status column of each half (x, points)
+PRL_COMMENT_RE = re.compile(r'^(\d{1,2}a?)\.\s*(.*)$')
+PRL_NO_POINTS_RE = re.compile(r'\bno points? deducted\b[.!]?', re.I)
 PRL_SKIP_RE = re.compile(r'\bmobile\b|food truck|\btrailer\b|\bMFU\b', re.I)
 PRL_FAIL_RE = re.compile(r'^(?:f|fail(?:ed)?|clos(?:ed|ure)|suspend(?:ed)?)\b', re.I)
 PRL_PAGES_RE = re.compile(r'Page\s+\d+\s+of\s+(\d+)', re.I)
@@ -48803,17 +48872,263 @@ def _prl_rows():
     return rows
 
 
+def _prl_line_text(row):
+    return ' '.join(''.join(t for _y, _x, _b, t in row).split())
+
+
+def _prl_marks(rows):
+    """{item: 'IN' | 'OUT' | 'NO' | 'NA' | '?'} from the form's rows: each
+    half of a row (the form has two columns) whose first run is an item
+    number, its mark the run in that half's status column (PRL_MARK_X); a
+    mark on the next or the previous row (a baseline a hair apart) is taken
+    when the number's row has none. '?': a mark the reader cannot decode
+    (item 42's font)."""
+    halves = []
+    for row in rows:
+        for lo, hi, (mlo, mhi) in ((0, 300, PRL_MARK_X[0]), (300, 10000, PRL_MARK_X[1])):
+            cells = sorted((x, t.strip()) for _y, x, _b, t in row if lo <= x < hi and t.strip())
+            m = PRL_ITEM_RE.match(cells[0][1]) if cells else None
+            item = m.group(1) if m and m.group(1) in PRL_ITEM_PV else None
+            in_band = [t for x, t in cells if mlo <= x < mhi]
+            mark = None
+            if in_band:
+                mark = in_band[0] if in_band[0] in PRL_STATUSES else '?'
+            halves.append((lo, item, mark))
+    marks, used = {}, set()
+    for i, (lo, item, mark) in enumerate(halves):
+        if not item:
+            continue
+        if mark is None:
+            for j in (i + 2, i - 2):                      # the same half of the next / previous row
+                if 0 <= j < len(halves) and j not in used and halves[j][1] is None \
+                        and halves[j][2] in PRL_STATUSES:
+                    mark = halves[j][2]
+                    used.add(j)
+                    break
+        marks[item] = mark
+    return marks
+
+
+def _prl_report(pages):
+    """A Pearland report's visit from its rows (_oc_pdf_text_rows with
+    simple_tounicode): {permit, date, score, marks, comments, general}, or
+    (None, why). Nothing after "IMMINENT HEALTH HAZARDS" is read."""
+    rows = [r for page in pages or [] for r in page]
+    if not rows:
+        return None, 'not a PDF'
+    lines = [_prl_line_text(r) for r in rows]
+    head = ' '.join(lines[:30])
+    score = re.search(r'SCORE:\s*(\d{1,3})\b', head)
+    date = re.search(r'Date:\s*(\d{1,2})/(\d{1,2})/(\d{4})', head)
+    permit = re.search(r'License:\s*(FP\d{2}-\d{3,6})', head)
+    if not (score and date and permit):
+        return None, 'no score, date or license'
+    try:
+        day = datetime(int(date.group(3)), int(date.group(1)), int(date.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return None, 'impossible date'
+    if not 0 <= int(score.group(1)) <= 100:
+        return None, 'score out of range'
+    gen = next((i for i, t in enumerate(lines) if t.startswith('General Comments:')), None)
+    com = next((i for i, t in enumerate(lines) if t == 'Comments:' or (t.startswith('Comments:') and i != gen)), None)
+    end = next((i for i, t in enumerate(lines) if t.startswith('IMMINENT HEALTH HAZARDS')), None)
+    if com is None:
+        com = end                                         # nothing written under any item
+    if gen is None or end is None or not gen < com <= end:
+        return None, 'no comment sections'
+    marks = _prl_marks(rows[:gen])
+    if len(marks) < len(PRL_ITEM_PV) - 2:
+        return None, f'{len(marks)} form items read'
+    general = ' '.join([lines[gen][len('General Comments:'):]] + lines[gen + 1:com]).strip()
+    comments, cur = {}, None
+    for t in ([lines[com][len('Comments:'):].strip()] + lines[com + 1:end]) if com < end else []:
+        m = PRL_COMMENT_RE.match(t)
+        if m and m.group(1) in PRL_ITEM_PV:
+            cur = m.group(1)
+            comments[cur] = (comments.get(cur, '') + ' ' + m.group(2)).strip()
+        elif cur and t:
+            comments[cur] += ' ' + t
+    return {'permit': permit.group(1), 'date': day, 'score': int(score.group(1)), 'marks': marks,
+            'comments': {n: _prl_words(n, c) for n, c in comments.items()}, 'general': general}, ''
+
+
+def _prl_words(n, comment):
+    """The inspector's words of one comment: the item's printed title (which
+    can hold a colon: '44. Utensils, equipment, & linens: properly stored
+    /dried/handled: <words>') cut from the front."""
+    key = lambda t: re.sub(r'[^a-z0-9]', '', t.lower())
+    title = key(PRL_ITEM_TITLES.get(n) or ACR_FDA17_TITLES.get(int(re.match(r'\d+', n).group()), ''))
+    for m in re.finditer(':', comment):
+        if title and key(comment[:m.start()]) == title:
+            return comment[m.end():].strip()
+    m = re.match(r'^[^:]{0,120}?:\s*(.*)$', comment)
+    return (m.group(1) if m else comment).strip()
+
+
+def _prl_report_record(rep, place, url):
+    """The record of a read report, for `place` (the list record it belongs
+    to), or (None, why)."""
+    out = [n for n, mark in rep['marks'].items() if mark == 'OUT']
+    missing = 100 - rep['score'] - sum(PRL_ITEM_PV[n] for n in out)
+    out += [n for n, mark in rep['marks'].items() if mark == 'COS']   # out, corrected: no points
+    unread = [n for n, mark in rep['marks'].items() if mark == '?']
+    if missing > 0:
+        fits = [n for n in unread if PRL_ITEM_PV[n] == missing]
+        if len(fits) == 1:
+            out.append(fits[0])
+            missing = 0
+    violations, remarks = [], []
+    for n in sorted(rep['marks'], key=lambda k: (int(re.match(r'\d+', k).group()), k)):
+        words = ' '.join(PRL_NO_POINTS_RE.sub(' ', rep['comments'].get(n, '')).split())
+        if n in out:
+            num = int(n) if n.isdigit() else n
+            text = _acr_line('fda17', num, PRL_ITEM_TITLES.get(n, ''),
+                             '' if BUR_COS_ONLY_RE.fullmatch(words or '') else words)
+            violations.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[PRL_ITEM_PV[n]],
+                               text[:LINE_TEXT_MAX]])
+        elif words and not BUR_PRAISE_RE.fullmatch(words):
+            remarks.append(f'{n}: {words}')
+    _risk, pv, pfv, cv = calc_risk_score(violations)
+    notes = note_lines([rep['general']] + remarks, boiler=BUR_NOTE_DROP_RE, min_words=3)
+    closed = any(BUR_CLOSURE_RE.search(t) for t in [rep['general']] + list(rep['comments'].values()))
+    rec = dict(place)
+    rec.update({
+        'inspection_date': rep['date'],
+        'original_score': rep['score'],
+        'risk_score': min(rep['score'], VERDICT_FAIL_RISK_CAP) if closed else rep['score'],
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations + notes,
+        'inspection_type': 'Inspection', 'results': 'Closed' if closed else '',
+        'source_url': url,
+        'source_id': f"prl_{make_restaurant_id(place['name'], place['address'], 'Pearland')}_"
+                     f"{rep['date'].replace('-', '')}",
+    })
+    return rec, ('' if missing == 0 else 'points do not add up')
+
+
+def _prl_get_report(url):
+    """A report's bytes, or None when the city posts none (404, or a page
+    that is not a PDF); raises on a server that keeps failing."""
+    last = ''
+    for attempt in range(1, CITYTBL_TRIES + 1):
+        try:
+            r = requests.get(url, headers={'User-Agent': NOMINATIM_USER_AGENT}, timeout=60)
+        except requests.RequestException as e:
+            last, r = type(e).__name__, None
+        if r is not None:
+            if r.status_code == 200:
+                return r.content if r.content[:5] == b'%PDF-' else None
+            if r.status_code in (403, 404, 410):
+                return None
+            last = f'HTTP {r.status_code}'
+        if attempt >= CITYTBL_TRIES or _past_deadline():
+            break
+        time.sleep(CITYTBL_DELAY * 5 * attempt)
+    raise RuntimeError(f'{PRL_GROUP}: {last} after {attempt} attempt(s) ({url})')
+
+
+def _prl_with_reports(records, rows, since, limit=None):
+    """`records` (the list's) with the visits of the places' report PDFs added
+    (see the section notes)."""
+    permits = {}
+    for row in rows:
+        row = row + [''] * 5
+        if PRL_PERMIT_RE.match(row[4]):
+            name, address = _prl_name(row[0]), _wm_address(row[1])
+            permits.setdefault(make_restaurant_id(name, address, 'Pearland'), row[4])
+    places = {}
+    for rec in records:
+        rid = make_restaurant_id(rec['name'], rec['address'], 'Pearland')
+        if rid in permits:
+            places.setdefault(rid, rec)
+    today = datetime.now().strftime('%Y-%m-%d')
+    by_key = {(make_restaurant_id(r['name'], r['address'], 'Pearland'), r['inspection_date']): i
+              for i, r in enumerate(records)}
+    added, skipped, unread, mismatched, cut = [], defaultdict(int), [], 0, False
+    for n, (rid, place) in enumerate(sorted(places.items())):
+        if limit and n >= PRL_TEST_REPORTS:
+            break
+        if _past_deadline():
+            cut = True
+            break
+        if n:
+            time.sleep(PRL_REPORT_PAUSE)
+        url = PRL_REPORTS + permits[rid] + '.pdf'
+        data = _prl_get_report(url)
+        if data is None:
+            skipped['no report posted'] += 1
+            continue
+        rep, why = _prl_report(_oc_pdf_text_rows(data, simple_tounicode=True))
+        if rep is None:
+            unread.append((permits[rid], why))
+            continue
+        if rep['permit'] != permits[rid]:
+            skipped['a report for another permit'] += 1
+            continue
+        if rep['date'] < since or rep['date'] > today:
+            skipped['report dated outside the window'] += 1
+            continue
+        rec, why = _prl_report_record(rep, place, url)
+        mismatched += why == 'points do not add up'
+        same = by_key.get((rid, rep['date']))
+        if same is not None:
+            records[same] = rec                     # the listed visit itself, in full
+            skipped['the listed visit (replaced)'] += 1
+            continue
+        added.append(rec)
+    for u in unread[:20]:
+        log.warning(f"  {PRL_GROUP}: unread report {u}")
+    log.info(f"  {PRL_GROUP}: {len(added)} report visits added; skipped {dict(skipped)}; "
+             f"{len(unread)} unread; {mismatched} whose marked items do not add up to the score "
+             f"(shipped on the city's score)" + ('; deadline reached' if cut else ''))
+    if len(unread) >= ACR_MISMATCH_MIN and len(unread) > ACR_MISMATCH_MAX_SHARE * (len(added) + len(unread)):
+        raise RuntimeError(f"{PRL_GROUP}: {len(unread)} reports unread; the layout changed? not shipping")
+    out = records + added
+    out.sort(key=lambda r: (r['inspection_date'], r['risk_score'], r['source_id']))
+    return out
+
+
+def _prl_read_reports(since_date, limit, now=None):
+    """Whether this run reads the report PDFs: a backfill (a since_date
+    before the list's re-read window, or none), a test run, or a month's
+    first week."""
+    now = now or datetime.now()
+    if limit or not since_date:
+        return True
+    if str(since_date)[:10] < (now - timedelta(days=PRL_REREAD_DAYS)).strftime('%Y-%m-%d'):
+        return True
+    return now.day <= PRL_REPORT_DAY_MAX
+
+
 def fetch_pearland(since_date=None, limit=None):
     """
     Fetch Pearland, TX from the city's restaurant results list (see the
-    section notes): every page each run, the rows dated in the window shipped.
+    section notes): every page each run, the rows dated in the window
+    shipped, and on a backfill or a month's first week each place's report
+    PDF as a visit of its own.
     """
-    return _citytbl_fetch({
+    seen = []
+
+    def read_rows():
+        rows = _prl_rows()
+        seen.extend(rows or [])
+        return rows
+
+    records = _citytbl_fetch({
         'page': PRL_LIST, 'source': PRL_SOURCE, 'group': PRL_GROUP, 'header': PRL_HEADER,
         'city': 'Pearland', 'reread': PRL_REREAD_DAYS, 'test_window': PRL_TEST_WINDOW_DAYS,
         'min_rows': PRL_MIN_ROWS, 'skip_re': PRL_SKIP_RE, 'prefix': 'prl', 'score': _prl_score,
-        'date_last': True, 'read_rows': _prl_rows, 'name_fn': _prl_name, 'url_fn': _prl_url,
+        'date_last': True, 'read_rows': read_rows, 'name_fn': _prl_name, 'url_fn': _prl_url,
     }, since_date=since_date, limit=limit)
+    if not records or not _prl_read_reports(since_date, limit):
+        return records
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=PRL_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=PRL_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else '2000-01-01')
+    return _prl_with_reports(records, seen, since, limit=limit)
 
 
 # ─── GILLESPIE COUNTY, TX (Fredericksburg: the health division's report site) ─
