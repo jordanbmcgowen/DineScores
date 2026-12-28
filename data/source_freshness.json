@@ -2286,11 +2286,13 @@
   },
   "Tooele County UT": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
     "latest": "2026-12-22",
-    "records": 38,
-    "run": "52135390252",
+    "records": 712,
+    "run": "52226793494",
     "status": "ok"
    },
    "latest": "2026-12-22"
@@ -2513,7 +2515,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T060720Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T062602Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2524,52 +2526,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1450,
-    "regex": 5816
+    "jev": 171,
+    "regex": 1260
    },
    "summary": {
-    "jev": 6409,
-    "regex": 857
+    "jev": 1237,
+    "regex": 194
    }
   },
-  "distinct_texts": 6945,
-  "elapsed_s": 175.2,
+  "distinct_texts": 1290,
+  "elapsed_s": 112.6,
   "f_vs_regex": {
-   "agree": 1331,
-   "jev_only": 5,
+   "agree": 533,
+   "jev_only": 1,
    "regex_only": 3
   },
-  "lines": 7266,
-  "lines_with_judgment": 7266,
+  "lines": 1431,
+  "lines_with_judgment": 1431,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 6,
-   "hazard_not_asked": 4769,
-   "hazard_verified_alone": 286,
-   "input_tokens": 9693833,
-   "latency_max": 0.6795802116394043,
-   "latency_total": 97.16605377197266,
-   "lines_asked": 6564,
-   "lines_cached": 381,
+   "hazard_not_asked": 618,
+   "hazard_verified_alone": 15,
+   "input_tokens": 993794,
+   "latency_max": 1.0009510517120361,
+   "latency_total": 13.832892656326294,
+   "lines_asked": 747,
+   "lines_cached": 543,
    "lines_fallback": 0,
-   "lines_judged": 6564,
+   "lines_judged": 747,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 2509837,
+   "output_tokens": 271972,
    "questions_asked": {
     "category": 0,
-    "hazard": 1795,
-    "summary": 6564
+    "hazard": 129,
+    "summary": 747
    },
    "request_failures": 0,
-   "requests": 833
+   "requests": 78
   },
   "record_errors": 0,
-  "records": 1505,
-  "records_with_violations": 1339,
+  "records": 712,
+  "records_with_violations": 534,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"

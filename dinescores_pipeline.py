@@ -41326,6 +41326,10 @@ FRES_SEARCH_TRIES = 3
 FRES_PDF_TRIES = 3
 FRES_REREAD_PAUSE = 60
 FRES_SEARCH_TIMEOUT = 420
+# A facility page lists every document the county holds on the place: one with
+# 3,241 (FA00168785, 1.25 MB) took 127 s to answer on 2026-12-28 and timed out
+# at 90 s on every run since 2026-11-16, keeping the group red.
+FRES_FACILITY_TIMEOUT = 300
 FRES_IMMINENT_ITEM = 51
 FRES_IMMINENT_CAP = 65
 FRES_TOKEN_RE = re.compile(r'__RequestVerificationToken" type="hidden" value="([^"]+)')
@@ -41528,10 +41532,10 @@ def _fres_session():
     return s
 
 
-def _fres_get(session, url, tries=3):
+def _fres_get(session, url, tries=3, timeout=90):
     for i in range(tries):
         try:
-            r = session.get(url, timeout=90)
+            r = session.get(url, timeout=timeout)
             if r.status_code == 200:
                 return r
             if r.status_code in (403, 404):
@@ -41614,7 +41618,8 @@ def fetch_fresno(since_date=None, limit=None):
     def read_docs(f):
         if _past_deadline():
             return f, None, 'deadline'
-        r = _fres_get(session(), f'{FRES_BASE}/search-results/inspection/facility?id={f["ID"]}')
+        r = _fres_get(session(), f'{FRES_BASE}/search-results/inspection/facility?id={f["ID"]}',
+                      timeout=FRES_FACILITY_TIMEOUT)
         time.sleep(FRES_DELAY)
         m = FRES_DOCS_RE.search(r.text) if r is not None else None
         if not m:
@@ -44406,6 +44411,11 @@ WASH_STATUS_CAPS = {'pass': None, 'conditional pass': 79, 'fail': 65, 'failed': 
 WASH_STATUS_UNSET = 'select'        # the form's placeholder: the inspector chose no status
 WASH_MIN_MARKS = 10                 # fewer marked grid items: a visit about one or two items
 WASH_NOT_READ = ('not an inspection report', 'not filled in', 'part of the form only')
+# A permit the search lists as a one-row result with its number as plain text,
+# not a link, has no page the public can open (20 permits, every run from
+# 2026-11-25 to 2026-12-27, among them a grocery with an application left open
+# on its record). It is left out, not held: nothing about it can be read.
+WASH_NOT_PUBLIC = 'record not open to the public'
 WASH_ADDRESS_RE = re.compile(r'^(.*?),\s*([^,]+?),\s*NV\s*(\d{5})?\s*$', re.I)
 WASH_PEST_ITEM, WASH_SEWAGE_ITEM = 27, 30
 WASH_PAGE_ADDRESS_RE = re.compile(r'>\s*(\d[^<>]{2,60}?)\s*<[^>]*>\s*(?:<[^>]*>\s*)*([A-Z][A-Z .]+),? NV,? (\d{5})')
@@ -44709,6 +44719,13 @@ def _accela_pdf(content):
     return b''
 
 
+def _wash_listed_without_link(page, permit):
+    """True when a search answered a result list that shows `permit` as plain
+    text with no link to its record page."""
+    return ('CapDetail.aspx' not in page and re.search(
+        r'_lblPermitNumber"[^>]*>\s*' + re.escape(permit) + r'\s*<', page) is not None)
+
+
 class _WashSession:
     """One Accela session: the search form's state, then record by record."""
 
@@ -44757,7 +44774,8 @@ class _WashSession:
             self.why = f'search HTTP {r.status_code}'
             return None
         if 'CapDetail.aspx' not in r.url or permit not in r.text:
-            self.why = 'search did not open the record'
+            self.why = (WASH_NOT_PUBLIC if _wash_listed_without_link(r.text, permit)
+                        else 'search did not open the record')
             return None
         self.why = 'attachments not read'
         q = r.url.split('?', 1)[1]
@@ -44829,7 +44847,7 @@ def fetch_washoe(since_date=None, limit=None):
             except requests.RequestException as e:
                 rec, why = None, f'request failed ({type(e).__name__})'
             time.sleep(WASH_DELAY)
-            if rec:
+            if rec or why == WASH_NOT_PUBLIC:
                 break
             local.__dict__.pop('s', None)
             time.sleep(5)
@@ -44869,7 +44887,8 @@ def fetch_washoe(since_date=None, limit=None):
     # A permit page the site did not answer (a busy hour answered 730 of 3,056
     # that way on 2026-12-14) is read once more at the end, in fresh sessions
     # with fewer workers, before it holds the window.
-    again = [i for i, (_, got, why) in enumerate(answers) if got is None and why != 'deadline']
+    again = [i for i, (_, got, why) in enumerate(answers)
+             if got is None and why not in ('deadline', WASH_NOT_PUBLIC)]
     if again and not limit and not _past_deadline():
         log.info(f"  {WASH_GROUP}: {len(again)} permits not read "
                  f"{dict(collections_Counter(answers[i][2] for i in again).most_common(5))}; "
@@ -44884,7 +44903,10 @@ def fetch_washoe(since_date=None, limit=None):
     skipped, visits, counted_types = collections_Counter(), collections_Counter(), collections_Counter()
     for (permit, ptype, pname), got, why in answers:
         if got is None:
-            failed.append((permit, why))
+            if why == WASH_NOT_PUBLIC:
+                skipped[why] += 1
+            else:
+                failed.append((permit, why))
             continue
         q, reports = got
         for day, stamp, rep, rwhy in reports:
