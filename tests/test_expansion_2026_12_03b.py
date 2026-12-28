@@ -231,5 +231,20 @@ class RhodeIslandTest(unittest.TestCase):
         self.assertIn(dp.RI_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
 
 
+    def test_weekly_window_lists_late_posted_days(self):
+        seen = {}
+
+        def fake_tp_fetch(cfg, since_date, limit):
+            seen.update(cfg)
+            return []
+        orig = dp._tp_fetch
+        dp._tp_fetch = fake_tp_fetch
+        try:
+            dp.fetch_rhode_island(since_date='2026-12-20')
+        finally:
+            dp._tp_fetch = orig
+        self.assertEqual(seen['listing_margin_days'], dp.RI_LISTING_MARGIN_DAYS)
+        self.assertGreaterEqual(dp.RI_LISTING_MARGIN_DAYS, 21)
+
 if __name__ == '__main__':
     unittest.main()

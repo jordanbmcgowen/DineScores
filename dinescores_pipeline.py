@@ -15795,6 +15795,48 @@ def _arlington_visit_key(name, attrs, date_str):
     return f"arlington_{rid}_{date_str.replace('-', '')}"
 
 
+def _arlington_permit_keys(results):
+    """One place holding several permits (a kitchen and a bar, a grocery's
+    counters) is inspected permit by permit, often on one day, and the layer
+    names the permit only by its type. Those reports shared the place-and-day
+    key, so D1 kept one and dropped the rest (The Londoner Pub, 2026-11-11:
+    kitchen 83 stored, bar 91 lost; 219 such days in the layer on
+    2026-12-28). Every report of such a day gets its own key, built on the
+    permit type and still ending with the date (so D1 tells a follow-up from
+    an inspection by its type), and the day's old shared rows go once these
+    are written (supersedes_source_id: the old key, which no new key starts
+    with). A place-day of one permit keeps its key. Returns how many were
+    re-keyed."""
+    by_key = defaultdict(list)
+    for r in results:
+        if r.get('source_id'):
+            by_key[r['source_id']].append(r)
+    split = 0
+    for key, recs in by_key.items():
+        # several permits: two permit types, or two scored reports of one
+        # type (a closure and the reopening of one permit share a day and
+        # stay as they were)
+        scored = collections_Counter(str(r.get('inspection_type') or '').strip().lower()
+                                     for r in recs if r.get('original_score') is not None)
+        permits = {str(r.get('permit_type') or '').strip().lower() for r in recs} - {''}
+        if len(permits) < 2 and max(scored.values(), default=0) < 2:
+            continue
+        day = key.rsplit('_', 1)[1]
+        stem = key.rsplit('_', 1)[0].replace('arlington_', 'arlp_', 1)
+        recs.sort(key=lambda r: (str(r.get('permit_type') or '').lower(),
+                                 str(r.get('inspection_type') or '').lower(),
+                                 str(r.get('risk_score')), str(r.get('results') or '')))
+        seen = collections_Counter()
+        for r in recs:
+            slug = re.sub(r'[^a-z0-9]+', '-', str(r.get('permit_type') or '').lower()).strip('-') or 'permit'
+            seen[(slug, str(r.get('inspection_type') or '').strip().lower())] += 1
+            n = seen[(slug, str(r.get('inspection_type') or '').strip().lower())]
+            r['source_id'] = f"{stem}_{slug}{f'-{n}' if n > 1 else ''}_{day}"
+            r['supersedes_source_id'] = key
+            split += 1
+    return split
+
+
 def fetch_arlington(since_date=None, limit=None):
     """
     Fetch Arlington, TX food establishment inspections from the city's ArcGIS
@@ -15880,6 +15922,7 @@ def fetch_arlington(since_date=None, limit=None):
                         'source': 'Arlington Open Data',
                         'source_url': ARLINGTON_SOURCE_URL,
                         'source_id': _arlington_visit_key(name, a, date_str),
+                        'permit_type': (a.get('EstablishmentType') or '').strip(),
                         'metro': 'DFW',
                     })
                     continue
@@ -15898,6 +15941,7 @@ def fetch_arlington(since_date=None, limit=None):
                         'source': 'Arlington Open Data',
                         'source_url': ARLINGTON_SOURCE_URL,
                         'source_id': _arlington_visit_key(name, a, date_str),
+                        'permit_type': (a.get('EstablishmentType') or '').strip(),
                         'metro': 'DFW',
                     })
                 continue
@@ -15924,6 +15968,7 @@ def fetch_arlington(since_date=None, limit=None):
                 'source': 'Arlington Open Data',
                 'source_url': ARLINGTON_SOURCE_URL,
                 'source_id': _arlington_visit_key(name, a, date_str),
+                'permit_type': (a.get('EstablishmentType') or '').strip(),
                 'metro': 'DFW',
             })
             if limit and len(results) >= limit:
@@ -15932,8 +15977,11 @@ def fetch_arlington(since_date=None, limit=None):
             break
         offset += page_size
         time.sleep(0.5)
+    split = _arlington_permit_keys(results)
     reopened = sum(1 for r in results if r.get('followup_status'))
     closed = sum(1 for r in results if r.get('original_score') is None and not r.get('followup_status'))
+    if split:
+        log.info(f"Arlington: {split} reports of one place's permits on one day keep their own ids")
     log.info(f"Arlington: {len(results) - reopened - closed} scored food inspections, "
              f"{closed} unscored closures (F), {reopened} reopenings")
     return results
@@ -29098,7 +29146,8 @@ SFI_SITES = {
             r'<td[^>]*>(?P<juris>.*?)</td>\s*<td[^>]*>(?P<viol>.*?)</td>', re.S | re.I),
     },
 }
-SFI_REREAD_DAYS = 14
+SFI_REREAD_DAYS = 21   # South Dakota posts some routines 10+ days after the visit (El Rinconsito,
+                       # Flandreau: 2026-12-10, posted after the 12-20 run); 21 as PA, GA, Las Vegas
 SFI_HISTORY_DAYS = 400
 SFI_TEST_WINDOW_DAYS = 3
 SFI_WORKERS = int(os.environ.get('SFI_WORKERS', '3'))
@@ -37596,6 +37645,14 @@ RI_PORTAL = 'https://ri.healthinspections.us/ri/'
 RI_GROUP = 'Rhode Island'
 RI_SOURCE = 'Rhode Island Department of Health'
 RI_HISTORY_START = '2025-11-01'
+# The list shows a facility under its newest visit days or weeks before the
+# visit is in the facility's history (2026-12-27: six facilities listed on
+# 12-03 to 12-22 whose history still ended months earlier). Each holds the
+# state until it is posted or given up after three runs, and a visit posted
+# after that was never read: the list filter is on the LAST inspection, so
+# no later window lists its day again. A weekly window lists the days back
+# to this many days ago too (_tp_fetch's late-entry margin, as Georgia's).
+RI_LISTING_MARGIN_DAYS = 35
 RI_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
 RI_SHIP_LICENCE_RE = re.compile(r'^\s*seats\b', re.I)
 # Non-profit kitchens hold one licence type, 'Food Service (Non-Profit)'
@@ -37854,6 +37911,7 @@ def fetch_rhode_island(since_date=None, limit=None):
         'open_filters': open_filters,
         'build': _ri_build,
         'enrich': _ri_enrich,
+        'listing_margin_days': RI_LISTING_MARGIN_DAYS,
     }
     return _tp_fetch(cfg, since_date, limit)
 
@@ -42102,6 +42160,7 @@ CCEH_REREAD_PAUSE = 60
 CCEH_MIN_FACILITIES = 3500           # 4,316 listed on 2026-12-11
 CCEH_UNREAD_ERROR_MIN = 15
 CCEH_CONDITIONAL_CAP = 79
+CCEH_OLD_ID_PREFIX = 'contracosta_'    # visits stored before 2026-12-28, keyed by report id
 CCEH_CLOSED_CAP = 65
 CCEH_RISK_FACTOR_ITEMS = range(1, 23)
 CCEH_PEST_ITEM, CCEH_SEWAGE_ITEM = 22, 21
@@ -42571,12 +42630,25 @@ def _cceh_notes(report):
     return note_lines(kept, min_words=3)
 
 
+def _cceh_visit_key(fac, rep):
+    """The visit's id: facility, permit, day and kind. Never the report id:
+    the county files a report under a new IRG every few days (the old one
+    then answers "GetFileContentForOnBaseDocument() failed"), and an id built
+    on it stored the same visit again on every re-read (El Tarasco, Brentwood:
+    its 2026-09-29 routine six times, found 2026-12-28)."""
+    return '_'.join(['cceh', fac['id'].lower(), (rep.get('permit') or 'nopermit').lower(),
+                     rep['date'].replace('-', ''), rep.get('kind') or 'visit'])
+
+
 def _cceh_base(fac, rep, kind):
     return {
         'name': _tp_title(fac['name']), 'address': _tp_title(fac['street']), 'city': _tp_title(fac['city']),
         'state': 'CA', 'zip': fac['zip'], 'latitude': None, 'longitude': None,
         'inspection_date': rep['date'], 'source': CCEH_SOURCE, 'source_url': CCEH_REPORT_URL.format(rep['irg']),
-        'source_id': f"contracosta_{rep['irg'].lower()}", 'metro': '', 'facility_kind': kind,
+        'source_id': _cceh_visit_key(fac, rep), 'metro': '', 'facility_kind': kind,
+        # the copies stored under report ids ('contracosta_<irg>') of the
+        # place's same day go once this one is written (_d1_supersede_sql)
+        'supersedes_source_id': CCEH_OLD_ID_PREFIX,
     }
 
 
@@ -42709,6 +42781,12 @@ def _cceh_checked(parsed):
             duplicates += len(bad)
         else:
             unread.extend(bad)
+        if len(good) > 1:
+            # the same visit listed under two report ids (El Tarasco's
+            # 2026-09-29 routine, twice on 2026-12-28): the fuller copy ships
+            good.sort(key=lambda g: (-len(g[2]['items']), -len(g[2].get('notes') or []), g[1]['irg']))
+            duplicates += len(good) - 1
+            good = good[:1]
         for fac, rep, report in good:
             by_fac.setdefault(fac['id'], (fac, []))[1].append((rep, report))
     return by_fac, unread, duplicates
@@ -42721,7 +42799,8 @@ def _cceh_plan(reports):
     placard) is an inspection; any other visit is one only when it closed
     the place. A visit that finds the place still closed within
     CCEH_STILL_CLOSED_DAYS of its closure ships nothing (one closure, one
-    F), and the first one that says the place may reopen is the clearance.
+    F), and the first one that says the place may reopen is the clearance,
+    or a scored inspection when it placards the place and cites items.
     A closure for a fire or building work ships nothing."""
     out, closed_on = [], ''
     for rep, report in sorted(reports, key=lambda x: (x[0]['date'], x[0]['kind'] != 'routine', x[0]['irg'])):
@@ -42736,7 +42815,16 @@ def _cceh_plan(reports):
             else:
                 action, closed_on = 'inspection', rep['date']
         elif closed_on and report['reopened']:
-            action, closed_on = 'reopening', ''
+            # A reopening that placards the place and cites items is a scored
+            # re-inspection: its findings show, and the follow-up rule (after
+            # an F, a passing one counts as a C) sets the letter the reopening
+            # would. Until 2026-12-28 it shipped as "Cleared to reopen" alone
+            # and a yellow placard's majors were lost (Masala House,
+            # Pittsburg, 2026-12-17).
+            if report.get('items') and report['placard'] in ('Pass', 'Conditional Pass'):
+                action, closed_on = 'inspection', ''
+            else:
+                action, closed_on = 'reopening', ''
         elif placarding or rep['kind'] == 'routine':
             action, closed_on = 'inspection', ''    # a routine visit with no placard is scored on its items
         else:
@@ -42882,6 +42970,9 @@ def fetch_contra_costa(since_date=None, limit=None):
     if duplicates:
         log.info(f"  {CCEH_GROUP}: {duplicates} reports filed twice for one visit dropped")
     results, actions, placards = [], collections_Counter(), collections_Counter()
+    # A day with a report this run did not read keeps its stored copies: the
+    # old ids carry no kind, so taking them out could lose the unread visit.
+    partial_days = {(job[0]['id'], job[1]['date']) for job, _ in unread + unreadable}
     for fac, reps in by_fac.values():
         for rep, report, action in _cceh_plan(reps):
             actions[f"{rep['kind']}: {action}"] += 1
@@ -42891,6 +42982,10 @@ def fetch_contra_costa(since_date=None, limit=None):
                 results.append(_cceh_record(fac, rep, report, kind))
             elif action == 'reopening':
                 results.append(_cceh_reopening(fac, rep, kind))
+            else:
+                continue
+            if (fac['id'], rep['date']) in partial_days:
+                results[-1].pop('supersedes_source_id', None)
     log.info(f"  {CCEH_GROUP}: visits {dict(actions)}; placards {dict(placards)}; "
              f"{left_out} reports of permit types or names left out")
     for row, why in fac_failed:
@@ -84561,6 +84656,20 @@ def _too_list_rows(page):
     return out
 
 
+def _too_numbered(visits):
+    """[(button, row, nth)]: each history row with its place among the rows
+    of the same date and type, counted from the top before any row is
+    skipped, so a window never renumbers one (Salt Lake's _sl_numbered_rows:
+    two visits of one day there shared an id and one overwrote the other)."""
+    seen = collections_Counter()
+    out = []
+    for button, hrow in visits:
+        key = (hrow[0], ' '.join(str(hrow[1]).split()).lower())
+        seen[key] += 1
+        out.append((button, hrow, seen[key]))
+    return out
+
+
 def _too_history(page):
     """[(button, [date, type, score, critical, non-critical])] of a place's
     inspections."""
@@ -84593,9 +84702,11 @@ def _too_violations(page):
     return [tuple(cells[k:k + 3]) for k in range(0, len(cells), 3)]
 
 
-def _too_record(row, hist_row, lines, url):
+def _too_record(row, hist_row, lines, url, nth=1):
     """(record, '') or (None, why); RAISES _TooUnread when the lines do not
-    number the county's counts."""
+    number the county's counts. nth: the visit's place among the place's
+    rows of the same date and type (_too_numbered); a second one keeps an id
+    of its own instead of overwriting the first."""
     date_s, itype, _score, crit_s, other_s = hist_row[:5]
     try:
         day = datetime.strptime(date_s, '%m/%d/%Y').strftime('%Y-%m-%d')
@@ -84637,7 +84748,7 @@ def _too_record(row, hist_row, lines, url):
         'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv), 'priority_violations': pv,
         'priority_foundation_violations': pfv, 'core_violations': cv, 'total_violations': pv + pfv + cv,
         'violations': violations, 'inspection_type': re.sub(r'^\d+\s*-\s*', '', itype), 'results': '',
-        'source': TOO_SOURCE, 'source_url': url, 'source_id': f"too_{row['number']}_{day.replace('-', '')}",
+        'source': TOO_SOURCE, 'source_url': url, 'source_id': f"too_{row['number']}_{day.replace('-', '')}" + (f'_{nth}' if nth > 1 else ''),
         'metro': '',
     }
     kind = institution_kind(rec['name'], '', 'UT')
@@ -84695,7 +84806,7 @@ def fetch_tooele(since_date=None, limit=None):
             unread[f'history: {e}'] += 1
             _hold_freshness(TOO_SOURCE, start, key=row['number'])
             continue
-        for button, hrow in visits:
+        for button, hrow, nth in _too_numbered(visits):
             try:
                 day = datetime.strptime(hrow[0], '%m/%d/%Y').strftime(fmt)
             except ValueError:
@@ -84712,7 +84823,7 @@ def fetch_tooele(since_date=None, limit=None):
                 else:
                     vp = _too_post(s, hist.url, hist.text, button)
                     lines, url = _too_violations(vp.text), vp.url
-                rec, why = _too_record(row, hrow, lines, url)
+                rec, why = _too_record(row, hrow, lines, url, nth)
             except _TooUnread as e:
                 unread[str(e)] += 1
                 _hold_freshness(TOO_SOURCE, day, key=f"{row['number']}|{day}")

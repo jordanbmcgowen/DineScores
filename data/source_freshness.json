@@ -828,12 +828,12 @@
   "Houston Portal": {
    "last_run": {
     "alert": false,
-    "at": "2026-12-27",
+    "at": "2026-12-28",
     "backfill": true,
     "detail": "",
     "latest": "2026-12-27",
-    "records": 396,
-    "run": "52186798722",
+    "records": 397,
+    "run": "52220579517",
     "status": "ok"
    },
    "latest": "2026-12-27"
@@ -2088,6 +2088,19 @@
    },
    "latest": "2026-12-23"
   },
+  "Southeast Utah": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 304,
+    "run": "52220367024",
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
+  },
   "Southeastern Idaho": {
    "last_run": {
     "at": "2026-12-27",
@@ -2451,7 +2464,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T033915Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T040640Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2462,52 +2475,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2,
-    "regex": 4
+    "jev": 667,
+    "regex": 2589
    },
    "summary": {
-    "jev": 6,
-    "regex": 0
+    "jev": 2977,
+    "regex": 279
    }
   },
-  "distinct_texts": 6,
-  "elapsed_s": 109.9,
+  "distinct_texts": 2785,
+  "elapsed_s": 114.4,
   "f_vs_regex": {
-   "agree": 1,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 370,
+   "jev_only": 2,
+   "regex_only": 5
   },
-  "lines": 6,
-  "lines_with_judgment": 6,
+  "lines": 3256,
+  "lines_with_judgment": 3256,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 4,
+   "hazard_not_asked": 15,
    "hazard_verified_alone": 0,
-   "input_tokens": 6737,
-   "latency_max": 0.2394874095916748,
-   "latency_total": 0.2394874095916748,
-   "lines_asked": 5,
-   "lines_cached": 1,
+   "input_tokens": 23069,
+   "latency_max": 0.6074717044830322,
+   "latency_total": 1.1627347469329834,
+   "lines_asked": 18,
+   "lines_cached": 2767,
    "lines_fallback": 0,
-   "lines_judged": 5,
+   "lines_judged": 18,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 1784,
+   "output_tokens": 6380,
    "questions_asked": {
     "category": 0,
-    "hazard": 1,
-    "summary": 5
+    "hazard": 3,
+    "summary": 18
    },
    "request_failures": 0,
-   "requests": 1
+   "requests": 2
   },
   "record_errors": 0,
-  "records": 1,
-  "records_with_violations": 1,
+  "records": 397,
+  "records_with_violations": 377,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8673,6 +8686,10 @@
   },
   "South Plains TX Health Dept": {
    "group": "MHD metros (Thursday)",
+   "latest": "2026-12-22"
+  },
+  "Southeast Utah Health Department": {
+   "group": "Southeast Utah",
    "latest": "2026-12-22"
   },
   "Southeastern Idaho Public Health": {
