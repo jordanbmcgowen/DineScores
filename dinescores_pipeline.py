@@ -30720,6 +30720,19 @@ def _sl_history_rows(page):
     return out
 
 
+def _sl_numbered_rows(page):
+    """[(ctl, row, nth), ...]: each history row with its place among the
+    rows of the same date and type, counted from the top before any row is
+    skipped, so a window or a type filter never renumbers one (_sl_build)."""
+    seen = defaultdict(int)
+    out = []
+    for ctl, row in _sl_history_rows(page):
+        key = tuple(row[:2])
+        seen[key] += 1
+        out.append((ctl, row, seen[key]))
+    return out
+
+
 def _sl_establishment(page):
     """(name, street, city, zip, type) from a history or report page, or None."""
     t = _sl_text(page)
@@ -30758,8 +30771,13 @@ def _sl_tier(code, critical):
     return 'core'
 
 
-def _sl_build(est, row, lines, url):
-    """The record for one inspection, or (None, why)."""
+def _sl_build(est, row, lines, url, nth=1):
+    """The record for one inspection, or (None, why). nth: this row's place
+    among the history's rows of the same date and type, counted from the
+    top: the portal can list two reports of one routine visit (Seven Eleven,
+    414 E 200 S, two '01 - Routine' rows on 2026-12-17, 12 and 8 points),
+    and with one source_id the store kept only the worse and dropped the
+    other report's lines. The first keeps the id it always had."""
     name, street, city, zip5, est_type = est
     date_s, itype, score_s = row[0], row[1], row[2]
     try:
@@ -30800,7 +30818,8 @@ def _sl_build(est, row, lines, url):
         'results': '',
         'source': SL_SOURCE,
         'source_url': url,
-        'source_id': 'sl_' + hashlib.md5(f'{name}|{street}|{city}|{date}|{itype}'.encode()).hexdigest()[:16],
+        'source_id': 'sl_' + hashlib.md5((f'{name}|{street}|{city}|{date}|{itype}'
+                                          + (f'|{nth}' if nth > 1 else '')).encode()).hexdigest()[:16],
         'metro': SL_METRO,
     }, None
 
@@ -30928,7 +30947,7 @@ def fetch_salt_lake(since_date=None, limit=None):
                     with lock:
                         skipped['establishment type'] += 1
                     continue
-                for hctl, row in _sl_history_rows(hist):
+                for hctl, row, nth in _sl_numbered_rows(hist):
                     if len(row) < 5:
                         continue
                     try:
@@ -30954,7 +30973,7 @@ def fetch_salt_lake(since_date=None, limit=None):
                             with lock:
                                 unread.append((date, f'{est[0]}|{date}', why))
                             continue
-                    rec, why = _sl_build(est, row, lines, SL_ROOT)
+                    rec, why = _sl_build(est, row, lines, SL_ROOT, nth)
                     with lock:
                         if rec is None:
                             unread.append((date, f'{est[0]}|{date}', why))

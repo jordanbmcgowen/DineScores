@@ -4957,6 +4957,12 @@ read yet. The ones worth building next:
   count and the rest to its non-critical count (397 of 397 did); otherwise
   it is unread, dropped and held. Mobile units, schools and temporary events
   are left out by establishment type. metro is '' like Utah County's.
+  A history can list two reports of one date and type (Seven Eleven, 414 E
+  200 S: two '01 - Routine' rows on 2026-12-17, 12 and 8 points, each with
+  its own lines); the second and later take their place among those rows in
+  the source_id (`_sl_numbered_rows`, counted from the top before any skip;
+  the first keeps its old id). With one id the store kept the worse report
+  alone and the other's lines were lost (Source QA, 2026-12-27).
 - **Marin County CA is Socrata (73zb-z5me), one row per cited violation,
   no score.** Major = priority; a minor CalCode section below 114095
   (employees, handwashing, temperatures, food protection) = priority
