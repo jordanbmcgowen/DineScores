@@ -1156,12 +1156,12 @@
     "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2026-12-16",
-    "records": 4645,
-    "run": "52195440945",
+    "latest": "2026-12-21",
+    "records": 6218,
+    "run": "52195454435",
     "status": "ok"
    },
-   "latest": "2026-12-18"
+   "latest": "2026-12-21"
   },
   "Louisville": {
    "last_run": {
@@ -2590,8 +2590,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T195448Z_weekly.jsonl.gz",
-  "counted_notes": 64,
+  "cache_file": "jev_20261228T210351Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2602,52 +2601,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2515,
-    "regex": 12390
+    "jev": 18036,
+    "regex": 5066
    },
    "summary": {
-    "jev": 13605,
-    "regex": 1300
+    "jev": 21979,
+    "regex": 1123
    }
   },
-  "distinct_texts": 13253,
-  "elapsed_s": 153.6,
+  "distinct_texts": 6533,
+  "elapsed_s": 268.7,
   "f_vs_regex": {
-   "agree": 2681,
-   "jev_only": 17,
+   "agree": 4544,
+   "jev_only": 112,
    "regex_only": 20
   },
-  "lines": 14905,
-  "lines_with_judgment": 14905,
+  "lines": 23102,
+  "lines_with_judgment": 23102,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
-   "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 13253,
+   "hazard_not_asked": 1695,
+   "hazard_verified_alone": 40,
+   "input_tokens": 3231688,
+   "latency_max": 0.46561264991760254,
+   "latency_total": 38.61600852012634,
+   "lines_asked": 2317,
+   "lines_cached": 4216,
    "lines_fallback": 0,
-   "lines_judged": 0,
-   "lines_unnamed_alias": 21,
+   "lines_judged": 2317,
+   "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 858494,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 622,
+    "summary": 2317
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 234
   },
   "record_errors": 0,
-  "records": 2828,
-  "records_with_violations": 2718,
+  "records": 6218,
+  "records_with_violations": 4656,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -5817,7 +5816,7 @@
     "2026-12-03|11407143"
    ],
    "group": "Louisiana",
-   "latest": "2026-12-18"
+   "latest": "2026-12-21"
   },
   "Louisville Metro Open Data": {
    "group": "Louisville",
