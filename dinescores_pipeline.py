@@ -36751,6 +36751,7 @@ VT_PAST_RE = re.compile(
     r'<td align="center">(\d{1,2}/\d{1,2}/\d{4})</td><td align="center" style="width:10%;">([^<]*)</td>'
     r'<td align="center">\s*<input type="image" name="([^"]+gvPastInspections[^"]+)"')
 VT_FOUND_RE = re.compile(r'(\d+) record\(s\) found')
+VT_NO_RECORDS_RE = re.compile(r'There are no records to display', re.I)
 VT_ITEM_RE = re.compile(r'^\*?(\d{1,2}(?:\([a-z]\))?)$')
 VT_CODE_RE = re.compile(r'^5-\d{3}\.\d+')
 VT_BOILER = ('Vermont Department of Health', 'State Drive', 'Waterbury', '802-863-7221')
@@ -36950,9 +36951,17 @@ def fetch_vermont(since_date=None, limit=None):
         f[VT_FIELD_PREFIX + 'btnSearch'] = 'Search'
         page = _vt_post(s, f)
         m = VT_FOUND_RE.search(page or '')
-        if not m:
+        if m:
+            ctotal = int(m.group(1))
+        elif page and VT_NO_RECORDS_RE.search(page) and '__VIEWSTATE' in page and not _vt_rows(page):
+            # A range in which no establishment's latest visit falls answers
+            # an empty grid and no count: the Source QA re-read's last chunk
+            # over Christmas week (2026-12-24..27) raised here and lost the
+            # whole window. (Every results page says 'no records' in a nested
+            # grid too, so only a page with no count and no rows is empty.)
+            ctotal = 0
+        else:
             raise RuntimeError(f'Vermont: search {cs:%Y-%m-%d}..{ce:%Y-%m-%d} answered no result count')
-        ctotal = int(m.group(1))
         total += ctotal
         cseen, pn = 0, 1
         while page:
@@ -39606,7 +39615,11 @@ def fetch_fresno(since_date=None, limit=None):
         start = (now - timedelta(days=FRES_TEST_WINDOW_DAYS)).strftime(fmt)
     else:
         start = (now - timedelta(days=FRES_HISTORY_DAYS)).strftime(fmt)
-    log.info(f"Fetching {FRES_GROUP} data (since={start}, limit={limit})")
+    # A history chunk (and the Source QA re-read) downloads no report after
+    # its until date: the search has no end date, only the reports can wait.
+    until = _backfill_until('FRES')
+    log.info(f"Fetching {FRES_GROUP} data (since={start}, limit={limit})"
+             + (f", reports until {until}" if until else ''))
     facilities = _fres_list(_fres_session(), start)
     if len(facilities) < FRES_MIN_FACILITIES and not limit:
         raise RuntimeError(f'{FRES_GROUP}: only {len(facilities)} facilities listed since {start}')
@@ -39652,7 +39665,7 @@ def fetch_fresno(since_date=None, limit=None):
             if (d.get('DocumentTitle') or '').strip() != FRES_ROUTINE_TITLE:
                 continue
             date = str(d.get('Date') or '')[:10]
-            if date < start or not d.get('URL') or not d.get('ID'):
+            if date < start or (until and date > until) or not d.get('URL') or not d.get('ID'):
                 continue
             todo.append((date, str(d['ID']), d['URL'], str(f.get('Name') or '')))
     for fid, why in fac_failed:
@@ -56532,6 +56545,11 @@ def _hsp_list(session, base):
         nxt = _HSP_NEXT_RE.search(page)
         if not nxt:
             return rows
+        if _past_deadline():
+            # Milwaukee's sixty-odd pages take up to half an hour: a list
+            # read past the deadline ran the Source QA re-read into its
+            # timeout with nothing saved (2026-12-27)
+            raise _HspUnread('fetch deadline reached in the facility list')
         form = _HSP_FORM_RE.search(page)
         if not form:
             raise _HspUnread('the pager form is missing')
@@ -56642,6 +56660,9 @@ def _hsp_client(path, start, end, stats):
     dept, metro = HSP_CLIENTS[path]
     source = dept + HSP_SOURCE_SUFFIX
     base = f'{HSP_HOST}/clients/{path}'
+    if _past_deadline():
+        _hold_window_start(source, start, counted=False, key='list')
+        return [], f'{dept}: fetch deadline reached'
     facilities, problem = None, ''
     for attempt in range(1, HSP_LIST_TRIES + 1):
         session = requests.Session()           # a fresh view: the pager state is the server's
@@ -56655,7 +56676,10 @@ def _hsp_client(path, start, end, stats):
                 break
             time.sleep(HSP_LIST_RETRY_PAUSE)
     if facilities is None:
-        _hold_window_start(source, start, counted=not _past_deadline(), key='list')
+        cut = _past_deadline()
+        _hold_window_start(source, start, counted=not cut, key='list')
+        if cut:
+            return [], f'{dept}: fetch deadline reached ({problem})'
         return [], f'{dept}: facility list unread ({problem})'
     records, unread = [], 0
     for fid, row in sorted(facilities.items(), key=lambda kv: kv[1]['last'] or ''):
@@ -56748,7 +56772,9 @@ def fetch_healthspace_wi(since_date=None, limit=None):
     """
     now = datetime.now()
     fmt = '%Y-%m-%d'
-    end = now.strftime(fmt)
+    # a history chunk (and the Source QA re-read) stops at its until date:
+    # no report after it is opened
+    end = _backfill_until('HSP') or now.strftime(fmt)
     if since_date:
         start = min(str(since_date)[:10], (now - timedelta(days=HSP_REREAD_DAYS)).strftime(fmt))
     elif limit:
