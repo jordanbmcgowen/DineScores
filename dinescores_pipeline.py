@@ -6831,14 +6831,33 @@ def fetch_florida(since_date=None, limit=None, district_files=None, counties=Non
 
 # ─── NEW YORK STATE (NYSDOH, statewide excluding NYC) ───────────────────────
 
-NYS_URL = 'https://health.data.ny.gov/resource/cnih-y5dw.json'
+# Since 2026-12-27 the state's FULL inspection file (2hcc-shji, "Food
+# Service Establishment Inspections Beginning 2005": one row per cited item,
+# one 'None' row for a clean visit) rather than cnih-y5dw ("Last
+# Inspection": one row per active permit, its latest visit only). Measured
+# 2026-12-27: 31,907 operations had a 2026 inspection in the full file and
+# 18,485 in the last-inspection one (Nassau 3,289 vs 870, Westchester 3,059
+# vs 905, Albany 1,293 vs 406, Dutchess 1,284 vs 368: the last-inspection
+# file leaves out many permits those counties hold), and every inspection
+# of the last-inspection file since 2026-11-15 (1,721) was in the full one
+# with the same operation id, date, name, address, municipality, ZIP and
+# totals, so ids (`make_restaurant_id` on name, address, municipality) and
+# source ids (`nys_<operation>_<date>`) are unchanged. The full file also
+# gives each visit's history. Suffolk and Erie counties and New York City are
+# in neither (their own sources).
+NYS_URL = 'https://health.data.ny.gov/resource/2hcc-shji.json'
+NYS_LAST_INSPECTION_URL = 'https://health.data.ny.gov/resource/cnih-y5dw.json'
+# A first load with no since date reads from here (history backfills pass
+# since_date and, by chunk, NYS_UNTIL_DATE / BACKFILL_UNTIL_DATE).
+NYS_HISTORY_START = '2025-01-01'
 # NYC's five boroughs run their own DOHMH inspection program (fetched by
 # fetch_nyc with richer data), so exclude them here to avoid double coverage.
 NYS_EXCLUDE_COUNTIES = {'BRONX', 'KINGS', 'NEW YORK', 'QUEENS', 'RICHMOND'}
-# Violations text is a run of items whose descriptions may themselves contain
-# semicolons, so split on the "Item <code>-" boundaries. Critical items are
-# prefixed "Critical Violation [RED]"; non-critical items have NO marker:
-#   "Item  5E-  Critical Violation [RED] <desc>; Item 10B-   <desc>; ..."
+# The last-inspection file's violations text is a run of items whose
+# descriptions may themselves contain semicolons, split on the "Item
+# <code>-" boundaries; critical items are prefixed "Critical Violation
+# [RED]". The full file has one row per item with its own critical flag;
+# these are kept for `_nys_text_items` (tests, and a check of the two files).
 NYS_ITEM_SPLIT_RE = re.compile(r'\bItem\s+([0-9]{1,2}[A-Za-z]?)-\s*')
 NYS_CRIT_PREFIX_RE = re.compile(
     r'^(Not\s+)?Critical\s+Violation\s*(?:\[RED\])?\s*[-:]?\s*', re.I)
@@ -6861,112 +6880,181 @@ NYS_NOTE_BOILER_RE = re.compile(
     re.I)
 
 
-def fetch_nys(since_date=None, limit=None):
+def _nys_item_line(code, desc, critical):
+    """(category, tier, 'Item <code>: <words>') for one cited item, or None."""
+    desc = re.sub(r'\ufffd(?=[CF])', '\u00b0', (desc or '').strip().rstrip(';').strip())  # mangled degree signs
+    if not desc:
+        return None
+    cat, _, _ = classify_violation(desc)
+    return (cat, 'priority' if critical else 'core', f'Item {code}: {desc}'[:LINE_TEXT_MAX])
+
+
+def _nys_text_items(vtext):
+    """The last-inspection file's violations text as item lines."""
+    out = []
+    vtext = (vtext or '').strip()
+    if not vtext or vtext.lower().startswith('no violations'):
+        return out
+    parts = NYS_ITEM_SPLIT_RE.split(vtext)
+    # parts = [pre, code1, desc1, code2, desc2, ...]
+    for k in range(1, len(parts) - 1, 2):
+        code, desc = parts[k], parts[k + 1].strip().rstrip(';').strip()
+        m = NYS_CRIT_PREFIX_RE.match(desc)
+        critical = bool(m and not m.group(1))
+        if m:
+            desc = desc[m.end():]
+        line = _nys_item_line(code, desc, critical)
+        if line:
+            out.append(line)
+    return out
+
+
+def _nys_item_order(code):
+    m = re.match(r'(\d+)(.*)', str(code or ''))
+    return (int(m.group(1)), m.group(2)) if m else (999, str(code or ''))
+
+
+def _nys_coords(lat, lng):
+    """The file's hand-entered coordinates, repaired or dropped."""
+    try:
+        lat, lng = float(lat), float(lng)
+    except (TypeError, ValueError):
+        return None, None
+    # Typos: dropped minus signs, extra digits, lat copied into lng. Repair
+    # the dropped-minus case; null anything else outside the state so the
+    # Census geocoder rebuilds it from the address.
+    if lng > 0 and 40.4 < lat < 45.2 and 71.7 < lng < 80.0:
+        lng = -lng
+    if not (40.4 < lat < 45.2 and -80.0 < lng < -71.7):
+        return None, None
+    return lat, lng
+
+
+def _nys_record(rows, source_id):
+    """One inspection from its rows of the full file (one per cited item)."""
+    rec = rows[0]
+    name = (rec.get('operation_name') or rec.get('facility') or '').strip()
+    insp_date = sane_inspection_date(str(rec.get('date_of_inspection') or '')[:10])
+    try:
+        crit = int(rec.get('total_critical_violations') or 0)
+        noncrit = int(rec.get('total_noncritical_violations') or 0)
+    except (TypeError, ValueError):
+        crit = noncrit = 0
+    items, seen = [], set()
+    for row in sorted(rows, key=lambda r: _nys_item_order(r.get('violation_item'))):
+        code = str(row.get('violation_item') or '').strip()
+        if not code or code.lower() == 'none':
+            continue
+        critical = str(row.get('critical_violation') or '').strip().lower() == 'critical violation'
+        line = _nys_item_line(code, row.get('violation_description'), critical)
+        if line and line not in seen:
+            seen.add(line)
+            items.append(line)
+    # Trust the official totals for scoring; fall back to the items if the
+    # totals are absent.
+    if crit == 0 and noncrit == 0 and items:
+        _, crit, _pf, noncrit = calc_risk_score(items)
+    lat, lng = _nys_coords(rec.get('latitude'), rec.get('longitude'))
+    city = (rec.get('facility_municipality') or rec.get('facility_city') or '').strip()
+    return {
+        'name': name.title() if name.isupper() else name,
+        'address': (rec.get('facility_address') or rec.get('address') or '').strip().title(),
+        'city': city.title() if city.isupper() else city,
+        'state': 'NY',
+        'zip': (rec.get('facility_postal_zipcode') or '').strip()[:5],
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': insp_date,
+        'original_score': None,
+        'risk_score': max(0, 100 - crit * 5 - noncrit * 1),
+        'priority_violations': crit,
+        'priority_foundation_violations': 0,
+        'core_violations': noncrit,
+        'total_violations': crit + noncrit,
+        # the cited items, then the inspector's notes ('|' separates
+        # paragraphs and checklist rows)
+        'violations': [[c, s, d] for c, s, d in items]
+                      + note_lines((rec.get('inspection_comments') or '').split('|'), boiler=NYS_NOTE_BOILER_RE),
+        'inspection_type': (rec.get('inspection_type') or '').strip(),
+        'results': '',
+        'source': 'NYS Department of Health',
+        'source_url': soda_record_url(NYS_URL, nys_health_operation_id=rec.get('nys_health_operation_id'),
+                                      date_of_inspection=str(rec.get('date_of_inspection') or '')[:23]),
+        'source_id': source_id,
+        'metro': '',
+    }
+
+
+def _nys_group(rows):
+    """Rows of the full file as inspections: one per operation and day, and
+    a second visit on the same day (an 'Inspection' and a 'Re-Inspection',
+    about one day in 3,000) as its own, its type in the source id."""
+    by_day = {}
+    for rec in rows:
+        op = str(rec.get('nys_health_operation_id') or '').strip()
+        day = str(rec.get('date_of_inspection') or '')[:10]
+        if not op or not day:
+            continue
+        visit = ((rec.get('inspection_type') or '').strip(), str(rec.get('total_critical_violations') or ''),
+                 str(rec.get('total_noncritical_violations') or ''))
+        by_day.setdefault((op, day), {}).setdefault(visit, []).append(rec)
+    out = []
+    for (op, day), visits in by_day.items():
+        # the plain id goes to the routine visit ('Inspection'), else the first
+        order = sorted(visits, key=lambda v: (v[0].lower() != 'inspection', v))
+        ids = set()
+        for i, visit in enumerate(order):
+            sid = f'nys_{op}_{day}'
+            if i:
+                sid += '_' + (re.sub(r'[^a-z0-9]+', '-', visit[0].lower()).strip('-') or 'visit')
+                if sid in ids:
+                    sid += f'-{i}'
+            ids.add(sid)
+            out.append({'source_id': sid, 'rows': visits[visit]})
+    return out
+
+
+def fetch_nys(since_date=None, limit=None, until_date=None):
     """
-    Fetch New York State food service inspections (NYSDOH cnih-y5dw): every
-    active permitted facility statewide with its most recent inspection —
-    Rochester, Syracuse, Albany, Yonkers, Westchester, Long Island, and the
-    rest of the state outside NYC. Publishes OFFICIAL critical/non-critical
-    violation counts, full violation text, and coordinates. Buffalo (Erie
-    County) runs an independent system and is absent from the state feed.
-    Weekly refreshes accumulate inspection history over time.
+    Fetch New York State food service inspections (NYSDOH 2hcc-shji, every
+    inspection since 2005, one row per cited item) outside NYC, Suffolk and
+    Erie counties: Rochester, Syracuse, Albany, Yonkers, Westchester, Nassau
+    and the rest of the state. Publishes OFFICIAL critical/non-critical
+    counts, each item's text and critical flag, the inspector's comments and
+    (for most permits) coordinates. `limit` caps the rows read (a visit cut
+    by it is dropped); `until_date` (or NYS_UNTIL_DATE / BACKFILL_UNTIL_DATE)
+    ends a history chunk.
     """
-    log.info(f"Fetching NY State data (since={since_date}, limit={limit})")
+    since = str(since_date or NYS_HISTORY_START)[:10]
+    until = str(until_date or _backfill_until('NYS') or '')[:10]
+    log.info(f"Fetching NY State data (since={since}, until={until or '-'}, limit={limit})")
+    where = f"date_of_inspection >= '{since}'"
+    if until:
+        where += f" AND date_of_inspection <= '{until}T23:59:59'"
     params = {
-        '$order': 'date DESC',
+        '$where': where,
+        '$order': 'date_of_inspection DESC, :id',
         '$limit': min(limit or 50000, 50000),
         '$offset': 0,
     }
-    if since_date:
-        params['$where'] = f"date >= '{str(since_date)[:10]}'"
-
     rows = _socrata_fetch_pages(NYS_URL, params, limit)
-    log.info(f"NY State: {len(rows)} facility rows")
+    log.info(f"NY State: {len(rows)} item rows")
+    if limit and len(rows) >= limit and rows:
+        # the oldest day read may be cut part-way through its rows
+        last = str(rows[-1].get('date_of_inspection') or '')[:10]
+        rows = [r for r in rows if str(r.get('date_of_inspection') or '')[:10] != last]
 
     results = []
-    for rec in rows:
-        name = (rec.get('operation_name') or rec.get('facility') or '').strip()
-        insp_date = sane_inspection_date(str(rec.get('date') or '')[:10])
+    for visit in _nys_group(rows):
+        rec = visit['rows'][0]
         county = (rec.get('county') or '').strip().upper()
-        if not name or not insp_date or county in NYS_EXCLUDE_COUNTIES:
+        if county in NYS_EXCLUDE_COUNTIES:
             continue
-
-        # Official severity counts; violation text for detail/categories.
-        try:
-            crit = int(rec.get('total_critical_violations') or 0)
-            noncrit = int(rec.get('total_noncritical_violations') or 0)
-        except (TypeError, ValueError):
-            crit = noncrit = 0
-
-        violations = []
-        vtext = (rec.get('violations') or '').strip()
-        if vtext and not vtext.lower().startswith('no violations'):
-            parts = NYS_ITEM_SPLIT_RE.split(vtext)
-            # parts = [pre, code1, desc1, code2, desc2, ...]
-            for k in range(1, len(parts) - 1, 2):
-                code, desc = parts[k], parts[k + 1]
-                desc = desc.strip().rstrip(';').strip()
-                m = NYS_CRIT_PREFIX_RE.match(desc)
-                sev = 'core'
-                if m:
-                    sev = 'core' if m.group(1) else 'priority'
-                    desc = desc[m.end():].strip()
-                desc = re.sub(r'�(?=[CF])', '°', desc)  # mangled degree signs
-                if not desc:
-                    continue
-                cat, _, _ = classify_violation(desc)
-                violations.append((cat, sev, f'Item {code}: {desc}'[:LINE_TEXT_MAX]))
-
-        # Trust the official totals for scoring; fall back to parsed items
-        # if the totals are absent.
-        if crit == 0 and noncrit == 0 and violations:
-            _, crit, _pf, noncrit = calc_risk_score(violations)
-
-        lat = lng = None
-        loc = rec.get('location1') or {}
-        try:
-            lat = float(loc.get('latitude'))
-            lng = float(loc.get('longitude'))
-            # The source has hand-entered coords with occasional typos:
-            # dropped minus signs, extra digits, lat copied into lng.
-            # Repair the dropped-minus case; null anything else outside
-            # the state so the Census geocoder rebuilds it from the address.
-            if lng > 0 and 40.4 < lat < 45.2 and 71.7 < lng < 80.0:
-                lng = -lng
-            if not (40.4 < lat < 45.2 and -80.0 < lng < -71.7):
-                lat = lng = None
-        except (TypeError, ValueError, AttributeError):
-            lat = lng = None
-
-        city = (rec.get('municipality') or rec.get('city') or '').strip()
-        results.append({
-            'name': name.title() if name.isupper() else name,
-            'address': (rec.get('facility_address') or rec.get('address') or '').strip().title(),
-            'city': city.title() if city.isupper() else city,
-            'state': 'NY',
-            'zip': (rec.get('zip_code') or '').strip()[:5],
-            'latitude': lat,
-            'longitude': lng,
-            'inspection_date': insp_date,
-            'original_score': None,
-            'risk_score': max(0, 100 - crit * 5 - noncrit * 1),
-            'priority_violations': crit,
-            'priority_foundation_violations': 0,
-            'core_violations': noncrit,
-            'total_violations': crit + noncrit,
-            # the cited items, then the inspector's notes ('|' separates
-            # paragraphs and checklist rows)
-            'violations': [[c, s, d] for c, s, d in violations]
-                          + note_lines((rec.get('inspection_comments') or '').split('|'), boiler=NYS_NOTE_BOILER_RE),
-            'inspection_type': (rec.get('inspection_type') or '').strip(),
-            'results': '',
-            'source': 'NYS Department of Health',
-            'source_url': soda_record_url(NYS_URL, nys_health_operation_id=rec.get('nys_health_operation_id')),
-            'source_id': f"nys_{rec.get('nys_health_operation_id')}_{insp_date}",
-            'metro': '',
-        })
-        if limit and len(results) >= limit:
-            break
+        out = _nys_record(visit['rows'], visit['source_id'])
+        if not out['name'] or not out['inspection_date']:
+            continue
+        results.append(out)
+    results.sort(key=lambda r: r['inspection_date'], reverse=True)
     log.info(f"NY State: {len(results)} inspections")
     return results
 
@@ -8732,10 +8820,20 @@ def fetch_sacramento(since_date=None, limit=None):
         name = (fac.get('Facility_Name') or '').strip()
         if not name:
             continue
-        result = next(((a.get('Inspection_Result') or '').strip().upper()
-                       for a in group if a.get('Inspection_Result')), '')
-        if result in SACRAMENTO_NOT_INSPECTED:
+        # The layer files the facility's stormwater and pool reports beside
+        # its food inspections, with words of their own (see
+        # SACP_PLACARD_RESULTS): the day's result is its worst placard
+        # result, and a day with none is left out (until 2026-12-27 the
+        # first result listed was taken, and 2,060 stormwater, pool and
+        # satellite reports were stored as visits with a score made up from
+        # their words; a satellite food facility's own reports ship from the
+        # portal reader, which reads the county's food list).
+        placard = {v for v in ((str(a.get('Inspection_Type') or '').strip().upper(),
+                                str(a.get('Inspection_Result') or '').strip().upper()) for a in group)
+                   if v[1] in SACP_PLACARD_RESULTS}
+        if not placard:
             continue
+        lead_type, result = max(placard, key=lambda v: (_sacp_visit_rank(v), v))
         risk_score = SACRAMENTO_RESULT_RISK.get(result, 70)
 
         violations = []
@@ -8762,8 +8860,7 @@ def fetch_sacramento(since_date=None, limit=None):
             'core_violations': cv,
             'total_violations': len(violations),
             'violations': [list(v) for v in violations],
-            'inspection_type': next(((a.get('Inspection_Type') or '').strip()
-                                     for a in group if a.get('Inspection_Type')), ''),
+            'inspection_type': lead_type,
             'results': result.title(),
             'source': 'Sacramento County Open Data',
             # the place's inspection rows, each with its cited lines
@@ -33279,10 +33376,17 @@ MHD_FORM_SCORERS['jhd-form'] = _jhd_form_score
 #     open. The open layer has both, so each portal visit is joined to the
 #     layer's visits of the same facility and day (_sacp_place: the facility
 #     by name, house number and street; 328 of 359 sampled rows found their
-#     visit). A facility can have several visits a day (a restaurant and its
-#     bar, each with a result; a closure and its reopening): the day's lead
-#     visit is an inspection before a follow-up before a visit that is none,
-#     at the day's worst result (_sacp_visits), so a cap is the day's. A
+#     visit). The report itself is found by its id (the layer's printable
+#     link carries the portal's inspection id), so its own type and result
+#     apply; failing that, the day's lead. A facility can have several
+#     visits a day (a restaurant and its bar, each with a result; a closure
+#     and its reopening): the day's lead visit is an inspection before a
+#     follow-up before a visit that is none, at the day's worst result
+#     (_sacp_visits), so a cap is the day's. The layer also lists the
+#     facility's stormwater and pool reports, which are never the kitchen's
+#     (_sacp_kitchen_reports; until 2026-12-27 a stormwater ROUTINE made a
+#     food follow-up of the same day a graded routine visit, and a pool's
+#     suspension could have capped a kitchen's report). A
 #     joined visit ships under the layer's own spelling of the place, which
 #     is the stored one, so no place moves; a place the layer no longer
 #     lists (a closed permit) takes its stored spelling from
@@ -33331,6 +33435,21 @@ SACP_LAYER_LAG_DAYS = 6                # a visit this recent may not be in the l
 SACP_MAJOR_RE = re.compile(r'\bMAJOR\s+VIOLATIONS?\b', re.I)
 SACP_ITEM_RE = re.compile(r'^\s*(\d{1,2})([A-Za-z]?)\s*:\s*')
 SACP_CLOSED_RESULTS = frozenset({'CLOSED', 'SUSPENSION', 'SUSPENSION OF PERMIT TO OPERATE'})
+# Only a food inspection carries a placard (green PASS, yellow CONDITIONAL
+# PASS, red CLOSED). The layer also files the county's other reports at a
+# facility that holds a food permit, under that permit: the separate
+# Stormwater Inspection Report at a restaurant (dumpster and tallow bin lids,
+# grease by the storm drain; every three years) and the pool and spa
+# inspections at a hotel, gym or care home, with the words IN COMPLIANCE,
+# MINOR / CRITICAL VIOLATIONS and a permit's SUSPENSION / REINSTATEMENT
+# (checked 2026-12-27 on their printables: "Stormwater - Food Facility",
+# "Recreational Health"). None is on the portal's food list. A satellite
+# food facility's own inspections (a church food closet, a school's test
+# kitchen, an arena's stands) carry no placard and the same words.
+SACP_PLACARD_RESULTS = frozenset({'PASS', 'CONDITIONAL PASS', 'CLOSED'})
+# every suspension and reinstatement the layer lists since 2023 (93 and 85)
+# is a pool or spa permit's: hotels, gyms, an aquatic centre, care homes
+SACP_POOL_PERMIT_RESULT_RE = re.compile(r'suspension|reinstatement', re.I)
 SACP_CONDITIONAL_RESULTS = frozenset({'CONDITIONAL PASS'})
 SACP_NOT_A_VISIT_TYPE_RE = re.compile(r'attempt|unable to inspect|permit|initial|plan|consult|cupa', re.I)
 SACP_NOT_A_VISIT_RESULT_RE = re.compile(r'not applicable|permit not approved|business plan', re.I)
@@ -33340,7 +33459,7 @@ SACP_CLOSED_CAP = 65
 # The tenant's config is MHD_METRO_JURISDICTIONS['ca:sacramento'] (slug
 # `sacramentoportal`).
 SACP_CONFIG = MHD_METRO_JURISDICTIONS['ca:sacramento']
-_SACP_LAYER = {'facilities': None, 'years': {}}
+_SACP_LAYER = {'facilities': None, 'years': {}, 'reports': {}}
 _SACP_PLACES = None
 _SACP_TITLES = None
 
@@ -33401,17 +33520,40 @@ def _sacp_visit_rank(visit):
             else 1 if result else 0)
 
 
+def _sacp_kitchen_reports(seen):
+    """Of one facility's reports of a day, {(type, result)}, those that can
+    be its kitchen's: the placard results when the day has one (the others
+    are its stormwater or pool reports), else every report but a permit's
+    suspension or reinstatement (a pool's); empty when nothing is left."""
+    placard = {v for v in seen if v[1] in SACP_PLACARD_RESULTS}
+    if placard:
+        return placard
+    return {v for v in seen if not SACP_POOL_PERMIT_RESULT_RE.search(v[1])}
+
+
+def _sacp_report_key(value):
+    """A report's id as the portal's row and the layer's printable link
+    (Inspection_Report, '...&pKey=<id>') both carry it, upper case."""
+    m = re.search(r'pKey=([0-9A-Fa-f-]{36})', str(value or ''))
+    return (m.group(1) if m else str(value or '').strip()).upper()
+
+
 def _sacp_visits(year):
     """{(facility id, day): (type, result, reopened)} of the open layer's
-    visits of one calendar year: the day's lead visit (_sacp_visit_rank),
-    and whether the day holds both a closure and a follow-up or
-    reinstatement that is not one (closed and reopened the same day)."""
+    visits of one calendar year: the day's lead visit among its kitchen
+    reports (_sacp_kitchen_reports, _sacp_visit_rank), and whether the day
+    holds both a closure and a follow-up or reinstatement that is not one
+    (closed and reopened the same day). A day with no kitchen report is
+    left out. Each report's own (facility, day, type, result) is kept by
+    its id in _SACP_LAYER['reports'], for the portal row that is the same
+    report (_sacp_place)."""
     if year not in _SACP_LAYER['years']:
         rows = _arcgis_query_all(
             f'{SACRAMENTO_BASE}/1',
             where=f"Inspection_Date >= DATE '{year}-01-01' AND Inspection_Date < DATE '{year + 1}-01-01'",
-            out_fields='Facility_ID,Inspection_Type,Inspection_Result,Inspection_Date')
+            out_fields='Facility_ID,Inspection_Type,Inspection_Result,Inspection_Date,Inspection_Report')
         days = defaultdict(set)
+        reports = _SACP_LAYER.setdefault('reports', {})
         for f in rows:
             a = f.get('attributes') or {}
             ts, fid = a.get('Inspection_Date'), str(a.get('Facility_ID') or '').strip()
@@ -33419,16 +33561,23 @@ def _sacp_visits(year):
                 continue
             day = (datetime.fromtimestamp(ts / 1000, timezone.utc).strftime('%Y-%m-%d')
                    if isinstance(ts, (int, float)) else str(ts)[:10])
-            days[(fid, day)].add(((a.get('Inspection_Type') or '').strip().upper(),
-                                  (a.get('Inspection_Result') or '').strip().upper()))
+            visit = ((a.get('Inspection_Type') or '').strip().upper(),
+                     (a.get('Inspection_Result') or '').strip().upper())
+            days[(fid, day)].add(visit)
+            key = _sacp_report_key(a.get('Inspection_Report'))
+            if key:
+                reports[key] = (fid, day) + visit
         visits = {}
         for key, seen in days.items():
-            lead = max(seen, key=lambda v: (_sacp_visit_rank(v), v))
-            closed = any(r in SACP_CLOSED_RESULTS for _, r in seen)
+            kitchen = _sacp_kitchen_reports(seen)
+            if not kitchen:
+                continue
+            lead = max(kitchen, key=lambda v: (_sacp_visit_rank(v), v))
+            closed = any(r in SACP_CLOSED_RESULTS for _, r in kitchen)
             reopened = closed and any(
                 r and r not in SACP_CLOSED_RESULTS
                 and (SACP_REINSTATED_RE.search(r) or _sacp_visit_class(k, r) == 'followup')
-                for k, r in seen)
+                for k, r in kitchen)
             visits[key] = (lead[0], lead[1], bool(reopened))
         _SACP_LAYER['years'][year] = visits
         by_fac = defaultdict(list)
@@ -33482,16 +33631,28 @@ def _sacp_place(parsed, rec):
         found = ([f for f in found if f['street'] == _sacp_key(street)]
                  or [f for f in found if f['zip'] == zip5] or found)
     visits = _sacp_visits(int(day[:4])) if found else {}
-    fac = next((f for f in found if (f['id'], day) in visits), found[0] if found else None)
+    # the layer's copy of this very report (its id is the portal row's): its
+    # own type and result, whatever else the facility had that day
+    own = (_SACP_LAYER.get('reports') or {}).get(_sacp_report_key(rec.get('inspectionID'))) if found else None
+    if own and (own[1] != day or own[0] not in {f['id'] for f in found}):
+        own = None
+    # A food report the county left with no placard result (NOT APPLICABLE:
+    # 666 routine reports since 2023, most alone on their day) is read as the
+    # day reads, as before: graded beside another report of its day, nothing
+    # on its own. Whether those should be graded is not settled here.
+    if own and own[3] in SACRAMENTO_NOT_INSPECTED:
+        own = None
+    fac = (next(f for f in found if f['id'] == own[0]) if own
+           else next((f for f in found if (f['id'], day) in visits), found[0] if found else None))
     if fac:
         visit = visits.get((fac['id'], day))
+        kind, result = (own[2], own[3]) if own else (visit[:2] if visit else ('', ''))
         parsed.update(name=fac['name'], address=fac['address'], city=fac['city'],
                       zip=fac['zip'] or parsed.get('zip') or '',
                       latitude=fac['lat'], longitude=fac['lng'])
-        parsed['_sacp'] = {'facility': fac['id'], 'type': visit[0] if visit else '',
-                           'result': visit[1] if visit else '', 'listed': bool(visit),
-                           'reopened': bool(visit and visit[2]),
-                           'prior': _sacp_prior(fac['id'], day) if visit else None}
+        parsed['_sacp'] = {'facility': fac['id'], 'type': kind, 'result': result,
+                           'listed': bool(own or visit), 'reopened': bool(visit and visit[2]),
+                           'prior': _sacp_prior(fac['id'], day) if own or visit else None}
         return parsed
     city = ' '.join(str(rec.get('city') or '').split()) or 'Sacramento'
     name, address = _dfw_hole_title(name), re.sub(r"'S\b", "'s", street.title())
@@ -35211,6 +35372,308 @@ def fetch_camden_nj(since_date=None, limit=None):
         results = results[-limit:]
     newest = max((r['inspection_date'] for r in results), default='')
     log.info(f"Camden County NJ: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
+# ─── SUSSEX COUNTY, NJ (Tyler healthinspections.us, New Jersey form F-35) ────
+# The Sussex County Department of Environmental and Public Health Services
+# inspects the whole county (Newton, Sparta, Vernon, Hopatcong, Hardyston,
+# Hamburg, Franklin, Andover, Branchville, Stanhope) and publishes on
+# nj.healthinspections.us/sussex (probed live 2026-12-27; no robots.txt), the
+# vendor's older layout of the site Camden County's reader reads:
+#   search.cfm?start=&...&dtRng=YES   EVERY facility on file, 10 a page,
+#       "N Facilities matched" (the date range is ignored: 1,897 rows), each
+#       with its last inspection's id, date and rating; no permit type
+#   estab.cfm?facilityID=&lastThree=YES   the facility's name and address
+#       and its last three inspections (date, rating, report link)
+#   ../_templates/119/Retail Food Inspection/_report_full.cfm?inspectionID=
+#       the same New Jersey Retail Food Inspection Report (F-35) in another
+#       layout: Date and Type ('Inspection Routine', 'Inspection Follow-Up',
+#       'Inspection Field Investigation') in the header, the rating in red,
+#       items 1-24 with IN / OUT / N.O. / N.A. / COS boxes and 25-52 with
+#       OUT / COS (an 'R' in the OUT box for a repeat), then a row per item:
+#       the N.J.A.C. 8:24 section, the item and "Comments:" with the
+#       inspector's words (blank for an item not cited). An item marked OUT
+#       or COS alone is cited; a remark on an item marked IN, N.O. or N.A.
+#       ('All hot holding temperatures properly maintained') ships as an
+#       uncounted note, except on items 1 and 2 (the person in charge and the
+#       certified manager), whose remarks name them
+# Graded as Camden's (same form items, CAM_ITEM_FDA): 100 - 5P - 2PF - C,
+# capped by the rating (Conditionally Satisfactory 79, Unsatisfactory 65).
+# Routine visits and follow-ups ship (a follow-up lowers a grade, never
+# raises it); a field investigation (a complaint) is skipped. The list has no
+# permit type: names that are not food businesses are left out as Lake
+# County's are (`_lake_ships`). Each run lists every facility (about 190
+# pages) and opens those whose last inspection falls in the window.
+SSX_BASE = 'https://nj.healthinspections.us/sussex/'
+SSX_REPORT_URL = ('https://nj.healthinspections.us/_templates/119/Retail%20Food%20Inspection/'
+                  '_report_full.cfm?inspectionID={}&domainID=119')
+SSX_GROUP = 'Sussex County NJ'
+SSX_SOURCE = 'Sussex County NJ Department of Environmental and Public Health Services'
+SSX_PAGE_ROWS = 10
+SSX_MAX_PAGES = 400
+SSX_WORKERS = int(os.environ.get('SSX_WORKERS', '1'))   # the server answers 503 to a second reader at times
+SSX_REREAD_DAYS = 14
+SSX_HISTORY_START = '2024-01-01'
+SSX_TEST_WINDOW_DAYS = 30
+SSX_UNREAD_ERROR_MIN = 25
+SSX_LIST_SLACK = 5                    # rows that may move between pages while the list is read
+SSX_SHIP_TYPE_RE = re.compile(r'\b(?:routine|follow[- ]?up|re-?inspection|initial)\b', re.I)
+SSX_ROW_RE = re.compile(
+    r'<a href="estab\.cfm\?facilityID=(\d+)&inspectionID=(\d+)"><b>(.*?)</b></a>\s*'
+    r'<div style="margin-bottom:10px;">(.*?)<div style="color:green;">\s*Last Inspection Date:\s*'
+    r'<a[^>]*>\s*([\d/]*)\s*</a>\s*</div>\s*Inspection Result:\s*([^<]*?)\s*</div>', re.S)
+SSX_BLOCK_SPLIT = '<div style="border:1px solid #003399;width:95%;margin-bottom:10px;">'
+SSX_BLOCK_RE = re.compile(
+    r'<b>Date:</b>\s*(\d{2}/\d{2}/\d{4})\s*<br\s*/?>\s*Inspection Result:\s*([^<]*?)\s*<br'
+    r'.*?_report_full\.cfm\?inspectionID=(\d+)&(?:amp;)?domainID=\d+', re.S)
+SSX_INFO_RE = re.compile(r'<td class="info">\s*Date\s*(\d{2}/\d{2}/\d{4})(.*?)</td>', re.S)
+SSX_RATING_RE = re.compile(r'<td style="font-size: 20px; text-align:center; color: red">(.*?)</td>', re.S)
+SSX_GRID_ROW_RE = re.compile(r'<tr>\s*<td>(\d{1,2})</td>\s*<td class="item"[^>]*>(.*?)</td>(.*?)</tr>', re.S)
+SSX_REMARK_RE = re.compile(
+    r'<tr>\s*<td style="vertical-align: top;">(.*?)</td>\s*<td width="15" style="vertical-align: top;">'
+    r'(\d{1,2})</td>\s*<td style="vertical-align: top;">(.*?)</td>', re.S)
+SSX_LAST_ITEM = 52
+SSX_PERSON_ITEMS = frozenset({1, 2})   # the person in charge, the certified manager: remarks name them
+
+
+def _ssx_list_url(first):
+    q = urlencode([('start', first), ('1', '1'), ('sd', ''), ('ed', ''), ('kw1', ''), ('kw2', ''),
+                   ('rel1', 'F.organization_facility'), ('rel2', 'F.organization_facility'),
+                   ('zc', ''), ('dtRng', 'YES'), ('pre', 'similar')])
+    return f'{SSX_BASE}search.cfm?{q}'
+
+
+def _ssx_rows(page):
+    """[(facility id, last inspection id, name, ISO date or '', rating)]."""
+    return [(fid, iid, _lake_text(name), _lake_iso(mdy) if mdy else '', ' '.join(rating.split()))
+            for fid, iid, name, _addr, mdy, rating in SSX_ROW_RE.findall(page)]
+
+
+def _ssx_pool_map(fn, items):
+    with ThreadPoolExecutor(max_workers=SSX_WORKERS) as pool:
+        return list(pool.map(fn, items))
+
+
+def _ssx_list():
+    """{facility id: (name, last inspection id, its ISO date, rating)} of
+    every facility on file. Raises RequestException when the pages do not
+    add up to the count the site states."""
+    first = _lake_get(_ssx_list_url(1), referer=SSX_BASE)
+    m = CAM_MATCHED_RE.search(first)
+    if not m:
+        raise requests.RequestException('no facility count on the list')
+    total = int(m.group(1))
+    pages = min(SSX_MAX_PAGES, -(-total // SSX_PAGE_ROWS))
+    if total > SSX_MAX_PAGES * SSX_PAGE_ROWS:
+        raise RuntimeError(f'{SSX_GROUP}: {total} facilities listed, over {SSX_MAX_PAGES} pages')
+
+    def read(n):
+        return _ssx_rows(_lake_get(_ssx_list_url(1 + n * SSX_PAGE_ROWS), referer=SSX_BASE))
+
+    out = {}
+    for rows in [_ssx_rows(first)] + list(_ssx_pool_map(read, range(1, pages))):
+        for fid, iid, name, day, rating in rows:
+            out[fid] = (name, iid, day, rating)
+    if len(out) + SSX_LIST_SLACK < total:
+        raise requests.RequestException(f'{len(out)} facilities read for {total} listed')
+    return out
+
+
+def _ssx_facility(page):
+    """{'name', 'address', 'city', 'zip', 'inspections': [(id, ISO date,
+    rating)]} from a facility's last-three page; None when unreadable."""
+    m = CAM_FACILITY_RE.search(page)
+    if not m:
+        return None
+    name, street = _lake_text(m.group(1)), _lake_text(m.group(2))
+    cm = CAM_CITY_LINE_RE.match(_lake_text(m.group(3)))
+    hist = []
+    for block in page.split(SSX_BLOCK_SPLIT)[1:]:
+        b = SSX_BLOCK_RE.search(block)
+        if b:
+            hist.append((b.group(3), _lake_iso(b.group(1)), ' '.join(b.group(2).split())))
+    if not name or not street or not cm or not cm.group(1) or not all(h[1] for h in hist):
+        return None
+    return {'name': name, 'address': street, 'city': cm.group(1), 'zip': cm.group(2) or '', 'inspections': hist}
+
+
+def _ssx_marked(cell):
+    """True when a grid box holds a check mark or the repeat letter R."""
+    return 'check' in cell or _lake_text(cell).strip().upper() == 'R'
+
+
+def _ssx_report(page):
+    """({'date', 'activity', 'evaluation', 'marks', 'out': set, 'lines':
+    [(item, code, words)]}, '') from a report, or (None, why)."""
+    im, rm = SSX_INFO_RE.search(page), SSX_RATING_RE.search(page)
+    if not im or not rm:
+        return None, 'no date, type or rating'
+    activity = _lake_text(im.group(2))
+    activity = re.sub(r'^.*?\bType\b\s*', '', activity, flags=re.S).strip()
+    activity = re.sub(r'^Inspection\s+', '', ' '.join(activity.split()), flags=re.I)
+    marks, out = 0, {}
+    for num, title, rest in SSX_GRID_ROW_RE.findall(page):
+        n = int(num)
+        cells = CAM_CELL_RE.findall(rest)
+        if 1 <= n <= 24 and len(cells) >= 4:
+            if any(_ssx_marked(c) for c in cells[:4]):
+                marks += 1
+            if _ssx_marked(cells[1]) or (len(cells) >= 5 and _ssx_marked(cells[4])):
+                out[n] = _lake_text(title)             # OUT, or corrected on site (COS alone)
+        elif 25 <= n <= SSX_LAST_ITEM and cells and (
+                _ssx_marked(cells[0]) or (len(cells) >= 2 and _ssx_marked(cells[1]))):
+            out[n] = _lake_text(title)
+    lines, notes = [], []
+    for code, num, body in SSX_REMARK_RE.findall(page):
+        n = int(num)
+        parts = re.split(r'Comments:', body, maxsplit=1)
+        words = _lake_text(parts[1]) if len(parts) == 2 else ''
+        if n > SSX_LAST_ITEM or not words:
+            continue
+        if n in out:
+            lines.append((n, _lake_text(code), words))
+        elif n not in SSX_PERSON_ITEMS:
+            notes.append(words)                    # a remark on an item in compliance: a note, not counted
+    cited = {l[0] for l in lines}
+    for n in sorted(set(out) - cited):
+        title = out[n]
+        if not title or _mi_title_names_pest(title) or has_active_pest_or_sewage(title):
+            title = f'Form item {n} marked out'
+        lines.append((n, '', title))
+    lines.sort(key=lambda l: l[0])
+    return {'date': _lake_iso(im.group(1)), 'activity': activity,
+            'evaluation': _lake_text(rm.group(1)), 'marks': marks, 'out': set(out),
+            'lines': lines, 'notes': notes}, ''
+
+
+def _ssx_record(fac, insp, report):
+    """The record for one inspection, dated the day its report gives."""
+    rec = _cam_record(fac, insp, report)
+    rec['violations'] = rec['violations'] + note_lines(report.get('notes') or [])
+    rec.update({
+        'inspection_date': report['date'],
+        'inspection_type': report['activity'],
+        'source': SSX_SOURCE,
+        'source_url': SSX_REPORT_URL.format(insp[0]),
+        'source_id': f'ssnj_{insp[0]}',
+    })
+    return rec
+
+
+def fetch_sussex_nj(since_date=None, limit=None):
+    """
+    Fetch food inspections of Sussex County, NJ (see the section notes).
+    Window: since_date, never later than SSX_REREAD_DAYS ago; test mode
+    SSX_TEST_WINDOW_DAYS; no since and no limit from SSX_HISTORY_START.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=SSX_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=SSX_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = SSX_HISTORY_START
+    start = max(start, SSX_HISTORY_START)
+    until = _backfill_until('SSX') or '9999-12-31'
+    log.info(f"Fetching {SSX_GROUP} data (since={start}, workers={SSX_WORKERS}, limit={limit})")
+    try:
+        listed = _ssx_list()
+    except requests.RequestException as e:
+        try:                                      # a facility added mid-read moves the pages
+            listed = _ssx_list()
+        except requests.RequestException:
+            _hold_window_start(SSX_SOURCE, start, key='list')
+            _set_group_status(SSX_GROUP, 'error', f'the facility list did not read: {str(e)[:80]}')
+            return []
+    facilities = sorted((fid, row) for fid, row in listed.items()
+                        if row[2] and row[2] >= start and _lake_ships(row[0]))
+    log.info(f"  {SSX_GROUP}: {len(listed)} facilities on file, {len(facilities)} last inspected since {start}")
+    if limit:
+        facilities = facilities[-max(5, min(limit, 40)):]
+
+    def read_facility(item):
+        fid, _row = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            fac = _ssx_facility(_lake_get(f'{SSX_BASE}estab.cfm?facilityID={fid}&lastThree=YES', referer=SSX_BASE))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        return item, fac, '' if fac else 'unreadable facility page'
+
+    todo, fac_failed = [], []
+    with ThreadPoolExecutor(max_workers=SSX_WORKERS) as pool:
+        for (fid, (_name, row_id, row_date, row_rating)), fac, why in pool.map(read_facility, facilities):
+            if fac is None:
+                fac_failed.append((fid, why))
+                continue
+            inspections = list(fac['inspections'])
+            if row_date and row_id != '0' and row_id not in {i[0] for i in inspections}:
+                inspections.append((row_id, row_date, row_rating))   # the newest visit, not on the page yet
+            todo.extend((fac, insp) for insp in inspections if start <= insp[1] <= until)
+    for fid, why in fac_failed:
+        _hold_window_start(SSX_SOURCE, start, counted=(why != 'deadline'), key=f'facility:{fid}')
+    if fac_failed:
+        whys = collections_Counter(w for _, w in fac_failed)
+        log.warning(f"  {SSX_GROUP}: {len(fac_failed)} facility pages unread, held: {dict(whys.most_common(4))}")
+    todo.sort(key=lambda t: (t[1][1], int(t[1][0])))             # oldest first: a cut drops the newest tail
+    log.info(f"  {SSX_GROUP}: {len(todo)} inspections to read")
+
+    def read_report(item):
+        fac, insp = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            report, why = _ssx_report(_lake_get(SSX_REPORT_URL.format(insp[0]), referer=SSX_BASE))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        if report and not _cam_same_visit(report['date'], insp[1]):
+            return item, None, "the report is another day's"
+        return item, report, why
+
+    results, unread, skipped = [], [], collections_Counter()
+    with ThreadPoolExecutor(max_workers=SSX_WORKERS) as pool:
+        for (fac, insp), report, why in pool.map(read_report, todo):
+            if report is None:
+                unread.append((insp[1], insp[0], why))
+                continue
+            if not SSX_SHIP_TYPE_RE.search(report['activity']):
+                skipped[f"type {report['activity'] or 'blank'}"] += 1
+                continue
+            if report['evaluation'].lower() not in CAM_RATING_CAPS:
+                skipped[f"rating {report['evaluation'] or 'blank'}"] += 1
+                continue
+            if report['marks'] < CAM_MIN_GRID_MARKS:
+                if not report['lines'] and not report['marks']:
+                    skipped['no box marked, nothing cited'] += 1
+                    continue
+                if not report['lines']:
+                    unread.append((insp[1], insp[0], f"{report['marks']} boxes marked and nothing cited"))
+                    continue
+            results.append(_ssx_record(fac, insp, report))
+    for date, iid, why in unread:
+        _hold_freshness(SSX_SOURCE, date, counted=(why != 'deadline'), key=iid)
+    if unread:
+        whys = collections_Counter(w for _, _, w in unread)
+        log.warning(f"  {SSX_GROUP}: {len(unread)} reports unread, held: {dict(whys.most_common(6))}")
+    if skipped:
+        log.info(f"  {SSX_GROUP}: skipped {dict(skipped.most_common(12))}")
+    bad = len(fac_failed) + len(unread)
+    cut = sum(1 for _, w in fac_failed if w == 'deadline') + sum(1 for _, _, w in unread if w == 'deadline')
+    if len(unread) >= SSX_UNREAD_ERROR_MIN and len(unread) * 2 > len(results) and not cut:
+        raise RuntimeError(f"{SSX_GROUP}: {len(unread)} of {len(todo)} reports unread; the report changed")
+    if fac_failed or len(unread) * 20 > max(20, len(todo)):
+        _set_group_status(SSX_GROUP, 'skipped' if cut == bad else 'error',
+                          f"{len(fac_failed)} facilities and {len(unread)} reports unread")
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if newest and not cut:
+        _note_source_lag(SSX_GROUP, newest)
+    log.info(f"{SSX_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
     return results
 
 
@@ -76283,6 +76746,954 @@ def fetch_floyd_in(since_date=None, limit=None):
     return results
 
 
+# ─── BOONE COUNTY IN (Zionsville, Lebanon, Whitestown; the county's report PDFs) ─
+# The Boone County Health Department publishes every food inspection report it
+# has filed since 2023 on the county's WordPress site (boonecounty.in.gov,
+# robots.txt allows all; probed 2026-12-27, built 2026-12-28):
+#   /offices/health-department/environmental-health/links/health-inspections/
+#       a Gravity Forms page whose 'Establishment Name' select lists every
+#       establishment by name (1,359 on 2026-12-28), and a nonce for
+#   /wp-admin/admin-ajax.php  action=get_inspections&establishment=<name>
+#       JSON: the place's inspections (inspectionID, inspectionDate,
+#       permitNumber; the owner's and inspector's names and the owner's
+#       contacts too, which are never read); an exact name, so a few listed
+#       names answer nothing
+#   /wp-admin/admin-ajax.php  action=get_inspection_pdf&inspectionID=<id>
+#       JSON: the report as a base64 PDF (text, about 700 KB with its logo)
+# The page is cached for days with its nonce in it, and a stale nonce is
+# refused ('nonce verification failed'), so the page is asked for with a
+# query string the cache has not seen. The site turns away quick readers
+# (a 403 after about a dozen requests a second or so apart, 2026-12-28): one
+# request at a time, 2.5 s apart (about 70 minutes for every name, so the
+# source is on the Thursday list), and a 403 stops the run (held, 'blocked').
+# The permit number says what a place
+# is: BCH-F a food establishment, BCH-M a mobile unit, BCH-T a temporary
+# event stand (the last two ship nothing). The report: 'Establishment Name',
+# 'Date of Inspection', 'ID#' (the permit), 'Establishment Address' (street,
+# town, IN, ZIP on one line), 'Purpose' ('Routine Inspection', 'Violation
+# Follow-up', ...), 'Summary of Violations: P n PF n Core n R n', then a
+# table of findings: the 410 IAC 7-26 section at the left, the tier (P, PF,
+# Core) and repeat columns beside it, the narrative (the section's title,
+# then 'Comment: <the inspector's words>') and the correct-by date at the
+# right; then the signatures and the general 'Comments:'. The owner, the
+# person in charge, the certified food handler, the e-mail and the
+# signatures are never read. Each finding counts once per section at the
+# tier the report gives, 100 - 5P - 2PF - C; the findings must be the
+# summary's counts, or the report is unread (logged, not held: it reads the
+# same next week). Routine visits and follow-ups ship (a follow-up lowers a
+# grade, never raises it); complaints and openings ship nothing. Reports on
+# the older 7-24 rule (before 2025) are left out, as Hendricks's are. A line
+# is '<the section's title>: <the inspector's words>' plus 'Repeat
+# violation.'; the comments are the inspector's notes (`_hndr_notes`, the
+# initials that sign them taken off). Records link the search page (the
+# report has no address of its own). Metro Indianapolis, no point
+# (geocoded).
+BNE_GROUP = 'Boone County IN'
+BNE_SOURCE = 'Boone County Health Department (IN)'
+BNE_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+BNE_HOST = 'https://boonecounty.in.gov'
+BNE_PAGE = BNE_HOST + '/offices/health-department/environmental-health/links/health-inspections/'
+BNE_AJAX = BNE_HOST + '/wp-admin/admin-ajax.php'
+BNE_METRO = 'Indianapolis'
+BNE_HISTORY_START = '2025-04-01'      # Indiana's 7-26 rule, as Hendricks
+BNE_REREAD_DAYS = 30
+BNE_TEST_WINDOW_DAYS = 45
+BNE_TEST_NAMES = 120
+BNE_WORKERS = 1                       # the site answers 403 to about a dozen quick requests in a row
+BNE_DELAY = 2.5                       # (2026-12-28): one request every 2.5 s reads all day
+BNE_TIMEOUT = 90
+BNE_TRIES = 3
+BNE_MIN_NAMES = 1000                  # 1,359 listed on 2026-12-28
+BNE_UNREAD_ERROR_MIN = 20
+BNE_SHIP_PERMIT_RE = re.compile(r'^BCH-F-', re.I)
+BNE_NONCE_RE = re.compile(r"inspectionApiData\s*=\s*\{[^}]*?nonce\s*:\s*'([0-9a-f]{6,20})'", re.S)
+BNE_SELECT_RE = re.compile(r"<select name='input_3'[^>]*>(.*?)</select>", re.S)
+BNE_OPTION_RE = re.compile(r"<option value='([^']*)'")
+BNE_SUMMARY_RE = re.compile(r'\bP\s*(\d+)\s+PF\s*(\d+)\s+Core\s*(\d+)(?:\s+R\s*(\d+))?', re.I)
+BNE_DATE_RE = re.compile(r'\b(\d{1,2})/(\d{1,2})/(\d{4})\b')
+BNE_SECTION_RE = re.compile(r'410\s*IAC\s*(7-2[46])-(\d{1,3}(?:\.\d+)?)', re.I)
+BNE_ADDRESS_RE = re.compile(r'^(.*?)[\s,]+([A-Z]{2})\.?\s+(\d{5})(?:-\d{4})?\s*$')
+BNE_PAGE_NO_RE = re.compile(r'^Page\s*\d+\s*Of\s*\d+$', re.I)
+BNE_SIGNED_RE = re.compile(r'\s*[-–—]\s*[A-Z]{2,3}\.?\s*$')
+BNE_X_TIER, BNE_X_REPEAT, BNE_X_TEXT, BNE_X_DUE = 100.0, 150.0, 175.0, 495.0
+BNE_X_PHONE, BNE_X_DATE, BNE_X_ID = 250.0, 365.0, 500.0
+BNE_BLOCK_GAP = 15.5                  # findings are further apart than a finding's own lines
+BNE_ZIP_TOWNS = {'46077': 'Zionsville', '46052': 'Lebanon', '46075': 'Whitestown', '46071': 'Thorntown',
+                 '46147': 'Jamestown', '46102': 'Advance', '46069': 'Sheridan', '46050': 'Kirklin',
+                 '46035': 'Colfax', '46278': 'Indianapolis', '46268': 'Indianapolis', '46167': 'Pittsboro'}
+BNE_TOWNS = ('Zionsville', 'Lebanon', 'Whitestown', 'Thorntown', 'Jamestown', 'Advance', 'Sheridan',
+             'Kirklin', 'Colfax', 'Indianapolis', 'Ulen', 'Pittsboro', 'Brownsburg', 'Elizabethville',
+             'Royalton', 'Max', 'Fayette', 'Northfield', 'Rosston', 'Dover', 'Big Springs', 'Mechanicsburg',
+             'Hazelrigg', 'Eagle Village', 'Gadsden', 'Herr', 'Mills Corner', 'Mount Zion', 'Terhune',
+             'Waugh', 'Wheeler', 'Russell Lake', 'New Brunswick', 'Shepherd', 'Fickle', 'Hazel Dell')
+BNE_PURPOSES = (('violationfollow', 'followup'), ('followup', 'followup'), ('reinspection', 'followup'),
+                ('routine', 'routine'), ('complaint', 'a complaint visit'), ('preopening', 'an opening visit'),
+                ('preoperational', 'an opening visit'), ('opening', 'an opening visit'),
+                ('temporary', 'a temporary stand'), ('foodborne', 'an illness investigation'),
+                ('plan', 'a plan review'), ('other', 'another visit'))
+BNE_NOTE_DROP_RE = re.compile(
+    r'No violations?(?: were)? (?:found|observed|noted|seen)?\s*(?:(?:at|during) the time of (?:the )?inspection)?\.?', re.I)
+BNE_PLAIN_WORDS = HNDR_PLAIN_WORDS | frozenset(
+    'boone zionsville lebanon whitestown thorntown jamestown advance sheridan kirklin colfax '
+    'indianapolis bch ichd idoh observed noted discussed corrected comment comments'.split())
+
+
+class _BneUnread(RuntimeError):
+    """A request that did not answer, or a report that does not read."""
+
+
+class _BneBlocked(RuntimeError):
+    """The site refused a request (403 / 429 / a challenge page)."""
+
+
+def _bne_request(session, method, url, data=None):
+    last = None
+    for attempt in range(1, BNE_TRIES + 1):
+        time.sleep(BNE_DELAY)
+        try:
+            r = session.request(method, url, data=data, timeout=BNE_TIMEOUT)
+        except requests.RequestException as e:
+            last = type(e).__name__
+            time.sleep(3 * attempt)
+            continue
+        if r.status_code in (403, 429) or 'cf-chl' in r.text[:4000] or 'Just a moment' in r.text[:2000]:
+            raise _BneBlocked(f'HTTP {r.status_code}')
+        if r.status_code >= 500:
+            last = f'HTTP {r.status_code}'
+            time.sleep(3 * attempt)
+            continue
+        if r.status_code != 200:
+            raise _BneUnread(f'HTTP {r.status_code}')
+        return r.text
+    raise _BneUnread(f'no answer ({last})')
+
+
+def _bne_page(page):
+    """(nonce, [establishment names]) of the search page."""
+    m = BNE_NONCE_RE.search(page or '')
+    sel = BNE_SELECT_RE.search(page or '')
+    names = []
+    if sel:
+        for v in BNE_OPTION_RE.findall(sel.group(1)):
+            name = html_lib.unescape(v)
+            if name.strip() and not name.lower().startswith('please select'):
+                names.append(name)
+    return (m.group(1) if m else ''), names
+
+
+def _bne_ajax(session, state, data):
+    """The JSON answer's 'data' to one admin-ajax call; a refused nonce asks
+    the page again once (the cached page's nonce had gone stale)."""
+    for attempt in range(2):
+        payload = dict(data, _ajax_nonce=state['nonce'])
+        text = _bne_request(session, 'POST', BNE_AJAX, data=payload)
+        try:
+            ans = json.loads(text)
+        except ValueError:
+            raise _BneUnread('an answer that is not JSON')
+        if isinstance(ans, dict) and ans.get('success'):
+            return ans.get('data') or {}
+        said = str(ans.get('data') if isinstance(ans, dict) else ans)[:80]
+        if 'nonce' in said.lower() and attempt == 0:
+            with state['lock']:
+                if payload['_ajax_nonce'] == state['nonce']:
+                    nonce, _names = _bne_page(_bne_request(session, 'GET', f"{BNE_PAGE}?ds={int(time.time())}"))
+                    if nonce:
+                        state['nonce'] = nonce
+            continue
+        raise _BneUnread(f'the site answered: {said}')
+    raise _BneUnread('the nonce was refused twice')
+
+
+def _bne_inspections(data):
+    """[(inspection id, 'YYYY-MM-DD', permit)] of a get_inspections answer;
+    nothing else in it (names, contacts) is read."""
+    out = []
+    for row in (data.get('inspections') or []) if isinstance(data, dict) else []:
+        try:
+            iid = int(row.get('inspectionID'))
+        except (TypeError, ValueError):
+            continue
+        day = str(row.get('inspectionDate') or '')[:10]
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
+            continue
+        out.append((iid, day, str(row.get('permitNumber') or '').strip()))
+    return out
+
+
+def _bne_join(runs):
+    """The text of a line's runs, a space only where the runs are apart."""
+    out, last_x1 = '', None
+    for x0, x1, t in runs:
+        if out and last_x1 is not None and x0 - last_x1 > 1.5 and not out.endswith(' ') and not t.startswith(' '):
+            out += ' '
+        out += t
+        last_x1 = x1
+    return ' '.join(out.replace('\xa0', ' ').split())
+
+
+def _bne_cols(runs, bounds):
+    """The runs of a line cut at the x bounds: one text per column."""
+    cols = [[] for _ in range(len(bounds) + 1)]
+    for r in runs:
+        cols[sum(1 for b in bounds if r[0] >= b)].append(r)
+    return [_bne_join(c) for c in cols]
+
+
+def _bne_report(pdf):
+    """A report as {'name', 'address', 'day', 'permit', 'purpose', 'counts',
+    'findings': [{'rule', 'section', 'tier', 'repeat', 'title', 'words'}],
+    'comments': [lines]}; RAISES _BneUnread when the table does not read."""
+    lines, _body = _hdn_lines(pdf, with_runs=True)
+    rep = {'name': '', 'address': '', 'day': '', 'permit': '', 'purpose': '', 'counts': None,
+           'findings': [], 'comments': []}
+    texts = [' '.join(ln[4].replace('\xa0', ' ').split()) for ln in lines]
+    stage, table, comments = '', [], []
+    for i, (ln, t) in enumerate(zip(lines, texts)):
+        runs = ln[5]
+        if BNE_PAGE_NO_RE.match(t):
+            continue
+        if t.startswith('Establishment Name:') and not rep['name']:
+            stage = 'name'
+            continue
+        if t.startswith('Establishment Address:'):
+            stage = 'address'
+            continue
+        if t.startswith('Owner:'):
+            stage = ''
+            continue
+        if t.startswith('Owner') and 'Purpose:' in t:
+            stage = 'purpose'
+            continue
+        if t.startswith('Person in Charge:'):
+            stage = ''
+            continue
+        if t.startswith('Section#'):
+            stage = 'table-head'
+            continue
+        if stage == 'table-head' and t.startswith('/NC'):
+            stage = 'table'
+            continue
+        if t.startswith('Received by (name'):
+            stage = 'signatures'
+            continue
+        if stage == 'signatures' and t.startswith('Comments:'):
+            stage = 'comments'
+            rest = t[len('Comments:'):].strip()
+            if rest:
+                comments.append(rest)
+            continue
+        if stage == 'name':
+            name, _phone, day, permit = _bne_cols(runs, (BNE_X_PHONE, BNE_X_DATE, BNE_X_ID))
+            rep['name'] = rep['name'] or name
+            if day and not rep['day']:
+                m = BNE_DATE_RE.search(day)
+                if m:
+                    try:
+                        rep['day'] = datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+                    except ValueError:
+                        pass
+            rep['permit'] = rep['permit'] or permit
+        elif stage == 'address':
+            rep['address'] = f"{rep['address']} {t}".strip()
+        elif stage == 'purpose':
+            _owner, purpose, summary = _bne_cols(runs, (BNE_X_PHONE, BNE_X_DATE))   # never the owner's address
+            rep['purpose'] = rep['purpose'] or purpose
+            m = BNE_SUMMARY_RE.search(summary)
+            if m and rep['counts'] is None:
+                rep['counts'] = tuple(int(x) for x in m.groups()[:3])
+        elif stage == 'table':
+            table.append((ln[0], ln[1], _bne_cols(runs, (BNE_X_TIER, BNE_X_REPEAT, BNE_X_TEXT, BNE_X_DUE))))
+        elif stage == 'comments':
+            comments.append(t)
+    rep['comments'] = [BNE_SIGNED_RE.sub('', c).strip() for c in comments if c.strip()]
+    rep['comments'] = [c for c in rep['comments'] if c]
+    cites = [(p, y, c) for p, y, c in table if c[0]]
+    text_rows = [(p, y, c[3]) for p, y, c in table if c[3]]
+    starts = [k for k, (_p, _y, t) in enumerate(text_rows) if re.match(r'^Comments?\s*:', t)]
+    if len(cites) != len(starts):
+        if not cites and not starts and not text_rows:
+            return rep
+        raise _BneUnread(f'{len(cites)} sections cited and {len(starts)} comments')
+    # each finding's title: the lines just above its 'Comment:', back to the
+    # gap that ends the finding before it
+    titles, bounds = [], []
+    for n, k in enumerate(starts):
+        lo = starts[n - 1] + 1 if n else 0
+        j = k - 1
+        while (j - 1 >= lo and text_rows[j - 1][0] == text_rows[j][0]
+               and abs(text_rows[j - 1][1] - text_rows[j][1]) < BNE_BLOCK_GAP):
+            j -= 1
+        if j < lo or j >= k:
+            raise _BneUnread('a finding with no title')
+        titles.append((j, k))
+    for n, (j, k) in enumerate(titles):
+        end = titles[n + 1][0] if n + 1 < len(titles) else len(text_rows)
+        title = ' '.join(t for _p, _y, t in text_rows[j:k])
+        words = ' '.join(t for _p, _y, t in text_rows[k:end])
+        words = re.sub(r'^Comments?\s*:\s*', '', words)
+        cite = cites[n][2]
+        m = BNE_SECTION_RE.search(cite[0])
+        if not m:
+            raise _BneUnread(f"a section that does not read: '{cite[0][:30]}'")
+        rep['findings'].append({'rule': m.group(1), 'section': m.group(2), 'tier': cite[1].strip(),
+                                'repeat': bool(cite[2].strip()), 'title': title, 'words': words.strip()})
+    return rep
+
+
+def _bne_address(raw):
+    """(street, town, state, zip) of 'street town ST 12345'; town '' when no
+    town reads."""
+    m = BNE_ADDRESS_RE.match(' '.join((raw or '').split()))
+    if not m:
+        return '', '', '', ''
+    rest, state, zip_code = m.group(1).strip(' ,'), m.group(2), m.group(3)
+    for town in sorted(set(BNE_TOWNS) | {BNE_ZIP_TOWNS.get(zip_code, '')} - {''}, key=len, reverse=True):
+        if re.search(r'(?:^|[\s,])' + re.escape(town) + r'$', rest, re.I) and len(rest) > len(town):
+            return rest[:-len(town)].strip(' ,'), town, state, zip_code
+    return rest, BNE_ZIP_TOWNS.get(zip_code, ''), state, zip_code
+
+
+def _bne_line(f):
+    words = _hndr_unname(f['words'])
+    title = ' '.join(f['title'].split())
+    if len(re.findall(r'[A-Za-z]{2,}', words)) < 2:
+        text = title or f"410 IAC {f['rule']}-{f['section']}"
+    else:
+        text = f'{title}: {words}' if title else words
+    if f['repeat']:
+        text = f"{text.rstrip(' .')}. Repeat violation."
+    return text[:LINE_TEXT_MAX]
+
+
+def _bne_record(iid, day, rep):
+    """(record, '', note sentences left out) or (None, why it ships nothing,
+    0); RAISES _BneUnread for a report that does not read."""
+    if not rep['day']:
+        raise _BneUnread('a report date that does not read')
+    if rep['day'] != day:
+        raise _BneUnread("the report's date is not the listed one")
+    if any(f['rule'] == '7-24' for f in rep['findings']):
+        return None, 'a report on the older 7-24 rule', 0
+    key = re.sub(r'[^a-z]', '', rep['purpose'].lower())
+    purpose = next((v for k, v in BNE_PURPOSES if k in key), '') if key else ''
+    if not purpose:
+        raise _BneUnread(f"a purpose the reader does not know: '{rep['purpose'][:40]}'")
+    if purpose not in ('routine', 'followup'):
+        return None, purpose, 0
+    street, town, state, zip_code = _bne_address(rep['address'])
+    if state and state != 'IN':
+        return None, 'an address outside Indiana', 0
+    if not street or not town:
+        raise _BneUnread('an address that does not read')
+    if not rep['name']:
+        raise _BneUnread('a name that does not read')
+    why = _vbh_name_out(rep['name'])
+    if why:
+        return None, why, 0
+    worst, violations = {}, []
+    for f in rep['findings']:
+        tier = HNDR_TIERS.get(f['tier'].lower())
+        if not tier:
+            raise _BneUnread(f"a tier the reader does not know: '{f['tier'][:10]}'")
+        if f['section'] not in worst or HNDR_TIER_RANK[tier] > HNDR_TIER_RANK[worst[f['section']]]:
+            worst[f['section']] = tier
+        text = _bne_line(f)
+        violations.append([classify_violation(text)[0], tier, text])
+    counted = collections_Counter(HNDR_TIERS[f['tier'].lower()] for f in rep['findings'])
+    if rep['counts'] is not None and (counted['priority'], counted['priority_foundation'],
+                                      counted['core']) != rep['counts']:
+        raise _BneUnread("the findings are not the summary's counts")
+    name = _vbh_ship_name(rep['name'])
+    base = {
+        'name': name, 'address': _wm_address(street), 'city': _dvs_case(town) if town.isupper() else town,
+        'state': 'IN', 'zip': zip_code, 'latitude': None, 'longitude': None, 'inspection_date': day,
+        'original_score': None, 'risk_score': None, 'priority_violations': 0,
+        'priority_foundation_violations': 0, 'core_violations': 0, 'total_violations': 0, 'violations': [],
+        'inspection_type': 'Follow-up' if purpose == 'followup' else 'Routine', 'results': '',
+        'source': BNE_SOURCE, 'source_url': BNE_PAGE, 'source_id': f'bne_{iid}', 'metro': BNE_METRO,
+    }
+    fkind = institution_kind(name, '', 'IN')
+    if fkind:
+        base['facility_kind'] = fkind
+    if _kinds_only() and not fkind:
+        return None, 'not a school, hospital or care kitchen (kinds-only run)', 0
+    notes, dropped = _hndr_notes(rep['comments'], BNE_PLAIN_WORDS, BNE_NOTE_DROP_RE)
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    said = ' '.join(rep['comments'] + [f['words'] for f in rep['findings']])
+    if HNDR_CLOSED_RE.search(said) and not (CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said)):
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        base['results'] = 'Closed'
+    base.update({'risk_score': risk, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                 'core_violations': cv, 'total_violations': pv + pfv + cv, 'violations': violations + notes})
+    return base, '', dropped
+
+
+def fetch_boone_in(since_date=None, limit=None):
+    """
+    Fetch food inspections of Boone County IN (Zionsville, Lebanon,
+    Whitestown; see the section notes). Window: since_date, never later than
+    BNE_REREAD_DAYS ago; test mode the last BNE_TEST_WINDOW_DAYS and
+    BNE_TEST_NAMES names; no since and no limit from BNE_HISTORY_START. A
+    backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=BNE_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=BNE_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = BNE_HISTORY_START
+    start = max(start, BNE_HISTORY_START)
+    until = min(_backfill_until('BNE') or '9999-12-31', now.strftime(fmt))   # visits typed into next year
+    log.info(f"Fetching {BNE_GROUP} data (since={start}, until={until}, limit={limit})")
+    session = requests.Session()
+    session.headers.update({'User-Agent': BNE_UA})
+    try:
+        nonce, names = _bne_page(_bne_request(session, 'GET', f'{BNE_PAGE}?ds={int(time.time())}'))
+    except _BneBlocked as e:
+        _hold_window_start(BNE_SOURCE, start, counted=False, key='list')
+        _set_group_status(BNE_GROUP, 'blocked', f'the site refused the search page ({e})')
+        return []
+    except _BneUnread as e:
+        _hold_window_start(BNE_SOURCE, start, counted=False, key='list')
+        _set_group_status(BNE_GROUP, 'error', f'the search page did not read ({e})')
+        return []
+    if not nonce or len(names) < BNE_MIN_NAMES:
+        raise RuntimeError(f"{BNE_GROUP}: the search page lists {len(names)} names"
+                           f"{'' if nonce else ' and no nonce'} (expected {BNE_MIN_NAMES}+)")
+    if limit:
+        names = names[-BNE_TEST_NAMES:]
+    state = {'nonce': nonce, 'blocked': [], 'lock': threading.Lock()}
+
+    def list_job(name):
+        if _past_deadline() or state['blocked']:
+            return ('cut', name, [])
+        try:
+            return ('ok', name, _bne_inspections(_bne_ajax(session, state, {
+                'action': 'get_inspections', 'establishment': name})))
+        except _BneBlocked as e:
+            with state['lock']:
+                state['blocked'].append(str(e))
+            return ('cut', name, [])
+        except _BneUnread as e:
+            return ('download', name, str(e))
+
+    with ThreadPoolExecutor(max_workers=BNE_WORKERS) as pool:
+        listed = list(pool.map(list_job, names))
+    visits, kinds, cut, list_failed = {}, collections_Counter(), 0, []
+    for status, name, rows in listed:
+        if status == 'cut':
+            cut += 1
+            continue
+        if status == 'download':
+            list_failed.append(rows)
+            continue
+        for iid, day, permit in rows:
+            if not (start <= day <= until):
+                continue
+            if not BNE_SHIP_PERMIT_RE.match(permit):
+                kinds[(re.match(r'^[A-Z]+-[A-Z]+', permit.upper()) or [permit[:6] or 'no permit'])[0]] += 1
+                continue
+            visits[iid] = day
+    todo = sorted(visits.items(), key=lambda kv: (kv[1], kv[0]))
+
+    def report_job(item):
+        iid, day = item
+        if _past_deadline() or state['blocked']:
+            return ('cut', iid, day)
+        try:
+            data = _bne_ajax(session, state, {'action': 'get_inspection_pdf', 'inspectionID': str(iid)})
+            pdf = base64.b64decode(str(data.get('pdf_data') or ''), validate=False)
+            if not pdf.startswith(b'%PDF'):
+                raise _BneUnread('an answer that is not a PDF')
+        except _BneBlocked as e:
+            with state['lock']:
+                state['blocked'].append(str(e))
+            return ('cut', iid, day)
+        except (_BneUnread, ValueError) as e:
+            return ('download', iid, day, str(e))
+        try:
+            return ('ok', iid, day) + _bne_record(iid, day, _bne_report(pdf))
+        except _BneUnread as e:
+            return ('unread', iid, day, str(e))
+        except Exception as e:                       # a PDF the reader cannot parse
+            return ('unread', iid, day, type(e).__name__)
+
+    with ThreadPoolExecutor(max_workers=BNE_WORKERS) as pool:
+        answers = list(pool.map(report_job, todo))
+    results, skipped, unread, downloads, dropped = [], collections_Counter(), collections_Counter(), [], 0
+    for ans in answers:
+        if ans[0] == 'cut':
+            cut += 1
+        elif ans[0] == 'download':
+            downloads.append((ans[2], ans[1], ans[3]))
+        elif ans[0] == 'unread':
+            unread[ans[3]] += 1
+        else:
+            _ok, _iid, _day, record, why, n = ans
+            dropped += n
+            if record is None:
+                skipped[why] += 1
+            else:
+                results.append(record)
+    for day, iid, _why in downloads:
+        _hold_freshness(BNE_SOURCE, day, key=str(iid))
+    if list_failed or cut:
+        _hold_window_start(BNE_SOURCE, start, counted=not state['blocked'], key='names')
+    log.info(f"{BNE_GROUP}: {len(names)} names, {len(todo)} food establishment visits since {start}, "
+             f"{len(results)} shipped, {sum(unread.values())} unread, {len(downloads)} reports and "
+             f"{len(list_failed)} names not read, {cut} not tried")
+    if kinds:
+        log.info(f"{BNE_GROUP}: mobile and temporary permits left out: {dict(kinds.most_common(6))}")
+    if skipped:
+        log.info(f"{BNE_GROUP}: visits that ship nothing: "
+                 + '; '.join(f'{n} {why}' for why, n in skipped.most_common(12)))
+    if unread:
+        log.warning(f"{BNE_GROUP}: unread reports: " + '; '.join(f'{n} {why}' for why, n in unread.most_common(6)))
+    if dropped:
+        log.info(f"{BNE_GROUP}: {dropped} comment sentences left out (they may name a person)")
+    total = len(results) + sum(unread.values())
+    if sum(unread.values()) >= BNE_UNREAD_ERROR_MIN and sum(unread.values()) * 2 > total:
+        raise RuntimeError(f"{BNE_GROUP}: {sum(unread.values())} of {total} reports do not read")
+    if state['blocked']:
+        _set_group_status(BNE_GROUP, 'blocked', f"the site refused a request ({state['blocked'][0]})")
+    elif downloads or list_failed or sum(unread.values()) >= BNE_UNREAD_ERROR_MIN:
+        _set_group_status(BNE_GROUP, 'error', f'{len(list_failed)} names and {len(downloads)} reports not '
+                          f'read, {sum(unread.values())} reports that do not read')
+    elif cut:
+        _set_group_status(BNE_GROUP, 'skipped', f'{cut} names or reports cut by the deadline')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not downloads and not cut and until >= now.strftime(fmt):
+        _note_source_lag(BNE_GROUP, newest)
+    log.info(f"{BNE_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
+# ─── ALLEN COUNTY IN (Fort Wayne; the county's inspection search site) ──────
+# The Allen County Department of Health publishes every food, pool and
+# lodging inspection on its own search site, allencountyhealthinspector.
+# acfw.net (a CakePHP app over Accela; no robots.txt: a 404). It answered a
+# Cloudflare 403 to a cloud container on 2026-12-03 and answers again since
+# 2026-12-27; built that day. There is no list of every place: the search
+# (POST /searches/results, 'data[Search][name]' and 'data[Search][address]')
+# matches any part of the name or street and refuses fewer than three
+# characters (a 302 to the home page). So a run asks the street for every
+# three-digit string from 100 to 999 (every house number of 100 or more holds
+# its first three digits) and for common street words (`ALN_SWEEP`), and
+# keeps each food place once (`/searches/inspections_food/<id>`; pools,
+# lodging and tattoo shops are left out). A result shows the name, street and
+# 'Last Routine Inspection: M/D/YYYY'. A place whose last routine visit is in
+# the window has its page read: name, street, 'Town IN ZIP', then each visit
+# type ('Routine Inspection', 'Follow-up Inspection', 'Opening Inspection',
+# 'Preliminary Inspection', 'Other Inspection', 'Complaint') with its visits
+# (date, the details page's id and a count). A routine visit in the window
+# has its details page read: 'Inspection Date', then for a report on the
+# 2025 form (410 IAC 7-26, the FDA form's items) a 'Not In Compliance' list
+# ('16. Food-contact surfaces; cleaned & sanitized Section 307: <the
+# inspector's words>' then 'To be corrected: 90 days', 'Corrected on site'
+# or 'Follow-up required', and one more 'Section <n>: ...' block for each
+# other section cited under the item: each block is its own finding) and an
+# 'In Compliance' list (titles only), then 'Inspection Comments'. The visit list's count is the number of items marked, in and
+# out: a report is read only when its two lists hold that many items and
+# every cited item reads; else it is logged, never held (it reads the same
+# next week). Reports on the older form (410 IAC 7-24: 'Critical' /
+# 'Non-Critical' lists of three-digit sections, before mid-2025) are left
+# out, as Hendricks's are. No score is published: each item and section once
+# at its form item's usual tier (`_floyd_item_tier`), 100 - 5P - 2PF - C.
+# Item 2 (the certified manager) ships a fixed wording: its words name the
+# manager. The site stores a few U+FFFD characters (an apostrophe that was
+# lost): between letters they read as an apostrophe. Only routine
+# visits ship; follow-ups, openings and complaints ship nothing. A line is
+# '<item>: <the words>' plus 'Corrected on site.'; names follow Indiana's
+# rules (`_vbh_name_out`), schools, hospitals and care homes ship tagged.
+# The comments are the inspector's notes (`_hndr_notes`: a sentence that may
+# name someone is left out). Records link the visit's details page. No point
+# (geocoded), `metro` ''.
+ALN_GROUP = 'Allen County IN'
+ALN_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+ALN_SOURCE = 'Allen County Department of Health (IN)'
+ALN_HOST = 'https://allencountyhealthinspector.acfw.net'
+ALN_SEARCH_URL = ALN_HOST + '/searches/results'
+ALN_HISTORY_START = '2025-01-01'
+ALN_REREAD_DAYS = 30
+ALN_TEST_WINDOW_DAYS = 45
+ALN_TEST_PLACES = 20
+ALN_WORKERS = 2
+ALN_DELAY = 0.4
+ALN_TIMEOUT = 60
+ALN_TRIES = 3
+ALN_MIN_PLACES = 1500             # food places the sweep must find (2,081 on 2026-12-27)
+ALN_UNREAD_ERROR_MIN = 20
+ALN_STREET_WORDS = ('Ave', 'Ave.', 'Avenue', 'St.', 'Street', 'Blvd', 'Rd.', 'Road', 'Dr.', 'Drive', 'Way',
+                    'Pkwy', 'Hwy', 'Pike', 'Lane', 'Ln.', 'Ct.', 'Court', 'Trl', 'Trail', 'Pl.', 'Place', 'Cir',
+                    'Plaza', 'Square', 'Center', 'Main', 'Calhoun', 'Wayne', 'Clinton', 'Berry', 'Harrison',
+                    'Broadway', 'Washington', 'Jefferson', 'Coliseum', 'Lafayette', 'Spy Run', 'Columbia')
+ALN_SWEEP = tuple(f'{n:03d}' for n in range(100, 1000)) + ALN_STREET_WORDS
+ALN_RESULT_RE = re.compile(
+    r'<li><a href="/searches/inspections_(\w+)/(\d+)">.*?<h2>(.*?)</h2>\s*<p>(.*?)</p>'
+    r'(?:\s*<p>Last Routine Inspection:\s*(\d{1,2}/\d{1,2}/\d{4})</p>)?', re.S)
+ALN_HEAD_RE = re.compile(r'<p><span style="font-weight: bold;">(.*?)</span><br />(.*?)<br />(.*?)(?:<br />|</p>)', re.S)
+ALN_TOWN_RE = re.compile(r'^(.*?)\s+IN\s+(\d{5})(?:-\d{4})?\s*$')
+ALN_GROUP_RE = re.compile(r"<h4[^>]*>(.*?)</h4>\s*<ul data-role='listview'>(.*?)</ul>", re.S)
+ALN_VISIT_RE = re.compile(r'<li><a href="/searches/details_food/(\d+)">\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*'
+                          r"<span class='ui-li-count'>(\d+)</span>")
+ALN_DATE_RE = re.compile(r'Inspection Date:\s*(\d{1,2})/(\d{1,2})/(\d{4})')
+ALN_ITEM_RE = re.compile(r'<li><p>(.*?)</p></li>', re.S)
+ALN_CITED_RE = re.compile(r'^(\d{1,2})\.\s+(.*?)(?:\s+Section\s+(\d{2,3})\s*:\s*(.*))?$', re.S)
+ALN_OLD_RE = re.compile(r'^\d{3}\s')
+ALN_DUE_RE = re.compile(r'^(?:To be corrected(?: by)?\s*:.*|Corrected on site\.?|Follow-?up (?:inspection )?required\.?)$', re.I)
+ALN_DUE_TAIL_RE = re.compile(r'\s*To be corrected\b[^.]{0,30}\bdays?\b\.?\s*$', re.I)
+ALN_SECTION_SPLIT_RE = re.compile(r'(?:^|(?<=\s))Section\s+(\d{2,3})\s*:\s*')
+ALN_COMMENTS_RE = re.compile(r'<h4>Inspection Comments</h4>\s*<p>(.*?)</p>\s*</div>', re.S)
+ALN_NOTE_DROP_RE = re.compile(
+    r'(?:The )?Report and response sheet (?:were |was )?e-?mailed(?: to [^.]*)?\.?|'
+    r'Note: The Indiana Department of Health Food Protection Division recently announced.*|'
+    r'The proposed new code is based on.*|Regulation changes will be communicated.*|'
+    r'More information will be available at.*', re.I | re.S)
+ALN_PLAIN_WORDS = HNDR_PLAIN_WORDS | frozenset(
+    'allen fort wayne new haven huntertown grabill leo cedarville woodburn monroeville hoagland harlan '
+    'zanesville yoder roanoke ossian acdh idoh observed noted discussed corrected'.split())
+
+
+class _AlnUnread(RuntimeError):
+    """A page that did not answer, or does not read."""
+
+
+class _AlnBlocked(RuntimeError):
+    """The site refused a request (403 / 429 / a challenge page)."""
+
+
+def _aln_text(fragment):
+    """An HTML fragment as plain text, its <br /> breaks as newlines."""
+    t = re.sub(r'<br\s*/?>', '\n', fragment or '')
+    t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', t))
+    t = re.sub(r'(?<=[A-Za-z])\ufffd(?=[A-Za-z])', "'", t).replace('\ufffd', '')   # the site stores a few
+    return '\n'.join(' '.join(line.split()) for line in t.split('\n'))
+
+
+def _aln_request(session, method, url, data=None):
+    last = None
+    for attempt in range(1, ALN_TRIES + 1):
+        time.sleep(ALN_DELAY)
+        try:
+            r = session.request(method, url, data=data, timeout=ALN_TIMEOUT, allow_redirects=False)
+        except requests.RequestException as e:
+            last = f'{type(e).__name__}'
+            time.sleep(3 * attempt)
+            continue
+        if r.status_code in (403, 429) or 'cf-chl' in r.text[:4000] or 'Just a moment' in r.text[:2000]:
+            raise _AlnBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 302 and method == 'POST':
+            return ''                                   # a query the search refuses
+        if r.status_code >= 500:
+            last = f'HTTP {r.status_code}'
+            if 'An Internal Error Has Occurred' in r.text:
+                raise _AlnUnread('the site answered an internal error')
+            time.sleep(3 * attempt)
+            continue
+        if r.status_code != 200:
+            raise _AlnUnread(f'HTTP {r.status_code}')
+        return r.text
+    raise _AlnUnread(f'no answer ({last})')
+
+
+def _aln_results(page):
+    """[(kind, id, name, street, 'YYYY-MM-DD' or '')] of one results page."""
+    out = []
+    for kind, pid, name, street, last in ALN_RESULT_RE.findall(page or ''):
+        day = ''
+        if last:
+            m, d, y = (int(x) for x in last.split('/'))
+            day = f'{y:04d}-{m:02d}-{d:02d}'
+        out.append((kind, pid, _aln_text(name).strip(), _aln_text(street).strip(), day))
+    return out
+
+
+def _aln_place(page):
+    """{'name', 'street', 'town', 'zip', 'visits': [(type, id, day, count)]}."""
+    m = ALN_HEAD_RE.search(page or '')
+    if not m:
+        raise _AlnUnread('a place page whose heading does not read')
+    name, street, townline = (_aln_text(x).strip() for x in m.groups())
+    t = ALN_TOWN_RE.match(townline)
+    visits = []
+    for kind, body in ALN_GROUP_RE.findall(page):
+        kind = _aln_text(kind).strip()
+        for vid, mo, dd, yy, count in ALN_VISIT_RE.findall(body):
+            if yy == '1969':
+                continue                                # no date on the record
+            visits.append((kind, vid, f'{int(yy):04d}-{int(mo):02d}-{int(dd):02d}', int(count)))
+    return {'name': name, 'street': street, 'town': t.group(1).strip() if t else '',
+            'state_line': townline, 'zip': t.group(2) if t else '', 'visits': visits}
+
+
+def _aln_report(page):
+    """{'day', 'form': '7-26' | '7-24' | '', 'cited': [...], 'in': n, 'items': n,
+    'comments': [lines]} of one details page."""
+    m = ALN_DATE_RE.search(page or '')
+    day = ''
+    if m:
+        mo, dd, yy = (int(x) for x in m.groups())
+        day = f'{yy:04d}-{mo:02d}-{dd:02d}'
+    lists = {_aln_text(h).strip().lower(): [_aln_text(x).strip() for x in ALN_ITEM_RE.findall(body)]
+             for h, body in ALN_GROUP_RE.findall(page or '')}
+    cited_raw = lists.get('not in compliance', [])
+    in_items = lists.get('in compliance', [])
+    old = any(k in lists for k in ('critical', 'non-critical', 'non-critical - reoccurrence',
+                                   'critical - reoccurrence'))
+    form = '7-26' if ('not in compliance' in lists or 'in compliance' in lists) else ('7-24' if old else '')
+    cited = []
+    for text in cited_raw:
+        # "<item>. <title> Section <n>: <words> / To be corrected: 90 days", and
+        # one more "Section <n>: ..." block for each other section cited
+        mm = ALN_CITED_RE.match(text.strip())
+        if not mm:
+            raise _AlnUnread('a cited item that does not read')
+        parts = ALN_SECTION_SPLIT_RE.split(text.strip()[len(mm.group(1)) + 1:])
+        title = ' '.join(x.strip() for x in parts[0].split('\n') if x.strip() and not ALN_DUE_RE.match(x.strip()))
+        blocks = list(zip(parts[1::2], parts[2::2])) or [('', '')]
+        for section, chunk in blocks:
+            lines = [x.strip() for x in chunk.split('\n') if x.strip()]
+            due = [x for x in lines if ALN_DUE_RE.match(x)]
+            words = ' '.join(x for x in lines if not ALN_DUE_RE.match(x))
+            cited.append({'item': int(mm.group(1)), 'title': title, 'section': section,
+                          'words': ALN_DUE_TAIL_RE.sub('', words).strip(),
+                          'cos': any(x.lower().startswith('corrected on site') for x in due)})
+    cm = ALN_COMMENTS_RE.search(page or '')
+    comments = [x for x in _aln_text(cm.group(1)).split('\n') if x.strip()] if cm else []
+    return {'day': day, 'form': form, 'cited': cited, 'in': len(in_items),
+            'items': len(cited_raw) + len(in_items), 'comments': comments}
+
+
+ALN_MANAGER_ITEM = 2                  # the certified manager: the words name the person
+
+
+def _aln_line(entry):
+    words = _hndr_unname(entry['words'])
+    item = entry['item']
+    if item == ALN_MANAGER_ITEM:
+        words = 'No valid Certified Food Protection Manager certificate on site'
+    if len(re.findall(r'[A-Za-z]{2,}', words)) < 2:
+        words = (TIPP_SAFE_TITLES.get(item) or TIPP_FORM_TITLES.get(item) or entry['title']
+                 or (f"410 IAC 7-26-{entry['section']}" if entry['section'] else 'Food Code violation'))
+    text = f'{item}: {words}'
+    if entry['cos'] and not re.search(r'\bcorrected\b|\bCOS\b|\bdiscarded\b', words, re.I):
+        text = f"{text.rstrip(' .')}. Corrected on site."
+    return text[:LINE_TEXT_MAX]
+
+
+def _aln_record(place, pid, visit, rep):
+    """(record, '', note sentences left out) or (None, why it ships nothing,
+    0); RAISES _AlnUnread for a report that does not read."""
+    kind, vid, day, count = visit
+    if rep['form'] == '7-24':
+        return None, 'a report on the older 7-24 form', 0
+    if rep['form'] != '7-26':
+        raise _AlnUnread('a report with neither list')
+    if rep['day'] != day:
+        raise _AlnUnread("the report's date is not the listed one")
+    if rep['items'] != count:
+        raise _AlnUnread("the report's items are not the listed count")
+    if any(not 1 <= e['item'] <= 58 for e in rep['cited']):
+        raise _AlnUnread('an item the form does not have')
+    if not place['town'] or not place['street']:
+        return None, 'an address outside Indiana', 0
+    why = _vbh_name_out(place['name'])
+    if why:
+        return None, why, 0
+    name = _vbh_ship_name(place['name'])
+    town = place['town']
+    url = f'{ALN_HOST}/searches/details_food/{vid}'
+    base = {
+        'name': name, 'address': _wm_address(place['street']),
+        'city': _dvs_case(town) if town.isupper() else town, 'state': 'IN', 'zip': place['zip'],
+        'latitude': None, 'longitude': None, 'inspection_date': day, 'original_score': None,
+        'risk_score': None, 'priority_violations': 0, 'priority_foundation_violations': 0,
+        'core_violations': 0, 'total_violations': 0, 'violations': [], 'inspection_type': 'Routine',
+        'results': '', 'source': ALN_SOURCE, 'source_url': url, 'source_id': f'aln_{pid}_{vid}', 'metro': '',
+    }
+    fkind = institution_kind(name, '', 'IN')
+    if fkind:
+        base['facility_kind'] = fkind
+    if _kinds_only() and not fkind:
+        return None, 'not a school, hospital or care kitchen (kinds-only run)', 0
+    worst, violations = {}, []
+    for e in rep['cited']:
+        tier = _floyd_item_tier(e['item'], e['words'] or e['title'])
+        key = (e['item'], e['section'])
+        if key not in worst or HNDR_TIER_RANK[tier] > HNDR_TIER_RANK[worst[key]]:
+            worst[key] = tier
+        text = _aln_line(e)
+        violations.append([classify_violation(text)[0], tier, text])
+    notes, dropped = _hndr_notes(rep['comments'], ALN_PLAIN_WORDS, ALN_NOTE_DROP_RE)
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    said = ' '.join(rep['comments'] + [e['words'] for e in rep['cited']])
+    if HNDR_CLOSED_RE.search(said) and not (CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said)):
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        base['results'] = 'Closed'
+    base.update({'risk_score': risk, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                 'core_violations': cv, 'total_violations': pv + pfv + cv, 'violations': violations + notes})
+    return base, '', dropped
+
+
+def _aln_sweep(session, terms=ALN_SWEEP):
+    """{id: (name, street, last routine day)} of every food place the street
+    sweep finds; RAISES _AlnBlocked / _AlnUnread when the search fails."""
+    places, failed = {}, []
+    for term in terms:
+        try:
+            page = _aln_request(session, 'POST', ALN_SEARCH_URL, data={
+                '_method': 'POST', 'data[Search][name]': '', 'data[Search][address]': term})
+        except _AlnUnread as e:
+            failed.append((term, str(e)))
+            if len(failed) >= 10:
+                raise _AlnUnread(f'the search stopped answering ({e})')
+            continue
+        for kind, pid, name, street, last in _aln_results(page):
+            if kind == 'food':
+                places[pid] = (name, street, last)
+        if _past_deadline():
+            raise _AlnUnread('the deadline passed during the search sweep')
+    if failed:
+        log.warning(f"{ALN_GROUP}: {len(failed)} searches did not answer: "
+                    + ', '.join(t for t, _ in failed[:10]))
+    return places
+
+
+def fetch_allen_in(since_date=None, limit=None):
+    """
+    Fetch food inspections of Allen County IN (Fort Wayne; see the section
+    notes). Window: since_date, never later than ALN_REREAD_DAYS ago; test
+    mode the last ALN_TEST_WINDOW_DAYS, ALN_TEST_PLACES places; no since and
+    no limit from ALN_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=ALN_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=ALN_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = ALN_HISTORY_START
+    start = max(start, ALN_HISTORY_START)
+    until = _backfill_until('ALN') or '9999-12-31'
+    log.info(f"Fetching {ALN_GROUP} data (since={start}, until={until if until < '9999' else 'today'}, limit={limit})")
+    session = requests.Session()
+    session.headers.update({'User-Agent': ALN_UA})
+    try:
+        places = _aln_sweep(session, ALN_SWEEP if not limit else ALN_SWEEP[:60])
+    except _AlnBlocked as e:
+        _hold_window_start(ALN_SOURCE, start, counted=False, key='list')
+        _set_group_status(ALN_GROUP, 'blocked', f'the site refused the search ({e})')
+        return []
+    except _AlnUnread as e:
+        _hold_window_start(ALN_SOURCE, start, counted=False, key='list')
+        _set_group_status(ALN_GROUP, 'error', f'the search did not read ({e})')
+        return []
+    if len(places) < ALN_MIN_PLACES and not limit:
+        raise RuntimeError(f"{ALN_GROUP}: the search sweep found {len(places)} food places "
+                           f"(expected {ALN_MIN_PLACES}+)")
+    # a place's last routine visit is in the window (a backfill chunk also
+    # opens places visited again since: their older visits are on the page)
+    todo = sorted(pid for pid, (_n, _s, last) in places.items() if last and last >= start)
+    if limit:
+        todo = todo[-ALN_TEST_PLACES:]
+    state = {'blocked': [], 'lock': threading.Lock()}
+
+    def job(pid):
+        if _past_deadline() or state['blocked']:
+            return ('cut', pid)
+        try:
+            place = _aln_place(_aln_request(session, 'GET', f'{ALN_HOST}/searches/inspections_food/{pid}'))
+        except _AlnBlocked as e:
+            with state['lock']:
+                state['blocked'].append(str(e))
+            return ('cut', pid)
+        except _AlnUnread as e:
+            return ('download', pid, str(e))
+        out = []
+        for visit in place['visits']:
+            kind, vid, day, _count = visit
+            if not (start <= day <= until):
+                continue
+            if kind.lower() != 'routine inspection':
+                out.append(('skip', f'not graded ({kind})'))
+                continue
+            try:
+                rep = _aln_report(_aln_request(session, 'GET', f'{ALN_HOST}/searches/details_food/{vid}'))
+                out.append(('ok',) + _aln_record(place, pid, visit, rep))
+            except _AlnBlocked as e:
+                with state['lock']:
+                    state['blocked'].append(str(e))
+                return ('cut', pid)
+            except _AlnUnread as e:
+                out.append(('unread', str(e)))
+        return ('done', pid, out)
+
+    with ThreadPoolExecutor(max_workers=ALN_WORKERS) as pool:
+        answers = list(pool.map(job, todo))
+    results, skipped, unread, downloads, cut, dropped = [], collections_Counter(), collections_Counter(), [], 0, 0
+    for ans in answers:
+        if ans[0] == 'cut':
+            cut += 1
+        elif ans[0] == 'download':
+            downloads.append(ans[2])
+        else:
+            for got in ans[2]:
+                if got[0] == 'skip':
+                    skipped[got[1]] += 1
+                elif got[0] == 'unread':
+                    unread[got[1]] += 1
+                else:
+                    _ok, record, why, n = got
+                    dropped += n
+                    if record is None:
+                        skipped[why] += 1
+                    else:
+                        results.append(record)
+    if downloads or cut:
+        _hold_window_start(ALN_SOURCE, start, counted=not state['blocked'], key='places')
+    log.info(f"{ALN_GROUP}: {len(places)} food places found, {len(todo)} with a routine visit since {start}, "
+             f"{len(results)} inspections shipped, {sum(unread.values())} unread, {len(downloads)} places not "
+             f"read, {cut} not tried")
+    if skipped:
+        log.info(f"{ALN_GROUP}: visits that ship nothing: "
+                 + '; '.join(f'{n} {why}' for why, n in skipped.most_common(12)))
+    if unread:
+        log.warning(f"{ALN_GROUP}: unread reports: " + '; '.join(f'{n} {why}' for why, n in unread.most_common(6)))
+    if dropped:
+        log.info(f"{ALN_GROUP}: {dropped} comment sentences left out (they may name a person)")
+    total = len(results) + sum(unread.values())
+    if sum(unread.values()) >= ALN_UNREAD_ERROR_MIN and sum(unread.values()) * 2 > total:
+        raise RuntimeError(f"{ALN_GROUP}: {sum(unread.values())} of {total} reports do not read")
+    if state['blocked']:
+        _set_group_status(ALN_GROUP, 'blocked', f"the site refused a request ({state['blocked'][0]})")
+    elif downloads or sum(unread.values()) >= ALN_UNREAD_ERROR_MIN:
+        _set_group_status(ALN_GROUP, 'error', f'{len(downloads)} place pages not read and '
+                          f'{sum(unread.values())} reports that do not read')
+    elif cut:
+        _set_group_status(ALN_GROUP, 'skipped', f'{cut} places cut by the deadline')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not downloads and not cut and until >= '9999':
+        _note_source_lag(ALN_GROUP, newest)
+    log.info(f"{ALN_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── MORGAN COUNTY IN (Martinsville; Inspect2Go, one report PDF per visit)
 #
 # The Health Department's Inspect2Go public portal (morgan.inspect2go33.com,
@@ -91470,7 +92881,11 @@ def main():
         socrata_jobs['Florida'] = _florida
     if 'nys' in args.cities or 'newyorkstate' in args.cities:
         def _nys():
-            data = fetch_nys(since_date=api_since('NY State'), limit=record_limit)
+            # A history load reads its whole window (rows are per cited item,
+            # about 2.6 a visit); a weekly read keeps a cap.
+            data = fetch_nys(since_date=api_since('NY State'),
+                             limit=None if args.since_date and args.mode != 'test'
+                             else (record_limit * 4 if record_limit else None))
             geocode_missing_coords(data)
             return data
         socrata_jobs['NY State'] = _nys
@@ -91630,6 +93045,8 @@ def main():
             (('portercounty', 'valparaiso'), PTR_GROUP, fetch_porter_in),
     (('hendricks', 'hendrickscounty'), HNDR_GROUP, fetch_hendricks_in),
             (('floydcounty', 'newalbany'), FLOYD_GROUP, fetch_floyd_in),
+            (('allencounty', 'fortwayne', 'allenin'), ALN_GROUP, fetch_allen_in),
+            (('boonein', 'zionsville', 'lebanonin'), BNE_GROUP, fetch_boone_in),
             (('morgancountyin', 'martinsville'), MGN_GROUP, fetch_morgan_in),
             (('kitsap', 'kitsapcounty', 'bremerton'), KIT_GROUP, fetch_kitsap),
             (('adair', 'kirksville'), ADR_GROUP, fetch_adair),
@@ -91719,6 +93136,7 @@ def main():
             (('columbus', 'columbusoh', 'worthington'), EC_SITES['columbus']['group'], fetch_columbus),
             (('lakeil', 'waukegan'), LAKE_GROUP, fetch_lake_il),
             (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj),
+            (('sussexnj', 'newtonnj', 'spartanj'), SSX_GROUP, fetch_sussex_nj),
             (('kankakee', 'kankakeeil'), KK_GROUP, fetch_kankakee),
             (('birmingham', 'jeffersoncountyal'), JCDH_GROUP, fetch_jefferson_al),
             (('baltimore', 'baltimorecity'), BAL_GROUP, fetch_baltimore),

@@ -35,6 +35,18 @@ FACILITIES = [
     {'attributes': {'Facility_ID': 'FA4', 'Facility_Name': 'SAMPLE SUBS',
                     'Facility_Address': '195 Blue Ravine Rd Ste 700, Folsom 95630'},
      'geometry': {'x': -121.15, 'y': 38.66}},
+    {'attributes': {'Facility_ID': 'FA5', 'Facility_Name': 'SAMPLE PHO',
+                    'Facility_Address': '55 Stockton Blvd, Sacramento 95824'},
+     'geometry': {'x': -121.44, 'y': 38.51}},
+    {'attributes': {'Facility_ID': 'FA6', 'Facility_Name': 'SAMPLE HOTEL',
+                    'Facility_Address': '66 Arden Way, Sacramento 95815'},
+     'geometry': {'x': -121.42, 'y': 38.60}},
+    {'attributes': {'Facility_ID': 'FA7', 'Facility_Name': 'SAMPLE TAVERN',
+                    'Facility_Address': '77 J St, Sacramento 95814'},
+     'geometry': {'x': -121.49, 'y': 38.58}},
+    {'attributes': {'Facility_ID': 'FA8', 'Facility_Name': 'SAMPLE CHURCH',
+                    'Facility_Address': '88 Micron Ave, Sacramento 95827'},
+     'geometry': {'x': -121.33, 'y': 38.55}},
 ]
 VISITS = [
     ('FA1', DAY, 'ROUTINE', 'PASS'),
@@ -49,14 +61,40 @@ VISITS = [
     ('FA4', '2026-11-02', 'FOLLOW-UP', 'PASS'),        # closed and reopened that day
     ('FA4', '2025-12-30', 'FOLLOW-UP', 'CLOSED'),
     ('FA4', '2026-01-03', 'FOLLOW-UP', 'REINSTATEMENT OF PERMIT FOLLOWING SUSPENSION'),
+    # The layer also files a facility's stormwater and pool reports under its
+    # food permit (2026-12-27): a stormwater ROUTINE the day of a food follow-up,
+    ('FA5', '2026-06-01', 'ROUTINE', 'CLOSED'),
+    ('FA5', '2026-06-04', 'ROUTINE', 'MINOR VIOLATIONS', 'SW-5'),
+    ('FA5', '2026-06-04', 'FOLLOW-UP', 'PASS', 'FU-5'),
+    # a pool suspended the day of a food routine, and a pool suspended alone,
+    ('FA6', '2026-07-01', 'ROUTINE', 'SUSPENSION OF PERMIT TO OPERATE'),
+    ('FA6', '2026-07-08', 'FOLLOW-UP', 'REINSTATEMENT OF PERMIT FOLLOWING SUSPENSION'),
+    ('FA6', '2026-07-20', 'FOLLOW-UP', 'PASS'),
+    ('FA6', '2026-08-03', 'ROUTINE', 'PASS', 'FOOD-6'),
+    ('FA6', '2026-08-03', 'ROUTINE', 'SUSPENSION OF PERMIT TO OPERATE', 'POOL-6'),
+    # two food reports of one day, a satellite facility's own report (no placard)
+    ('FA7', '2026-09-09', 'ROUTINE', 'CONDITIONAL PASS', 'KITCHEN-7'),
+    ('FA7', '2026-09-09', 'ROUTINE', 'PASS', 'BAR-7'),
+    ('FA8', '2026-10-10', 'ROUTINE', 'MINOR VIOLATIONS', 'SAT-8'),
+    # a food routine the county left with no placard result, beside a stormwater report
+    ('FA7', '2026-11-19', 'ROUTINE', 'NOT APPLICABLE', 'NA-7'),
+    ('FA7', '2026-11-19', 'ROUTINE', 'IN COMPLIANCE', 'SW-7'),
 ]
+PRINTABLE = 'https://inspections.myhealthdepartment.com/sacramento/print/?task=getPrintable&path=sacramento&pKey={}'
+GUIDS = {'SW-5': '5D7E0A3C-0000-4000-8000-000000000005', 'FU-5': '5D7E0A3C-0000-4000-8000-0000000000F5',
+         'FOOD-6': '6D7E0A3C-0000-4000-8000-000000000006', 'POOL-6': '6D7E0A3C-0000-4000-8000-0000000000B6',
+         'KITCHEN-7': '7D7E0A3C-0000-4000-8000-000000000007', 'BAR-7': '7D7E0A3C-0000-4000-8000-0000000000B7',
+         'SAT-8': '8D7E0A3C-0000-4000-8000-000000000008', 'NA-7': '7D7E0A3C-0000-4000-8000-0000000000A7',
+         'SW-7': '7D7E0A3C-0000-4000-8000-0000000000C7'}
 
 
 def _layer(url, where=None, out_fields=None, **kw):
     if url.endswith('/0'):
         return FACILITIES * 1200           # past SACP_MIN_FACILITIES; the index keeps them apart by id
     return [{'attributes': {'Facility_ID': f, 'Inspection_Date': _ms(d), 'Inspection_Type': t,
-                            'Inspection_Result': r}} for f, d, t, r in VISITS
+                            'Inspection_Result': r,
+                            'Inspection_Report': PRINTABLE.format(GUIDS[g[0]]) if g else None}}
+            for f, d, t, r, *g in VISITS
             if f"'{d[:4]}-01-01'" in (where or '')]
 
 
@@ -72,7 +110,7 @@ def _row(name, street, city='SACRAMENTO ', day=DAY, **kw):
 class Base(unittest.TestCase):
 
     def setUp(self):
-        dp._SACP_LAYER.update(facilities=None, years={}, days={})
+        dp._SACP_LAYER.update(facilities=None, years={}, days={}, reports={})
         for target, value in ((dp, '_arcgis_query_all'),):
             p = mock.patch.object(target, value, side_effect=_layer)
             p.start()
@@ -81,7 +119,7 @@ class Base(unittest.TestCase):
             'samplegoneplace|77|sacramento': ['Sample Gone Place', '77 K St Ste 1', 'Sacramento']})
         p.start()
         self.addCleanup(p.stop)
-        self.addCleanup(lambda: dp._SACP_LAYER.update(facilities=None, years={}, days={}))
+        self.addCleanup(lambda: dp._SACP_LAYER.update(facilities=None, years={}, days={}, reports={}))
 
     def place(self, *a, **kw):
         row = _row(*a, **kw)
@@ -147,10 +185,95 @@ class PlaceTests(Base):
         self.assertEqual((r['name'], r['address'], r['city']), ('Sample New Cafe', '5 Front St', 'Elk Grove'))
 
     def test_a_short_layer_stops_the_read(self):
-        dp._SACP_LAYER.update(facilities=None, years={}, days={})
+        dp._SACP_LAYER.update(facilities=None, years={}, days={}, reports={})
         with mock.patch.object(dp, '_arcgis_query_all', return_value=FACILITIES):
             with self.assertRaises(RuntimeError):
                 dp._sacp_facilities()
+
+
+class OtherReportsTests(Base):
+    """The layer lists a facility's stormwater and pool reports beside its
+    food inspections, with words of their own; the portal lists only food."""
+
+    def test_a_stormwater_routine_never_makes_a_food_follow_up_a_routine_visit(self):
+        visits = dp._sacp_visits(2026)
+        self.assertEqual(visits[('FA5', '2026-06-04')], ('FOLLOW-UP', 'PASS', False))
+        # found by its day alone, and by its own id
+        r = self.place('SAMPLE PHO', '55 Stockton Blvd', day='2026-06-04')
+        self.assertEqual((r['_sacp']['type'], r['_sacp']['result']), ('FOLLOW-UP', 'PASS'))
+        r = self.place('SAMPLE PHO', '55 Stockton Blvd', day='2026-06-04', inspectionID=GUIDS['FU-5'].lower())
+        self.assertEqual((r['_sacp']['type'], r['_sacp']['result'], r['_sacp']['prior']),
+                         ('FOLLOW-UP', 'PASS', ('2026-06-01', 'CLOSED')))
+
+    def test_a_pools_suspension_is_never_the_kitchens_closure(self):
+        visits = dp._sacp_visits(2026)
+        # the day of a food routine: the routine, not closed
+        self.assertEqual(visits[('FA6', '2026-08-03')], ('ROUTINE', 'PASS', False))
+        # a pool suspended or reinstated alone: no kitchen visit that day
+        self.assertNotIn(('FA6', '2026-07-01'), visits)
+        self.assertNotIn(('FA6', '2026-07-08'), visits)
+        # so a food follow-up after it is not "after a closure"
+        self.assertIsNone(dp._sacp_prior('FA6', '2026-07-20'))
+        r = self.place('SAMPLE HOTEL', '66 Arden Way', day='2026-08-03', inspectionID=GUIDS['FOOD-6'])
+        self.assertEqual((r['_sacp']['result'], r['_sacp']['reopened']), ('PASS', False))
+        out = dp._sacp_post([dict(r, risk_score=96, original_score=96,
+                                  violations=[['core', 'x', '40: Wet wiping cloths on counter.']])], 'Sacramento County')
+        self.assertEqual([x['risk_score'] for x in out], [96])
+
+    def test_each_report_takes_its_own_result(self):
+        visits = dp._sacp_visits(2026)
+        self.assertEqual(visits[('FA7', '2026-09-09')], ('ROUTINE', 'CONDITIONAL PASS', False))
+        r = self.place('SAMPLE TAVERN', '77 J St', day='2026-09-09', inspectionID=GUIDS['BAR-7'])
+        self.assertEqual(r['_sacp']['result'], 'PASS')
+        r = self.place('SAMPLE TAVERN', '77 J St', day='2026-09-09', inspectionID=GUIDS['KITCHEN-7'])
+        self.assertEqual(r['_sacp']['result'], 'CONDITIONAL PASS')
+        # an id of another day or another facility is not this report's
+        r = self.place('SAMPLE TAVERN', '77 J St', day='2026-09-09', inspectionID=GUIDS['SAT-8'])
+        self.assertEqual(r['_sacp']['result'], 'CONDITIONAL PASS')
+
+    def test_a_satellite_facilitys_own_report_has_no_placard_and_is_still_a_visit(self):
+        visits = dp._sacp_visits(2026)
+        self.assertEqual(visits[('FA8', '2026-10-10')], ('ROUTINE', 'MINOR VIOLATIONS', False))
+        r = self.place('SAMPLE CHURCH', '88 Micron Ave', day='2026-10-10', inspectionID=GUIDS['SAT-8'])
+        self.assertEqual((r['_sacp']['listed'], r['_sacp']['type'], r['_sacp']['result']),
+                         (True, 'ROUTINE', 'MINOR VIOLATIONS'))
+
+    def test_a_routine_left_without_a_placard_result_reads_as_its_day_did(self):
+        # graded as the day's routine, as before the join (not dropped as 'none')
+        r = self.place('SAMPLE TAVERN', '77 J St', day='2026-11-19', inspectionID=GUIDS['NA-7'])
+        self.assertEqual((r['_sacp']['type'], r['_sacp']['result']), ('ROUTINE', 'IN COMPLIANCE'))
+        out = dp._sacp_post([dict(r, risk_score=96, original_score=96,
+                                  violations=[['core', 'x', '40: Wet wiping cloths on counter.']])], 'Sacramento County')
+        self.assertEqual([x['risk_score'] for x in out], [96])
+
+    def test_the_report_id_is_read_from_the_printable_link(self):
+        self.assertEqual(dp._sacp_report_key(PRINTABLE.format(GUIDS['SW-5'].lower())), GUIDS['SW-5'])
+        self.assertEqual(dp._sacp_report_key(' ' + GUIDS['SW-5'].lower()), GUIDS['SW-5'])
+        self.assertEqual(dp._sacp_report_key(None), '')
+
+
+class LayerReaderTests(unittest.TestCase):
+    """fetch_sacramento, the layer's own reader (retired 2026-12-24, kept for
+    a by-hand run): a day's placard result, never a stormwater or pool report."""
+
+    def test_a_day_ships_its_placard_result_and_a_day_without_one_ships_nothing(self):
+        rows = [('FA5', '2026-06-04', 'ROUTINE', 'MINOR VIOLATIONS'), ('FA5', '2026-06-04', 'FOLLOW-UP', 'PASS'),
+                ('FA6', '2026-07-01', 'ROUTINE', 'SUSPENSION OF PERMIT TO OPERATE'),
+                ('FA8', '2026-10-10', 'ROUTINE', 'IN COMPLIANCE'),
+                ('FA7', '2026-09-09', 'ROUTINE', 'PASS'), ('FA7', '2026-09-09', 'ROUTINE', 'CONDITIONAL PASS')]
+
+        def layer(url, where=None, out_fields=None, **kw):
+            if url.endswith('/0'):
+                return FACILITIES
+            return [{'attributes': {'Facility_ID': f, 'Inspection_Date': _ms(d), 'Inspection_Type': t,
+                                    'Inspection_Result': r}} for f, d, t, r in rows]
+        with mock.patch.object(dp, '_arcgis_query_all', side_effect=layer):
+            out = {r['source_id']: r for r in dp.fetch_sacramento('2026-01-01')}
+        self.assertEqual(sorted(out), ['sac_FA5_2026-06-04', 'sac_FA7_2026-09-09'])
+        self.assertEqual((out['sac_FA5_2026-06-04']['inspection_type'], out['sac_FA5_2026-06-04']['results'],
+                          out['sac_FA5_2026-06-04']['risk_score']), ('FOLLOW-UP', 'Pass', 100))
+        self.assertEqual((out['sac_FA7_2026-09-09']['results'], out['sac_FA7_2026-09-09']['risk_score']),
+                         ('Conditional Pass', 70))
 
 
 class LineTests(unittest.TestCase):

@@ -91,7 +91,8 @@ HEAVY = {'maricopa': 60, 'oklahoma': 60, 'saltlake': 50, 'baltimore': 25,
          'kentucky': 20, 'alabama': 20, 'northcarolina': 30, 'louisiana': 40,
          'georgia': 30, 'healthspacewi': 45, 'kankakee': 10, 'houston': 30,
          'florida': 25, 'pennsylvania': 20, 'snohomish': 15, 'anchorage': 15,
-         'ventura': 20, 'newhampshire': 10, 'michigan': 20, 'oregoncounties': 20}
+         'ventura': 20, 'newhampshire': 10, 'michigan': 20, 'oregoncounties': 20,
+         'allencounty': 15, 'boonein': 75}
 WINDOW_DAYS = 3                 # fewest days read per unit, ending at its latest shipped day
 MAX_WINDOW_DAYS = 28            # a small town is read back this far for a sample
 INSPECTIONS_PER_PLACE_DAY = 0.005   # about two inspections a place a year
