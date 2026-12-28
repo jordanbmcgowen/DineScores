@@ -3069,13 +3069,22 @@ read yet. The ones worth building next:
   <name>)"), none of which the sitewide scrub caught (it wants a clue right
   beside a name). The observation and location (never the form's title)
   pass through `_hou_unname` (the config's `comment_fn`, a hook of
-  `_hh_violations`): the sitewide scrub, then the strict net
-  `mark_unknown_names(..., HOU_PLAIN_WORDS, scanned=True)` (scanned for the
-  comments typed in capitals), then `_hou_name_lists`: a bracket of short
-  items with one marked has them all marked ("(<name>, German, <name>)").
-  On that month it changed the 14 comments with a name and nothing else;
-  a brand or street it does not know reads '[name]' (Mae Ploy curry paste:
-  first names that are brands stay off `HOU_PLAIN_WORDS`). Tests:
+  `_hh_violations`; `_hh_strict_unname` does the work): the sitewide scrub,
+  a first name with a last initial ("<name> V,"), then the strict net
+  `mark_unknown_names(..., HOU_PLAIN_WORDS)`, where a word in capitals stays
+  when the Census lists lack it and it has four letters or fewer or is one
+  slip from a plain word (NOT `scanned`, which lets a typed six-letter
+  name one slip from a word through), then `_hou_name_lists`: a bracket
+  of short items with one marked has them all marked ("(<name>, German,
+  <name>)"). On that month it changed the 14 comments with a name and
+  nothing else; a brand, street or typing slip it does not know reads
+  '[name]' (Mae Ploy curry paste: first names that are brands stay off
+  `HOU_PLAIN_WORDS`). **Wichita Falls** (`_wfalls_unname`,
+  `WFALLS_PLAIN_WORDS`, the same hook) since 2026-12-28 too: about 40
+  people in 45 of its 4,473 stored comments since 2024-08 ("Employees <a>,
+  <b>, <c> could not provide", "UPDATE: <name> via phone stated"). The
+  other portal tenants sampled that day (Pima, Lubbock, Mesquite, Alameda,
+  Kent, Lincoln, Southwest District ID; 120 places each) showed none. Tests:
   `python3 -m unittest tests.test_houston_portal`.
 - **Austin's addresses carry the state and ZIP since about December 2026;
   the id is the street and town without them.** The dataset (`ecmv-9xxi`, a
