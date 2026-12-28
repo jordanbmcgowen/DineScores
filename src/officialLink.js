@@ -144,10 +144,13 @@ export const SEARCH_PAGES = new Set([
   'https://eriecountypa.gov/food-facility-inspection-reports',
   // Michigan Agriculture (MiSafe): a corrected follow-up links the search page; graded visits link their report PDF
   'https://www2.mda.state.mi.us/MiSafe/Default',
-  // YourFoodSafety (Mahoning, Greene, Sandusky counties OH): one search page per county, no page per inspection
+  // YourFoodSafety (Mahoning, Greene, Sandusky, Mercer, Ashland, Hocking counties OH): one search page per county, no page per inspection
   'https://www.yourfoodsafety.com/mahoning',
   'https://www.yourfoodsafety.com/greene',
   'https://www.yourfoodsafety.com/sandusky',
+  'https://www.yourfoodsafety.com/merceroh',
+  'https://www.yourfoodsafety.com/ashland',
+  'https://www.yourfoodsafety.com/hchd',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',

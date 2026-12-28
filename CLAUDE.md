@@ -309,6 +309,12 @@ and Mahoning County OH (Boardman, Austintown, Canfield, Struthers, Poland;
 not Youngstown proper), Greene County OH (Xenia, Beavercreek, Fairborn) and
 Sandusky County OH (Fremont, Clyde; each county's YourFoodSafety site,
 visits since 2024, since 2026-12-22)
+and Mercer County OH (Celina, Coldwater, St. Henry, Fort Recovery), Ashland
+County OH (Ashland, Loudonville) and Hocking County OH (Logan, Laurelville;
+the same YourFoodSafety site, since 2026-12-27)
+and Jefferson County WI (Fort Atkinson, Watertown, Jefferson, Lake Mills,
+Johnson Creek, Ixonia; the county and Watertown consortium's HealthSpace
+pages, since 2026-12-27)
 and the Farmington Valley CT (Avon, Simsbury, Farmington, Canton, Granby,
 East Granby, New Hartford, Barkhamsted; the Health District's ratings by
 town, ratings only, since 2026-12-22)
@@ -5725,7 +5731,10 @@ read yet. The ones worth building next:
   lists it (two reports on 2026-12-13): a report that matches the history
   once that code is left out is read (`HSP_UNCOUNTED_CODE_RE`), and the
   line still ships, as core. Sample (2026-11-12 on, eight departments): 152
-  routine inspections, A 97, B 41, C 11, F 3.
+  routine inspections, A 97, B 41, C 11, F 3. A client named for two places
+  escapes a sweep of county names: the Jefferson County / City of Watertown
+  consortium is `wi/JeffersonWatertown/web.nsf`, found and added 2026-12-27
+  (367 facilities; Sept 1 to Dec 27: 53 routine visits, 41 at 100).
 - **Kentucky is a snapshot list with the state's score and the cited
   items' titles, mixed with every other program.** `fetch_kentucky`
   (`public.cdpehs.com/KYEnvPBL`, `?COUNTY=<alphabetical number>`, one GET
@@ -9386,6 +9395,13 @@ read yet. The ones worth building next:
   licences, 183 records (Mahoning 140, Greene 43), A 130, B 34, C 7, F 2,
   10 corrected follow-ups, none unread. Tests: `tests/test_yourfoodsafety.py`
   (markup in the site's shape, made-up places).
+  Since 2026-12-27 also Mercer County Health District (slug `merceroh`),
+  Ashland County Health Department (`ashland`) and Hocking County Health
+  Department (`hchd`): the 2026-12-22 sweep asked for county names only, and
+  these use their department's short name. Slugs `merceroh` / `celinaoh` /
+  `ashlandoh` / `hockingoh` / `loganoh`. Trial (2026-01-01 to 12-27): 373
+  records (Mercer 59, newest 2026-12-07; Ashland 233, newest 2026-08-19;
+  Hocking 81, newest 2026-07-09: the two post late or in batches).
 - **The Farmington Valley Health District CT posts a rating per inspection
   on a page per town; a rating ships as the middle of its band.**
   `fetch_fvhd` (`FVHD_`, group 'Farmington Valley Health District CT', slugs

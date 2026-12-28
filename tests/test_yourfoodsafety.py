@@ -126,6 +126,27 @@ class YourFoodSafetyTest(unittest.TestCase):
         got, why = P._yfs_place(places[1])
         self.assertIsNone(got)
 
+    def test_counties_added_2026_12_27(self):
+        # Mercer, Ashland and Hocking (slug 'hchd') joined on 2026-12-27:
+        # each has its own source label and its county page is the page a
+        # record and an ungraded follow-up link.
+        for slug, label in (('merceroh', 'Mercer County Health District (OH)'),
+                            ('ashland', 'Ashland County Health Department (OH)'),
+                            ('hchd', 'Hocking County Health Department (OH)')):
+            self.assertEqual(P.YFS_COUNTIES[slug], label)
+            self.assertIn(label, P.YFS_SOURCES)
+            self.assertIn(f'https://www.yourfoodsafety.com/{slug}/', P.YFS_PAGES)
+            self.assertIn(f'https://www.yourfoodsafety.com/{slug}/', P.FOLLOWUP_DATASET_URLS)
+        self.assertEqual(len(set(P.YFS_COUNTIES.values())), len(P.YFS_COUNTIES))
+
+
+class HealthSpaceClientsTests(unittest.TestCase):
+    def test_jefferson_watertown(self):
+        # The Jefferson County / Watertown consortium's HealthSpace client
+        # (added 2026-12-27) is its own source.
+        self.assertIn('wi/JeffersonWatertown/web.nsf', P.HSP_CLIENTS)
+        self.assertIn('Jefferson County Environmental Public Health Consortium (WI)', P.HSP_SOURCES)
+
 
 if __name__ == '__main__':
     unittest.main()

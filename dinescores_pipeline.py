@@ -55931,6 +55931,11 @@ HSP_CLIENTS = {
     'wi/Langlade/web.nsf': ('Langlade County Health Department', ''),
     'wi/Florence/web.nsf': ('Florence County Health Department', ''),
     'wi/REHA/Web.nsf': ('Rural Environmental Health Alliance', ''),
+    # Jefferson County and the City of Watertown inspect together as one
+    # consortium (Fort Atkinson, Jefferson, Lake Mills, Watertown, Johnson
+    # Creek); its client is named for both, so a sweep of county names
+    # missed it until 2026-12-27.
+    'wi/JeffersonWatertown/web.nsf': ('Jefferson County Environmental Public Health Consortium', ''),
 }
 HSP_SOURCES = frozenset(dept + HSP_SOURCE_SUFFIX for dept, _ in HSP_CLIENTS.values())
 HSP_TIMEOUT = 60
@@ -63667,7 +63672,7 @@ def fetch_allegheny(since_date=None, limit=None):
     return results
 
 
-# ─── YOURFOODSAFETY OHIO COUNTIES (Mahoning, Greene, Sandusky) ──────────────
+# ─── YOURFOODSAFETY OHIO COUNTIES (Mahoning, Greene, Sandusky, Mercer, Ashland, Hocking)
 # Three Ohio county health districts publish every food inspection on The
 # Baldwin Group's YourFoodSafety site (www.yourfoodsafety.com/<county>/; the
 # host has no robots.txt), found 2026-12-22 by asking the host for every
@@ -63676,7 +63681,10 @@ def fetch_allegheny(since_date=None, limit=None):
 # has its own department and posts nothing), Greene County Public Health
 # (Xenia, Beavercreek, Fairborn, Yellow Springs) and Sandusky County Health
 # Department (Fremont, Clyde). Holmes County is on the site too, last
-# uploaded 2026-01-14: not read. Built 2026-12-22.
+# uploaded 2026-01-14: not read. Built 2026-12-22. Mercer County Health
+# District (slug 'merceroh'), Ashland County and Hocking County ('hchd')
+# were found on 2026-12-27 by trying the departments' own short names (the
+# 2026-12-22 sweep asked for county names only).
 # The page is a form whose script posts to YourFoodSafetyServices.php
 # ('Remote=1&FunctionName=...'); the answer is a list of UPDATE commands
 # carrying HTML. SearchForPlaces with plShowInspectionOnly and a date range
@@ -63717,6 +63725,13 @@ YFS_COUNTIES = {
     'mahoning': 'Mahoning County Public Health (OH)',
     'greene': 'Greene County Public Health (OH)',
     'sandusky': 'Sandusky County Health Department (OH)',
+    # Added 2026-12-27: Mercer County (Celina, Coldwater, St. Henry, Fort
+    # Recovery), Ashland County (Ashland, Loudonville; newest visit late
+    # August 2026 when added) and Hocking County (Logan; slug 'hchd', newest
+    # visits July-August 2026).
+    'merceroh': 'Mercer County Health District (OH)',
+    'ashland': 'Ashland County Health Department (OH)',
+    'hchd': 'Hocking County Health Department (OH)',
 }
 YFS_SOURCES = frozenset(YFS_COUNTIES.values())
 YFS_PAGES = frozenset(YFS_HOST + slug + '/' for slug in YFS_COUNTIES)
@@ -90161,7 +90176,8 @@ def main():
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
             (('ohioaccela', 'franklincountyoh', 'warrencountyoh', 'springfieldoh'), OHA_GROUP,
              fetch_ohio_accela),
-            (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh'),
+            (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh',
+              'merceroh', 'celinaoh', 'ashlandoh', 'hockingoh', 'loganoh'),
              YFS_GROUP, fetch_yourfoodsafety),
             (('fvhd', 'farmingtonvalley', 'farmingtonct', 'simsbury', 'avonct'), FVHD_GROUP, fetch_fvhd),
     (('erieny', 'buffalo', 'eriecountyny'), ERNY_GROUP, fetch_erie_ny),
