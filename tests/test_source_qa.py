@@ -585,6 +585,30 @@ class CompareSiteTest(unittest.TestCase):
         self.assertEqual([x['i'] for x in q.namesakes(r, 'self', found)], ['a1'])
 
 
+class CountedNotesTest(unittest.TestCase):
+    def test_notes_jev_counted_are_not_a_score_difference(self):
+        # Jev counts a note that records a problem as a finding and takes its
+        # points off; the audit reads with Jev off (Tacoma, 2026-11-23: 100
+        # read, 98 on the site, one note counted as priority foundation)
+        note = 'Observed borderline temperatures in the walk-in cooler.'
+        r = record(lines=[], risk_score=100)
+        r['violations'] = [['note', 'note', note]]
+        site = {'date': '2026-11-03', 'type': 'Routine', 'rs': 98,
+                'v': [['note', 'note-priority_foundation', note]]}
+        flags = q.compare_site(r, [site], DP, '2026-11-20')[0]
+        self.assertEqual([f[:2] for f in flags], [('info', 'notes_counted')])
+        # a score the counted notes do not explain still fails
+        site['rs'] = 95
+        flags = q.compare_site(r, [site], DP, '2026-11-20')[0]
+        self.assertEqual([f[:2] for f in flags], [('fail', 'score_differs')])
+        self.assertIn('note(s) counted', flags[0][2])
+        # a counted note the read does not ship as a note is not taken off
+        r['violations'] = [['other', 'core', note]]
+        site['rs'] = 98
+        kinds = [f[1] for f in q.compare_site(r, [site], DP, '2026-11-20')[0]]
+        self.assertIn('score_differs', kinds)
+
+
 class CheckUnitTest(unittest.TestCase):
     def page(self, name, day, body, n):
         footer = ('The department posts every routine inspection within thirty days of the visit '
@@ -675,6 +699,33 @@ class CheckUnitTest(unittest.TestCase):
         kinds = {f[1] for f in chk['results'][0]['flags']}
         self.assertIn('missing_on_site', kinds)
         self.assertEqual(chk['verdict'], 'fail')
+
+    def test_reports_sharing_one_key_are_compared_as_the_one_stored(self):
+        # San Francisco's dataset gives two rows of one permit and day one key
+        # (no type, no id): D1 stores the worse under it, by design
+        clean = record(name='Prive', day='2026-11-01', source_id='06762877_2026-11-01', risk_score=100,
+                       inspection_type='')
+        worse = record(name='Prive', day='2026-11-01', source_id='06762877_2026-11-01', risk_score=98,
+                       inspection_type='', lines=['Maintain nonfood contact surfaces clean'])
+        only = record(name='Prive', day='2026-11-01', source_id='06762877_2026-11-01', risk_score=100,
+                      inspection_type='', lines=['Hand sink blocked by a mop bucket'])
+        row = {'date': '2026-11-01', 'type': '', 'rs': 98, 'v': [{'text': 'Maintain nonfood contact surfaces clean'}]}
+        merged = q.same_key_merges({'rid1': [clean, worse]}, DP)
+        self.assertIs(merged.get(id(clean)), worse)
+        self.assertNotIn(id(worse), merged)
+        chk = q.check_unit(UNIT, [clean, worse], [], DP, allow={}, site='https://site.example',
+                           settled='2026-11-20', fetch_history=lambda rid, site: [row],
+                           fetch_search=lambda name, site: [])
+        kinds = {f[1]: f[0] for res in chk['results'] for f in res['flags']}
+        self.assertNotIn('score_differs', kinds)
+        self.assertNotIn('line_not_in_source', kinds)
+        self.assertEqual(kinds.get('same_key_report'), 'info')
+        # a line only the merged-away report has is a review, not lost silently
+        flags = q.merged_report_flags(only, worse, row, [], DP, '2026-11-20')
+        self.assertIn(('review', 'same_key_line_dropped'), [f[:2] for f in flags])
+        # reports with keys of their own are compared one by one as before
+        other = dict(clean, source_id='06762877_2026-11-01_b')
+        self.assertEqual(q.same_key_merges({'rid1': [other, worse]}, DP), {})
 
     def test_branch_mode_reports_site_differences(self):
         recs = [record(name='Old Place', day='2026-11-01')]

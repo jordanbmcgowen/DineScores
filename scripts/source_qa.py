@@ -1894,7 +1894,14 @@ def compare_site(record, history, dp, settled, rid=None, siblings=()):
         or min(rows, key=lambda h: abs((h.get('rs') or 0) - (record.get('risk_score') or 0)))
     rs, site_rs = record.get('risk_score'), row.get('rs')
     if rs is not None and site_rs is not None and round(float(rs)) != round(float(site_rs)):
-        flags.append(('fail', 'score_differs', f'source reads {rs}, the site shows {site_rs}'))
+        counted = counted_note_points(record, row, dp)
+        if counted and round(max(0.0, float(rs) - counted[1])) == round(float(site_rs)):
+            flags.append(('info', 'notes_counted',
+                          f'source reads {rs}; the site counts {counted[0]} inspector\'s note(s) as findings '
+                          f'(-{counted[1]}) and shows {site_rs}'))
+        else:
+            flags.append(('fail', 'score_differs', f'source reads {rs}, the site shows {site_rs}'
+                          + (f' ({counted[0]} note(s) counted, -{counted[1]})' if counted else '')))
     os_, site_os = record.get('original_score'), row.get('os')
     if os_ not in (None, '') and site_os not in (None, '') and str(os_) != str(site_os):
         try:
@@ -1949,6 +1956,67 @@ def compare_site(record, history, dp, settled, rid=None, siblings=()):
     for extra in remaining:
         flags.append(('fail', 'line_not_in_source', f'the site shows a line this read does not produce: "{extra[:120]}"'))
     return flags, row
+
+
+# Jev reads an inspector's note that records a problem no cited item names
+# as a finding and takes its tier's points off the score
+# (jev_reader.count_problem_notes): the site's row carries the note as
+# 'note-<tier>' and a lower score. The audit re-reads with Jev off, so its
+# note is a plain 'note' and its score is the department's.
+NOTE_POINTS = {'priority': 5, 'priority_foundation': 2, 'core': 1}
+
+
+def counted_note_points(record, row, dp):
+    """(notes, points) the site counts against this report: its row's
+    'note-<tier>' lines that this read ships as plain notes. None if none."""
+    plain = Counter(line_text(v) for v in record.get('violations') or []
+                    if isinstance(v, (list, tuple)) and len(v) > 2 and v[1] == dp.NOTE_TIER)
+    n = points = 0
+    for v in row.get('v') or []:
+        tier = dp.note_tier_points(v[1]) if isinstance(v, (list, tuple)) and len(v) > 2 else None
+        text = line_text(v)
+        if tier and plain[text] > 0:
+            plain[text] -= 1
+            n, points = n + 1, points + NOTE_POINTS.get(tier, 1)
+    return (n, points) if n else None
+
+
+def merged_report_flags(record, kept, row, flags, dp, settled):
+    """Flags for a report that shares its D1 identity with another report of
+    the read (`kept`, the one write_d1_sql keeps: the worse of the day). The
+    source gives the two one key (San Francisco's permit and day, Arlington's
+    place and day), so D1 stores one row for both by design. Compared as
+    `kept` against that row; a line only this report has is a review."""
+    if row is None:
+        return flags
+    out, _ = compare_site(kept, [row], dp, settled)
+    on_site = Counter(line_text(v) for v in row.get('v') or [])
+    in_kept = Counter(line_text(v) for v in kept.get('violations') or [])
+    out.append(('info', 'same_key_report',
+                f'the source gives this report (score {record.get("risk_score")}) the key of another report of '
+                f'the day (score {kept.get("risk_score")}); the site stores the worse under that key'))
+    for text in (line_text(v) for v in record.get('violations') or []):
+        if on_site[text] > 0 or in_kept[text] > 0:
+            continue
+        out.append(('review', 'same_key_line_dropped', f'only in the report the store merges away: "{text[:120]}"'))
+    return out
+
+
+def same_key_merges(by_rest, dp):
+    """{id(record): the record write_d1_sql keeps in its place}, for the
+    reports of a place that share one D1 report identity (the worst of them
+    by _same_day_rank is stored)."""
+    out = {}
+    for rid, recs in by_rest.items():
+        groups = defaultdict(list)
+        for r in recs:
+            if r.get('inspection_date') and not r.get('followup_status'):
+                groups[dp._d1_report_identity(rid, r)[0]].append(r)
+        for group in groups.values():
+            if len(group) > 1:
+                kept = max(group, key=dp._same_day_rank)
+                out.update({id(r): kept for r in group if r is not kept})
+    return out
 
 
 # ─── the check ───────────────────────────────────────────────────────────────
@@ -2034,6 +2102,7 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
     for r in records:
         rid = r.get('_id') or dp.make_restaurant_id(r['name'], r['address'], r['city'])
         by_rest[rid].append(r)
+    merged_into = same_key_merges(by_rest, dp)
 
     # Which records go to the site: the most lines, the clean ones, the
     # follow-ups, the longest lines, then a random few.
@@ -2092,6 +2161,9 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
                         site_flags.append(('fail', 'filed_under_another_id',
                                            f"the site has {other.get('i')} \"{other.get('a')}\" (latest {other.get('d')}); "
                                            f"this read makes {rid} \"{r.get('address')}\": the next refresh adds a second place"))
+                if id(r) in merged_into:
+                    site_flags = merged_report_flags(r, merged_into[id(r)], site_row, site_flags, dp,
+                                                     record_settled(r, settled))
                 if mode == 'branch':
                     site_flags = [('info', f'changes_site:{k}', m) if lvl == 'fail' else (lvl, k, m)
                                   for lvl, k, m in site_flags]

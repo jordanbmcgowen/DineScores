@@ -126,6 +126,15 @@ inventory`).
      id with the same name and street number. The agency re-spelled the name
      or address; the next refresh adds a second place.
    - `score_differs`, `official_score_differs` (fail).
+   - `notes_counted` (note): the scores differ only by the inspector's
+     notes Jev counts as findings (`note-<tier>` on the site, 5 / 2 / 1
+     points off; `jev_reader.count_problem_notes`). The re-read runs Jev
+     off, so its notes are plain and its score the department's.
+   - `same_key_report` (note): the source gives two reports of a place and
+     day one key (San Francisco's permit and day, Arlington's place and
+     day), so D1 stores one row, the worse (`_same_day_rank`); the report
+     merged away is compared as the one kept. A line only it has is
+     `same_key_line_dropped` (review).
    - `line_missing_on_site`, `line_cut_on_site`, `line_not_in_source`
      (fail): the card's lines are not the source's lines.
    - `line_changed_at_source` (review): a card line and a source line that

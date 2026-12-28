@@ -434,6 +434,18 @@
         "reason": "the report file lists every facility in the county, each under a 'Facility' line: a place's rows end at the next facility's line, also when that facility is one the fetcher leaves out (a food truck, a stadium stand, a pharmacy); each facility's 'Address' line follows its name, so a row that does not hold the record's street is a namesake's (\"Mac Daddy's\" and \"Mac Daddy's Pub & Grill\")",
         "street": true
       }
+    ],
+    "southdakota": [
+      {
+        "end": "^Inspection Violations:",
+        "reason": "the state's results page prints the findings panel of each row asked for, headed 'Inspection Violations: <date>', after the grid: a place's row ends at the next panel's heading, also when that panel is a place fetch_south_dakota leaves out (a lodging's pool and spa, a campground: seen under a Wendy's and a Little Caesars on 2026-12-27)"
+      }
+    ],
+    "northdakota": [
+      {
+        "end": "^Inspection Violations:",
+        "reason": "the same results page as South Dakota's (both are read by _fetch_sfi): a place's row ends at the next findings panel's 'Inspection Violations: <date>' heading"
+      }
     ]
   }
 }
