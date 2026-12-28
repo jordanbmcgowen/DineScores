@@ -66004,6 +66004,401 @@ def fetch_champaign_il(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── GLOUCESTER COUNTY, NJ (the county's Tyler self-service portal) ─────────
+# The Gloucester County Department of Health and Human Services inspects the
+# whole county (Deptford, Washington Township / Sewell and Turnersville,
+# Monroe Township / Williamstown, Glassboro, Woodbury, West Deptford, Mantua,
+# Mullica Hill, Swedesboro, Pitman) and files every inspection on the Tyler
+# self-service portal Champaign-Urbana also uses
+# (gloucestercountyhealthnj-energovweb.tylerhost.net, probed live 2026-12-28;
+# no robots.txt). The dead-ends list had it as answering nothing: its calls
+# answer once they carry the tenant headers the portal's own page sends, and
+# the report call the page's tenantId parameter.
+#   POST api/energov/inspections/todaysinspections/   the inspections
+#       booked for one day, every program: number, type, status (New
+#       Jersey's rating once the visit is done) and address, no
+#       establishment name. Days back to January 2024. The visit itself is
+#       done days or weeks before or after the day it was booked for, and
+#       the report prints the day it was done: that day is the record's,
+#       and a run lists GCNJ_REREAD_DAYS back and GCNJ_AHEAD_DAYS ahead.
+#   GET api/report/inspectionReportName               the report a type prints
+#   GET api/energov/report/single                     the report, a text PDF
+# The report is New Jersey's retail food form: 52 items with a check under
+# IN / OUT / NO / NA, then a block per cited section (the form item, the
+# N.J.A.C. 8:24 section with its text, the inspector's Observation) and the
+# Inspection Comments. Its items are Camden's (CAM_ITEM_FDA), so it is graded
+# as Camden, Sussex and Burlington are: 100 - 5P - 2PF - C, capped by the
+# rating (Conditionally Satisfactory 79, Unsatisfactory 65). A report ships
+# only when the items checked OUT number the items its blocks cite; else it
+# is unread and held. Operational and routine visits and re-inspections of
+# Retail Foods ship (a re-inspection lowers a grade, never raises it);
+# pre-operational visits, complaints, emergency responses and the other
+# programs (pools, body art) are skipped by type, a visit still 'Scheduled'
+# until it is done. People's names: the list's inspector fields are dropped
+# as it is read, the report's "Received by", "Inspected by" and "Health
+# Officer" lines are never read, and the observations and comments go
+# through the strict names net (STRICT_NAME_SOURCES). A name typed with its
+# risk type first ('3R-<name>') ships without it. The report address needs
+# the portal's headers, so a record links the portal's own inspection page.
+GCNJ_BASE = 'https://gloucestercountyhealthnj-energovweb.tylerhost.net/apps/selfservice'
+GCNJ_API = GCNJ_BASE + '/api'
+GCNJ_TENANT = 'gloucestercountyhealthnjprod'
+GCNJ_GROUP = 'Gloucester County NJ'
+GCNJ_SOURCE = 'Gloucester County NJ Department of Health'
+GCNJ_HEADERS = {'User-Agent': CUPHD_UA, 'Accept': 'application/json, text/plain, */*',
+                'tenantId': '1', 'tenantName': GCNJ_TENANT, 'Tyler-TenantUrl': GCNJ_TENANT,
+                'Tyler-Tenant-Culture': 'en-US', 'Referer': GCNJ_BASE}
+GCNJ_PAGE_URL = GCNJ_BASE + '#/inspectionDetail/inspection/{}'
+GCNJ_ROW_FIELDS = ('InspectionID', 'InspectionNumber', 'InspectionTypeName', 'InspectionTypeID',
+                   'InspectionStatusName')       # the inspector's name, phone and e-mail are never kept
+GCNJ_SHIP_TYPES = {
+    'Operational Inspection (Retail Foods)': 'Routine inspection',
+    'Routine Inspection (Retail Foods)': 'Routine inspection',
+    'Re-Inspection (Retail Foods)': 'Re-inspection',
+    'Follow-Up Inspection (Retail Foods)': 'Re-inspection',
+}
+GCNJ_REREAD_DAYS = 45                 # the list's day is the day a visit was booked for: it is done days or
+GCNJ_AHEAD_DAYS = 45                  # weeks either side of it, so a run lists this far back and this far ahead
+GCNJ_TEST_DAYS = 6
+GCNJ_HISTORY_START = '2025-01-01'
+GCNJ_WORKERS = 3
+GCNJ_DELAY = 0.4
+GCNJ_TIMEOUT = 120
+GCNJ_TRIES = 3
+GCNJ_UNREAD_ERROR_MIN = 15
+GCNJ_ITEMS = 52
+GCNJ_MIN_MARKS = 26                   # checks on the 52-item grid of a report that read
+GCNJ_CHECK = '\u00fc'                 # the form font's check mark
+GCNJ_OUT_COLUMNS = ((27.0, 36.0), (318.0, 328.0))   # the OUT column of the grid's left and right halves
+GCNJ_FORM_HEADING = 'Management and Personnel'
+GCNJ_ADDRESS_RE = re.compile(r'^(.*?)\s*,\s*([^,]+?)\s*,\s*NJ\b\s*(\d{5})?')
+GCNJ_NAME_PREFIX_RE = re.compile(r'^\s*[1-4]\s?[A-Z]\s?-\s*(?=\S)')
+GCNJ_STREET_TYPE_RE = re.compile(r'\b(?:ST|RD|AVE|DR|LN|PIKE|HWY|BLVD|CT|PL|TER|CIR|WAY|PKWY|TPKE|RTE|SQ|TRL|EXT)\b')
+GCNJ_CITY_FIXES = {'Willaimstown': 'Williamstown'}
+GCNJ_END_RE = re.compile(r'^(?:Received by|Inspected by|Health Officer)\b', re.I)
+GCNJ_PAGE_RE = re.compile(r'^Page \d+ of \d+$')
+GCNJ_CODE_RE = re.compile(r'^\d+:\d+[-.\d]*(?:\([A-Za-z0-9]+\))*[A-Za-z0-9()]*$')
+GCNJ_BULLET_RE = re.compile(r'^\s*[-\u2022*]\s*\S')
+GCNJ_NOTE_BOILER_RE = re.compile(
+    r'\b(?:Conditionally satisfactory|Satisfactory|Satsfactory|Unsatisfactory) evaluation issued this date\.?', re.I)
+
+
+def _gcnj_request(method, path, **kw):
+    last = ''
+    for attempt in range(GCNJ_TRIES):
+        if attempt:
+            time.sleep(4 * attempt)
+        try:
+            r = requests.request(method, GCNJ_API + path, headers=GCNJ_HEADERS, timeout=GCNJ_TIMEOUT, **kw)
+        except requests.RequestException as e:
+            last = type(e).__name__
+            continue
+        if r.status_code in (401, 403):
+            raise _CuphdBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 200:
+            time.sleep(GCNJ_DELAY)
+            return r
+        last = f'HTTP {r.status_code}'
+    raise _CuphdUnread(last or 'no answer')
+
+
+def _gcnj_day(day):
+    """Every inspection listed under one day, the fields read and no other."""
+    out, page, seen = [], 1, 0
+    while True:
+        body = {'Keyword': '', 'ScheduledDate': day + 'T00:00:00', 'PageNumber': page, 'PageSize': 200,
+                'SortField': '', 'IsSortedInAscendingOrder': True}
+        j = _gcnj_request('POST', '/energov/inspections/todaysinspections/', json=body).json()
+        if not j.get('Success', True) or j.get('Result') is None:
+            raise _CuphdUnread(f"the day's list did not read ({j.get('ErrorMessage') or 'no result'})")
+        out.extend({k: row.get(k) for k in GCNJ_ROW_FIELDS} for row in j['Result'])
+        seen += len(j['Result'])
+        if seen >= int(j.get('TotalFound') or 0) or not j['Result']:
+            return out
+        page += 1
+
+
+def _gcnj_report_name(type_id, cache):
+    if type_id not in cache:
+        j = _gcnj_request('GET', '/report/inspectionReportName',
+                          params={'category': 'HealthInspection', 'inspectionTypeId': type_id}).json()
+        cache[type_id] = j.get('Result') or ''
+    return cache[type_id]
+
+
+def _gcnj_report(pdf):
+    """(report, why) for one report PDF. report: {'form', 'name', 'street',
+    'city', 'zip', 'date', 'number', 'status', 'marks', 'out', 'lines':
+    [(item, code, words)], 'notes': [paragraph]}; None with the reason when the PDF does
+    not read. Another program's form comes back with 'form' False."""
+    try:
+        pages = _oc_pdf_text_rows(pdf, y_tolerance=4.5)
+    except Exception:  # noqa: BLE001 -- any parse failure is an unread report
+        return None, 'the PDF did not parse'
+    if not pages or not pages[0]:
+        return None, 'no text in the PDF'
+
+    def cells_of(row):
+        return sorted((x, bool(b), ' '.join(t.split())) for _y, x, b, t in row if t.strip())
+
+    report = {'form': False, 'name': '', 'street': '', 'city': '', 'zip': '', 'date': '', 'number': '', 'status': '',
+              'marks': 0, 'out': 0, 'lines': [], 'notes': []}
+    letterhead, field, address, started = set(), '', '', False
+    first = [cells_of(row) for row in pages[0]]
+    for i, cells in enumerate(first):
+        texts = [t for _x, _b, t in cells]
+        if GCNJ_FORM_HEADING in texts:
+            report['form'] = True
+        for x, _b, t in cells:
+            if t == GCNJ_CHECK:
+                report['marks'] += 1
+                if any(lo <= x <= hi for lo, hi in GCNJ_OUT_COLUMNS):
+                    report['out'] += 1
+        if any(GCNJ_END_RE.match(t) for t in texts):
+            break                                  # the sign-off: people's names, never read
+        if report['form']:
+            continue                               # the item grid: only its checks are read
+        if 'Establishment Name:' in texts:
+            started, field = True, 'name'
+            report['name'] = ' '.join(t for x, _b, t in cells if 100 <= x < 350)
+            report['status'] = ' '.join(t for x, _b, t in cells if x >= 400)
+        elif 'Physical Address:' in texts:
+            field = 'address'
+            address = ' '.join(t for x, _b, t in cells if x >= 100)
+        elif 'Inspection Date:' in texts:
+            field = ''
+            if i + 1 < len(first):
+                report['date'] = next((t for x, _b, t in first[i + 1] if x < 100), '')
+                report['number'] = next((t for x, _b, t in first[i + 1] if 280 <= x < 450), '')
+        elif not started:
+            letterhead.add(' '.join(texts))
+        elif field and cells and all(x >= 100 for x, _b, _t in cells) and not any(t.endswith(':') for t in texts):
+            words = ' '.join(texts)                # a long name or street on a second line
+            if field == 'name':
+                report['name'] = f"{report['name']} {' '.join(t for x, _b, t in cells if x < 350)}".strip()
+            else:
+                address = f'{address} {words}'
+        else:
+            field = ''
+    if not started:
+        return None, 'no establishment on the report'
+    if not report['form']:
+        return report, ''
+    m = GCNJ_ADDRESS_RE.match(' '.join(address.split()))
+    if m:
+        report['street'], report['city'], report['zip'] = m.group(1).strip(), m.group(2).strip(), m.group(3) or ''
+    try:
+        report['date'] = datetime.strptime(report['date'], '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return None, 'no inspection date on the report'
+    if report['marks'] < GCNJ_MIN_MARKS:
+        return None, f"{report['marks']} checks on the item grid"
+    blocks, notes, part, done = [], [], '', False
+    for rows in pages[1:]:
+        if done:
+            break
+        for row in rows:
+            cells = cells_of(row)
+            texts = [t for _x, _b, t in cells]
+            joined = ' '.join(texts)
+            if not cells or joined in letterhead or any(GCNJ_PAGE_RE.match(t) for t in texts):
+                continue
+            bold = [t for _x, b, t in cells if b]
+            plain = [t for _x, b, t in cells if not b]
+            if any(GCNJ_END_RE.match(t) for t in bold):
+                done = True                        # the sign-off: people's names, never read
+                break
+            if 'Code:' in bold:
+                item = next((int(t) for x, _b, t in cells if x < 45 and t.isdigit()), 0)
+                rest = [t for x, b, t in cells if x > 60 and not b]
+                code = rest.pop(0) if rest and GCNJ_CODE_RE.match(rest[0]) else ''
+                blocks.append({'item': item, 'code': code, 'law': ' '.join(rest).lstrip('- ').strip(), 'words': ''})
+                part = 'law'
+            elif 'Observation:' in bold:
+                if blocks:
+                    blocks[-1]['words'] = ' '.join(plain)
+                part = 'words'
+            elif any(t.startswith('Correct By Date') for t in bold):
+                part = ''
+            elif any(t.startswith('Inspection Comments') for t in bold):
+                notes.append(' '.join(plain))
+                part = 'notes'
+            elif len(bold) == len(cells):
+                if any('TEMPERATURE' in t for t in bold):
+                    part = ''                      # the temperature table: its rows are no finding's words
+            elif part == 'law' and blocks:
+                blocks[-1]['law'] = f"{blocks[-1]['law']} {joined}".strip()
+            elif part == 'words' and blocks:
+                blocks[-1]['words'] = f"{blocks[-1]['words']} {joined}".strip()
+            elif part == 'notes':
+                notes.append(joined)
+    blocks = [b for b in blocks if b['item'] or b['code'] or b['words']]   # a clean report prints one empty block
+    if any(not 1 <= b['item'] <= GCNJ_ITEMS for b in blocks):
+        return None, 'a cited section under no form item'
+    cited = {b['item'] for b in blocks}
+    if len(cited) != report['out']:
+        return None, f"{report['out']} items checked OUT, {len(cited)} cited"
+    for b in blocks:
+        words = b['words'] or re.split(r'(?<=[.;])\s', b['law'])[0]
+        report['lines'].append((b['item'], b['code'], words))
+    group = []
+    for t in notes + ['-']:
+        if GCNJ_BULLET_RE.match(t) or t == '-':
+            report['notes'] += note_paragraphs(group)
+            group = []
+        if t != '-':
+            group.append(t)
+    return report, ''
+
+
+def _gcnj_record(row, report):
+    """The record for one food inspection."""
+    street = GCNJ_STREET_TYPE_RE.sub(lambda m: m.group(0).title(), report['street'])   # '36 Carpenter ST'
+    fac = {'name': GCNJ_NAME_PREFIX_RE.sub('', report['name']), 'address': street,
+           'city': report['city'], 'zip': report['zip'] if report['zip'].startswith('08') else ''}
+    graded = {'lines': report['lines'], 'evaluation': report['status'],
+              'activity': GCNJ_SHIP_TYPES[row['InspectionTypeName']]}
+    rec = _cam_record(fac, (row['InspectionNumber'], report['date']), graded)
+    rec['violations'] = rec['violations'] + note_lines(report['notes'], boiler=GCNJ_NOTE_BOILER_RE)
+    rec.update({
+        'city': GCNJ_CITY_FIXES.get(rec['city'], rec['city']),
+        'source': GCNJ_SOURCE,
+        'source_url': GCNJ_PAGE_URL.format(row['InspectionID']),
+        'source_id': f"gcnj_{row['InspectionNumber']}",
+    })
+    kind = institution_kind(rec['name'], '', 'NJ')
+    if kind:
+        rec['facility_kind'] = kind
+    return rec
+
+
+def _gcnj_read(row, cache):
+    """(record, None) or (None, why) for one listed inspection; a why that
+    starts 'skip: ' is a report that does not ship."""
+    try:
+        rname = _gcnj_report_name(row['InspectionTypeID'], cache)
+    except _CuphdUnread as e:
+        return None, f'report name: {e}'
+    if not rname:
+        return None, 'skip: no report for this inspection type'
+    try:
+        r = _gcnj_request('GET', '/energov/report/single',
+                          params={'value': row['InspectionID'], 'reportName': rname, 'tenantId': 1})
+    except _CuphdUnread as e:
+        return None, f'download: {e}'
+    if r.content[:5] != b'%PDF-':
+        return None, 'download: not a PDF'
+    report, why = _gcnj_report(r.content)
+    if report is None:
+        return None, why
+    if not report['form']:
+        return None, 'skip: another form'
+    if report['status'].lower() not in CAM_RATING_CAPS:
+        return None, f"skip: result {report['status'] or 'blank'}"
+    if report['number'] != row['InspectionNumber']:
+        return None, "another inspection's report"
+    if report['date'] > datetime.now().strftime('%Y-%m-%d'):
+        return None, 'the report is dated after today'
+    if not report['street'] or not report['city']:
+        return None, 'skip: no street address'
+    if not _lake_ships(GCNJ_NAME_PREFIX_RE.sub('', report['name'])):
+        return None, 'skip: not a food business by its name'
+    return _gcnj_record(row, report), None
+
+
+def fetch_gloucester_nj(since_date=None, limit=None):
+    """
+    Fetch retail food inspections of Gloucester County, NJ (see the section
+    comment). Window: since_date, never later than GCNJ_REREAD_DAYS ago;
+    test mode the last GCNJ_TEST_DAYS; no since and no limit from
+    GCNJ_HISTORY_START.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=GCNJ_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        since = (now - timedelta(days=GCNJ_TEST_DAYS)).strftime(fmt)
+    else:
+        since = GCNJ_HISTORY_START
+    since = max(since, GCNJ_HISTORY_START)
+    until = str(_backfill_until('GCNJ') or (now + timedelta(days=GCNJ_AHEAD_DAYS)).strftime(fmt))[:10]
+    log.info(f"Fetching {GCNJ_GROUP} data (since={since}, until={until}, limit={limit})")
+    listed, skipped, failed_days = [], collections_Counter(), []
+    day = datetime.strptime(since, fmt)
+    end = datetime.strptime(until, fmt)
+    try:
+        while day <= end:
+            if _past_deadline():
+                failed_days.append('deadline')
+                break
+            d = day.strftime(fmt)
+            try:
+                for row in _gcnj_day(d):
+                    row['_day'] = d
+                    if row.get('InspectionTypeName') not in GCNJ_SHIP_TYPES:
+                        skipped[f"{row.get('InspectionTypeName') or 'untyped'} visit"] += 1
+                    elif (row.get('InspectionStatusName') or '').lower() not in CAM_RATING_CAPS:
+                        skipped[f"status {row.get('InspectionStatusName') or 'blank'}"] += 1
+                    else:
+                        listed.append(row)
+            except _CuphdUnread as e:
+                failed_days.append(f'{d}: {e}')
+            day += timedelta(days=1)
+    except _CuphdBlocked as e:
+        _set_group_status(GCNJ_GROUP, 'blocked', f'the inspection list was refused ({e})')
+        _hold_window_start(GCNJ_SOURCE, since, counted=False, key='blocked')
+        return []
+    log.info(f"  {GCNJ_GROUP}: {len(listed)} retail food inspections listed")
+    if limit:
+        listed = listed[-max(limit * 2, 10):]
+    records, unread, cache = [], [], {}
+    with ThreadPoolExecutor(max_workers=GCNJ_WORKERS) as pool:
+        def read(row):
+            if _past_deadline():
+                return None, 'deadline'
+            return _gcnj_read(row, cache)
+        futs = {pool.submit(read, row): row for row in listed}
+        for fut in as_completed(futs):
+            row = futs[fut]
+            try:
+                rec, why = fut.result()
+            except _CuphdBlocked as e:
+                rec, why = None, f'download: refused ({e})'
+            if rec:
+                records.append(rec)
+            elif why.startswith('skip: '):
+                skipped[why[6:]] += 1
+            else:
+                unread.append((row, why))
+    if skipped:
+        log.info(f"  {GCNJ_GROUP}: skipped {dict(skipped.most_common(14))}")
+    cut = sum(1 for _, why in unread if why == 'deadline')
+    if unread:
+        reasons = collections_Counter(re.sub(r'\d+', 'N', w) for _, w in unread)
+        log.warning(f"  {GCNJ_GROUP}: {len(unread)} reports unread, held: {dict(reasons.most_common(6))}")
+        for row, why in unread:
+            _hold_freshness(GCNJ_SOURCE, row['_day'], counted=not why.startswith(('download', 'deadline')),
+                            key=row['InspectionNumber'])
+        if len(unread) - cut >= GCNJ_UNREAD_ERROR_MIN and (len(unread) - cut) * 10 > len(records):
+            _set_group_status(GCNJ_GROUP, 'error', f'{len(unread) - cut} reports did not read '
+                                                   f'({reasons.most_common(1)[0][0]})')
+        elif cut:
+            _set_group_status(GCNJ_GROUP, 'skipped', f'{cut} reports not read before the deadline')
+    if failed_days:
+        _set_group_status(GCNJ_GROUP, 'skipped' if failed_days[-1] == 'deadline' else 'error',
+                          f'{len(failed_days)} days of the list did not read ({failed_days[0]})')
+        _hold_window_start(GCNJ_SOURCE, since, counted=failed_days[-1] != 'deadline', key='list')
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif records and not failed_days and not cut and until >= now.strftime(fmt):
+        _note_source_lag(GCNJ_GROUP, max(r['inspection_date'] for r in records))
+    newest = max((r['inspection_date'] for r in records), default='')
+    log.info(f"{GCNJ_GROUP}: {len(records)} inspections ({len(listed)} listed, newest {newest or 'none'})")
+    return records
+
+
 # ─── ALLEGHENY COUNTY PA (Pittsburgh; the Health Department's Accela site) ──
 # The Allegheny County Health Department moved its food program to Accela
 # Citizen Access (aca-prod.accela.com/ALLEGHENYCO, no robots.txt) in August
@@ -86624,11 +87019,13 @@ toddlers traulasen traulsen trausen truworld ttc turboair tvs ul united univex v
 waive wilco winner wter yy zinger
 burlington marlton evesham medford moorestown willingboro westampton cinnaminson bordentown pemberton lumberton
 hainesport delran palmyra tabernacle eastampton shamong delanco roebling
-cbd comm dole fmc hemp jamaican njdoh nov nutella pics preopening rehs remco sunkist thc'''.split())
+cbd comm dole fmc hemp jamaican njdoh nov nutella pics preopening rehs remco sunkist thc
+cin sunoco sicklerville sewell deptford glassboro woodbury williamstown turnersville swedesboro paulsboro mantua wenonah westville thorofare gibbstown clarksboro mullica pitman mickleton hurffville almonesson woolwich gcit'''.split())
 STRICT_NAME_PLACES = frozenset('''allen anthony wendell wayne shelby boone jackson mercer logan sidney marion clinton
 warren franklin morgan grant hamilton madison harrison lincoln washington adams kendall troy newton vernon sussex
 celina anna houston russia lebanon jamestown advance thorntown sheridan'''.split())
-STRICT_NAME_SOURCES = frozenset({ALN_SOURCE, BNE_SOURCE, SSX_SOURCE, BCNJ_SOURCE}) | AGZ_SOURCES | YFS_SOURCES
+STRICT_NAME_SOURCES = (frozenset({ALN_SOURCE, BNE_SOURCE, SSX_SOURCE, BCNJ_SOURCE, GCNJ_SOURCE})
+                       | AGZ_SOURCES | YFS_SOURCES)
 STRICT_NAME_KEEP_RE = re.compile(
     r"\b(?:Sloppy Joes?|(?:Monterey|Monteray|Pepper|Jumping) Jack|Bain[- ]?Maries?|Members'? Mark|Taylor Ham|"
     r"Cole ?Slaw|[A-Za-z]+n['’]t)\b", re.I)
@@ -86663,6 +87060,20 @@ STRICT_NAME_TAIL_KEEP = frozenset(
     'valley island city town building plaza square mall store shop club lodge'.split())
 
 
+# and a Census first name that is also a word ('Mark', 'Grant'), Title-case
+# and directly before a mark, is that person's first name: "Mark [name]
+# expired" (Gloucester County NJ, 2026-12-28).
+STRICT_NAME_HEAD_RE = re.compile(r"\b([A-Z][a-z]{2,}) \[name\]")
+STRICT_NAME_HEAD_KEEP = frozenset('will may german'.split())
+
+
+def _strict_head(m):
+    word = m.group(1).lower()
+    if word in STRICT_NAME_HEAD_KEEP or word not in PN_FIRST:
+        return m.group(0)
+    return PN_MARK
+
+
 def _strict_tail(m):
     word = m.group(1).lower()
     if word in STRICT_NAME_TAIL_KEEP or word not in PN_LAST:
@@ -86686,6 +87097,7 @@ def strict_unname(text, own=frozenset()):
     if out.count(PN_MARK) <= t.count(PN_MARK):
         return text
     out = STRICT_NAME_TAIL_RE.sub(_strict_tail, out)
+    out = STRICT_NAME_HEAD_RE.sub(_strict_head, out)
     out = STRICT_NAME_SIGNOFF_RE.sub('', out)
     return re.sub(r'qqheld(\d+)qq', lambda m: held[int(m.group(1))], out)
 
@@ -96622,6 +97034,7 @@ def main():
             (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj),
             (('sussexnj', 'newtonnj', 'spartanj'), SSX_GROUP, fetch_sussex_nj),
             (('burlingtonnj', 'burlingtoncountynj', 'mountlaurelnj', 'bcnj'), BCNJ_GROUP, fetch_burlington_nj),
+            (('gloucesternj', 'gloucestercountynj', 'deptfordnj', 'gcnj'), GCNJ_GROUP, fetch_gloucester_nj),
             (('kankakee', 'kankakeeil'), KK_GROUP, fetch_kankakee),
             (('birmingham', 'jeffersoncountyal'), JCDH_GROUP, fetch_jefferson_al),
             (('baltimore', 'baltimorecity'), BAL_GROUP, fetch_baltimore),
