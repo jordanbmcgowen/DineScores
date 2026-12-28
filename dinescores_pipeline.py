@@ -81638,15 +81638,71 @@ def _nda_lead_names(text):
     return NDA_LEAD_NAME_RE.sub(staff, text)
 
 
-def _nda_words(text):
+# capitalised words the plain-words list lacks that name no person: the
+# state, its agencies and laws, months, and ordinary words of these reports.
+# The firm's own name and town are allowed on its own report (`_nda_record`).
+NDA_PLAIN_WORDS = frozenset('''nebraska nebraskan legislature omaha lincoln nda dhhs usda fda jan feb mar apr jun jul aug
+sep sept oct nov dec mon tue tues wed thu thur thurs fri sat sun hungry basics farms memorial subparts osmosis mexico
+mexican university boutique amusements salty mfg county counties hwy highway interstate legion elks vfw eagles
+lutheran catholic methodist ymca wal walmart casey caseys hardees runza menards hy vee sysco cash wa keno'''.split())
+NDA_PLAIN_WORDS |= frozenset('''nonpublic rx ag halloween hispanic virtual clerical layouts earth
+russet reconstruct delays descale peso shirred shrimping asimismo ademas descongele guardela lavese asegurese tenga
+estos estas esto dichos proporciona coloca quita reemplaza utilice lleve elabore inserta controle algunos ese
+exclusivamente unicamente receta empresa debera dicha habia aunque seria ultimas gerencial maquina sonda
+grand island hazard usdot kit sugar moose heritage dollar creek miracle mega saver frazil avbs stera sheen
+sterasheen firms sandhills husker huskers bomgaars veteran veterans festival glacier elegant strategy mystic aim
+insist messy theme uncle longhorn crescent stockyard cattleman hotcake powerwash microwaveable nonservice tbsp
+worcestershire chapstick registrar splashless voodoo aramark quiznos bacardi torani glucerna durashield kayquat
+tostitos applejack pirates railhouse sureshot orkin ecolab cinnabon autosham'''.split())
+# the state's towns and counties, written in the remarks as places ("a course
+# in Columbus on September 15th", "the Kearney office"). Forty of them are
+# first names too (Wayne, Beatrice, Gordon, Thomas, Howard): one of those
+# stays only where the words beside it say it is a place (`_nda_place_names`,
+# PN_PLACE_BEFORE_RE / PN_PLACE_AFTER_RE), unless a town of that name is the
+# only common reading (NDA_TOWN_ALWAYS).
+NDA_TOWN_WORDS = frozenset('''bellevue papillion vista kearney norfolk fremont hastings columbus scottsbluff gering
+platte sioux beatrice lexington york blair seward crete plattsmouth schuyler sidney chadron alliance mccook mc cook
+holdrege ogallala wahoo aurora gretna ralston elkhorn bennington waverly hickman ashland valley waterloo springfield
+louisville syracuse tekamah oakland wisner pender hartington bloomfield creighton neligh atkinson bassett gordon
+rushville crawford bridgeport bayard mitchell morrill kimball chappell oshkosh grant benkelman curtis arapahoe
+cambridge alma franklin sutton henderson ravenna burwell ord pierce madison stanton tecumseh hebron milford wayne
+geneva fairbury albion imperial minden superior cozad gothenburg auburn valentine ainsworth neill broken bow falls
+nebraska douglas sarpy lancaster hall buffalo dodge dakota dawson gage saunders cass otoe adams lincoln custer
+scotts bluff cheyenne keith cherry holt antelope knox cedar dixon thurston burt cuming colfax polk butler merrick
+nance boone howard sherman greeley wheeler garfield loup blaine thomas hooker arthur mcpherson logan perkins chase
+dundy hitchcock hayes frontier gosper phelps harlan furnas webster nuckolls thayer jefferson saline fillmore clay
+hamilton kearney nemaha richardson pawnee johnson deuel garden banner sioux dawes sheridan box butte morrill
+humphrey hemingford brownville keya paha
+denver kansas iowa dakota colorado wyoming missouri'''.split())
+NDA_TOWN_ALWAYS = frozenset('columbus lincoln denver dakota cheyenne jefferson'.split())
+_NDA_PLACE_NAMES = None
+
+
+def _nda_place_names():
+    """The town and county words that are first names too."""
+    global _NDA_PLACE_NAMES
+    if _NDA_PLACE_NAMES is None:
+        _pn_load()
+        _NDA_PLACE_NAMES = frozenset((NDA_TOWN_WORDS & PN_FIRST) - NDA_TOWN_ALWAYS)
+    return _NDA_PLACE_NAMES
+
+
+def _nda_words(text, own=frozenset()):
     """An inspector's words as they ship: the asterisks inspectors set their
     own remarks off with and the telephone numbers and e-mail addresses gone,
-    with a person's certificate number and a name that opens a sentence (the
-    rest of the names go out in main(), with every other source's)."""
+    with a person's certificate number, a name that opens a sentence and the
+    names the sitewide scrub knows; then every capitalised word the reader
+    does not know written '[name]' (`mark_unknown_names`, 2026-12-28: the
+    first loads shipped a few names the Census lists lack, "Store Manager
+    <name> has the certificate", "they got ahold of <name>"). `own`: the
+    words of the firm's own name and town, public already."""
     t = ' '.join(str(text or '').replace('*', ' ').split())
     t = re.sub(r'[\s\-~=_|{}\[\]]+$|\s*\($', '', t)     # what is left of a mark the image reader half read
     t = NDA_CERT_NO_RE.sub(r'\1', t)
-    return _nda_lead_names(re.sub(r'\s+([.,;:])', r'\1', _tp_strip_contacts(t)).strip(' -'))
+    t = _nda_lead_names(re.sub(r'\s+([.,;:])', r'\1', _tp_strip_contacts(t)).strip(' -'))
+    names = _nda_place_names()
+    return mark_unknown_names(unname_people(t), (NDA_PLAIN_WORDS | NDA_TOWN_WORDS) - names,
+                              scanned=True, places=names, own=own)
 
 
 def _nda_place(row):
@@ -81690,12 +81746,13 @@ def _nda_record(row, rep):
     fk = institution_kind(name, '', 'NE')
     if fk:
         base['facility_kind'] = fk
+    own = frozenset(w.lower() for w in re.findall(r"[A-Za-z]{2,}", f'{name} {town}'))    # public already
     worst, violations, said = {}, [], []
     for f in rep['findings']:
         item, level = f['item'], f['tier']
         if item not in worst or HNDR_TIER_RANK[level] > HNDR_TIER_RANK[worst[item]]:
             worst[item] = level
-        words = _nda_words(f['words'])
+        words = _nda_words(f['words'], own)
         said.append(words)
         if len(re.findall(r'[A-Za-z]{2,}', words)) < 3:
             words = f"{_nda_title(rep['form'], item)}{': ' + words if words else ''}"
@@ -81707,14 +81764,14 @@ def _nda_record(row, rep):
         violations.append([classify_violation(text)[0], level, text[:LINE_TEXT_MAX]])
     notes = []
     for item, words in rep['comments']:
-        words = _nda_words(words)
+        words = _nda_words(words, own)
         if len(re.findall(r'[A-Za-z]{2,}', words)) >= 3:
             notes.append(f'{item}: {words}')
             said.append(words)
-    off = _nda_words(rep['off_sale'])
+    off = _nda_words(rep['off_sale'], own)
     if len(re.findall(r'[A-Za-z]{2,}', off)) >= 2:
         notes.append(f'Placed off sale: {off}')
-    remarks = _nda_words(rep['remarks'])
+    remarks = _nda_words(rep['remarks'], own)
     if len(re.findall(r'[A-Za-z]{2,}', remarks)) >= 3:
         notes.append(remarks)
         said.append(remarks)
@@ -83739,6 +83796,13 @@ def _pn_misspelt(lw):
     return False
 
 
+def _pn_one_slip(lw):
+    """True when a word is one typing slip (a letter missing, added, wrong or
+    swapped with its neighbour) from a word inspectors use."""
+    _pn_misspelt('')            # builds the near spellings
+    return lw in _PN_DEL1 or bool(_pn_deletes(lw) & _PN_DEL1)
+
+
 def _pn_kind(tok):
     """'name' (a first name or surname inspectors do not use as a word),
     'word-name' (a first name that is also a word: Mark, Rose), 'surname-word'
@@ -84097,6 +84161,117 @@ def unname_people(text):
             _PN_CACHE.clear()
         _PN_CACHE[text] = hit
     return hit
+
+
+PN_MARK = '[name]'
+PN_WORD_RE = re.compile(r"[A-Za-z][A-Za-z'’]*")
+# a title's full stop is not a sentence's end ('discussed with Mr. <surname>')
+PN_TITLE_STOP_RE = re.compile(r'\b(Mr|Mrs|Ms|Dr|Sr|Jr|Asst|Dept)\.(?=\s)')
+# a misspelt pest or sewage word is the finding, never a name ('Cockaroaches')
+PN_HAZARD_STEM_RE = re.compile(r'roach|rodent|mouse|mice|maggot|weevil|gnat|vermin|sewage|fec[ae]|dropping|infest|'
+                               r'insect|larva', re.I)
+
+
+def pn_sentences(text):
+    """A text's sentences; a title's full stop ends none ('Mr. <surname>')."""
+    return [x for x in re.split(r'(?<=[.!?])\s+', PN_TITLE_STOP_RE.sub(r'\1', text)) if x.strip()]
+
+
+# words beside a town's name that say it is the town ("a course in Wayne",
+# "the Wayne office", "Wayne County", "Wayne, NE")
+PN_PLACE_BEFORE_RE = re.compile(r"(?:\b(?:in|at|near|outside|around|downtown)|"
+                                r"\b(?:city|village|town|county|north|south|east|west) of)\s+$", re.I)
+PN_PLACE_AFTER_RE = re.compile(r"[\s,]+(?:(?i:county|counties|nebraska|office|area|store|location|city|public|"
+                               r"community|high|elementary|middle|schools?|state|college|street|avenue|ave|road|"
+                               r"highway|hwy|blvd|days|fair|fairgrounds|festival)\b|[A-Z]{2}\b)")
+
+
+# in a comment typed in capitals, the words before a first name that is also
+# a word ('TALKING TO PAT', 'PER MARK'; not 'PAT DRY', 'MARK THE DATE')
+PN_CAPS_TOLD_RE = re.compile(r"\b(?:TO|WITH|BY|FROM|PER|AND|MANAGER|OWNER|PIC|EMPLOYEE|COOK|MRS?|MS)\.?\s+$")
+
+
+def mark_unknown_names(text, plain=frozenset(), scanned=False, places=frozenset(), own=frozenset()):
+    """The text with every word that may be someone's name written '[name]':
+    a capitalised word the plain-words list (data/plain_words.txt), Wyoming's
+    abbreviations and `plain` do not hold (a name, a brand or a misspelling:
+    a reader cannot tell them apart, and one of them must never ship), and
+    past a sentence's first word a Title-case first name that is also a word
+    ('Rose', 'Mark'). Every other word stays, so a finding keeps what it
+    says; marks side by side become one. unname_people knows the Census
+    lists' names and asks for a clue beside them; this is for a source whose
+    comments name staff often enough that the names those lists lack ship
+    (Pasadena CA, Nebraska).
+
+    `scanned`: the text was read off an image (Nebraska). A word in capitals
+    stays when it is a plain word, four letters or fewer (an abbreviation) or
+    a slip of a plain word, and not when the Census lists hold it (a comment
+    typed in capitals names people too); so does a
+    word the Census lists do not hold that is one letter off a plain word
+    ('Qbserved', 'Bonstructed', 'Asink' for 'A sink', 'Inpsector'). One
+    letter, not the shared scrub's two: two letters off a plain word reaches
+    first names the lists lack.
+
+    `places`: town names that are first names too ('Wayne', 'Gordon'). One
+    stays where the words beside it say it is the town, and is otherwise
+    read as any other word.
+
+    `own`: the words of the place's own name and town, which its page shows
+    already. They stay, but one that is a first name too (a bar named for
+    its owner) only as the firm's name is written: a possessive ("Pat's"),
+    or beside another word of the name ("Papa Pat")."""
+    vocab = _wda_vocab()
+    _pn_load()
+
+    def near_word(lw):
+        if len(lw) < 4 or lw in PN_FIRST or lw in PN_LAST:
+            return False
+        if lw[0] in 'ai' and lw[1:] in vocab:
+            return True         # 'Asink', 'Acopy': the form's 'A sink', closed up
+        if lw[0] == 'q' and 'o' + lw[1:] in vocab:
+            return True         # 'Qpen', 'Qbserved'
+        # a short word one letter off a plain word is as likely a first name
+        return len(lw) >= 6 and (lw[1:] in vocab or _pn_one_slip(lw))
+
+    out = []
+    for sent in pn_sentences(text):
+        seen = []
+
+        def fix(m, seen=seen):
+            w = m.group(0)
+            lead = not seen
+            seen.append(w)
+            if w.islower():
+                return w
+            lw = re.split(r"['’]", w.lower())[0]
+            if lw in places and (PN_PLACE_BEFORE_RE.search(sent[:m.start()])
+                                 or PN_PLACE_AFTER_RE.match(sent[m.end():])):
+                return w
+            if lw in own:
+                if lw not in PN_FIRST or lw != w.lower():
+                    return w
+                nxt = re.match(r"\s+([A-Za-z]+)", sent[m.end():])
+                prv = re.search(r"([A-Za-z]+)(?:['’]s)?\s+$", sent[:m.start()])
+                if (nxt and nxt.group(1).lower() in own) or (prv and prv.group(1).lower() in own):
+                    return w
+            if len(lw) < 2 or w.upper() in WDA_ABBREV or lw in plain:
+                return w
+            if scanned and w.isupper():
+                # an abbreviation or a shouted word on a typed form
+                if lw in WDA_NAME_WORDS and PN_CAPS_TOLD_RE.search(sent[:m.start()]):
+                    return PN_MARK      # 'SPOKE WITH PAT'
+                if lw in vocab or lw in WDA_NAME_WORDS:
+                    return w
+                if lw in PN_FIRST or lw in PN_LAST:
+                    return PN_MARK
+                return w if len(lw) <= 4 or near_word(lw) else PN_MARK
+            if lw in WDA_NAME_WORDS:
+                return w if lead or w.isupper() else PN_MARK
+            if lw in vocab or (PN_HAZARD_STEM_RE.search(lw) and lw not in PN_FIRST and lw not in PN_LAST):
+                return w
+            return w if scanned and near_word(lw) else PN_MARK
+        out.append(PN_WORD_RE.sub(fix, sent))
+    return re.sub(r'\[name\](?:\s+\[name\])+', PN_MARK, ' '.join(out))
 
 
 def unname_summaries(summaries):
@@ -88254,18 +88429,15 @@ PSD_TEMP_COLUMNS = (135, 255, 370, 450)
 PSD_CONTACT_SENTENCE_RE = re.compile(
     r"@|(?i:\be-?mail\w*)|\[phone\]|\[email\]|\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b|(?<![\d.])\d{10}(?![\d.])|"
     r"\bcontact (?!(?:the|this|your|our|a|an|pasadena|environmental|public|health|pest|licensed)\b)[A-Z][a-z]+ [A-Z][a-z]+")
-# a title's full stop is not a sentence's end ('discussed with Mr. <surname>')
-PSD_TITLE_STOP_RE = re.compile(r'\b(Mr|Mrs|Ms|Dr|Sr|Jr|Asst|Dept)\.(?=\s)')
 PSD_NAME_MARK = '[name]'
 # abbreviations that keep their capitals when a comment typed in capitals is put in sentence case
 PSD_SHORT_RE = re.compile(r'\b(?:qa|nsf|haccp|tphc|fda|usda|cdph|cdfa|chsc|ansi|pusd)\b')
 # the report writer's own failure notice, printed into the text
 PSD_REPORT_ERROR_RE = re.compile(r'\s*Error: Subreport could not be shown\.?')
-PSD_WORD_RE = re.compile(r"[A-Za-z][A-Za-z'’]*")
 # capitalised words the plain-words list (data/plain_words.txt) lacks that
 # name no person: the city and its agencies, inspectors' abbreviations,
 # months cut short, large brands and dishes seen in the comments. Any other
-# capitalised word the list lacks is written '[name]' (`_psd_unname`).
+# capitalised word the list lacks is written '[name]' (`mark_unknown_names`).
 PSD_PLAIN_WORDS = frozenset('''pasadena altadena angeles california calcode chsc cdph cdfa fdb fmc pfr nft qa vc oj
 gm bp afc ncs ddps ddbsa ucr nw ne sw se ipm pusd tphc jan feb mar apr jun jul aug sep sept oct nov dec drug coordinate
 documentations emotional diligently propose finance robotics southwestern basque chantilly hemp turboair avtec
@@ -88621,36 +88793,12 @@ def _psd_report(data):
 
 
 def _psd_sentences(text):
-    """A text's sentences; a title's full stop ends none ('Mr. <surname>')."""
-    return [x for x in re.split(r'(?<=[.!?])\s+', PSD_TITLE_STOP_RE.sub(r'\1', text)) if x.strip()]
+    return pn_sentences(text)
 
 
 def _psd_unname(text):
-    """The text with every word that may be someone's name written '[name]':
-    a capitalised word the plain-words list does not hold (a name, a brand
-    or a misspelling: the reader cannot tell them apart, and one of them
-    must never ship), and past a sentence's first word a Title-case first
-    name that is also a word ('Rose', 'Mark'). Every other word stays, so a
-    finding keeps what it says; marks side by side become one."""
-    vocab = _wda_vocab()
-    out = []
-    for sent in _psd_sentences(text):
-        seen = []
-
-        def fix(m, seen=seen):
-            w = m.group(0)
-            lead = not seen
-            seen.append(w)
-            if w.islower():
-                return w
-            lw = re.split(r"['’]", w.lower())[0]
-            if len(lw) < 2 or w.upper() in WDA_ABBREV or lw in PSD_PLAIN_WORDS:
-                return w
-            if lw in WDA_NAME_WORDS:
-                return w if lead or w.isupper() else PSD_NAME_MARK
-            return w if lw in vocab else PSD_NAME_MARK
-        out.append(PSD_WORD_RE.sub(fix, sent))
-    return re.sub(r'\[name\](?:\s+\[name\])+', PSD_NAME_MARK, ' '.join(out))
+    """`mark_unknown_names` with this city's own plain words."""
+    return mark_unknown_names(text, PSD_PLAIN_WORDS)
 
 
 def _psd_words(text):

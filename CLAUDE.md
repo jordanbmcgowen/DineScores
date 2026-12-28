@@ -8414,8 +8414,36 @@ read yet. The ones worth building next:
   the Census first names decide; the sitewide scrub wants a role or a
   speech verb beside a lone first name and left 2 in 305 reports) and
   drops a certificate or verification number (`NDA_CERT_NO_RE`); the
-  sitewide scrub then runs as for every source. Towns that are also first
-  names (Lincoln, Columbus, David City, Wilber) stay. Name, street and town are the listing's own text (capitals:
+  sitewide scrub then runs as for every source. **Then every capitalised
+  word the reader does not know is written '[name]'** (2026-12-28,
+  `mark_unknown_names(..., scanned=True)`, the helper Pasadena's reader
+  shares): the first two loads shipped a handful of staff names the Census
+  lists lack or that had no clue beside them ("Store Manager <name> has the
+  certificate", "they got ahold of <name>", a name in a comment typed in
+  capitals). The plain-words list, `NDA_PLAIN_WORDS` and Wyoming's
+  abbreviations say what is no name; the firm's own name and town are
+  allowed on its own report (`own` in `_nda_record`), but a word of them
+  that is a first name too (a bar named for its owner) only as the name is
+  written, a possessive or beside another word of the name. Because the
+  text is read off an image: a word one typing slip from a plain word
+  stays when it has six letters or more and the Census lists do not hold
+  it ('Bonstructed', 'Inpsector'; the form's 'A sink' closed up as 'Asink'
+  and 'Qbserved' at any length), a word in capitals stays when it is a
+  plain word, four letters or fewer or such a slip, and a Census name in
+  capitals is marked. Towns and counties (`NDA_TOWN_WORDS`) stay, but the
+  forty that are first names too (Wayne, Gordon, Thomas, Howard, Aurora)
+  only where the words beside them say it is the place ("in Wayne", "the
+  Wayne office", "Thomas County", "Gordon, NE"; `PN_PLACE_BEFORE_RE`,
+  `PN_PLACE_AFTER_RE`); Lincoln, Columbus, Denver, Cheyenne, Dakota and
+  Jefferson always stay (`NDA_TOWN_ALWAYS`). Measured on the July to
+  November 2026 load's 10,553 lines: 272 change, 280 of 23,971 sentences
+  carry a mark (brands and Spanish words among them: the price of the
+  net), no Census name is left outside a place or the plain words, and no
+  line's pest or sewage reading moves. Those lines were taken out of the
+  two loads' Jev cache files (git history still holds them), and the three
+  windows loaded before the fix (2026-01-01 to 2026-12-28) were read again.
+  A new ordinary word that shows as '[name]' goes into `NDA_PLAIN_WORDS`.
+  Name, street and town are the listing's own text (capitals:
   `_dvs_case`, 'X, THE', `NDA_TOWNS` for 'S SIOUX CITY' and 'MC COOK'); a
   row with no street ships nothing. No score is published: each item once
   at its worst printed tier, 100 - 5P - 2PF - C
