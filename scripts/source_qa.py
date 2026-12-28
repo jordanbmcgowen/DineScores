@@ -91,7 +91,10 @@ HEAVY = {'maricopa': 60, 'oklahoma': 60, 'saltlake': 50, 'baltimore': 25,
          'kentucky': 20, 'alabama': 20, 'northcarolina': 30, 'louisiana': 40,
          'georgia': 30, 'healthspacewi': 45, 'kankakee': 10, 'houston': 30,
          'florida': 25, 'pennsylvania': 20, 'snohomish': 15, 'anchorage': 15,
-         'ventura': 20, 'newhampshire': 10, 'michigan': 20, 'oregoncounties': 20}
+         'ventura': 20, 'newhampshire': 10, 'michigan': 20, 'oregoncounties': 20,
+         # ~900 facility pages whatever the window: 0.6 s each on a good day,
+         # 10 s on 2026-12-27, when the 20-minute default read 448 of 890
+         'fresno': 30}
 WINDOW_DAYS = 3                 # fewest days read per unit, ending at its latest shipped day
 MAX_WINDOW_DAYS = 28            # a small town is read back this far for a sample
 INSPECTIONS_PER_PLACE_DAY = 0.005   # about two inspections a place a year
@@ -709,6 +712,11 @@ class _Text(HTMLParser):
             a = dict(attrs)
             if (a.get('type') or '').lower() in ('checkbox', 'radio') and 'checked' in a:
                 self.parts.append(' [x] ')
+        for _, value in attrs:
+            if value and 'detailRolloverPopup(' in value:
+                items = rollover_items(value)
+                if items:
+                    self.parts.append('\n' + '\n'.join(items) + '\n')
 
     def handle_endtag(self, tag):
         if tag in ('script', 'style', 'noscript', 'svg', 'head'):
@@ -719,6 +727,27 @@ class _Text(HTMLParser):
     def handle_data(self, data):
         if not self.skip:
             self.parts.append(data)
+
+
+_ROLLOVER_RE = re.compile(
+    r"detailRolloverPopup\(\s*'(?:[^'\\]|\\.)*',\s*'(?:[^'\\]|\\.)*',\s*'((?:[^'\\]|\\.)*)'", re.S)
+
+
+def rollover_items(value):
+    """The items a CDP list page (Kentucky's county lists) shows only
+    on hover: `onmouseover="detailRolloverPopup('NAME', '',
+    '<ul><li>item</li>...</ul>', ...)"`. The page's text never holds them,
+    so until 2026-12-28 every Kentucky line read as not in the source."""
+    m = _ROLLOVER_RE.search(value)
+    if not m:
+        return []
+    inner = re.sub(r"\\(.)", r'\1', m.group(1))
+    out = []
+    for item in re.split(r'(?i)<\s*/?\s*(?:li|br|p|div|ul|ol)\b[^>]*>', inner):
+        item = ' '.join(html_lib.unescape(re.sub(r'<[^>]*>', ' ', item)).split())
+        if item:
+            out.append(item)
+    return out
 
 
 def html_text(raw):
@@ -1064,6 +1093,16 @@ def id_needles(source_id):
     return out
 
 
+_SESSION_SEG_RE = re.compile(r'/\((?:[A-Za-z]\([^()/]*\))+\)(?=/)')
+
+
+def session_free(url):
+    """An address without an ASP.NET cookieless session segment
+    ('/KYEnvPBL/(S(abc123))/VW_...' -> '/KYEnvPBL/VW_...'): the pipeline
+    stores the page's plain address, the capture the one it was served at."""
+    return _SESSION_SEG_RE.sub('', str(url or ''))
+
+
 def _url_parts(url):
     try:
         parts = urllib.parse.urlsplit(str(url or ''))
@@ -1096,6 +1135,7 @@ def _day_part(doc, day):
 LINES_LINK_MAX_BYTES = 200_000     # an HTML page past this lists many records
 URL_NEEDLE_MAX_DOCS = 3            # a URL value held by more documents is the site's, not the record's
 LINES_LINK_MAX_TOKENS = 1500       # a document with more distinct words holds anyone's lines
+JSON_WHOLE_MAX = 30000             # a JSON document named by the record's id in its URL
 
 
 class NameIndex:
@@ -1203,6 +1243,11 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
     day = record.get('inspection_date')
     src = str(record.get('source_url') or '').split('#')[0]
     own_url = bool(src) and url_counts.get(src, 0) <= 2
+    src_free = session_free(src)
+
+    def at_src(d):
+        """The document is at the record's own address (shared or not)."""
+        return bool(src_free) and src_free in (session_free(d.url), session_free(d.final_url))
     src_path, src_q = _url_parts(src) if own_url else ('', set())
     # the ids in the record's own URL (a visit id, a permit number)
     url_vals = [v for _, v in sorted(src_q) if len(v) >= 5 and re.search(r'\d', v) and v not in needles]
@@ -1218,7 +1263,7 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
         return path == src_path and {k for k, _ in q} == {k for k, _ in src_q} and q != src_q
     cands = []                         # (kind rank, doc, needles for the excerpt)
     if own_url:
-        cands += [(0, d, needles) for d in docs if src in (d.url, d.final_url)]
+        cands += [(0, d, needles) for d in docs if src in (d.url, d.final_url) or at_src(d)]
         if src_q:
             for d in docs:
                 path, q = _url_parts(d.url)
@@ -1308,10 +1353,12 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
                 text = excerpt(d, nd, day=day, lines=lines, dates=dates)
                 scored.append((rank, d, text, _grounding(lines, text)))
     # the best kind that holds the lines; else whatever holds most of them
+    # Of a kind, the page at the record's own address first: a statewide
+    # list's county page (Kentucky) prints another county's namesake too.
     good = [c for c in scored if c[3] >= 0.8]
     pool = good or scored
-    best = min(pool, key=lambda c: (c[0], -c[3], c[1].size)) if good else \
-        max(pool, key=lambda c: (c[3], -c[0], -c[1].size))
+    best = min(pool, key=lambda c: (c[0], not at_src(c[1]), -c[3], c[1].size)) if good else \
+        max(pool, key=lambda c: (c[3], -c[0], at_src(c[1]), -c[1].size))
     picked, texts = [best], [best[2]]
     while len(picked) < max_docs + PAGE_DOCS_EXTRA and lines:
         have = _grounding(lines, '\n'.join(texts))
@@ -1492,6 +1539,13 @@ def excerpt(doc, needles, name=None, day=None, lines=None, row=None, dates=None)
             return '\n'.join(f'{k}: {v}' for n in nodes for k, v in flatten(n))
         if other_day:
             return ''
+        # A document whose own address names the record and whose body never
+        # repeats the id is all the record's: a Hedgerow checklist
+        # (.../inspectionResults/<inspection id>) is a bare list of items.
+        # Until 2026-12-28 it gave nothing, and every line of Alameda,
+        # Lubbock and Kent County MI read as not in the source.
+        if any(has_id(doc.url, n) or has_id(doc.final_url, n) for n in needles):
+            return doc.text[:JSON_WHOLE_MAX]
     if doc.kind == 'csv' and needles:
         rows = doc.raw.splitlines()
         found = []
@@ -1759,8 +1813,11 @@ def drop_fields(text, unit, allow):
     for line in str(text or '').splitlines():
         m = FIELD_LINE_RE.match(line)
         if m:
-            field = re.sub(r'\[\d+\]', '', m.group(1)).split('.')[-1]
-            if any(rx.search(field) for rx in rxs):
+            # the field's own name, or its path ('cannedComments.description':
+            # a Hedgerow item's quoted Food Code paragraph, not its title)
+            path = re.sub(r'\[\d+\]', '', m.group(1)).strip('.')
+            field = path.split('.')[-1]
+            if any(rx.search(field) or rx.search(path) for rx in rxs):
                 continue
         keep.append(line)
     return '\n'.join(keep)
@@ -2429,6 +2486,27 @@ def run_unit(unit, out_dir, days=WINDOW_DAYS, minutes=20, freshness=None, end=No
             'records_path': records, 'capture': capture, 'records': recs, 'log': log_path}
 
 
+FETCH_FAILED = ('error', 'skipped', 'blocked')
+
+
+def fetch_outcome(unit, before, out_dir):
+    """The outcome ({status, detail, ...}) the re-read recorded for the
+    unit's fetch group in its scratch freshness file, or None when it
+    recorded none of its own. A fetcher that fails returns no records and
+    says why only there: until 2026-12-28 an unreachable site (Marion
+    County's 502), a reader cut by the deadline (Fresno) or one that
+    raised on a quiet week (Vermont) read as an empty window."""
+    group = unit.get('group')
+    if not group:
+        return None
+    after = load_json(os.path.join(out_dir, 'freshness.json'), {})
+    got = ((after.get('groups') or {}).get(group) or {}).get('last_run')
+    had = (((before or {}).get('groups') or {}).get(group) or {}).get('last_run')
+    if not isinstance(got, dict) or got == had:
+        return None
+    return got
+
+
 def audit_unit(unit, out_root, dp, freshness, allow, days=None, minutes=None, site=SITE, mode='live',
                keep_capture=False):
     out_dir = os.path.join(out_root, re.sub(r'[^A-Za-z0-9_.-]+', '_', unit['unit']))
@@ -2439,9 +2517,16 @@ def audit_unit(unit, out_root, dp, freshness, allow, days=None, minutes=None, si
     run = run_unit(unit, out_dir, days=days, minutes=minutes, freshness=freshness, end=window_end(settled))
     docs = load_capture(run['capture'], dp)
     check = check_unit(unit, run['records'], docs, dp, allow=allow, site=site, mode=mode, settled=settled)
-    if run['exit'] not in (0, None) and not run['records']:
+    outcome = fetch_outcome(unit, freshness, out_dir) or {}
+    failed = outcome.get('status') in FETCH_FAILED
+    said = f"fetch {outcome.get('status')}: {outcome.get('detail') or '-'}" if failed else ''
+    if not run['records'] and (run['exit'] not in (0, None) or failed):
+        # nothing read because the reader failed is not an empty window
         check['verdict'] = 'error'
-        check['note'] = f"pipeline exit {run['exit']}; see pipeline.log"
+        why = [f"pipeline exit {run['exit']}" if run['exit'] not in (0, None) else '', said]
+        check['note'] = '; '.join(w for w in why if w) + '; see pipeline.log'
+    elif failed:
+        check['note'] = '; '.join(w for w in (check.get('note'), f'partial read ({said})') if w)
     packets = write_packets(check, os.path.join(out_dir, 'packets'))
     if not keep_capture:
         shutil.rmtree(run['capture'], ignore_errors=True)

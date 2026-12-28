@@ -148,7 +148,22 @@ inventory`).
 
 Verdicts: **FAIL** (the site and the source disagree), **REVIEW** (text a
 person must judge), **PASS**, **EMPTY** (nothing in the window), **ERROR**
-(the re-read itself failed: see `pipeline.log` in the artifact).
+(the re-read itself failed: see `pipeline.log` in the artifact). A re-read
+that read nothing because its fetcher recorded an error, a block or a skip
+for the unit's fetch group (in the run's scratch `freshness.json`) is an
+ERROR whose note quotes the fetcher's reason, not an EMPTY (2026-12-28:
+Marion County's 502, Fresno's deadline and Vermont's empty last chunk had
+all read as empty windows); one that read some records says "partial read".
+
+Two document shapes the linker knows: a CDP list (Kentucky's county pages)
+shows each row's cited items only in its
+hover box (`detailRolloverPopup`), which `html_text` reads as the row's
+text; and a page served at an ASP.NET session address (`/(S(...))/`) is
+the record's own page when it is that address without the segment
+(`session_free`): of the pages that print a record's name and date, the one
+at its own address comes first. A JSON document whose address names the
+record and whose body never repeats the id (a Hedgerow checklist,
+`inspectionResults/<id>`) is the record's whole.
 
 ## The weekly rotation
 

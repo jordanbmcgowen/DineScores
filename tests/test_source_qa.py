@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -311,6 +312,148 @@ class LinkTest(unittest.TestCase):
         self.assertIn('PLUMBING', part)
         self.assertNotIn('FOOD CONTACT', part)
         self.assertEqual(doc('one line, of prose\nand another', ctype='text/plain').kind, 'text')
+
+class QaEmptiesTest(unittest.TestCase):
+    """The live Source QA runs of 2026-12-27: Kentucky's cited items only in
+    a hover box, its county pages served at session addresses, Hedgerow
+    checklists that never repeat their inspection id, and fetchers that
+    failed reading as an empty window."""
+
+    @staticmethod
+    def cdp_row(name, street, day, score, items):
+        # the page escapes a quote in the name and the items with a backslash
+        lis = ''.join(f'<li>{i}</li>' for i in items).replace("'", "\\'")
+        esc = name.replace("'", "\\'")
+        return (f'<tr><td class="ttc">{name} </td><td class="ttc">{street} </td><td class="ttc">MURRAY </td>'
+                f'<td class="ttc">{day} </td><td class="ttc"><span><a onclick=\'gPersist=true;\' '
+                f'onmouseover="SaveMousePosition(event); detailRolloverPopup(\'{esc}\', \'\', '
+                f'\'<ul>{lis}</ul>\', true, 300, 200, true);">{score}</a></span></td></tr>\n')
+
+    def cdp_page(self, rows, county):
+        url = f'https://public.cdpehs.com/KYEnvPBL/(S(abc{county}xyz))/VW_PUBLIC_EST_INSP/' \
+              f'ShowVW_PUBLIC_EST_INSPTable.aspx?COUNTY={county}'
+        return doc('<table>' + ''.join(self.cdp_row(*r) for r in rows) + '</table>', url=url)
+
+    def test_hover_items_are_part_of_the_page(self):
+        items = q.rollover_items("SaveMousePosition(event); detailRolloverPopup('JOE\\'S', '', "
+                                 "'<ul><li>Certified food protection manager</li><li>Owner\\'s sink &amp; "
+                                 "drain</li></ul>', true, 300, 200, true);")
+        self.assertEqual(items, ['Certified food protection manager', "Owner's sink & drain"])
+        self.assertEqual(q.rollover_items("detailRolloverPopup('X', '', '<ul></ul>', true)"), [])
+        page = self.cdp_page([('KOPAN', '1 MAIN ST.', '12/10/2026', 96,
+                               ['Food stored covered', 'Proper cold holding temperatures'])], 18)
+        text = page.text
+        self.assertIn('Proper cold holding temperatures', text)
+        self.assertLess(text.index('12/10/2026'), text.index('Food stored covered'))
+
+    def test_session_segment_is_not_part_of_the_address(self):
+        self.assertEqual(q.session_free('https://h.example/KY/(S(x1y2))/VW/T.aspx?COUNTY=17'),
+                         'https://h.example/KY/VW/T.aspx?COUNTY=17')
+        self.assertEqual(q.session_free('https://h.example/a/(A(p)S(q))/b'), 'https://h.example/a/b')
+        self.assertEqual(q.session_free('https://h.example/a/(menu)/b'), 'https://h.example/a/(menu)/b')
+
+    def test_the_county_page_at_the_records_own_address_wins(self):
+        # Pagliai's (Murray, county 18) linked to county 17's "PAGLIAI'S
+        # PIZZA" by name and date; the county list is the record's own
+        # address, shared by every place of the county
+        filler = [('ALPHA DINER', '2 A ST.', '12/7/2026', 100, []), ('BRAVO GRILL', '3 B ST.', '11/2/2026', 98, []),
+                  ('CHARLIE CAFE', '4 C ST.', '10/1/2026', 97, []), ('DELTA DONUTS', '5 D ST.', '9/9/2026', 100, [])]
+        own_url = ('https://public.cdpehs.com/KYEnvPBL/VW_PUBLIC_EST_INSP/'
+                   'ShowVW_PUBLIC_EST_INSPTable.aspx?COUNTY=18')
+        for lines in ([], ['Food stored covered', 'Proper cold holding temperatures']):
+            other = self.cdp_page([("PAGLIAI'S PIZZA", '9 E ST.', '6/17/2026', 95, ['Gloves used properly'])]
+                                  + filler, 17)
+            mine = self.cdp_page(filler + [("PAGLIAI'S", '970 CHESTNUT ST.', '12/7/2026', 73 if lines else 100,
+                                            lines)] + filler, 18)
+            recs = [record(name=n.title(), day='2026-12-07', url=own_url) for n, *_ in filler]
+            r = record(name="Pagliai's", address='970 Chestnut St.', city='Murray', day='2026-12-07',
+                       url=own_url, lines=lines)
+            d, text, how, _ = q.link(r, [other, mine], {own_url: 9}, names=q.NameIndex(recs + [r]))
+            self.assertIs(d, mine, lines)
+            self.assertEqual(how, 'name+date')
+            for line in lines:
+                self.assertIn(line, text)
+
+    def test_a_checklist_named_by_its_address_is_the_records(self):
+        # Hedgerow: inspectionResults/<inspection id> is a bare list of the
+        # form's items; the inspection's own JSON names the id and no item
+        iid = 'bf784b53-ed20-4f73-a0a1-834ecfe7540c'
+        base = 'https://ach-portal.example/api/disclosure/program'
+        details = doc(json.dumps({'id': iid, 'facilityName': 'Bay Leaf', 'date': '2026-12-03T10:00:00',
+                                  'score': 91}), url=f'{base}/inspectionDetails/{iid}', ctype='application/json')
+        checklist = doc(json.dumps([
+            {'id': 'c1', 'description': 'Hands clean and properly washed; gloves used properly',
+             'result': 'Out of Compliance', 'writtenComment': 'Employee did not wash hands before gloving.'},
+            {'id': 'c2', 'description': 'Proper hot and cold holding temperatures', 'result': 'In Compliance'}]),
+            url=f'{base}/inspectionResults/{iid}', ctype='application/json')
+        r = record(name='Bay Leaf', day='2026-12-03', source_id=f'alameda_{iid}',
+                   lines=['Hands clean and properly washed; gloves used properly: Employee did not wash '
+                          'hands before gloving.'])
+        d, text, how, _ = q.link(r, [details, checklist], {})
+        self.assertIs(d, checklist)
+        self.assertIn('did not wash hands', text)
+        # a JSON document whose address does not name the record gives nothing
+        self.assertEqual(q.excerpt(doc(checklist.raw, url=f'{base}/inspectionResults/other',
+                                       ctype='application/json'), [iid]), '')
+        # the Food Code paragraph a citation quotes is dropped by its path,
+        # the item's own title (also a 'description') is kept
+        text = '[0].description: Food contact surfaces: clean and sanitized\n' \
+               '[0].cannedComments[0].description: All food contact surfaces shall be clean and sanitized.'
+        allow = {('field', 'alameda'): [(re.compile(r'(?:^|\.)cannedComments\.description$', re.I), '', False)]}
+        kept = q.drop_fields(text, dict(UNIT, unit='alameda'), allow)
+        self.assertIn('clean and sanitized', kept)
+        self.assertNotIn('shall be', kept)
+        repo = q.load_allowlist()
+        self.assertEqual(q.drop_fields(text, dict(UNIT, unit='kentmi', labels=[]), repo), kept)
+
+    def test_a_failed_fetch_is_an_error_not_an_empty_window(self):
+        before = {'groups': {'Test': {'last_run': {'status': 'ok', 'at': '2026-12-20', 'run': '1'}}}}
+        with tempfile.TemporaryDirectory() as out:
+            self.assertIsNone(q.fetch_outcome(UNIT, before, out))           # nothing written
+            after = {'groups': {'Test': {'last_run': {'status': 'error', 'at': '2026-12-27', 'run': '2',
+                                                      'detail': 'licence list unread (HTTP 502)'}}}}
+            with open(os.path.join(out, 'freshness.json'), 'w') as f:
+                json.dump(after, f)
+            self.assertEqual(q.fetch_outcome(UNIT, before, out)['detail'], 'licence list unread (HTTP 502)')
+            self.assertIsNone(q.fetch_outcome(UNIT, after, out))            # the input's own outcome
+            self.assertIsNone(q.fetch_outcome(dict(UNIT, group=''), before, out))
+
+    def audit(self, outcome, recs, code=0):
+        before = {'groups': {'Test': {'last_run': {'status': 'ok', 'run': '1'}}}}
+        with tempfile.TemporaryDirectory() as root:
+            out_dir = os.path.join(root, UNIT['unit'])
+
+            def fake_run(unit, out_dir_, **kw):
+                os.makedirs(out_dir_, exist_ok=True)
+                if outcome:
+                    with open(os.path.join(out_dir_, 'freshness.json'), 'w') as f:
+                        json.dump({'groups': {'Test': {'last_run': outcome}}}, f)
+                return {'start': '2026-11-24', 'end': '2026-11-26', 'exit': code, 'seconds': 1,
+                        'records': recs, 'capture': os.path.join(out_dir_, 'capture'), 'log': ''}
+            check = {'verdict': 'empty' if not recs else 'pass', 'counts': {}, 'flags': {}, 'note': ''}
+            with unittest.mock.patch.object(q, 'run_unit', fake_run), \
+                    unittest.mock.patch.object(q, 'load_capture', return_value=[]), \
+                    unittest.mock.patch.object(q, 'check_unit', return_value=check), \
+                    unittest.mock.patch.object(q, 'settled_days', return_value=''), \
+                    unittest.mock.patch.object(q, 'write_packets', return_value=[]), \
+                    unittest.mock.patch.object(q, '_examples', return_value=[]):
+                return q.audit_unit(UNIT, root, DP, before, {}, days=3, minutes=20)
+
+    def test_audit_verdict_from_the_fetch_outcome(self):
+        res = self.audit({'status': 'error', 'run': '2', 'detail': 'licence list unread (HTTP 502)'}, [])
+        self.assertEqual(res['verdict'], 'error')
+        self.assertIn('fetch error: licence list unread (HTTP 502)', res['note'])
+        res = self.audit({'status': 'skipped', 'run': '2', 'detail': '442 facilities unread'}, [])
+        self.assertEqual(res['verdict'], 'error')
+        # a quiet window that read fine stays empty
+        self.assertEqual(self.audit({'status': 'ok', 'run': '2', 'detail': ''}, [])['verdict'], 'empty')
+        self.assertEqual(self.audit(None, [])['verdict'], 'empty')
+        # a partial read keeps its verdict and says so
+        res = self.audit({'status': 'skipped', 'run': '2', 'detail': 'fetch deadline reached'}, [record()])
+        self.assertEqual(res['verdict'], 'pass')
+        self.assertIn('partial read', res['note'])
+        self.assertEqual(self.audit(None, [], code='timeout')['verdict'], 'error')
+
 
 class PagedReportTest(unittest.TestCase):
     """A report filed as one page of text per address: every page of it is
