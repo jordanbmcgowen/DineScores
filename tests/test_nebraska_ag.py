@@ -237,6 +237,7 @@ class RecordTest(unittest.TestCase):
             self.assertIn(dp._nda_words(said), ships)
         # the image reader's slips, shouted words and a misspelt pest stay
         for said in ('Qbserved mold in the ice machine. Asink was blocked by boxes.',
+                     'Eoods in the cooler need a date. Miake sure the Miop sink is clear.',
                      'Food shall be Bonstructed of safe materials. UNPACKAGED food was DISCADED.',
                      'Observed Cockaroaches behind the Kearney store cooler.',
                      'Per the Nebraska Pure Food Act the permit is posted.'):
