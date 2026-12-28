@@ -2111,6 +2111,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Baltimore City MD (2026-12-06): no score; the report's critical items
     # (priority) and good retail items (core), each item once.
     'Baltimore City Health Department',
+    # New York Agriculture and Markets (2026-12-28): no score; the form's
+    # critical items 01-08 (priority) and general items 09-16 (core), each
+    # item once, capped by the state's letter.
+    'New York State Department of Agriculture and Markets',
     # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
     # 3 minor).
     'Ventura County Environmental Health Division',
@@ -2508,6 +2512,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # Baltimore City MD (2026-12-06): no score; the report's critical items
     # (priority) and good retail items (core), each item once.
     'Baltimore City Health Department',
+    # New York Agriculture and Markets (2026-12-28): no score; the form's
+    # critical items 01-08 (priority) and general items 09-16 (core), each
+    # item once, capped by the state's letter.
+    'New York State Department of Agriculture and Markets',
     # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
     # 3 minor).
     'Ventura County Environmental Health Division',

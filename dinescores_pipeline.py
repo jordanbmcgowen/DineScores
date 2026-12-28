@@ -39943,6 +39943,298 @@ def fetch_southeast_utah(since_date=None, limit=None):
     return records
 
 
+# ─── NEW YORK AGRICULTURE AND MARKETS (stores that prepare food; Socrata) ───
+# The New York State Department of Agriculture and Markets inspects the food
+# businesses the health departments do not: supermarkets and grocery stores
+# with their delis, bodegas, bakeries, meat and fish markets, in every county
+# and all of New York City (found 2026-12-28 in a sweep of the open-data
+# catalog's inspection datasets; nobody read it). Its file "Food Safety
+# Inspections - Current Ratings" on data.ny.gov (d6dy-3h7r, robots.txt has no
+# rule for /resource; the last 24 months, posted about quarterly) has one row
+# per cited item of an inspection: trade name, street, town, ZIP, county, the
+# establishment's type letters, the date, the state's letter, the item number
+# and the inspector's own words, and a point.
+#
+# The state's letter: A no critical deficiency; B critical deficiencies, all
+# corrected during the inspection; C a critical deficiency not or not able to
+# be corrected. An A inspection lists NOTHING (its general deficiencies are
+# not published), so it ships as a letter alone at the middle of the band
+# (95, the letter-only rule of 2026-12-12). A B or a C lists every item
+# cited: items 01 to 08 are the form's critical deficiencies (priority),
+# 09 to 16 its general ones (core), each item once whatever the number of
+# observations under it, 100 - 5 a critical - 1 a general, capped by the
+# letter as Mississippi's same scale is (B 89, C 79). The pest, sewage and
+# closure rules read the inspector's words as everywhere else (item 04F is
+# fresh rodent droppings: an F).
+#
+# Only a store that prepares food ships: type letters A (store) with B
+# (bakery) or C (food manufacturer: the deli, kitchen or meat room), or a
+# bakery that is no wholesale plant or warehouse (as Florida's FDACS stores
+# with food service). A plain store (A alone: a pharmacy, a dollar store, a
+# newsstand), warehouses, plants, vehicles, slaughterhouses and wineries
+# ship nothing.
+#
+# NEVER READ: owner_name (often a person's). The query names its columns.
+# The words were checked for staff names before the first load: of 99,976
+# distinct texts the sitewide scrub changed 46, every one a brand name; the
+# department writes "management" and "food worker".
+#
+# The state cuts trade_name at 23 characters ("GREENWICH GOURMET MARKE").
+# data/nyam_trade_names.json completes 1,942 of the 3,409 cut names from the
+# department's licence list (9a8c-vfzj: same ZIP and street number, a full
+# name the cut one begins), frozen on 2026-12-28: the id hashes the name, so
+# the reader never asks the licence list itself (a store that entered it a
+# month later would change its name and become a second place). A cut name
+# with no entry ships as the state prints it.
+#
+# New York City's five counties ship under the city 'New York', as the
+# city's restaurants do. The file's point is the platform's geocode of the
+# address; a point more than three streets share is a ZIP or town centre and
+# ships as no point (the geocoder places those).
+NYAM_GROUP = 'New York Agriculture & Markets'
+NYAM_SOURCE = 'New York State Department of Agriculture and Markets'
+NYAM_URL = 'https://data.ny.gov/resource/d6dy-3h7r.json'
+NYAM_UA = 'DineScores/1.0 (+https://dinescores.com)'
+NYAM_FIELDS = ('county', 'inspection_grade', 'inspection_date', 'establishment_type', 'trade_name',
+               'street', 'city', 'statecode', 'zipcode', 'deficiency_number', 'deficiency_description',
+               'georeference')
+NYAM_NEEDED = frozenset({'inspection_grade', 'inspection_date', 'establishment_type', 'trade_name',
+                         'street', 'city', 'zipcode'})
+NYAM_GRADE_CAP = {'A': None, 'B': 89, 'C': VERDICT_CONDITIONAL_RISK_CAP}
+NYAM_LETTER_ONLY = {'A': 95, 'B': 85, 'C': 75}     # an inspection that lists nothing
+NYAM_RANK = {'A': 0, 'B': 1, 'C': 2}
+NYAM_CRITICAL_RE = re.compile(r'^0[1-8][A-Z]$')
+NYAM_GENERAL_RE = re.compile(r'^(?:09|1[0-6])[A-Z]$')
+NYAM_NYC_COUNTIES = frozenset({'new york', 'kings', 'queens', 'bronx', 'richmond'})
+NYAM_REREAD_DAYS = 120            # the file is replaced about quarterly
+NYAM_TEST_WINDOW_DAYS = 14
+NYAM_HISTORY_START = '2024-11-01'
+NYAM_MIN_ROWS = 50000             # the whole file; 170,920 on 2026-12-28
+NYAM_PAGE = 50000
+NYAM_POINT_STREETS_MAX = 3
+NYAM_BOUNDS = (40.4, 45.1, -79.9, -71.7)
+NYAM_NAMES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'nyam_trade_names.json')
+_NYAM_NAMES = None
+
+
+def _nyam_names():
+    """{'<cut name>|<zip>|<street number>': full trade name} (see the notes)."""
+    global _NYAM_NAMES
+    if _NYAM_NAMES is None:
+        with open(NYAM_NAMES_FILE, encoding='utf-8') as fh:
+            _NYAM_NAMES = json.load(fh)
+    return _NYAM_NAMES
+
+
+def _nyam_name_key(name, street, zip_code):
+    number = re.sub(r'[^A-Z0-9]', '', (street or '').upper().split(' ')[0])
+    return f"{' '.join((name or '').upper().split())}|{zip_code}|{number}"
+
+
+def _nyam_ships(types):
+    """True for a store that prepares food, or a retail bakery."""
+    t = re.sub(r'[^A-Z]', '', str(types or '').upper())
+    if 'A' in t:
+        return 'B' in t or 'C' in t
+    return 'B' in t and 'H' not in t and 'D' not in t
+
+
+def _nyam_code(cell):
+    c = ' '.join(str(cell or '').split()).upper()
+    return '0' + c if re.fullmatch(r'[1-8][A-Z]', c) else c
+
+
+def _nyam_text(cell):
+    """An item's observations as one line: the bullets joined, the file's
+    broken degree sign mended, every word kept."""
+    parts = []
+    for line in str(cell or '').replace('\r', '\n').split('\n'):
+        line = ' '.join(line.split()).lstrip('-•* ').strip()
+        if line:
+            parts.append(line if line[-1] in '.!?:;' else line + '.')
+    t = ' '.join(parts)
+    t = re.sub(r'(?<=\d)\s*[\ufffd*]\s*(?=[FC]\b)', '°', t)
+    return t.replace('\ufffd', '')[:LINE_TEXT_MAX]
+
+
+def _nyam_get(params, label):
+    try:
+        r = requests.get(NYAM_URL, params=params, headers=dict(_socrata_headers(), **{'User-Agent': NYAM_UA}),
+                         timeout=120)
+        r.raise_for_status()
+        return r.json()
+    except (requests.RequestException, ValueError) as e:
+        raise RuntimeError(f'{NYAM_GROUP}: {label} unreadable ({e}); nothing shipped') from e
+
+
+def fetch_ny_agmarkets(since_date=None, limit=None):
+    """
+    Fetch New York's Agriculture and Markets store inspections (see the
+    section notes). With a since_date the window never starts later than
+    NYAM_REREAD_DAYS ago, unless the run carries an until date (a history
+    chunk reads exactly its days); without one, the last
+    NYAM_TEST_WINDOW_DAYS when `limit` is set, else everything from
+    NYAM_HISTORY_START. Returns oldest-first records; `limit` keeps the newest.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    until = _backfill_until() or today
+    requested = str(since_date)[:10] if since_date else None
+    if requested and _backfill_until():
+        since = requested
+    elif requested:
+        since = min(requested, (datetime.now() - timedelta(days=NYAM_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=NYAM_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else NYAM_HISTORY_START)
+    since = max(since, NYAM_HISTORY_START)
+    log.info(f"Fetching {NYAM_GROUP} data (since={since}, until={until}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(NYAM_GROUP, 'skipped', 'fetch deadline reached before the file was read')
+        return []
+    names = _nyam_names()
+
+    def count(where=None):
+        q = {'$select': 'count(*) as n'}
+        if where:
+            q['$where'] = where
+        got = _nyam_get(q, 'row count')
+        try:
+            return int(got[0]['n'])
+        except (IndexError, KeyError, TypeError, ValueError) as e:
+            raise RuntimeError(f'{NYAM_GROUP}: the row count did not come back; nothing shipped') from e
+
+    whole = count()
+    if whole < NYAM_MIN_ROWS:
+        raise RuntimeError(f'{NYAM_GROUP}: only {whole} rows in the file (under {NYAM_MIN_ROWS}); not shipping')
+    where = f"inspection_date >= '{since}T00:00:00' AND inspection_date <= '{until}T23:59:59'"
+    expected = count(where)
+    rows, offset = [], 0
+    while len(rows) < expected:
+        page = _nyam_get({'$select': ','.join(NYAM_FIELDS), '$where': where, '$order': ':id',
+                          '$limit': NYAM_PAGE, '$offset': offset}, f'rows from {offset}')
+        if not isinstance(page, list) or not page:
+            break
+        rows.extend(page)
+        offset += NYAM_PAGE
+        log.info(f"  {NYAM_GROUP}: {len(rows)} of {expected} rows")
+        if len(page) < NYAM_PAGE:
+            break
+        time.sleep(1.0)
+    if len(rows) != expected:
+        raise RuntimeError(f'{NYAM_GROUP}: read {len(rows)} of {expected} rows; not shipping a partial file')
+    if rows and not NYAM_NEEDED <= set().union(*(r.keys() for r in rows[:500] if isinstance(r, dict))):
+        raise RuntimeError(f'{NYAM_GROUP}: the rows lack the file\'s columns; the file changed, not shipping')
+    # points that are a ZIP or town centre, over the whole file
+    centres = set()
+    for g in _nyam_get({'$select': 'georeference, count(distinct street) as n', '$group': 'georeference',
+                        '$having': f'n > {NYAM_POINT_STREETS_MAX}', '$limit': 20000}, 'shared points'):
+        xy = ((g or {}).get('georeference') or {}).get('coordinates') or []
+        if len(xy) == 2:
+            centres.add((round(float(xy[0]), 5), round(float(xy[1]), 5)))
+
+    visits = defaultdict(list)
+    for r in rows:
+        if not isinstance(r, dict):
+            raise RuntimeError(f'{NYAM_GROUP}: a row is not a record; the file changed, not shipping')
+        key = tuple(' '.join(str(r.get(k) or '').split()) for k in ('trade_name', 'street', 'city', 'zipcode'))
+        visits[key + (str(r.get('inspection_date') or '')[:10],)].append(r)
+
+    skipped, letters, records, newest = defaultdict(int), defaultdict(int), [], ''
+    odd_codes = defaultdict(int)
+    for (raw_name, raw_street, raw_city, zip_code, day), group in visits.items():
+        day = sane_inspection_date(day)
+        if not day or day > today:
+            skipped['no readable date'] += 1
+            continue
+        newest = max(newest, day)
+        first = group[0]
+        if not any(_nyam_ships(r.get('establishment_type')) for r in group):
+            skipped['not a store that prepares food (type)'] += 1
+            continue
+        grades = {' '.join(str(r.get('inspection_grade') or '').split()).upper() for r in group}
+        if not grades <= set(NYAM_RANK):
+            raise RuntimeError(f'{NYAM_GROUP}: a letter that is not on the scale ({sorted(grades)}); not shipping')
+        letter = max(grades, key=NYAM_RANK.get)
+        state = ' '.join(str(first.get('statecode') or 'NY').split()).upper()
+        county = ' '.join(str(first.get('county') or '').split())
+        if state != 'NY' or not re.fullmatch(r'\d{5}', zip_code):
+            skipped['address outside New York'] += 1
+            continue
+        city = 'New York' if county.lower() in NYAM_NYC_COUNTIES else _wm_title(raw_city.upper())
+        if not raw_name or not re.search(r'[A-Za-z]', raw_name) or not city:
+            skipped['no name or town'] += 1
+            continue
+        if not re.search(r'\d', raw_street) or re.search(r'\bp\.?\s*o\.?\s*box\b', raw_street, re.I):
+            skipped['no street address'] += 1
+            continue
+        full = names.get(_nyam_name_key(raw_name, raw_street, zip_code)) or raw_name
+        name = _wm_title(' '.join(full.split()).upper())
+        address = _wm_address(raw_street.upper())
+        violations, seen_items = [], set()
+        for r in sorted(group, key=lambda x: str(x.get('deficiency_number') or '')):
+            text = _nyam_text(r.get('deficiency_description'))
+            if not text:
+                continue
+            code = _nyam_code(r.get('deficiency_number'))
+            if (code, text) in seen_items:
+                continue
+            seen_items.add((code, text))
+            if NYAM_CRITICAL_RE.fullmatch(code):
+                tier = 'priority'
+            else:
+                tier = 'core'
+                if not NYAM_GENERAL_RE.fullmatch(code):
+                    odd_codes[code or '(none)'] += 1
+            violations.append([classify_violation(text)[0], tier, text])
+        pv = sum(1 for v in violations if v[1] == 'priority')
+        cv = len(violations) - pv
+        if violations:
+            risk = max(0, 100 - 5 * pv - cv)
+            cap = NYAM_GRADE_CAP[letter]
+            if cap is not None:
+                risk = min(risk, cap)
+            else:
+                risk = min(risk, NYAM_LETTER_ONLY['A'])      # an A that lists an item: never above the letter's 95
+        else:
+            risk = NYAM_LETTER_ONLY[letter]
+        lat = lon = None
+        xy = (first.get('georeference') or {}).get('coordinates') if isinstance(first.get('georeference'), dict) else None
+        if isinstance(xy, list) and len(xy) == 2:
+            lon, lat = _dfw_hole_coord(xy[0]), _dfw_hole_coord(xy[1])
+            if lat is None or lon is None or (round(lon, 5), round(lat, 5)) in centres \
+                    or not (NYAM_BOUNDS[0] <= lat <= NYAM_BOUNDS[1] and NYAM_BOUNDS[2] <= lon <= NYAM_BOUNDS[3]):
+                lat = lon = None
+        place = hashlib.md5(f'{raw_name}|{raw_street}|{zip_code}'.upper().encode()).hexdigest()[:12]
+        letters[letter] += 1
+        records.append({
+            'name': name, 'address': address, 'city': city, 'state': 'NY', 'zip': zip_code,
+            'latitude': lat, 'longitude': lon,
+            'inspection_date': day,
+            'original_score': None, 'risk_score': risk,
+            'priority_violations': pv, 'priority_foundation_violations': 0, 'core_violations': cv,
+            'total_violations': len(violations), 'violations': violations,
+            'inspection_type': 'Inspection', 'results': f'Grade {letter}',
+            'source': NYAM_SOURCE,
+            'source_url': soda_record_url(NYAM_URL, trade_name=first.get('trade_name'), street=first.get('street'),
+                                          zipcode=zip_code, inspection_date=first.get('inspection_date')),
+            'source_id': f"nyam_{place}_{day.replace('-', '')}",
+            'metro': '',
+        })
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {NYAM_GROUP}: skipped {dict(skipped)}")
+    if odd_codes:
+        log.info(f"  {NYAM_GROUP}: item numbers off the form, counted as general: {dict(odd_codes)}")
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not _backfill_until():
+        _note_source_lag(NYAM_GROUP, newest)
+    log.info(f"{NYAM_GROUP}: {len(records)} inspections at "
+             f"{len({r['source_id'].split('_')[1] for r in records})} stores "
+             f"({dict(letters)}; {sum(len(r['violations']) for r in records)} items; newest {newest or 'n/a'})")
+    return records
+
+
 # ─── MENDOCINO COUNTY CA (Tyler publicportals list, full reports) ───────
 # Mendocino County Environmental Health (Ukiah, Fort Bragg, Willits,
 # Mendocino) runs a Tyler publicportals tenant (probed 2026-11-30) that the
@@ -95351,6 +95643,7 @@ def main():
             (('newhampshire',), NH_GROUP, fetch_new_hampshire),
             (('dovernh',), DVR_GROUP, fetch_dover_nh),
             (('southeastutah', 'seutah', 'moab'), SEU_GROUP, fetch_southeast_utah),
+            (('nyagmarkets', 'nyam', 'nystores'), NYAM_GROUP, fetch_ny_agmarkets),
             (('fresno',), FRES_GROUP, fetch_fresno),
             (('merced',), MERC_GROUP, fetch_merced),
             (('sanmateo',), SMC_GROUP, fetch_san_mateo),

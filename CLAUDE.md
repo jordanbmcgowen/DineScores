@@ -399,6 +399,11 @@ and Moab, Price and Green River UT (the Southeast Utah Health Department:
 Grand, Carbon and Emery counties, also Helper, Wellington, Castle Dale,
 Huntington; the department's grade map layer, letter grades only with a
 link to each report, visits since about 2025, since 2026-12-28)
+and New York State's grocery stores, delis, bodegas, bakeries and meat and
+fish markets, New York City's included (the Department of Agriculture and
+Markets' inspection file: about 19,000 stores that prepare food, the state's
+A / B / C letter and each deficiency in the inspector's words, the last 24
+months, since 2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -8320,6 +8325,51 @@ read yet. The ones worth building next:
   inspections at 267 of 323 places (A 274, B 28, C 2; the two D's are
   hotel breakfast rooms). Tests: `python3 -m unittest
   tests.test_southeast_utah`.
+- **New York's stores come from the Department of Agriculture and Markets'
+  file, and the owner's column is never read.** `fetch_ny_agmarkets`
+  (`NYAM_`, group 'New York Agriculture & Markets', source 'New York State
+  Department of Agriculture and Markets', slugs `nyagmarkets` / `nyam` /
+  `nystores`, Sundays, 2026-12-28). Found by a sweep of the open-data
+  catalog (`api.us.socrata.com/api/catalog/v1`, 14 phrases, 199 datasets:
+  the other current ones were already read; New York City's school
+  cafeterias are logged in docs/coverage-dead-ends.md). data.ny.gov
+  d6dy-3h7r, "Food Safety Inspections - Current Ratings": one row per cited
+  item of an inspection, the last 24 months, replaced about quarterly (the
+  newest visit can be two months old: `_note_source_lag`). The state's
+  letter is A no critical deficiency, B critical ones all corrected during
+  the inspection, C one not corrected. **An A lists nothing** (its general
+  deficiencies are not published), so it ships as a letter alone at 95; a B
+  or a C lists every item: 01 to 08 are the form's critical deficiencies
+  (priority), 09 to 16 its general ones (core), each item once, 100 - 5 a
+  critical - 1 a general, capped by the letter as Mississippi's same scale
+  is (B 89, C 79). Tiers are the form's and fixed (`SOURCE_TIER_SOURCES`),
+  the score is the reader's (`SOURCE_TIER_SCORE_SOURCES`). The pest, sewage
+  and closure rules read the words as everywhere: item 04F is fresh rodent
+  droppings, the file's most cited critical item, and an F. First read:
+  35,361 inspections at 19,265 stores (A 25,265, B 3,741, C 6,355), about
+  5,100 of them an F by the sitewide rules. Only a store that prepares food
+  ships: type letters A with B or C (a deli, kitchen or meat room), or a
+  bakery that is no wholesale plant or warehouse (as Florida's FDACS stores);
+  a plain store (a pharmacy, a dollar store), warehouses, plants, vehicles
+  and slaughterhouses ship nothing. **`owner_name` is often a person's and
+  is never asked for: every query names its columns, and a test checks
+  it.** The words were read for staff names before the first load (99,976
+  distinct texts: the sitewide scrub changed 46, all brand names; the
+  department writes "management" and "food worker"), so the source is not
+  in `STRICT_NAME_SOURCES`. The state cuts `trade_name` at 23 characters;
+  `data/nyam_trade_names.json` completes 1,942 of them from the
+  department's licence list (9a8c-vfzj, same ZIP and street number, a full
+  name the cut one begins) and is FROZEN: the id hashes the shown name, so
+  the reader never asks the licence list (a store that entered it later
+  would be renamed and become a second place). Add a key only for a store
+  with no stored record. New York City's five counties ship under the city
+  'New York' (as `nyc` does); a point more than three streets share is a
+  ZIP or town centre and ships as no point. A history chunk (a run with an
+  until date) reads exactly its days; a weekly run reaches back 120 days.
+  A supermarket cafe the health department also inspects can sit in both
+  `nys` and here under two ids (the health file's town is the
+  municipality, this file's the post office). Tests: `python3 -m unittest
+  tests.test_ny_agmarkets`.
 - **Riverside County CA: the reader is built and switched off.**
   `fetch_riverside` (`RVC_`, group 'Riverside County CA', source 'Riverside
   County Department of Environmental Health', slugs `riverside` /
