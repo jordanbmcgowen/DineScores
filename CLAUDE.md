@@ -2969,7 +2969,10 @@ read yet. The ones worth building next:
   records of 8,652 restaurants on 2026-12-24 (Florida 2,620, San Francisco
   2,118), 531 of them an old C or F beside a current A or B. The rule is
   `scripts/duplicate_places.py` (read-only; two records of one department at
-  one ZIP, street address and suite): **respelled** when the names have the
+  one ZIP, street address and suite, and one direction where both addresses
+  have one: "200 2nd Ave" and "200 E 2nd Ave" can pair, "200 E" and "200 W"
+  never; 468 such pairs on 2026-12-28, Mohave County AZ and Florida most):
+  **respelled** when the names have the
   same letters and digits once spaces, punctuation, accents, "&" / "and" and
   legal suffixes are set aside, and every record of the group agrees with
   every other; **renamed** when one name starts with the other or they are 85%
