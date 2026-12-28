@@ -182,7 +182,9 @@ class ContraCostaReportTest(unittest.TestCase):
                           rec['core_violations'], rec['risk_score']), (1, 1, 1, 92))
         self.assertEqual(rec['results'], 'Pass')
         self.assertEqual(rec['source_url'], dp.CCEH_REPORT_URL.format(REP['irg']))
-        self.assertEqual(rec['source_id'], 'contracosta_' + REP['irg'].lower())
+        # the visit's own key, not the report id the county keeps changing
+        self.assertEqual(rec['source_id'], 'cceh_fa0000001_pr0000001_20261110_routine')
+        self.assertEqual(rec['supersedes_source_id'], 'contracosta_')
         self.assertEqual((rec['name'], rec['address'], rec['city'], rec['zip']),
                          ('Test Noodle House', '100 Sample St', 'Martinez', '94553'))
         lines = [v[2] for v in rec['violations'] if v[0] != 'note']
@@ -235,6 +237,11 @@ class ContraCostaReportTest(unittest.TestCase):
         empty = dp._cceh_report(_pdf([_header() + _footer()]))
         rep2 = dict(REP, irg='0A1B2C3D-0000-4000-8000-000000000002')
         by_fac, unread, dups = dp._cceh_checked([(FAC, REP, report), (FAC, rep2, empty)])
+        self.assertEqual((len(unread), dups), (0, 1))
+        self.assertEqual([r['irg'] for r, _ in by_fac['FA0000001'][1]], [REP['irg']])
+        # the same visit listed twice, both copies full: one ships
+        rep3 = dict(REP, irg='0A1B2C3D-0000-4000-8000-000000000003')
+        by_fac, unread, dups = dp._cceh_checked([(FAC, rep3, report), (FAC, REP, report)])
         self.assertEqual((len(unread), dups), (0, 1))
         self.assertEqual([r['irg'] for r, _ in by_fac['FA0000001'][1]], [REP['irg']])
 
@@ -355,6 +362,15 @@ class ContraCostaPlanTest(unittest.TestCase):
         ), [('2026-11-10', 'routine', 'inspection'), ('2026-11-13', 'reinspection', 'still closed'),
             ('2026-11-13', 'replacard', 'reopening'), ('2026-12-01', 'replacard', 'inspection'),
             ('2026-12-20', 'reinspection', 'follow-up')])
+
+    def test_reopening_with_a_placard_and_findings_is_scored(self):
+        closed = _r('2026-12-10', 'routine', 'Closure', closed=True)
+        reopen = _r('2026-12-17', 'replacard', 'Conditional Pass', reopened=True)
+        reopen[1]['items'] = [{'num': 7, 'mark': 'major'}]
+        self.assertEqual(self._plan(closed, reopen),
+                         [('2026-12-10', 'routine', 'inspection'), ('2026-12-17', 'replacard', 'inspection')])
+        clean = _r('2026-12-17', 'replacard', 'Pass', reopened=True)
+        self.assertEqual(self._plan(closed, clean)[1][2], 'reopening')
 
     def test_a_later_closure_is_a_new_one(self):
         self.assertEqual(self._plan(
