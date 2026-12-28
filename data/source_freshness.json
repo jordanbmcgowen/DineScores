@@ -1872,14 +1872,16 @@
   },
   "Rhode Island": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
     "latest": "2026-12-23",
-    "records": 124,
-    "run": "52135390252",
+    "records": 487,
+    "run": "52222137676",
     "status": "ok"
    },
-   "latest": "2026-12-06"
+   "latest": "2026-12-23"
   },
   "Richardson": {
    "last_run": {
@@ -2546,8 +2548,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T090811Z_weekly.jsonl.gz",
-  "counted_notes": 73,
+  "cache_file": "jev_20261228T091914Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2558,52 +2559,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 927,
-    "regex": 9928
+    "jev": 1007,
+    "regex": 519
    },
    "summary": {
-    "jev": 10479,
-    "regex": 376
+    "jev": 1423,
+    "regex": 103
    }
   },
-  "distinct_texts": 8335,
-  "elapsed_s": 137.2,
+  "distinct_texts": 1421,
+  "elapsed_s": 108.3,
   "f_vs_regex": {
-   "agree": 1825,
-   "jev_only": 6,
-   "regex_only": 15
+   "agree": 390,
+   "jev_only": 8,
+   "regex_only": 0
   },
-  "lines": 10855,
-  "lines_with_judgment": 10855,
+  "lines": 1526,
+  "lines_with_judgment": 1526,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 9,
-   "hazard_not_asked": 7432,
-   "hazard_verified_alone": 73,
-   "input_tokens": 9967666,
-   "latency_max": 0.7033638954162598,
-   "latency_total": 91.85261297225952,
-   "lines_asked": 8253,
-   "lines_cached": 82,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 28,
+   "hazard_verified_alone": 5,
+   "input_tokens": 96502,
+   "latency_max": 0.656113862991333,
+   "latency_total": 2.527708053588867,
+   "lines_asked": 52,
+   "lines_cached": 1369,
    "lines_fallback": 0,
-   "lines_judged": 8253,
-   "lines_unnamed_alias": 0,
+   "lines_judged": 52,
+   "lines_unnamed_alias": 1,
    "mode": "decide",
-   "output_tokens": 2909022,
+   "output_tokens": 21859,
    "questions_asked": {
     "category": 0,
-    "hazard": 821,
-    "summary": 8253
+    "hazard": 24,
+    "summary": 52
    },
    "request_failures": 0,
-   "requests": 761
+   "requests": 10
   },
   "record_errors": 0,
-  "records": 1906,
-  "records_with_violations": 1846,
+  "records": 487,
+  "records_with_violations": 398,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8608,7 +8609,7 @@
      "2026-12-22|241346": 1
     }
    },
-   "latest": "2026-12-06"
+   "latest": "2026-12-23"
   },
   "Richardson Health Dept": {
    "group": "Richardson",
