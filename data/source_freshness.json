@@ -214,6 +214,20 @@
    },
    "latest": "2026-12-13"
   },
+  "Boone County IN": {
+   "fail_streak": 0,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "0 names and 0 reports not read, 22 reports that do not read",
+    "latest": "2026-12-17",
+    "records": 830,
+    "run": "52205397846",
+    "status": "error"
+   },
+   "latest": "2026-12-17"
+  },
   "Boston": {
    "last_run": {
     "at": "2026-12-27",
@@ -2471,8 +2485,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T043532Z_weekly.jsonl.gz",
-  "counted_notes": 61,
+  "cache_file": "jev_20261228T045006Z_weekly.jsonl.gz",
+  "counted_notes": 39,
   "decide": [
    "hazard",
    "summary"
@@ -2483,52 +2497,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2347,
-    "regex": 9782
+    "jev": 371,
+    "regex": 1717
    },
    "summary": {
-    "jev": 10757,
-    "regex": 1372
+    "jev": 1905,
+    "regex": 183
    }
   },
-  "distinct_texts": 10773,
-  "elapsed_s": 147.1,
+  "distinct_texts": 1907,
+  "elapsed_s": 120.3,
   "f_vs_regex": {
-   "agree": 2014,
-   "jev_only": 10,
-   "regex_only": 7
+   "agree": 654,
+   "jev_only": 8,
+   "regex_only": 3
   },
-  "lines": 12129,
-  "lines_with_judgment": 12129,
+  "lines": 2088,
+  "lines_with_judgment": 2088,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 3,
-   "hazard_not_asked": 283,
-   "hazard_verified_alone": 17,
-   "input_tokens": 569623,
-   "latency_max": 0.3453199863433838,
-   "latency_total": 7.7142493724823,
-   "lines_asked": 383,
-   "lines_cached": 10390,
+   "hazard_not_asked": 1480,
+   "hazard_verified_alone": 77,
+   "input_tokens": 2701858,
+   "latency_max": 0.8657491207122803,
+   "latency_total": 25.60334610939026,
+   "lines_asked": 1903,
+   "lines_cached": 4,
    "lines_fallback": 0,
-   "lines_judged": 383,
+   "lines_judged": 1903,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 146009,
+   "output_tokens": 717371,
    "questions_asked": {
     "category": 0,
-    "hazard": 100,
-    "summary": 383
+    "hazard": 423,
+    "summary": 1903
    },
    "request_failures": 0,
-   "requests": 49
+   "requests": 236
   },
   "record_errors": 0,
-  "records": 2079,
-  "records_with_violations": 2031,
+  "records": 830,
+  "records_with_violations": 665,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3801,6 +3815,10 @@
   "Berkeley County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-12-23"
+  },
+  "Boone County Health Department (IN)": {
+   "group": "Boone County IN",
+   "latest": "2026-12-17"
   },
   "Boone County WV Health Dept": {
    "group": "MHD West Virginia counties",
