@@ -139,6 +139,19 @@
    },
    "latest": "2026-12-23"
   },
+  "Auglaize and Shelby counties OH": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-18",
+    "records": 625,
+    "run": "52209157810",
+    "status": "ok"
+   },
+   "latest": "2026-12-18"
+  },
   "Austin": {
    "last_run": {
     "at": "2026-12-21",
@@ -552,6 +565,19 @@
     "status": "ok"
    },
    "latest": "2026-12-22"
+  },
+  "Dover NH": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 172,
+    "run": "52209157810",
+    "status": "ok"
+   },
+   "latest": "2026-12-11"
   },
   "Eastern Idaho": {
    "last_run": {
@@ -2487,7 +2513,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T045131Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T045814Z_weekly.jsonl.gz",
+  "counted_notes": 1,
   "decide": [
    "hazard",
    "summary"
@@ -2498,52 +2525,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1230,
-    "regex": 2245
+    "jev": 415,
+    "regex": 1861
    },
    "summary": {
-    "jev": 3095,
-    "regex": 380
+    "jev": 1996,
+    "regex": 280
    }
   },
-  "distinct_texts": 3176,
-  "elapsed_s": 114.7,
+  "distinct_texts": 2201,
+  "elapsed_s": 137.0,
   "f_vs_regex": {
-   "agree": 560,
-   "jev_only": 2,
-   "regex_only": 7
+   "agree": 584,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 3475,
-  "lines_with_judgment": 3475,
+  "lines": 2276,
+  "lines_with_judgment": 2276,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 3,
-   "hazard_not_asked": 2,
-   "hazard_verified_alone": 0,
-   "input_tokens": 10433,
-   "latency_max": 0.20294642448425293,
-   "latency_total": 0.20294642448425293,
-   "lines_asked": 6,
-   "lines_cached": 3170,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 1658,
+   "hazard_verified_alone": 22,
+   "input_tokens": 2997226,
+   "latency_max": 11.66728949546814,
+   "latency_total": 82.74484348297119,
+   "lines_asked": 2195,
+   "lines_cached": 6,
    "lines_fallback": 0,
-   "lines_judged": 6,
+   "lines_judged": 2195,
    "lines_unnamed_alias": 3,
    "mode": "decide",
-   "output_tokens": 2385,
+   "output_tokens": 802420,
    "questions_asked": {
     "category": 0,
-    "hazard": 4,
-    "summary": 6
+    "hazard": 537,
+    "summary": 2195
    },
    "request_failures": 0,
-   "requests": 1
+   "requests": 205
   },
   "record_errors": 0,
-  "records": 596,
-  "records_with_violations": 569,
+  "records": 797,
+  "records_with_violations": 584,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3373,6 +3400,10 @@
    "group": "MHD Ohio counties",
    "latest": "2026-12-23"
   },
+  "Auglaize County Health Department (OH)": {
+   "group": "Auglaize and Shelby counties OH",
+   "latest": "2026-12-17"
+  },
   "Austin Open Data": {
    "group": "Austin",
    "latest": "2026-11-24"
@@ -4136,6 +4167,10 @@
   "City of Corinth Health Inspections": {
    "group": "Corinth TX",
    "latest": "2025-12-18"
+  },
+  "City of Dover Health Inspection (NH)": {
+   "group": "Dover NH",
+   "latest": "2026-12-11"
   },
   "City of El Paso Public Health": {
    "group": "El Paso",
@@ -8692,6 +8727,10 @@
   },
   "Sheboygan County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
+   "latest": "2026-12-18"
+  },
+  "Sidney-Shelby County Health Department (OH)": {
+   "group": "Auglaize and Shelby counties OH",
    "latest": "2026-12-18"
   },
   "Sioux Falls Health Department": {
