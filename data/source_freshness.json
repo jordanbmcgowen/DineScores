@@ -960,11 +960,13 @@
   },
   "Kentucky": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
     "latest": "2026-12-23",
-    "records": 3561,
-    "run": "52135390252",
+    "records": 4592,
+    "run": "52195880371",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -2431,8 +2433,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T004607Z_weekly.jsonl.gz",
-  "counted_notes": 7,
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -2443,52 +2444,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 115,
-    "regex": 673
+    "jev": 5373,
+    "regex": 2549
    },
    "summary": {
-    "jev": 660,
-    "regex": 128
+    "jev": 6434,
+    "regex": 1488
    }
   },
-  "distinct_texts": 741,
-  "elapsed_s": 107.5,
+  "distinct_texts": 52,
+  "elapsed_s": 110.9,
   "f_vs_regex": {
-   "agree": 208,
+   "agree": 2612,
    "jev_only": 0,
-   "regex_only": 1
+   "regex_only": 0
   },
-  "lines": 788,
-  "lines_with_judgment": 788,
+  "lines": 7922,
+  "lines_with_judgment": 7922,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 593,
-   "hazard_verified_alone": 34,
-   "input_tokens": 1014959,
-   "latency_max": 0.2654154300689697,
-   "latency_total": 10.905382871627808,
-   "lines_asked": 733,
-   "lines_cached": 8,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 52,
    "lines_fallback": 0,
-   "lines_judged": 733,
+   "lines_judged": 0,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 275626,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 140,
-    "summary": 733
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 96
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 728,
-  "records_with_violations": 209,
+  "records": 4592,
+  "records_with_violations": 2612,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
