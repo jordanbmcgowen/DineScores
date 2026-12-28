@@ -7670,7 +7670,16 @@ read yet. The ones worth building next:
   `STRICT_NAME_SOURCES`. The server answers a report with its error page
   now and then (9 of 56 on 2026-12-28, each read on a second ask three
   seconds later): `_bcnj_fetch_report` asks up to `BCNJ_TRIES` (3) times,
-  one reader, and a report still unread holds its day. The list has no
+  one reader, and a report still unread holds its day. **The report server
+  also goes down for hours at a time while the list still answers**
+  (2026-12-28, about 09:00 to 12:00 UTC at least: every report its "A system
+  error has occurred" page after 46 seconds; the first load asked for an
+  hour, three tries a report, and read none of 324). After `BCNJ_DOWN_RUN`
+  (5) reports in a row that the server would not give, the reader stops
+  asking: the run's reports and the rest are held uncounted
+  (`BCNJ_DOWN_WHY`), the group's status is an error, and what was read
+  before ships. Before queueing a history load, open one `Report?id=` by
+  hand; a load into a down server only spends its lane. The list has no
   permit type: names that are not food businesses go as Lake County's do
   (`_lake_ships`), and a row with no street (a mobile vendor) is skipped.
   History from `BCNJ_HISTORY_START` (2025-01-01; the list goes back to 2019

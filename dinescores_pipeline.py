@@ -36160,6 +36160,9 @@ BCNJ_REREAD_DAYS = 21
 BCNJ_TEST_WINDOW_DAYS = 6
 BCNJ_HISTORY_START = '2025-01-01'
 BCNJ_UNREAD_ERROR_MIN = 25
+BCNJ_DOWN_RUN = 5                     # reports in a row the server would not give: it is down, stop asking
+BCNJ_ERROR_PAGE_WHY = "the server's error page"
+BCNJ_DOWN_WHY = 'the report server is down'
 BCNJ_FOOD_TITLE = 'RISK-BASED INSPECTION REPORT'
 BCNJ_ITEMS = 53
 BCNJ_RISK_ITEMS = 24
@@ -36432,13 +36435,20 @@ def _bcnj_fetch_report(insp_id):
             r = requests.get(BCNJ_REPORT_URL.format(insp_id), headers={'User-Agent': BCNJ_UA}, timeout=BCNJ_TIMEOUT)
             r.raise_for_status()
         except requests.RequestException as e:
-            why = str(e)[:80]
+            why = f'no answer: {str(e)[:70]}'
             continue
         if not r.content.lstrip()[:5].startswith(b'%PDF'):
-            why = "the server's error page"
+            why = BCNJ_ERROR_PAGE_WHY
             continue
         return _bcnj_report(r.content)
     return None, why
+
+
+def _bcnj_server_failed(why):
+    """True when a report went unread because the server gave no report (its
+    error page on every try, or no answer), not because a report it did give
+    would not read."""
+    return why == BCNJ_ERROR_PAGE_WHY or str(why).startswith('no answer')
 
 
 def _bcnj_record(row, report):
@@ -36516,15 +36526,28 @@ def fetch_burlington_nj(since_date=None, limit=None):
     log.info(f"  {BCNJ_GROUP}: {len(listed)} inspections listed, {len(todo)} reports to read")
     if limit:
         todo = todo[-max(5, min(limit * 2, 40)):]
-    results, unread = [], []
+    results, unread, failed_run, down = [], [], 0, False
     for row in todo:
+        if down:
+            unread.append((row[5], row[0], BCNJ_DOWN_WHY))
+            continue
         if _past_deadline():
             unread.append((row[5], row[0], 'deadline'))
             continue
         time.sleep(BCNJ_REPORT_DELAY)
         report, why = _bcnj_fetch_report(row[0])
+        failed_run = failed_run + 1 if report is None and _bcnj_server_failed(why) else 0
         if report is None:
             unread.append((row[5], row[0], why))
+            if failed_run >= BCNJ_DOWN_RUN:
+                # The county's report generator fails for hours at a time
+                # (every report its error page after 46 s, 2026-12-28: the
+                # first load asked for an hour and read none). Stop asking;
+                # the reports of the run and the rest wait for the next run.
+                down = True
+                unread[-failed_run:] = [(d, i, BCNJ_DOWN_WHY) for d, i, _ in unread[-failed_run:]]
+                log.warning(f"  {BCNJ_GROUP}: {failed_run} reports in a row not given by the server; "
+                            f"not asking for the rest")
             continue
         if report['title'] != BCNJ_FOOD_TITLE:
             skipped[f"form {report['title'] or 'untitled'}"] += 1
@@ -36546,7 +36569,7 @@ def fetch_burlington_nj(since_date=None, limit=None):
             continue
         results.append(_bcnj_record(row, report))
     for date, iid, why in unread:
-        _hold_freshness(BCNJ_SOURCE, date, counted=(why != 'deadline'), key=iid)
+        _hold_freshness(BCNJ_SOURCE, date, counted=(why not in ('deadline', BCNJ_DOWN_WHY)), key=iid)
     if unread:
         whys = collections_Counter(w for _, _, w in unread)
         log.warning(f"  {BCNJ_GROUP}: {len(unread)} reports unread, held: {dict(whys.most_common(6))}")
@@ -36554,16 +36577,20 @@ def fetch_burlington_nj(since_date=None, limit=None):
         log.info(f"  {BCNJ_GROUP}: skipped {dict(skipped.most_common(12))}")
     cut = sum(1 for _, w in list_failed if w == 'deadline') + sum(1 for _, _, w in unread if w == 'deadline')
     bad = len(list_failed) + len(unread)
-    if len(unread) >= BCNJ_UNREAD_ERROR_MIN and len(unread) * 2 > len(results) and not cut:
+    if len(unread) >= BCNJ_UNREAD_ERROR_MIN and len(unread) * 2 > len(results) and not cut and not down:
         raise RuntimeError(f"{BCNJ_GROUP}: {len(unread)} of {len(todo)} reports unread; the report changed")
-    if list_failed or len(unread) * 20 > max(20, len(todo)):
+    if down:
+        _set_group_status(BCNJ_GROUP, 'error',
+                          f"the county's report server gave no report {BCNJ_DOWN_RUN} times in a row; "
+                          f"{len(unread)} of {len(todo)} reports unread, {len(results)} read")
+    elif list_failed or len(unread) * 20 > max(20, len(todo)):
         _set_group_status(BCNJ_GROUP, 'skipped' if cut == bad else 'error',
                           f"{len(list_failed)} list windows and {len(unread)} reports unread")
     results.sort(key=lambda r: r['inspection_date'])
     if limit:
         results = results[-limit:]
     newest = max((r['inspection_date'] for r in results), default='')
-    if newest and not cut:
+    if newest and not cut and not down:
         _note_source_lag(BCNJ_GROUP, newest)
     log.info(f"{BCNJ_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
     return results

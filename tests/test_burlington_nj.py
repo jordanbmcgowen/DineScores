@@ -344,17 +344,23 @@ class FetchTest(unittest.TestCase):
         def list_rows(form, start, end):
             return [r for r in P._bcnj_rows(list_page(rows)) if start.isoformat() <= r[5] < end.isoformat()]
 
+        self.asked = []
+
         def fetch_report(insp_id):
+            self.asked.append(insp_id)
             got = reports.get(insp_id)
             if got is None:
                 return None, "the server's error page"
+            if isinstance(got, str):
+                return None, got
             with mock.patch.object(P, '_oc_pdf_text_rows', return_value=got):
                 return P._bcnj_report(b'%PDF')
         with mock.patch.object(P, '_bcnj_request', return_value=Reply(text=list_page([]))), \
                 mock.patch.object(P, '_bcnj_list', side_effect=list_rows), \
                 mock.patch.object(P, '_bcnj_fetch_report', side_effect=fetch_report), \
                 mock.patch.object(P, '_past_deadline', return_value=False), \
-                mock.patch.object(P, '_note_source_lag'), mock.patch.object(P, '_set_group_status'), \
+                mock.patch.object(P, '_note_source_lag') as self.lag, \
+                mock.patch.object(P, '_set_group_status') as self.status, \
                 mock.patch.object(P, '_hold_window_start'), \
                 mock.patch.object(P, '_hold_freshness', side_effect=lambda *a, **k: held.append((a, k))), \
                 mock.patch.object(P.time, 'sleep'), mock.patch.dict(P.os.environ, {'BACKFILL_UNTIL_DATE': '2026-12-12'}):
@@ -385,6 +391,40 @@ class FetchTest(unittest.TestCase):
                          [('bcnj_BK000001', '2026-12-09', 'Annual inspection', 98),
                           ('bcnj_BK000005', '2026-12-11', 'Recall (re-check)', 100)])
         self.assertEqual(sorted(k['key'] for _a, k in held), ['BK000006', 'BK000007'])
+
+    def test_a_report_server_that_gives_nothing_is_not_asked_all_day(self):
+        # 2026-12-28: every report answered the county's error page after 46 s,
+        # three tries each, and the first load asked for an hour and read none.
+        ids = [f'BK0000{n:02d}' for n in range(1, 13)]
+        rows = [row(i, name=f'Maple Diner {n}', day='12/9/2026') for n, i in enumerate(ids)]
+        reports = {ids[0]: report_pages()}                      # the rest: the error page, every try
+        out, held = self.fetch(rows, reports, since_date='2026-12-08')
+        self.assertEqual([r['source_id'] for r in out], ['bcnj_' + ids[0]])
+        self.assertEqual(self.asked, ids[:1 + P.BCNJ_DOWN_RUN])
+        self.assertEqual(sorted(k['key'] for _a, k in held), ids[1:])
+        self.assertEqual({k['counted'] for _a, k in held}, {False})
+        self.assertEqual(self.status.call_args[0][:2], (P.BCNJ_GROUP, 'error'))
+        self.assertIn('report server', self.status.call_args[0][2])
+        self.assertFalse(self.lag.called)
+
+    def test_unread_reports_that_are_not_in_a_row_stop_nothing(self):
+        ids = [f'BK0000{n:02d}' for n in range(1, 13)]
+        rows = [row(i, name=f'Maple Diner {n}', day='12/9/2026') for n, i in enumerate(ids)]
+        # Four the server would not give, one it did, four more; and a report
+        # that came but would not read is not the server failing.
+        reports = {ids[4]: report_pages(), ids[9]: 'a form with no date', ids[11]: report_pages()}
+        out, held = self.fetch(rows, reports, since_date='2026-12-08')
+        self.assertEqual(self.asked, ids)
+        self.assertEqual([r['source_id'] for r in out], ['bcnj_' + ids[4], 'bcnj_' + ids[11]])
+        self.assertEqual({k['counted'] for _a, k in held}, {True})
+
+    def test_no_answer_counts_as_the_server_failing(self):
+        self.assertTrue(P._bcnj_server_failed("the server's error page"))
+        self.assertTrue(P._bcnj_server_failed('no answer: HTTP 503'))
+        self.assertFalse(P._bcnj_server_failed('a form with no date'))
+        with mock.patch.object(P.requests, 'get', side_effect=P.requests.RequestException('HTTP 503')), \
+                mock.patch.object(P.time, 'sleep'):
+            self.assertTrue(P._bcnj_server_failed(P._bcnj_fetch_report('BK000001')[1]))
 
     def test_fetch_reads_back_at_least_the_reread_days(self):
         with mock.patch.object(P, '_bcnj_request', return_value=Reply(text=list_page([]))), \
