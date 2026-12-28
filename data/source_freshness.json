@@ -435,11 +435,13 @@
   },
   "DFW": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
-    "latest": "2026-12-26",
-    "records": 411,
-    "run": "52135390252",
+    "latest": "2026-09-08",
+    "records": 38,
+    "run": "52155862808",
     "status": "ok"
    },
    "latest": "2026-12-26"
@@ -1141,9 +1143,9 @@
     "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2025-10-01",
-    "records": 1,
-    "run": "52154222406",
+    "latest": "2026-10-26",
+    "records": 64,
+    "run": "52155882420",
     "status": "ok"
    },
    "latest": "2026-12-24"
@@ -1161,12 +1163,12 @@
   "MHD metros (midweek)": {
    "last_run": {
     "alert": false,
-    "at": "2026-12-25",
+    "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2024-12-31",
-    "records": 3693,
-    "run": "51674996806",
+    "latest": "2026-10-05",
+    "records": 15,
+    "run": "52155872635",
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -1502,11 +1504,13 @@
   },
   "NY State": {
    "last_run": {
-    "at": "2026-12-27",
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
     "detail": "",
-    "latest": "2026-12-04",
-    "records": 263,
-    "run": "52135390252",
+    "latest": "2026-06-30",
+    "records": 11301,
+    "run": "52205239101",
     "status": "ok"
    },
    "latest": "2026-12-04"
@@ -1550,9 +1554,9 @@
     "at": "2026-12-28",
     "backfill": true,
     "detail": "",
-    "latest": "2026-12-22",
-    "records": 295,
-    "run": "52192296758",
+    "latest": "2026-11-30",
+    "records": 2067,
+    "run": "52195117731",
     "status": "ok"
    },
    "latest": "2026-12-22"
@@ -1656,6 +1660,19 @@
     "latest": "2026-12-24",
     "records": 891,
     "run": "52135390252",
+    "status": "ok"
+   },
+   "latest": "2026-12-24"
+  },
+  "Pasadena CA": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-24",
+    "records": 1199,
+    "run": "52204098014",
     "status": "ok"
    },
    "latest": "2026-12-24"
@@ -2432,7 +2449,8 @@
   }
  },
  "jev": {
-  "cache_file": null,
+  "cache_file": "jev_20261228T020946Z_weekly.jsonl.gz",
+  "counted_notes": 130,
   "decide": [
    "hazard",
    "summary"
@@ -2443,52 +2461,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 5,
-    "regex": 12
+    "jev": 24843,
+    "regex": 31700
    },
    "summary": {
-    "jev": 14,
-    "regex": 3
+    "jev": 53393,
+    "regex": 3150
    }
   },
-  "distinct_texts": 17,
-  "elapsed_s": 112.5,
+  "distinct_texts": 12445,
+  "elapsed_s": 193.4,
   "f_vs_regex": {
-   "agree": 1,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 10449,
+   "jev_only": 9,
+   "regex_only": 25
   },
-  "lines": 17,
-  "lines_with_judgment": 17,
+  "lines": 56543,
+  "lines_with_judgment": 56543,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
-   "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 17,
+   "hazard_changed_on_verify": 9,
+   "hazard_not_asked": 9200,
+   "hazard_verified_alone": 118,
+   "input_tokens": 13233677,
+   "latency_max": 0.460573673248291,
+   "latency_total": 169.62952136993408,
+   "lines_asked": 10552,
+   "lines_cached": 1893,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 10552,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 3752672,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 1352,
+    "summary": 10552
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 998
   },
   "record_errors": 0,
-  "records": 1,
-  "records_with_violations": 1,
+  "records": 11301,
+  "records_with_violations": 10483,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8044,6 +8062,10 @@
   "Outagamie County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-17"
+  },
+  "Pasadena Public Health Department": {
+   "group": "Pasadena CA",
+   "latest": "2026-12-24"
   },
   "Pennsylvania Dept of Agriculture": {
    "group": "Pennsylvania",
