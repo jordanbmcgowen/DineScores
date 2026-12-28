@@ -2413,12 +2413,20 @@ def note_states_defect(text):
     return any(46 <= int(m.group(1)) <= 134 for m in NOTE_TEMP_RE.finditer(t))
 
 
+# A note that is nothing but a quotation is someone else's words, usually
+# the complaint the visit answered, not what the inspector saw. Austin,
+# 2025-07-07: the note '"touching face without gloves and then handling
+# food"' took two points at a Subway whose next note reads "Inspector did
+# not observe any bare hand contact with foods."
+NOTE_QUOTED_RE = re.compile(r'^\s*["\u201c][^"\u201c\u201d]+["\u201d][\s.]*$')
+
+
 def note_may_count(text):
     """False for a note that can never count as a finding: one reporting an
     earlier problem fixed, one pointing at a cited item, advice alone, one
-    that names nothing wrong."""
+    that is wholly a quotation, one that names nothing wrong."""
     t = str(text or '')
-    if note_is_fixed(t) or NOTE_SEES_CITED_RE.search(t):
+    if note_is_fixed(t) or NOTE_SEES_CITED_RE.search(t) or NOTE_QUOTED_RE.match(t):
         return False
     if NOTE_ADVICE_RE.search(t) and not NOTE_OBSERVED_RE.search(t):
         return False
@@ -2614,9 +2622,18 @@ PEST_EVIDENCE_RE = re.compile(
     r'|\b(?:ants?|roach(?:es)?|maggots?)\b[^.]{0,40}?'
     r'(?:crawling|in(?:side)? (?:the |of )?(?:food|ice|soda|drink|prep|machine|container))',
     re.I)
+# "Non-sewage" is the opposite of sewage: the Food Code's 5-403.12 reads
+# "Condensate drainage and other non-sewage liquids shall be drained from
+# point of discharge to disposal according to law", which Nebraska's reports
+# print on every such citation (a mop bucket emptied outside, an ice bin
+# dripping into a pail). Read as sewage it forced the F on 2 of 305 sampled
+# Nebraska reports and made 15 of the 17 regex F's among the lines in the Jev
+# caches that hold the word, where Jev had answered "conditions only" on 390
+# of the 392 distinct ones (2026-12-28). The same lookbehinds are in
+# src/grading.js.
 SEWAGE_ISSUE_RE = re.compile(
-    r'sewage[^.]{0,40}(?:back|overflow|leak|expos|floor|discharg)|'
-    r'(?:back|overflow|leak)[^.]{0,40}sewage',
+    r'(?<!non-)(?<!non )(?<!non)sewage[^.]{0,40}(?:back|overflow|leak|expos|floor|discharg)|'
+    r'(?:back|overflow|leak)[^.]{0,40}(?<!non-)(?<!non )(?<!non)sewage',
     re.I)
 # The Food Code's dead-pest item names its pests as a list: "Dead or trapped
 # birds, insects, rodents, and other pests shall be removed ..." (6-501.112,
@@ -2681,10 +2698,13 @@ def has_active_pest_or_sewage(text):
 # trapped pests, or names no pest but ants; a record whose every pest line is
 # minor is capped at C ("Caution") instead. Live pests, droppings, nests and
 # gnawing, an infestation, and every sewage line still force the F. The test
-# errs toward the F: any live-evidence word in the line, negated or not ("no
-# live roaches seen", "no droppings"), keeps it, and so does a line this code
-# cannot place. Jev still only answers "is a vermin named here"; the split is
-# code, so no cached answer changes.
+# errs toward the F: a live-evidence word in the line keeps it, and so does a
+# line this code cannot place. Jev still only answers "is a vermin named
+# here"; the split is code, so no cached answer changes.
+# A live-evidence word the inspector DENIES is not evidence (see
+# _pest_word_denied below): until then "2 dead cockroaches in the sticky pad.
+# No live activity observed." was an F and the same finding without its
+# second sentence a C.
 PEST_DEAD_OR_TRAPPED_RE = re.compile(
     r'\bdead\b|\bdeceased\b|\bcarcass(?:es)?\b|\btrap(?:s|ped)?\b|\bglue\s*(?:boards?|traps?)\b|'
     r'\bsticky\b|\bmonitor(?:ing)?\s+(?:devices?|stations?|boards?)\b', re.I)
@@ -2716,6 +2736,188 @@ def _unnegated_activity(t):
     return False
 
 
+# ── A live-evidence word the inspector denies ───────────────────────────────
+# "Observed 2 dead cockroaches on a glue board. No live activity observed at
+# the time of inspection." is the same finding as its first sentence alone,
+# which is a C; the second sentence, the inspector's own reassurance, made it
+# an F because it holds the word "live". Counted read-only over the 2026-12-25
+# grades export (1,028,581 places, 26,905 F's): 146 F's rest on nothing but
+# such a line, 101 of them in California (Santa Clara 34, San Mateo 20,
+# Sacramento 20, Napa 10), 95 with a department score of 90 or more. Every one
+# was read by hand; they and the findings a looser reading softened are the
+# tests (tests/data/pest_denials.json).
+#
+# A word is denied only by a denial in its own sentence that sits ON it:
+#   - "no", "none", "zero", "without", "free of", "absence of", "negative
+#     for" before the word ("No live roaches or droppings seen");
+#   - "not" / "never" / "n't" only through a verb of seeing ("did not observe
+#     any live roaches", "(not live pests observed)"): "not in service ... two
+#     live roaches crawl" and "dead roaches not removed, live roaches seen"
+#     are findings;
+#   - "live activity was not observed", "droppings were not observed" after
+#     it.
+# What a denial covers ends at "and", "but", "however", "other than" and at
+# a comma that opens a new clause ("No pest control service, mouse droppings
+# on shelf", "no live mice or droppings observed, gnaw marks on boxes"); a
+# comma inside a list that goes on to "or" / "nor" does not end it. An
+# exception after the word undoes it ("no live roaches seen except under the
+# dishwasher"), and so does a denial of the denial ("none of the traps were
+# free of live roaches"). "No less than 20 live roaches" (Suffolk County's
+# wording), "no fewer than", "not only", "no longer" are counts, never
+# denials. There is no "prevent" exemption: the stock sentence "at a
+# frequency that prevents ..." precedes real droppings. And between the
+# denial and a live-evidence word only the vocabulary of such remarks may
+# stand (PEST_DENIAL_GAP_RE), so a sentence built any other way keeps the F.
+PEST_DENIAL_RE = re.compile(
+    r"\b(?:no|none|zero|without|free\s+of|absence\s+of|negative\s+for|not|never)\b|n't\b", re.I)
+PEST_DENIAL_PLAIN_RE = re.compile(r"^(?:no|none|zero|without|free\s+of|absence\s+of|negative\s+for)$", re.I)
+PEST_DENIAL_COUNT_RE = re.compile(r"^\s*(?:less|fewer|more|greater)\s+than\b|^\s*only\b|^\s*longer\b", re.I)
+PEST_DENIAL_TURN_RE = re.compile(
+    r"\b(?:but|however|although|though|except|while|yet|and|besides|other\s+than|aside\s+from|apart\s+from|"
+    r"save\s+for|with\s+the\s+exception)\b|&", re.I)
+# "... no live mice or droppings observed, gnaw marks on boxes": the denial's
+# clause closed at its verb
+PEST_DENIAL_CLOSED_RE = re.compile(
+    r"\b(?:observed|seen|found|noted|detected|present|evident)"
+    r"(?:\s+(?:at|during|in|on|throughout|today|anywhere|elsewhere)\b[^,]{0,40})?\s*,", re.I)
+# "No live roaches seen except under the dishwasher"
+PEST_DENIAL_EXCEPT_RE = re.compile(
+    r"\b(?:except|besides|other\s+than|aside\s+from|apart\s+from|save\s+for|with\s+the\s+exception)\b", re.I)
+PEST_DENIAL_OR_RE = re.compile(r"\b(?:or|nor)\b", re.I)
+# a denial of a denial, in the same clause: "none of the traps were free of
+# live roaches", "the kitchen is not without live roaches"
+PEST_DENIAL_OF_RE = re.compile(r"^(?:without|free\s+of|absence\s+of|negative\s+for)$", re.I)
+PEST_DENIAL_DOUBLE_RE = re.compile(r"(?:\b(?:no|none|not|never|neither)\b|n't\b)[^,]{0,40}$", re.I)
+# Between a denial and the word it denies there is nothing but the vocabulary
+# of "no <other> <evidence of> <an active> <pest> ..." (every such gap in the
+# 142 counted findings is made of these words). "No screens on the windows
+# allowing live roaches in" and "did not observe the manager remove the live
+# roach" deny nothing: any other word keeps the F.
+PEST_DENIAL_GAP_RE = re.compile(
+    r"^(?:[\s,()/-]*\b(?:other|further|additional|any|more|signs?|evidence|indications?|traces?|presence|visible|"
+    r"apparent|obvious|active|recent|fresh|new|current|of|an?|the|such|as|or|nor|whether|it|is|are|was|were|"
+    r"has|have|had|been|live|alive|living|dead|observed|noted|seen|pests?|vermin|rodents?|mice|mouse|rats?|"
+    r"roach(?:es)?|cockroach(?:es)?|insects?|activity|infestations?|droppings|feces|harbou?rage|adult|nymphs?|"
+    r"german|american)\b)*[\s,()/-]*$", re.I)
+# "not" / "never" / "n't" deny only through a verb of seeing: "did not observe
+# any", "was not able to find", "does not appear to be an"
+PEST_DENIAL_VERB_RE = re.compile(
+    r"^\s*(?:been\s+|able\s+to\s+)?(?:observ\w*|see|seen|saw|find|found|not(?:e|ed|iced?)|detect\w*|"
+    r"appear(?:s|ed)?(?:\s+to\s+be)?|present|evident)\b", re.I)
+PEST_DENIAL_BARE_RE = re.compile(r"^\s*(?:any\s+)?$", re.I)
+PEST_DENIAL_SEEN_AFTER_RE = re.compile(r"^[^.;:!?,]{0,50}?\b(?:observed|seen|found|noted|detected|present)\b", re.I)
+PEST_DENIED_AFTER_RE = re.compile(
+    r"^([^.;:!?]{0,60}?)\b(?:(?:(?:was|were|is|are|been)\s+)?(?:not|never)\s+(?:been\s+)?"
+    r"(?:observed|seen|found|noted|detected|present|evident)|none\s+(?:observed|seen|found|noted))\b", re.I)
+PEST_SENTENCE_END_RE = re.compile(r'[.;:!?]')
+# Guards, read ONLY where a denial would otherwise lift the F, so no line that
+# was minor before this rule stops being minor:
+# evidence the live-word list does not hold (hatched cockroach eggs, a mouse
+# seen chewing a door sweep, rodent pellets) ...
+PEST_OTHER_EVIDENCE_RE = re.compile(r"\beggs?\b|\bootheca\w*|\bchew\w*|\bpellets?\b", re.I)
+# ... and a pest SEEN or COUNTED in a sentence that does not call it dead or
+# trapped ("Observed one (1) adult German cockroach on the shelf", beside two
+# dead ones on the floor). A pest word that names a service or a state is not
+# an animal seen.
+PEST_MODIFIER_RE = re.compile(
+    r"^[\s-]*(?:inspections?|checks?|control\w*|treatments?|monitoring|proof\w*|free|activit\w+|infestations?|"
+    r"issues?|problems?|services?|reports?|management|harbou?rage|entry|entrance|bait\w*|stations?|exclusion|"
+    r"prevention|traps?|pads?|boards?)\b", re.I)
+PEST_SIGHTING_VERB_RE = re.compile(r"\b(?:observ\w*|found|noted|seen|saw|discovered|located|present)\b", re.I)
+PEST_COUNTED_RE = re.compile(
+    r"\b(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+\+?|several|multiple|many|numerous|some|few|"
+    r"couple(?:\s+of)?)\s+(?:\(\d+\)\s+)?(?:(?:dead|live|alive|small|large|big|tiny|medium(?:\s+sized)?|adult|"
+    r"baby|juvenile|young|old|german|american|oriental|turkestan|brown|black|nymph|squashed|crushed)\s+){0,3}$", re.I)
+PEST_LIST_ITEM_RE = re.compile(r"^\s*(?:[-\u2022*]|\d{1,2}\))\s*")
+
+
+def _pest_word_denied(t, start, end, strict=True):
+    """True when the word at t[start:end] is denied in its own sentence.
+    `strict` (for a live-evidence word, where a wrong yes lifts an F) also
+    holds the words between the denial and the word to PEST_DENIAL_GAP_RE;
+    the guards ask without it, where a yes can only keep the F."""
+    before = PEST_SENTENCE_END_RE.split(t[:start])[-1][-90:]
+    after = PEST_SENTENCE_END_RE.split(t[end:])[0]
+    if PEST_DENIAL_EXCEPT_RE.search(after):
+        return False                     # "... except under the dishwasher"
+    for n in reversed(list(PEST_DENIAL_RE.finditer(before))):
+        gap = before[n.end():]
+        if PEST_DENIAL_COUNT_RE.search(gap):
+            continue                     # "no less than 20 live roaches": a count
+        if PEST_DENIAL_TURN_RE.search(gap) or PEST_DENIAL_CLOSED_RE.search(gap):
+            break
+        if ',' in gap and not PEST_DENIAL_OR_RE.search(gap + ' ' + after):
+            break                        # the comma opened a new clause
+        if PEST_DENIAL_PLAIN_RE.match(n.group(0).strip()):
+            if PEST_DENIAL_OF_RE.match(n.group(0)) and PEST_DENIAL_DOUBLE_RE.search(before[:n.start()]):
+                break                    # "none of the traps were free of live roaches"
+            if not strict or PEST_DENIAL_GAP_RE.match(gap):
+                return True
+            break
+        verb = PEST_DENIAL_VERB_RE.match(gap)
+        if verb and (not strict or PEST_DENIAL_GAP_RE.match(gap[verb.end():])):
+            return True                  # "did not observe any live ..."
+        if PEST_DENIAL_BARE_RE.match(gap) and PEST_DENIAL_SEEN_AFTER_RE.search(after):
+            return True                  # "(not live pests observed)"
+        break
+    later = PEST_DENIED_AFTER_RE.match(after)
+    return bool(later and (not strict or PEST_DENIAL_GAP_RE.match(later.group(1))))   # "live activity was not observed"
+
+
+def _pest_sentences(t):
+    """[(start, end)] of the sentences of t that hold anything."""
+    out, pos = [], 0
+    for m in PEST_SENTENCE_END_RE.finditer(t):
+        out.append((pos, m.start()))
+        pos = m.end()
+    out.append((pos, len(t)))
+    return [(a, b) for a, b in out if t[a:b].strip()]
+
+
+def _found_only_dead_or_trapped(t):
+    """What the line reports FOUND, its denials set aside, is dead or trapped
+    pests and nothing else: a dead or trap word outside a denial ("no live or
+    dead cockroaches, none in the traps" has none), no eggs, chewing or
+    pellets, and no pest seen or counted in a sentence without such a word.
+    A list item takes its header's word ("Observed dead cockroaches in: - 2
+    cockroaches by the mop sink"); a header without one needs it in every
+    item."""
+    if all(_pest_word_denied(t, m.start(), m.end(), strict=False) for m in PEST_DEAD_OR_TRAPPED_RE.finditer(t)):
+        return False
+    if any(not _pest_word_denied(t, m.start(), m.end(), strict=False) for m in PEST_OTHER_EVIDENCE_RE.finditer(t)):
+        return False
+    spans = _pest_sentences(t)
+    header_dead = False
+    for i, (a, b) in enumerate(spans):
+        s = t[a:b]
+        is_item = bool(PEST_LIST_ITEM_RE.match(s))
+        has_dead = bool(PEST_DEAD_OR_TRAPPED_RE.search(s))
+        if not is_item:
+            header_dead = has_dead
+        if has_dead or (is_item and header_dead):
+            continue
+        sighting = bool(PEST_SIGHTING_VERB_RE.search(s)) and not ADVICE_IMPERATIVE_RE.search(s)
+        seen = False
+        for m in PEST_OTHER_THAN_ANTS_RE.finditer(s):
+            if PEST_MODIFIER_RE.match(s[m.end():]) or _pest_word_denied(t, a + m.start(), a + m.end(), strict=False):
+                continue
+            if sighting or PEST_COUNTED_RE.search(s[:m.start()]):
+                seen = True
+                break
+        if not seen:
+            continue
+        if not is_item:
+            items = []
+            for c, d in spans[i + 1:]:
+                if not PEST_LIST_ITEM_RE.match(t[c:d]):
+                    break
+                items.append(t[c:d])
+            if items and all(PEST_DEAD_OR_TRAPPED_RE.search(x) for x in items):
+                continue
+        return False
+    return True
+
+
 def pest_finding_is_minor(line):
     """True when a line that names a pest shows only dead or trapped ones, or
     names no pest but ants. Never true for a sewage line."""
@@ -2729,9 +2931,15 @@ def pest_finding_is_minor(line):
             # names no pest at all (a sewage line the reader flagged in words
             # SEWAGE_ISSUE_RE does not know, a grease trap): the F stays
             return False
-    if PEST_LIVE_EVIDENCE_RE.search(t) or _unnegated_activity(t):
+    if _unnegated_activity(t):
         return False
-    return bool(PEST_DEAD_OR_TRAPPED_RE.search(t))
+    live = list(PEST_LIVE_EVIDENCE_RE.finditer(t))
+    if not live:
+        return bool(PEST_DEAD_OR_TRAPPED_RE.search(t))
+    # every live-evidence word is one the inspector denied ("No live roaches
+    # seen"), and what the line reports found is dead or trapped pests alone
+    return (all(_pest_word_denied(t, m.start(), m.end()) for m in live)
+            and _found_only_dead_or_trapped(t))
 
 
 def text_cap_of_lines(flagged_lines):
@@ -19223,7 +19431,7 @@ def _hh_facility(cfg, row, skipped):
     if ships and not ships(name):
         skipped['left out by name'] += 1
         return None
-    parts = _hh_split_address(row.get('siteAddress'), cfg)
+    parts = (cfg.get('address_fn') or _hh_split_address)(row.get('siteAddress'), cfg)
     if parts is None:
         skipped['no address'] += 1
         return None
@@ -19232,14 +19440,34 @@ def _hh_facility(cfg, row, skipped):
         skipped['outside ' + cfg['state']] += 1
         return None
     city = (cfg.get('city_fixes') or {}).get(city, city)     # a town the agency mistyped
-    return {
+    lat, lng = _hh_coord(row.get('latitude')), _hh_coord(row.get('longitude'))
+    if cfg.get('coord_min_decimals') and min(_hh_decimals(row.get('latitude')),
+                                             _hh_decimals(row.get('longitude'))) < cfg['coord_min_decimals']:
+        # a point rounded to a kilometre or so (Houston: 3,200 of 13,500
+        # rows at one or two decimals) would replace a stored pin; the
+        # geocoder places the address instead
+        lat = lng = None
+    fac = {
         'id': fid, 'name': name, 'street': street, 'city': city, 'zip': zip5,
-        'lat': _hh_coord(row.get('latitude')), 'lng': _hh_coord(row.get('longitude')),
+        'lat': lat, 'lng': lng,
         'last': str(row.get('lastInspectionDate') or '')[:10],
         'rating': ' '.join(str(row.get('hazardRating') or '').split()),
         'score': _hh_score(row.get('hazardScore')),
         'type': ftype,
     }
+    if cfg.get('place_fn'):
+        # the name, street and town the place is stored under (a source that
+        # moved here from another feed keeps its restaurant ids: Houston)
+        fac = cfg['place_fn'](fac, row)
+        if fac is None:
+            skipped['left out by name'] += 1
+    return fac
+
+
+def _hh_decimals(v):
+    """Decimal places a coordinate was published with (0 for none)."""
+    text = repr(v) if isinstance(v, float) else str(v or '')
+    return len(text.split('.', 1)[1]) if '.' in text and 'e' not in text.lower() else 0
 
 
 def _hh_score(v):
@@ -19467,7 +19695,11 @@ def _hh_clean_is_believable(cfg, cand, items):
         # carry no flag or count (Kent County MI): the empty list is the
         # clean visit, unless a follow-up came within 'followup_days' (a
         # visit whose findings were not published); the run's share of
-        # empty checklists is checked after the read.
+        # empty checklists is checked after the read. 'empty_needs_zero_score':
+        # the visit's own points must be 0 too (Houston: a hazardScore over 0
+        # with no cited item is a report not filled in).
+        if cfg.get('empty_needs_zero_score') and (cand.get('score') or 0) > 0:
+            return False
         return not cand.get('followup_soon')
     if cfg['official_score']:
         return True
@@ -19540,6 +19772,9 @@ def _hh_record(cfg, fac, cand, violations):
         'source_id': f"{cfg['prefix']}_{cand['key']}",
         'metro': cfg['metro'],
         'facility_type': fac.get('type', ''),
+        # the department's older feed's copy of this visit goes from D1 when
+        # this one is written (_d1_supersede_sql; Houston's 'hou_' rows)
+        **({'supersedes_source_id': cfg['supersedes']} if cfg.get('supersedes') else {}),
     }
 
 
@@ -19594,7 +19829,9 @@ def _hh_candidates(cfg, fac, inspections, since, skipped):
         # nonCriticalInfractionCount.
         flag = insp.get('hasInfractions')
         count = None
-        for field in cfg.get('count_fields') or ('criticalInfractionCount',):
+        # () names no field: Houston's criticalInfractionCount is 0 on visits
+        # citing Priority items, so it proves nothing about an empty list
+        for field in cfg['count_fields'] if 'count_fields' in cfg else ('criticalInfractionCount',):
             try:
                 count = (count or 0) + int(insp.get(field))
             except (TypeError, ValueError):
@@ -24615,6 +24852,409 @@ def fetch_rowlett(since_date=None, limit=None):
     elif not limit:
         _note_source_lag(RWL_GROUP, newest)
     log.info(f"Rowlett: {len(records)} inspections of {total} in the workbook (newest {newest or 'n/a'})")
+    return records
+
+
+# ─── WEATHERFORD, TX (the city's GovBuilt permit site) ──────────────────────
+# City of Weatherford (Parker County seat, ~35k people). Its food
+# inspections are filed under each Food Establishment Operating License on
+# the city's GovBuilt permit site (permits.weatherfordtx.gov), in two public
+# JSON answers, both asked with 'X-Requested-With: XMLHttpRequest':
+#   WFD_LIST  the licenses, newest activity first, WFD_LIST_PAGE a page;
+#             `Start` is a 1-based PAGE number, not an offset (Start=201
+#             answered nothing) and a page of 1,000 answered HTTP 500.
+#             2,602 licenses on 2026-12-27 (Expired 2,137, Active 277,
+#             Withdrawn 153): 1,980 'Histo-License' rows the city imported in
+#             2024, FES2023/FES2024 and 2026 'FES-' licenses and a few school
+#             (SCH) ones. A row has the business name (a few none), an
+#             address typed several ways ('2005 S Main St\n Weatherford',
+#             '134 College Park Dr\n Weatherford Tx 76086', '2082 MINERAL
+#             WELLS HWY, WEATHERFORD, TX 76088', '1205 S Main St, Weatherford,
+#             TX, USA'; 204 blank or 'na'), the status, the last change
+#             (modifiedDateUtc) and a map point (applicationLocation, a JSON
+#             string; 1,625 rows have none). It ALSO carries the applicant's
+#             name and phone number, which the reader never keeps or logs.
+#   WFD_INSP  one license's inspections: appointmentDate, type ('Health
+#             Inspection', a few 'Health - Final'), score and body (the
+#             inspector's notes, HTML). Visits from 2022 on.
+# One place can hold several licenses (LongHorn Steakhouse: FES2023-0691 and
+# FES2023-0691-01), and a visit filed under two of them ships once (same
+# place, day, score and notes).
+#
+# Score: the Texas form's 0-100 score (100 - demerits), shipped as is. A
+# visit with words where the score goes ('Unscored', 'Pass', 'Final CO
+# Health', 'Follow-up inspection', 'Complaint investigation', 'Re-opening',
+# 'Power Outage Investigation' ...) was not scored and ships nothing: an
+# unscored visit is never a grade (PR 402). The one exception is a visit
+# whose notes say the city closed the place for a health reason
+# (WFD_CLOSED_RE, not for a fire, a gas leak or building work): a closure
+# tied to an inspection is an F (Jordan, 2026-12-10), so it ships capped at
+# VERDICT_FAIL_RISK_CAP with results 'Closed' (Papa John's, 2025-03-10: 83,
+# "Closed due to having no hot water", reopened the next day). The notes
+# ship in full as note lines (people's names come out in main()); the
+# pointer to the attachment ('INSPECTION REPORT UNDER ATTACHED DOCS TAB')
+# and a bare visit label ('Courtesy and Complaint Investigation') do not,
+# and the label types the visit (complaint; follow-up as 'Re-inspection').
+#
+# robots.txt is Cloudflare's managed file: every crawler allowed, named AI
+# crawlers turned away. Read as DineScores under Jordan's rule of
+# 2026-12-24, one request at a time, WFD_PAUSE apart; any 403, 429 or page
+# that is not JSON stops the run.
+#
+# Which licenses are read: about 1.4 s a license, so every license (about
+# an hour) only when the window opens before WFD_FULL_BEFORE (a backfill) or
+# on a run in the first WFD_FULL_DAYS days of a month; other weekly runs read
+# the licenses not Expired, Withdrawn or Denied plus every license changed
+# since WFD_CHANGED_MARGIN_DAYS before the window. A seasonal stand can be
+# inspected on an expired license (Funky Munky Shaved Ice, 2026-05-27): the
+# monthly full read picks those up.
+WFD_BASE = 'https://permits.weatherfordtx.gov/'
+WFD_LIST = WFD_BASE + 'PublicReport/GetAllContentToolModels'
+WFD_INSP = WFD_BASE + 'PublicReport/PublicReport/GetCaseOrLicenseInspectionsByCaseIdOrLicenseId'
+WFD_LICENSE_TYPE = '41wnejt2kyf84t532xg2nas4cx'     # Food Establishment Operating License
+WFD_SEARCH = (WFD_BASE + 'ActivitySearchTool?Filter=Address&SearchText={q}&ContentType=license'
+              '&Type=Food%20Establishment%20Operating%20License&SubType=&IsHideClosedStatus=false&IsSearch=true&Days=0')
+WFD_SOURCE = 'City of Weatherford Health Inspections'
+WFD_GROUP = 'Weatherford TX'
+WFD_UA = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
+WFD_HEADERS = {'User-Agent': WFD_UA, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}
+WFD_LIST_PAGE = 200
+WFD_MIN_LICENSES = 2000                 # 2,602 on 2026-12-27
+WFD_PAUSE = 0.3
+WFD_TIMEOUT = (15, 60)
+WFD_RETRIES = 3
+WFD_REREAD_DAYS = 120
+WFD_TEST_WINDOW_DAYS = 60
+WFD_FULL_BEFORE_DAYS = 400              # a window opening earlier reads every license
+WFD_FULL_DAYS = 7                       # and so does a run in a month's first week
+WFD_CHANGED_MARGIN_DAYS = 30
+WFD_CLOSED_STATUSES = frozenset({'expired', 'withdrawn', 'denied'})
+WFD_MIN_SCORE = 30
+WFD_BOX = (32.62, -97.95, 32.90, -97.62)          # south, west, north, east
+WFD_COORD_MIN_DECIMALS = 4
+WFD_ZIP_RE = re.compile(r'\b(7\d{4})(?:-\d{4})?\b')
+WFD_TOWN_RE = re.compile(r',\s*([A-Za-z][A-Za-z .]*?)\s*,?\s+(?:TX|Texas)\b', re.I)
+WFD_TAIL_RE = re.compile(r'(?:\s+weatherford)?(?:\s*,?\s*(?:tx|texas))?(?:\s*,?\s*7\d{4}(?:-\d{4})?)?(?:\s*,?\s*usa)?\s*$', re.I)
+WFD_NUMBER_RE = re.compile(r'^\s*\d{1,3}(?:\.\d+)?\s*$')
+WFD_BOILER_RE = re.compile(r'inspection report (?:is )?(?:under|in|on) (?:the )?attached docs?(?: tab)?|see attached(?: report)?', re.I)
+WFD_LABEL_RE = re.compile(
+    r'^(?:(?:courtesy|complaint|follow[- ]?up|routine|re-?inspection|pre-?opening|kitchen|foodborne|illness|'
+    r'grocery|store|meat|market|annual|initial|and|&|\s)+'
+    r'(?:inspection|investigation)s?\W*(?:and|&)?\W*)+$', re.I)
+# a visit for a permit, not of an open kitchen: the plan review, the
+# certificate-of-occupancy (pre-opening) visit, a remodel's, a renewal
+# warning. Scored 100 nearly always (Chick-Fil-A, Salt, Longhorn: 'Health
+# Review' then 'Certificate of Occupancy' before opening); not shipped.
+WFD_PERMIT_VISIT_RE = re.compile(
+    r'^(?:dining room\s+)?(?:final\s+)?(?:health\s+)?(?:certificate of occupancy|c\.?o\.?)(?:\s|\W|$)|'
+    r'^health\s+re(?:view|veiw|viw)\b|^remodel(?:ing)?\s+inspection\b|^warning for (?:food )?operating license', re.I)
+# A note that only names a concession stand ('Soccer Association Concession
+# Stand', 'Baseball and Softball Concession'): the stand inspected under a
+# school's license, not the school's kitchen; not shipped.
+WFD_CONCESSION_RE = re.compile(r'^(?:\S+\s+){0,6}concessions?(?:\s+stand)?$', re.I)
+WFD_COMPLAINT_RE = re.compile(r'\bcomplaint\b', re.I)
+WFD_FOLLOWUP_RE = re.compile(r'\bfollow[- ]?up\b|\bre-?inspect', re.I)
+WFD_CLOSED_RE = re.compile(
+    r'^\W*closed\b|\bclosed (?:due to|for|until|because)\b|'
+    r'\b(?:establishment|facility|restaurant|business|store|kitchen|place) (?:is|was|has been) (?:hereby |immediately |voluntarily )?closed\b|'
+    r'\bpermit (?:is |was |has been )?suspended\b|\bcease (?:all )?operations\b|\bshut down\b', re.I)
+WFD_NOT_HEALTH_RE = re.compile(r'\bgas leak|\bpower outage|\bfire\b|\bremodel|\brenovat|\bconstruction', re.I)
+WFD_DBA_RE = re.compile(r'\s+(?:d\.?/?b\.?/?a\.?|doing business as)\s*:?\s+', re.I)
+WFD_LEGAL_RE = re.compile(r',?\s+(?:LLC|L\.L\.C\.?|Inc\.?|Incorporated|Corp\.?|Corporation|Ltd\.?)\s*$', re.I)
+
+
+def _wfd_name(raw):
+    """The name a license is filed under, as a reader knows the place:
+    'Yasir And Sons INC DBA: El Bueno' -> 'El Bueno', "Whit's Weatherford,
+    LLC" -> "Whit's Weatherford", ALL CAPS or all lower case title-cased."""
+    name = ' '.join(str(raw or '').split())
+    parts = WFD_DBA_RE.split(name)
+    if len(parts) > 1 and parts[-1].strip(' ,.-'):
+        name = parts[-1].strip(' ,.-')
+    bare = WFD_LEGAL_RE.sub('', name).strip(' ,')
+    name = bare if re.search(r'[A-Za-z]{2}', bare) else name
+    if name.islower():
+        name = re.sub(r"(['’])S\b", r"\1s", name.title())
+    return _wm_title(name)
+
+
+def _wfd_get(url, params, label):
+    """One JSON answer from the permit site, retried on a timeout or a 5xx;
+    a 403, a 429 or a body that is not JSON raises at once (a block: stop)."""
+    last = ''
+    for attempt in range(1, WFD_RETRIES + 1):
+        try:
+            r = requests.get(url, params=params, headers=WFD_HEADERS, timeout=WFD_TIMEOUT)
+        except requests.RequestException as e:
+            last = f'{type(e).__name__}: {str(e)[:120]}'
+        else:
+            if r.status_code in (403, 429):
+                raise RuntimeError(f'Weatherford: HTTP {r.status_code} on {label}; stopping (never past a block)')
+            if r.status_code == 200:
+                if 'json' not in (r.headers.get('content-type') or ''):
+                    raise RuntimeError(f'Weatherford: {label} answered {r.headers.get("content-type")!r}, not JSON; stopping')
+                return r.json()
+            last = f'HTTP {r.status_code}'
+        if attempt < WFD_RETRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise RuntimeError(f'Weatherford: {label}: {last} after {WFD_RETRIES} attempt(s)')
+
+
+def _wfd_licenses():
+    """Every Food Establishment Operating License, the fields the reader uses
+    only (never the applicant's name or phone)."""
+    keep = ('contentItemId', 'businessName', 'address', 'status', 'modifiedDateUtc', 'number', 'applicationLocation')
+    out, total, page = [], None, 1
+    while True:
+        data = _wfd_get(WFD_LIST, {
+            'searchText': '', 'filter': 'Address', 'contentType': 'license', 'type': WFD_LICENSE_TYPE,
+            'days': 0, 'subType': '', 'isHideClosedStatus': 'true', 'Start': page, 'Length': WFD_LIST_PAGE,
+            'SortBy': 'Last Activity', 'SortType': 'desc', 'draw': 1}, f'license page {page}')
+        rows = data.get('data') or []
+        total = data.get('recordsTotal') if total is None else total
+        out += [{k: row.get(k) for k in keep} for row in rows]
+        if len(rows) < WFD_LIST_PAGE or len(out) >= (total or 0):
+            break
+        page += 1
+        time.sleep(WFD_PAUSE)
+    if len(out) < WFD_MIN_LICENSES:
+        raise RuntimeError(f'Weatherford: only {len(out)} licenses listed (under {WFD_MIN_LICENSES}); not shipping')
+    return out
+
+
+def _wfd_address(raw):
+    """(street, zip) of a license's typed address, or None: blank or 'na',
+    another town named, or no house number and street."""
+    a = str(raw or '').replace('\r', '').strip()
+    if a.lower() in ('', 'na', 'n/a', 'none'):
+        return None
+    m = WFD_TOWN_RE.search(a.replace('\n', ', '))
+    if m and m.group(1).strip().lower() != 'weatherford':
+        return None
+    zips = WFD_ZIP_RE.findall(a)
+    first = re.split(r'[\n,]', a)[0]
+    street = ' '.join(WFD_TAIL_RE.sub('', ' '.join(first.split())).split()).strip(' ,.')
+    street = re.sub(r'\s+(\S+)\s+\1$', r' \1', street)          # '1314 S Main St 104 104'
+    if not (re.match(r'\d', street) and re.search(r'[A-Za-z]', street)):
+        return None
+    return _wm_address(street), (zips[-1] if zips else '')
+
+
+def _wfd_point(raw):
+    """(lat, lng) from a license's applicationLocation JSON, or (None, None)
+    when it is missing, coarse or outside Weatherford."""
+    try:
+        loc = json.loads(raw or '{}') or {}
+    except ValueError:
+        return None, None
+    lat, lng = _dfw_hole_coord(loc.get('Latitude')), _dfw_hole_coord(loc.get('Longitude'))
+    if lat is None or lng is None or min(_hh_decimals(loc.get('Latitude')), _hh_decimals(loc.get('Longitude'))) < WFD_COORD_MIN_DECIMALS:
+        return None, None
+    s, w, n, e = WFD_BOX
+    return (lat, lng) if s <= lat <= n and w <= lng <= e else (None, None)
+
+
+def _wfd_notes(body):
+    """(note paragraphs, visit kind) of a visit's notes: the attachment
+    pointer dropped, a bare visit label turned into the kind; kind 'permit'
+    for a permit visit (WFD_PERMIT_VISIT_RE), 'concession' for a stand
+    inspected under another license (WFD_CONCESSION_RE)."""
+    kept, label = [], ''
+    for p in _smc_text(body):
+        p = ' '.join(WFD_BOILER_RE.sub(' ', p).split()).strip(' .-')
+        if not p:
+            continue
+        if WFD_PERMIT_VISIT_RE.match(p):
+            return [], 'permit'
+        if WFD_CONCESSION_RE.match(p):
+            return [], 'concession'
+        if WFD_LABEL_RE.match(p):
+            label += ' ' + p
+            continue
+        kept.append(p)
+    kind = ('Complaint' if WFD_COMPLAINT_RE.search(label) else
+            'Re-inspection' if WFD_FOLLOWUP_RE.search(label) else 'Inspection')
+    return kept, kind
+
+
+def _wfd_closed(paragraphs):
+    """True when the notes say the city closed the place at this visit for a
+    health reason (see the section notes)."""
+    text = ' '.join(paragraphs)
+    said = any(WFD_CLOSED_RE.search(s) and not APH_NOT_CLOSED_RE.search(s)
+               for s in APH_NOTE_SENTENCE_RE.split(text))
+    return said and not ((WFD_NOT_HEALTH_RE.search(text) or CCEH_NOT_HEALTH_RE.search(text))
+                         and not CCEH_HAZARD_RE.search(text))
+
+
+def _wfd_selected(licenses, since, full):
+    """The licenses a run reads (see the section notes)."""
+    if full:
+        return list(licenses)
+    changed = (datetime.strptime(since, '%Y-%m-%d') - timedelta(days=WFD_CHANGED_MARGIN_DAYS)).strftime('%Y-%m-%d')
+    return [lic for lic in licenses
+            if str(lic.get('status') or '').strip().lower() not in WFD_CLOSED_STATUSES
+            or str(lic.get('modifiedDateUtc') or '')[:10] >= changed]
+
+
+def _wfd_place_key(name, street):
+    """One Weatherford place across its licenses: the house number and the
+    first word of the name that is not 'the' ("Papa Johns" and "Papa John's"
+    at 1314 S Main St; "LongHorn Steakhouse #5667" at '325 E INTERSTATE 20'
+    and "Longhorn Steakhouse" at '325 E I-20')."""
+    number = (re.match(r'\s*(\d+)', street or '') or [None, ''])[1]
+    words = [w for w in re.findall(r'[a-z0-9]+', (name or '').lower().replace("'", '').replace('\u2019', ''))
+             if w != 'the']
+    return (number, words[0] if words else '')
+
+
+def fetch_weatherford(since_date=None, limit=None):
+    """
+    Fetch Weatherford, TX inspections from the city's GovBuilt permit site
+    (see the section notes). With a since_date the window never starts
+    later than WFD_REREAD_DAYS ago; without one, the last
+    WFD_TEST_WINDOW_DAYS when `limit` is set (test mode), else every visit.
+    Oldest first; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    now = datetime.now()
+    today = now.strftime('%Y-%m-%d')
+    if requested:
+        since = min(requested, (now - timedelta(days=WFD_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=WFD_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d') if limit else '2000-01-01'
+    full = (since < (now - timedelta(days=WFD_FULL_BEFORE_DAYS)).strftime('%Y-%m-%d')
+            or (now.day <= WFD_FULL_DAYS and not limit))
+    log.info(f"Fetching Weatherford data (since={since}, limit={limit}, every license={full})")
+    if _past_deadline():
+        _set_group_status(WFD_GROUP, 'skipped', 'fetch deadline reached before the license list was read')
+        return []
+    licenses = _wfd_licenses()
+    chosen = _wfd_selected(licenses, since, full)
+    if limit:
+        chosen = chosen[:max(limit * 3, 30)]          # newest activity first
+    log.info(f"  Weatherford: {len(licenses)} licenses listed, {len(chosen)} read")
+    skipped = defaultdict(int)
+    # 1. every license read, with the place it names
+    read, unread, total = [], 0, 0
+    for n, lic in enumerate(chosen):
+        if _past_deadline():
+            unread = len(chosen) - n
+            break
+        if n:
+            time.sleep(WFD_PAUSE)
+        visits = _wfd_get(WFD_INSP, {'caseId': '', 'licenseId': lic['contentItemId']}, "a license's inspections")
+        if not visits:
+            continue
+        name = _wfd_name(lic.get('businessName'))
+        place = _wfd_address(lic.get('address'))
+        dated = []
+        for v in visits:
+            day = str(v.get('appointmentDate') or '')[:10]
+            if not re.fullmatch(r'\d{4}-\d\d-\d\d', day) or day > today:
+                skipped['no date or a date ahead'] += 1
+                continue
+            total += 1
+            dated.append((day, v))
+        if not dated:
+            continue
+        if not name:
+            skipped['no business name'] += len(dated)
+            continue
+        if not place:
+            skipped['no Weatherford street address'] += len(dated)
+            continue
+        if SGN_EXCLUDED_NAME_RE.search(name):
+            skipped['not a food business (by name)'] += len(dated)
+            continue
+        kind = institution_kind(name, state='TX')
+        if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+            skipped['jail, pantry or concession stand'] += len(dated)
+            continue
+        read.append({'name': name, 'street': place[0], 'zip': place[1], 'kind': kind,
+                     'point': _wfd_point(lic.get('applicationLocation')),
+                     'newest': max(d for d, _ in dated), 'visits': dated})
+    # 2. one spelling per place: the license with the newest visit
+    places = defaultdict(list)
+    for item in read:
+        places[_wfd_place_key(item['name'], item['street'])].append(item)
+    built, kept, newest = [], {}, ''
+    for items in places.values():
+        items.sort(key=lambda it: it['newest'], reverse=True)
+        head = items[0]
+        name, street = head['name'], head['street']
+        zip5 = next((it['zip'] for it in items if it['zip']), '')
+        lat, lng = next((it['point'] for it in items if it['point'][0] is not None), (None, None))
+        kind = head['kind']
+        rid = make_restaurant_id(name, street, 'Weatherford')
+        for item in items:
+            for day, v in item['visits']:
+                if day < since:
+                    continue
+                notes, visit_type = _wfd_notes(v.get('body'))
+                if visit_type == 'permit':
+                    skipped['permit review or pre-opening visit'] += 1
+                    continue
+                if visit_type == 'concession':
+                    skipped['a concession stand under another license'] += 1
+                    continue
+                closed = _wfd_closed(notes)
+                raw_score = str(v.get('score') or '').strip()
+                if WFD_NUMBER_RE.match(raw_score):
+                    score = int(round(float(raw_score)))
+                    if not WFD_MIN_SCORE <= score <= 100:
+                        skipped['score out of range (typing slip)'] += 1
+                        continue
+                elif closed:
+                    score = None
+                else:
+                    skipped['not scored'] += 1
+                    continue
+                risk = score if score is not None else VERDICT_FAIL_RISK_CAP
+                results = f'Score {score}' if score is not None else ''
+                if closed:
+                    risk, results = min(risk, VERDICT_FAIL_RISK_CAP), 'Closed'
+                key = (rid, day, score)
+                if key in kept:
+                    # one visit filed under two of the place's licenses: the
+                    # copy with more notes stays
+                    skipped['one visit filed under two licenses'] += 1
+                    if len(notes) <= len(kept[key]['notes']):
+                        continue
+                newest = max(newest, day)
+                rec = {
+                    'name': name, 'address': street, 'city': 'Weatherford', 'state': 'TX', 'zip': zip5,
+                    'latitude': lat, 'longitude': lng,
+                    'inspection_date': day,
+                    'original_score': score,             # the Texas form's 0-100 score
+                    'risk_score': risk,
+                    'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+                    'total_violations': 0,
+                    'violations': note_lines(notes),
+                    'inspection_type': visit_type,
+                    'results': results,
+                    'source': WFD_SOURCE,
+                    'source_url': WFD_SEARCH.format(q=quote(street)),
+                    'source_id': f"wfd_{rid}_{day.replace('-', '')}",
+                    'metro': 'DFW',
+                }
+                if kind:
+                    rec['facility_kind'] = kind
+                kept[key] = {'notes': notes, 'rec': rec}
+    for (rid, day, score), item in kept.items():
+        rec = item['rec']
+        built.append((rid, day, (rec['risk_score'], score if score is not None else -1, len(item['notes'])), rec))
+    if unread:
+        _set_group_status(WFD_GROUP, 'error', f'fetch deadline: {unread} of {len(chosen)} licenses not read')
+    if skipped:
+        log.info(f"  Weatherford: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not unread:
+        _note_source_lag(WFD_GROUP, newest)
+    log.info(f"Weatherford: {len(records)} inspections from {len(places)} places, {total} visits read "
+             f"(newest {newest or 'n/a'})")
     return records
 
 
@@ -32218,9 +32858,18 @@ _APH_PLACES = None
 APH_TAG_RE = re.compile(r'\s*\[\s*CORR\w*\s+ACTIONS?\s*\]\s*', re.I)
 APH_ITEM_LETTER_RE = re.compile(r'^(\s*\d{1,2})[a-z](\s*:)')
 APH_REWORDS = (
+    # some inspectors' copy of the sentence reads "sewage/leaking dirty
+    # water", "sewage or leaking dirty water", "sewage / dirty water": the
+    # slash covers both and what was seen follows it (a leak under a sink at
+    # three places that stood as F's on 2026-12-26). An inspector who saw
+    # sewage says so in the words after it.
+    (re.compile(r'\bsewage\s*(?:/|or)\s*((?:leaking\s+)?dirty water)\b', re.I), r'\1'),
     (re.compile(r'\bsewage that was not conveyed to the point of disposal and sewage system was not '
                 r'constructed,\s*maintained,?\s*and operated according to law', re.I),
      'waste water that was not conveyed to the point of disposal as the law requires'),
+    # the sentence's second half after words typed into its first
+    (re.compile(r'\b(not conveyed to the point of disposal) and sewage system was not constructed,\s*maintained,?\s*'
+                r'and operated (?:according to law|to be in good repair)', re.I), r'\1 as the law requires'),
     # the same sentence cut short by the inspector, and the section's other
     # one ("... not disposed through an approved facility", printed under a
     # leaking sink trap): Jev read both as sewage seen, eleven F's in Austin
@@ -32345,19 +32994,40 @@ APH_NOTE_HEADING_RE = re.compile(r'^[^.!?]{0,40}:$')
 # happen ("failure to comply may result in permit suspension", "will be
 # suspended if") is not a closure, nor is one that names only a fire or
 # building work (CCEH_NOT_HEALTH_RE).
+# The order must stop the PLACE (2026-12-26: five of the first seven
+# closures read from comments were not closures and stood as F's for half a
+# day, at places the department scored 75 to 93). "Establishment must cease
+# using the walk-in cooler until it has been repaired", "must cease reduced
+# oxygen packaging of Swordfish", "must cease using unpasteurized eggs" and
+# "must cease food preparation due to no kitchen facilities" (a hotel's
+# self-service breakfast room) stop one thing, and "Establishment was closed
+# for service but prepping during time of inspection" is the hour of the
+# visit. So "must cease" counts only with operations, operating or service
+# after it, "must close" only as an order of its own, and "is / was closed"
+# only by someone, due to something, or until it is approved, cleared or
+# re-inspected. **After a first load, read every visit a comment closed
+# (stored `results` 'Closed') beside the department's score.**
 APH_CLOSED_RE = re.compile(
     r"\bpermit(?:'s)? (?:is |has been |was |is being |is hereby |hereby )?(?:temporarily |immediately )?suspended\b"
     r'|\bsuspension of (?:the |your )?(?:food )?permit\b'
     r'|\bcease all (?:food )?(?:operations|service)\b|\bcease operations?\b'
-    r'|\b(?:establishment|facility|restaurant|business) (?:must|shall|is to|will|is ordered to) (?:remain closed|close\b|cease)'
+    r'|\b(?:establishment|facility|restaurant|business) (?:must|shall|is to|will|is ordered to) (?:'
+    r'remain closed'
+    r'|close(?=\W*$| (?:immediately|until|down\b|due to|pending|voluntarily|and (?:remain|cease)))'
+    r'|cease (?:all |any |its )?(?:food )?(?:operations?|operating|service)\b)'
     r'|\b(?:establishment|facility|restaurant|business) (?:is|was|has been) (?:hereby |immediately |voluntarily )?closed '
-    r'(?:by|due to|for|until|because)', re.I)
+    r'(?:by\b|due to\b|because\b'
+    r'|until (?:approv|clear|re-?inspect|further notice|complian|correct|repair|hot water|water|permit|pest|a |the |all ))',
+    re.I)
 APH_NOT_CLOSED_RE = re.compile(
     r'\b(?:may|might|could|can|would|will) (?:result in|lead to|be subject to|be|cause)\b'
     r'|\b(?:subject to|risk of|grounds for|result in|lead to|avoid|prevent) (?:a |the |possible |further )?'
     r'(?:permit )?(?:suspension|closure)\b'
     r'|\bif\b|\bunless\b|\bfailure to\b|\bno longer (?:suspended|closed)\b|\b(?:lifted|reinstated|rescinded)\b'
-    r'|\bpreviously\b|\bwas (?:suspended|closed) on\b', re.I)
+    r'|\bpreviously\b|\bwas (?:suspended|closed) on\b'
+    # the hour of the visit, not an order
+    r'|\bclosed (?:for (?:service|business|the (?:day|night|season|summer|winter|holidays?)|lunch|dinner|breakfast)'
+    r'|to (?:the )?(?:general )?(?:public|customers))\b', re.I)
 
 
 def _aph_closed(paragraphs):
@@ -47915,8 +48585,11 @@ def _citytbl_fetch(cfg, since_date=None, limit=None):
     if _past_deadline():
         _set_group_status(group, 'skipped', 'fetch deadline reached before the page was read')
         return []
-    page = _citytbl_get(cfg['page'], group)
-    rows = _citytbl_rows(page, cfg['header'])
+    if cfg.get('read_rows'):
+        rows = cfg['read_rows']()                    # a table spread over several pages
+    else:
+        page = _citytbl_get(cfg['page'], group)
+        rows = _citytbl_rows(page, cfg['header'])
     if rows is None:
         raise RuntimeError(f"{group}: no table with the header {cfg['header']} on {cfg['page']}; not shipping")
     built, seen, newest, dated = [], set(), '', 0
@@ -47943,7 +48616,7 @@ def _citytbl_fetch(cfg, since_date=None, limit=None):
             skipped[f"not scored ({rating or 'blank'})"] += 1
             continue
         risk, original, results = scored
-        name, address = _citytbl_name(raw_name), _wm_address(raw_address)
+        name, address = cfg.get('name_fn', _citytbl_name)(raw_name), _wm_address(raw_address)
         if not name or not re.search(r'[A-Za-z]', name):
             skipped['no name'] += 1
             continue
@@ -47969,7 +48642,8 @@ def _citytbl_fetch(cfg, since_date=None, limit=None):
             'total_violations': 0, 'violations': [],
             'inspection_type': 'Inspection', 'results': results,
             'source': cfg['source'],
-            'source_url': cfg['page'],                    # one page for every place
+            # one page for every place, or the city's search for the place's name
+            'source_url': cfg['url_fn'](raw_name) if cfg.get('url_fn') else cfg['page'],
             'source_id': f"{cfg['prefix']}_{rid}_{day.replace('-', '')}",
             'metro': '',
         }
@@ -48028,6 +48702,126 @@ def fetch_greenville_tx(since_date=None, limit=None):
         'city': 'Greenville', 'reread': GVL_REREAD_DAYS, 'test_window': GVL_TEST_WINDOW_DAYS,
         'min_rows': GVL_MIN_ROWS, 'skip_re': GVL_SKIP_RE, 'prefix': 'gvl', 'score': _gvl_score,
         'date_last': False,
+    }, since_date=since_date, limit=limit)
+
+
+# ─── PEARLAND, TX (the city's restaurant results list) ───────────────────────
+# Pearland's Health Services (Community Development) inspects the city's food
+# businesses and publishes one list, "Restaurant Inspection Results", on the
+# city's GIS host (gis.pearlandtx.gov/Web/RestaurantOpenData; www.pearlandtx.gov
+# answered a cloud container with an Akamai 403 on 2026-12-12, this host does
+# not): 20 rows a page, newest first with ?sortOrder=date_desc ('Page 1 of 25'
+# on 2026-12-27, 495 rows), each row a place's LATEST inspection: name, street
+# (in capitals, no town or ZIP), Result (the posted letter) and Date of
+# Inspection ('9/18/2026'), and a link to a report PDF named for the permit.
+# The PDFs are not read: a sample of 20 on 2026-12-27 found 7 missing (404) and
+# the rest an older visit than the one listed (Killen's Steakhouse: listed A on
+# 2025-09-11, the PDF of 2025-01-29, 89), so they would put another visit's
+# findings under the listed one. The city's search page for the place's name
+# (?SearchString=) is the record's official link.
+# The city's letters (ordinance of 2018: A 92-100, B 84-91, C 76-83, and no
+# letter at 75 or below, where the number is posted) ship at the middle of
+# DineScores' band for the same letter (PRL_LETTER_SCORE: A 95, B 85, C 75;
+# owner decision 2026-12-12 for letter-only sources), `original_score` None
+# and `results` 'Grade <letter>', so a place keeps the letter the city gave
+# it. A number in the Result column ships as itself; a closure or failure word
+# is an F; anything else raises (a skipped F would leave a place on its better
+# grade). 2026-12-27: A 454, B 36, C 5, all dated 2025-2026.
+# The list is read whole every run (25 pages, PRL_PAUSE apart) and the rows
+# dated in the window ship, never later than PRL_REREAD_DAYS ago; history
+# builds up week by week, as the list keeps only each place's latest visit.
+# Rows are the shared city-table rules (_citytbl_fetch): pharmacies, dollar
+# stores and hotels go by name, schools and hospitals ship tagged. Names: a
+# company before the trade name goes ('HIKARIMONO 21 LLC - Yellow Tail Sushi',
+# 'HENRY POKE LLC OKII POKE DBA'), a date typed onto the end of a name
+# ('BIRYANI KING12/3') and a suffix the column cut short ('Grocers Ll') are
+# cut, and a name typed in lower case is title-cased. A short list (under PRL_MIN_ROWS) raises.
+PRL_LIST = 'https://gis.pearlandtx.gov/Web/RestaurantOpenData'
+PRL_SOURCE = 'City of Pearland Health Services'
+PRL_GROUP = 'Pearland TX'
+PRL_HEADER = ('restaurant name', 'restaurant address', 'result', 'date of inspection')
+PRL_LETTER_SCORE = {'A': 95, 'B': 85, 'C': 75}
+PRL_REREAD_DAYS = 120
+PRL_TEST_WINDOW_DAYS = 120
+PRL_MIN_ROWS = 300                     # 495 dated rows on 2026-12-27
+PRL_PAGE_MAX = 80                      # 25 pages on 2026-12-27
+PRL_PAUSE = 2.0
+PRL_SKIP_RE = re.compile(r'\bmobile\b|food truck|\btrailer\b|\bMFU\b', re.I)
+PRL_FAIL_RE = re.compile(r'^(?:f|fail(?:ed)?|clos(?:ed|ure)|suspend(?:ed)?)\b', re.I)
+PRL_PAGES_RE = re.compile(r'Page\s+\d+\s+of\s+(\d+)', re.I)
+PRL_GLUED_DATE_RE = re.compile(r'(?<=[A-Za-z])\d{1,2}/\d{1,2}/?\d{0,4}\s*$')
+PRL_COMPANY_RE = re.compile(
+    r'^(?P<co>.*?(?:\b(?:LLC|INC|CORP|LTD)|(?-i:(?<=[a-z]))LLC)\b\.?)\s*(?:[-/(,]\s*)?(?:DBA\b\s*)?'
+    r'(?P<name>.*?[A-Za-z].*?)\s*(?:\bDBA)?\s*\)?$', re.I)
+
+
+def _prl_name(raw):
+    """The trade name of a Pearland row (see the section notes), then the
+    shared city-table name rules."""
+    n = PRL_GLUED_DATE_RE.sub('', ' '.join(str(raw or '').split()))
+    m = PRL_COMPANY_RE.match(n)
+    if m and re.search(r'[A-Za-z]{2}', m.group('name')):
+        n = m.group('name')
+    n = re.sub(r'^(?:DBA|d/b/a)\s+', '', n, flags=re.I)
+    n = re.sub(r'(?<=\w)LLC$', '', n)                     # 'Olocuilta #4LLC'
+    n = re.sub(r'\s+LL?$', '', n, flags=re.I)              # 'Grocers Ll', a suffix the column cut
+    if n == n.lower():
+        n = _wm_title(n.upper())                          # 'biryani house'
+    return _citytbl_name(n)
+
+
+def _prl_score(cell):
+    c = ' '.join(str(cell or '').split()).upper()
+    if not c:
+        return None                                        # no result posted
+    if c in PRL_LETTER_SCORE:
+        return PRL_LETTER_SCORE[c], None, f'Grade {c}'
+    if re.fullmatch(r'\d{1,3}', c) and 30 <= int(c) <= 100:
+        return int(c), int(c), ''
+    if PRL_FAIL_RE.match(c):
+        return VERDICT_FAIL_RISK_CAP, None, 'Closed' if c.startswith('CLOS') else cell
+    raise RuntimeError(f"{PRL_GROUP}: unknown result {cell!r}; not shipping")
+
+
+def _prl_url(raw_name):
+    return PRL_LIST + '?SearchString=' + quote(' '.join(str(raw_name or '').split()))
+
+
+def _prl_rows():
+    """Every row of the list, page by page, newest first."""
+    rows, last = [], None
+    for page in range(1, PRL_PAGE_MAX + 1):
+        if page > 1:
+            if _past_deadline():
+                raise RuntimeError(f"{PRL_GROUP}: fetch deadline reached at page {page}; not shipping a part")
+            time.sleep(PRL_PAUSE)
+        text = _citytbl_get(f'{PRL_LIST}?page={page}&sortOrder=date_desc', PRL_GROUP)
+        got = _citytbl_rows(text, PRL_HEADER)
+        if got is None:
+            if page == 1:
+                return None
+            break
+        rows += got
+        m = PRL_PAGES_RE.search(text)
+        last = int(m.group(1)) if m else last
+        if not got or (last and page >= last):
+            break
+    else:
+        raise RuntimeError(f"{PRL_GROUP}: still more pages after {PRL_PAGE_MAX}; not shipping a part")
+    log.info(f"  {PRL_GROUP}: {len(rows)} rows on {page} page(s)")
+    return rows
+
+
+def fetch_pearland(since_date=None, limit=None):
+    """
+    Fetch Pearland, TX from the city's restaurant results list (see the
+    section notes): every page each run, the rows dated in the window shipped.
+    """
+    return _citytbl_fetch({
+        'page': PRL_LIST, 'source': PRL_SOURCE, 'group': PRL_GROUP, 'header': PRL_HEADER,
+        'city': 'Pearland', 'reread': PRL_REREAD_DAYS, 'test_window': PRL_TEST_WINDOW_DAYS,
+        'min_rows': PRL_MIN_ROWS, 'skip_re': PRL_SKIP_RE, 'prefix': 'prl', 'score': _prl_score,
+        'date_last': True, 'read_rows': _prl_rows, 'name_fn': _prl_name, 'url_fn': _prl_url,
     }, since_date=since_date, limit=limit)
 
 
@@ -54765,6 +55559,138 @@ def fetch_kent_mi(since_date=None, limit=None):
     """Kent County, Michigan (Grand Rapids): routine inspections from the
     county's Hedgehog portal, scored on the severity each citation states."""
     return _fetch_hedgehog('kentmi', since_date, limit)
+
+
+# ─── HOUSTON ON THE HEALTH DEPARTMENT'S NEW PORTAL ───────────────────────────
+# The Houston Health Department left its Tyler search (fetch_houston,
+# houston-tx.healthinspections.us: newest visit 2026-11-24, empty since) for
+# a Hedgerow portal, hhd-portal-prod.hedgerowsoftware.com (found 2026-12-27;
+# the vendor's food program GUID, Lubbock's). Read the same way as the
+# family's other tenants, with these differences (sampled 2026-12-27: 24,670
+# list rows, 50 checklists):
+#   * The list holds every permit since 2021 and each grease trap as a row of
+#     its own ('JETERO MARKET - Grease Trap', 11,195 rows): left out by name,
+#     with 'ILLEGAL ESTABLISHMENT OPERATION' / 'ILLEGAL MFU' (enforcement
+#     files, no kitchen). No facility type is published.
+#   * Only visits of the new system ship (from 2026-11-17): 'Routine',
+#     'Re-inspection', 'Complaint', 'Change of Ownership'. Visits migrated
+#     from the old system ('Routine Inspection (001)', 'Reinspection (002)'
+#     ... and 'Change of Owner-Re-inspection', 'Preopening Re-inspection',
+#     'Inspection Request') carry a score and an EMPTY checklist: their
+#     findings are the 'hou_' rows already stored. 'Visit' (a site call,
+#     mostly empty), 'Pre-opening' and consultations do not ship.
+#   * The checklist lists cited items only, each citation with the
+#     department's Priority / Priority Foundation / Core: risk is 100 - 5P -
+#     2PF - C over them, as the old reader computed it (the department
+#     publishes no score; its hazardScore reads 0 on visits citing 13 items).
+#     criticalInfractionCount is 0 on visits citing Priority items, so an
+#     empty checklist is clean only when the visit's hazardScore is 0 and no
+#     re-inspection followed within 14 days ('empty_needs_zero_score').
+#   * The place: the old reader's name (_dfw_hole_title), street (.title())
+#     and town (always 'Houston': the department inspects inside the city,
+#     Kingwood and the city's Humble, Friendswood and Webster addresses
+#     included), and where the row's key (_kkm_key) is a stored place's, that
+#     place's own spelling (data/houston_places.json, scripts/place_table.py
+#     with --bbox). The old feed's copy of a visit ('hou_<facility>_<visit>')
+#     is replaced in D1 when this one is written ('supersedes').
+#   * A point published with under four decimals (3,200 rows round to a
+#     kilometre) ships no pin; the geocoder places the address.
+HOU_PLACES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               'data', 'houston_places.json')
+HOU_PLACES_MIN = 15000                 # 19,190 stored places on 2026-12-27
+_HOU_PLACES = None
+HOU_NOT_FOOD_RE = re.compile(r'\bgrease\s*trap\b|^illegal\b', re.I)
+HOU_STATE_TAIL_RE = re.compile(r',?\s+TX\b.*$', re.I)
+# the towns typed before 'TX' on the list (the department's own addresses)
+HOU_TOWN_TAIL_RE = re.compile(r'(?<!mount)\s+(?:(?:south |east )?houston|king ?wood|humble|friendswood|webster|huffman'
+                              r'|missouri city|stafford|sugar ?land|pasadena|baytown|hockley|richmond'
+                              r'|league city|new caney)$', re.I)
+
+
+def _hou_places(path=None):
+    """{key: [name, address, city]} of the stored Houston places. Raises when
+    the table is missing or short."""
+    global _HOU_PLACES
+    if _HOU_PLACES is None or path:
+        with open(path or HOU_PLACES_PATH, encoding='utf-8') as f:
+            places = json.load(f).get('places') or {}
+        if len(places) < HOU_PLACES_MIN:
+            raise RuntimeError(f"Houston's place table holds {len(places)} places "
+                               f"(expected {HOU_PLACES_MIN}+): nothing fetched")
+        if path:
+            return places
+        _HOU_PLACES = places
+    return _HOU_PLACES
+
+
+def _hou_split_address(addr, cfg=None):
+    """'3500 N TERMINAL RD D-West, HOUSTON TX 77032' -> (street, 'Houston',
+    'TX', zip). The street is what comes before the first comma (a suite
+    typed after it, 'B3A HOUISTON TX', is left off), with a town typed at
+    its end cut when only 'TX' follows the comma; else the text before the
+    town and 'TX'. '3760 RICHMOND, HOUSTON TX' keeps its Richmond and 'W
+    MOUNT HOUSTON' its Houston."""
+    addr = ' '.join(str(addr or '').split())
+    if not addr:
+        return None
+    zm = re.search(r'\b(\d{5})(?:-\d{4})?\s*$', addr)
+    if ',' in addr:
+        street, rest = addr.split(',', 1)
+        if re.match(r'\s*TX\b', rest, re.I):
+            street = HOU_TOWN_TAIL_RE.sub('', street)      # 'STREET HOUSTON, TX 77006'
+    else:
+        street = HOU_TOWN_TAIL_RE.sub('', HOU_STATE_TAIL_RE.sub('', addr))
+    street = street.strip(' ,.')
+    if not re.search(r'\d', street) or not re.search(r'[A-Za-z]', street):
+        return None
+    return street, 'Houston', 'TX', zm.group(1) if zm else ''
+
+
+def _hou_name_ships(name):
+    return not HOU_NOT_FOOD_RE.search(name or '')
+
+
+def _hou_place(fac, row):
+    """A portal row's facility under the name, street and town the old
+    reader shipped its place with (see the section notes)."""
+    raw = ' '.join(str(row.get('facilityName') or '').split())
+    if not raw or HOU_NOT_FOOD_RE.search(raw):
+        return None
+    name = _dfw_hole_title(raw)
+    address = re.sub(r"'S\b", "'s", fac['street'].title())
+    city = 'Houston'
+    stored = _hou_places().get(_kkm_key(name, address, city))
+    if stored:
+        name, address, city = stored
+    return dict(fac, name=name, street=address, city=city)
+
+
+HH_PORTALS['houstonhh'] = {
+    'group': 'Houston Portal', 'source': 'Houston Health Department', 'prefix': 'hhd',
+    'base': 'https://hhd-portal-prod.hedgerowsoftware.com/api/v0/portal/',
+    'site': 'https://hhd-portal-prod.hedgerowsoftware.com/',
+    'program': 'd88b111d-edad-49f8-83a8-8c1d7931f99b',
+    'state': 'TX', 'default_city': 'Houston', 'metro': '',
+    'history_start': '2026-11-10',      # the new system's first visits are dated 2026-11-17
+    'list': 'paged', 'list_sort': 'lastInspectionDate', 'list_min_rows': 1,
+    'dated_list': True, 'official_score': False, 'results': '',
+    'title_caps': True, 'lag_margin_days': 7,
+    'ship_type_re': re.compile(r'^(?:routine|re-inspection|complaint|change of ownership)$', re.I),
+    'count_fields': (), 'empty_is_clean': True, 'empty_needs_zero_score': True, 'empty_share_max': 0.3,
+    'followup_re': re.compile(r'\bre-?inspection\b', re.I), 'followup_days': 14,
+    'require_severity': True, 'title_rewrites': HH2_TITLE_REWRITES,
+    'name_ships': _hou_name_ships,
+    'address_fn': _hou_split_address, 'place_fn': _hou_place, 'coord_min_decimals': 4,
+    'supersedes': 'hou_',
+}
+
+
+def fetch_houston_portal(since_date=None, limit=None):
+    """City of Houston (Houston Health Department): the department's Hedgerow
+    portal since 2026-11-17, every cited item with its stated severity; no
+    score is published, so risk is computed from the severities."""
+    _hou_places()                        # a missing or short table stops the group
+    return _fetch_hedgehog('houstonhh', since_date, limit)
 
 
 # Four more Michigan Hedgehog tenants with Kent County's shape (sampled
@@ -77367,6 +78293,988 @@ def fetch_alaska_dec(since_date=None, limit=None):
     log.info(f"{ADEC_GROUP}: {len(results)} inspections (newest {max((r['inspection_date'] for r in results), default='none')})")
     return results
 
+
+# ---------------------------------------------------------------------------
+# Nebraska Department of Agriculture (the retail food inspections the state
+# makes itself: every county but Douglas, Lancaster and Hall / Hamilton /
+# Merrick, whose own departments have their own sources, plus the stores the
+# state inspects inside them). See the CLAUDE.md invariant.
+# ---------------------------------------------------------------------------
+# Food Safety & Consumer Protection posts each retail inspection report in an
+# OnBase public viewer (ecmp.nebraska.gov/agr-fspav/, no robots.txt). Its JSON
+# search (`_nda_search`: custom query 711 by keyword 1333, the inspection
+# date) lists date, firm name, owner (NEVER read: often a person), street and
+# city; a row's document is a PDF holding ONE IMAGE A PAGE (1700 x 2200, no
+# text layer), the department's 'RETAIL INSPECTION REPORT'. Until 2026-12-27
+# this was a dead end ("scanned images"): the report is a printed form, not
+# handwriting, so it is read as an image, by structure first and words second
+# (`_nda_scan`, needs Pillow and the tesseract program; a run without them
+# reports the group skipped):
+#   - the form's items each carry four answer circles (Y, N, N/O, N/A), one
+#     filled: the filled marks are found as solid dark blobs in the right
+#     edge (`_nda_dots`) and counted, 55 on the form numbered like the 2013
+#     FDA form (item 55 'Other violations') and 56 on the form numbered like
+#     the 2017 one. Mark k is item k: no words are read to number an item. A
+#     report with another count, or a mark outside the four columns, is not
+#     read (the 2021 layouts);
+#   - what was cited sits in gray boxes under an item's row: rows with no
+#     white from margin to margin (`_nda_bands`). Each box is cut out and read
+#     on its own (read with the whole page, the image reader dropped lines
+#     inside the gray), and belongs to the item whose mark is the last above
+#     it. A box split by the page break is white at the foot of the first
+#     page, which is read too;
+#   - a box holds one finding or several: '<code section> <the inspector's
+#     words> - (R) - (COS) - (Core|PF|P)'. A finding ends at its tier mark,
+#     and a line that opens on a code section starts the next (`_nda_chunks`).
+#     'Comment: ...' boxes are the inspector's notes on an item;
+#   - the last page prints a totals table (Priority / Priority Foundation /
+#     Core / Total by count, corrected on site, repeat). EVERY REPORT IS
+#     CHECKED AGAINST IT: a report ships only when the findings read number
+#     exactly the table's priority, priority foundation and core counts
+#     (`_nda_parse`; each column must add up to its total, or the table did
+#     not read). The form cuts a mark off at the box's edge now and then
+#     ('- (P' for (P) or (PF)): such a finding takes the one tier the table
+#     still misses, and with two tiers open the report is not read. An unread
+#     report is logged and counted, never guessed and never held (it reads
+#     the same next week).
+# The header gives the date (it must be the listed one), the purpose
+# ('Regular' ships as Routine, 'FOLLOW-UP' as Follow-up, which the sitewide
+# rule keeps from lifting a grade; any other purpose ships nothing) and the
+# ZIP. The inspector, the owner, the corporation, the telephone, the e-mail
+# and the person in charge are never parsed out: the header and the foot are
+# searched for those three fields and the totals rows only, and nothing else
+# of them is kept. Name, street and town are the listing's own text.
+# No score is published: each item once at its worst printed tier,
+# 100 - 5P - 2PF - C. A line is 'NN: <code> <the inspector's words>' plus
+# "Corrected on site." / "Repeat violation." from the marks; item comments,
+# what was placed off sale and the additional comments ship as notes. Words
+# are read from an image: a letter can be wrong ("Asign" for "A sign"), which
+# is why the counts are checked against the table and why the card links the
+# state's viewer. `metro` ''. Every run re-reads `NDA_REREAD_DAYS`; history
+# from `NDA_HISTORY_START`.
+NDA_URL = 'https://ecmp.nebraska.gov/agr-fspav/'
+NDA_API = NDA_URL + 'api'
+NDA_GROUP = 'Nebraska Dept of Agriculture'
+NDA_SOURCE = 'Nebraska Department of Agriculture'
+NDA_UA = 'DineScores/1.0 (+https://dinescores.com)'
+NDA_QUERY_ID = 711
+NDA_DATE_KEYWORD = 1333
+NDA_COLUMNS = ('Inspection Date', 'Firm Name', 'Street', 'City')    # 'Owner Name' is never read
+NDA_HISTORY_START = '2025-01-01'
+NDA_REREAD_DAYS = 21                    # reports reach the viewer one to two weeks after the visit
+NDA_CHUNK_DAYS = 7                      # about 100 reports
+NDA_WORKERS = int(os.environ.get('NDA_WORKERS', '4'))
+NDA_TIMEOUT = 120
+NDA_TRIES = 4
+NDA_TEST_DAYS = 24
+NDA_TEST_REPORTS = 25
+NDA_UNREAD_ERROR_MIN = 20
+NDA_PAGE_W = 1700                       # the page image the measurements below are for (200 ppi letter)
+NDA_BAND_MIN = 20                       # rows: a one-line finding box is about 60, a heading 40
+NDA_MARK_OFFSETS = (0, 56, 121, 184)    # Y, N, N/O, N/A: the four answer columns, left to right
+NDA_MARK_TOL = 8
+NDA_STATUS = ('Y', 'N', 'N/O', 'N/A')
+NDA_ITEM_COUNTS = (55, 56)              # the 2013-numbered form and the 2017-numbered one
+NDA_OCR_SCALE = 1.5
+NDA_OCR_CUT = 170                       # a fixed cut: the default one loses the text on the gray boxes
+NDA_OCR_TIMEOUT = 240
+NDA_PURPOSES = {'regular': 'Routine', 'follow-up': 'Follow-up', 'followup': 'Follow-up', 'follow up': 'Follow-up'}
+NDA_TOWNS = {'S SIOUX CITY': 'South Sioux City', 'SO SIOUX CITY': 'South Sioux City', 'MC COOK': 'McCook',
+             'MCCOOK': 'McCook', 'MC COOL JCT': 'McCool Junction', 'MCCOOL JCT': 'McCool Junction',
+             'MC COOL JUNCTION': 'McCool Junction', 'O NEILL': "O'Neill", 'ONEILL': "O'Neill", "O'NEILL": "O'Neill",
+             'FT CALHOUN': 'Fort Calhoun', 'ST PAUL': 'St. Paul', 'ST EDWARD': 'St. Edward', 'ST LIBORY': 'St. Libory',
+             'MC GREW': 'McGrew', 'MC LEAN': 'McLean'}
+
+_NDA_IMG_RE = re.compile(rb'(\d+) 0 obj\s*<<((?:(?!>>\s*stream|endobj).)*?/Subtype\s*/Image'
+                         rb'(?:(?!>>\s*stream|endobj).)*?)>>\s*stream\r?\n', re.S)
+_NDA_PAGE_RE = re.compile(rb'(\d+) 0 obj\s*<<((?:(?!endobj).)*?/Type\s*/Page\b(?:(?!endobj).)*?)>>\s*endobj', re.S)
+_NDA_OBJSTM_RE = re.compile(rb'<<((?:(?!>>\s*stream).)*?/Type\s*/ObjStm(?:(?!>>\s*stream).)*?)>>\s*stream\r?\n', re.S)
+NDA_COMMENTS_RE = re.compile(r'^\W*ADDITIONAL\s+COMMENTS\b', re.I)
+NDA_HEADING_RE = re.compile(
+    r'^\W*(?:GOOD RETAIL PRACTICES|FOODBORNE ILLNESS RISK FACTORS|RISK FACTORS AND|OTHER VIOLATIONS?|'
+    r'TEMPERATURE OBSERVATIONS|VIOLATIONS|INSPECTION INFORMATION|ADDITIONAL COMMENTS)\b.{0,30}$', re.I)
+NDA_CODE_RE = re.compile(r'^(\d{1,2}-\d{1,3}(?:[.,]\d{1,3}){0,3}(?:\s?\([A-Za-z0-9]{1,3}\)){0,4})[\s:;.]+(?=\S)')
+NDA_BARE_CODE_RE = re.compile(r'^(\d{1,2}-\d{1,3}(?:[.,]\d{1,3}){1,3}(?:\s?\([A-Za-z0-9]{1,3}\)){0,4})[\s:;.]*$')
+NDA_TAGS_RE = re.compile(r'(?:\s*[-~\u2014\u2013=_]+\s*[\(\{\[]\s*(?:Core|PF|P|R|COS)\s*[\)\}\]])+', re.I)
+NDA_TAG_RE = re.compile(r'[\(\{\[]\s*(Core|PF|P|R|COS)\s*[\)\}\]]', re.I)
+NDA_END_TAG_RE = re.compile(r'\s*[\(\{\[]\s*(Core|PF|P|R|COS)\s*[\)\}\]][\s.]*$', re.I)      # no dash read before it
+NDA_CUT_TAG_RE = re.compile(r'\s*[-~\u2014\u2013=_]+\s*[\(\{\[]\s*([A-Za-z]{0,4})[\s.]*$')            # cut by the box's edge
+NDA_SIDE_TAG_RE = re.compile(r'\s*[-~\u2014\u2013=_]+\s*[\(\{\[]\s*(R|COS)\s*[\)\}\]]', re.I)
+NDA_TIERS = {'core': 'core', 'pf': 'priority_foundation', 'p': 'priority'}
+NDA_COMMENT_RE = re.compile(r'^Comments?\s*[:;]\s*', re.I)
+NDA_DATE_RE = re.compile(r'\bDate[:;]\s*(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})\b')
+NDA_PURPOSE_RE = re.compile(r'\bPurpose[:;]\s*(Regular|Follow[- ]?up|[A-Za-z][A-Za-z-]+(?: [A-Za-z][a-z-]+)?)', re.I)
+NDA_ZIP_RE = re.compile(r'\bZip[:;]\s*(6[89]\d{3})\b')
+NDA_TOTAL_ROWS = (('priority', re.compile(r'^\W*Priority\s+[Il1]tem\b(.*)$', re.I)),
+                  ('priority_foundation', re.compile(r'^\W*Priority\s+Foundation\s+[Il1]tem\b(.*)$', re.I)),
+                  ('core', re.compile(r'^\W*Core\s+[Il1]tem\b(.*)$', re.I)),
+                  ('total', re.compile(r'^\W*Tota[l1I!|]\s+Violations\b(.*)$', re.I)))
+NDA_PIC_RE = re.compile(r'Person\s+[Il1|]n\s+Charge', re.I)
+NDA_OFFSALE_RE = re.compile(r'^\W*Off\s+Sale\s*\??\s*(.*)$', re.I)
+NDA_FOLLOW_RE = re.compile(r'Follow-?\s?up', re.I)
+# A closure in the inspector's own words: "has agreed to stay closed until
+# ...", "were asked to voluntarily close until the plumber ...", "the truck
+# will remain closed until ...". The shared closure words are not used here:
+# their 'remain closed' made a closure of "Dumpster lids must remain closed
+# at all times" (1 of 305 sampled records). A sentence about a lid, a door or
+# the season, or one that says what would happen ("if ...") is no closure,
+# nor is "Firm was closed at the time of inspection".
+NDA_CLOSED_RE = re.compile(
+    r"\bvoluntar(?:y|ily)\s+clos(?:e|ed|ing|ure)\b|"
+    r"\b(?:asked|agreed|told|required|ordered|directed|instructed|chose|chosen|decided|elected)\s+to\s+"
+    r"(?:voluntarily\s+)?(?:(?:stay|remain|be)\s+)?clos(?:e|ed)\b|"
+    r"\b(?:will|must|shall|to)\s+(?:remain|stay|be)\s+closed\s+until\b|"
+    r"\bhereby (?:ordered to )?clos|\bordered (?:to )?(?:cease|close)\b|\bcease and desist\b|"
+    r"\bclosed (?:by|per) (?:the )?(?:department|nda|inspector|state)\b|"
+    r"\bpermit (?:is |has been |was )?(?:hereby )?(?:temporarily )?suspended", re.I)
+NDA_NOT_CLOSURE_RE = re.compile(
+    r"\blids?\b|\bdoors?\b|\bdumpster|\bcontainer|\bwindow|\bvalve|\bseason|\bcooler|\bfreezer|\bbeverage|"
+    r"\bif\b|\bfailure to\b|\bmay be\b|\bcould\b|\bwould\b", re.I)
+
+
+def _nda_closed(said):
+    """True when the inspector's words (a list of texts) record a closure."""
+    for text in said:
+        for sentence in re.split(r'(?<=[.!?;])\s+', text):
+            if NDA_CLOSED_RE.search(sentence) and not NDA_NOT_CLOSURE_RE.search(sentence):
+                return True
+    return False
+
+
+class _NdaUnread(RuntimeError):
+    """A search, a document or a report that did not answer or does not read."""
+
+
+def _nda_tools_missing():
+    """What a run lacks to read an image ('' when nothing)."""
+    try:
+        import PIL                         # noqa: F401
+    except ImportError:
+        return 'Pillow'
+    from shutil import which
+    return '' if which('tesseract') else 'tesseract'
+
+
+def _nda_pages(pdf):
+    """The JPEG of each page, in page order, or None when the file is not
+    one image a page (the page tree sits in an object stream, so the kids
+    are looked for there too)."""
+    images = {}
+    for m in _NDA_IMG_RE.finditer(pdf):
+        head = m.group(2)
+        ln = re.search(rb'/Length\s+(\d+)', head)
+        if b'/DCTDecode' in head and ln:
+            images[int(m.group(1))] = pdf[m.end():m.end() + int(ln.group(1))]
+    pages = {}
+    for m in _NDA_PAGE_RE.finditer(pdf):
+        x = re.findall(rb'/XObject\s*<<\s*/\w+\s+(\d+)\s+0\s+R\s*>>', m.group(2))
+        if len(x) == 1:
+            pages[int(m.group(1))] = int(x[0])
+    bodies = [pdf]
+    for m in _NDA_OBJSTM_RE.finditer(pdf):
+        ln = re.search(rb'/Length\s+(\d+)', m.group(1))
+        try:
+            bodies.append(zlib.decompress(pdf[m.end():m.end() + int(ln.group(1))]))
+        except (zlib.error, AttributeError, ValueError):
+            continue
+    kids = None
+    for body in bodies:
+        for m in re.finditer(rb'/Kids\s*\[([^\]]*)\]', body):
+            k = [int(x) for x in re.findall(rb'(\d+)\s+0\s+R', m.group(1))]
+            if k and all(p in pages for p in k):
+                kids = k
+    if not kids or len(kids) != len(pages):
+        return None
+    out = [images.get(pages[p]) for p in kids]
+    return None if any(j is None for j in out) else out
+
+
+def _nda_runs(flags, min_len):
+    out, start = [], None
+    for i, f in enumerate(list(flags) + [False]):
+        if f and start is None:
+            start = i
+        elif not f and start is not None:
+            if i - start >= min_len:
+                out.append((start, i))
+            start = None
+    return out
+
+
+def _nda_bands(im):
+    """Gray bands [(y0, y1)] of a page (a grayscale Pillow image): rows with
+    next to no white from 4% to 94% of the width (a finding box, a section
+    heading, the information block)."""
+    from PIL import Image
+    strip = im.crop((int(im.width * 0.04), 0, int(im.width * 0.94), im.height)).point(lambda v: 255 if v > 238 else 0)
+    col = strip.resize((1, im.height), Image.BOX).tobytes()
+    return _nda_runs([v < 20 for v in col], NDA_BAND_MIN)
+
+
+def _nda_dots(im):
+    """Filled answer marks [(y, x)] of a page: solid dark blobs 6 to 15 px
+    across and tall in the right 22% of the page."""
+    x0 = int(im.width * 0.78)
+    sub = im.crop((x0, 0, im.width, im.height)).point(lambda v: 255 if v < 100 else 0)
+    w, h = sub.size
+    data = sub.tobytes()
+    cand = {}
+    six = b'\xff' * 6
+    for y in range(h):
+        row = data[y * w:(y + 1) * w]
+        i = row.find(six)
+        while i >= 0:
+            j = i
+            while j < w and row[j] == 255:
+                j += 1
+            if j - i <= 15:
+                cand.setdefault(y, []).append((i + j) // 2)
+            i = row.find(six, j)
+    out, used = [], set()
+    for y in sorted(cand):
+        for x in cand[y]:
+            if (y, x) in used:
+                continue
+            n, yy, last, xs = 0, y, x, []
+            while yy in cand:
+                hit = [c for c in cand[yy] if abs(c - last) <= 3]
+                if not hit:
+                    break
+                used.add((yy, hit[0]))
+                last = hit[0]
+                xs.append(last)
+                n += 1
+                yy += 1
+            if 6 <= n <= 15:
+                out.append((y + n // 2, x0 + sorted(xs)[len(xs) // 2]))
+    return sorted(out)
+
+
+def _nda_statuses(xs, width):
+    """'Y' / 'N' / 'N/O' / 'N/A' per mark, from the one left edge that puts
+    every mark's x in one of the four answer columns; None when none does."""
+    k = width / NDA_PAGE_W
+    best = None
+    for base in sorted({x - o * k for x in xs for o in NDA_MARK_OFFSETS}):
+        cols, err = [], 0.0
+        for x in xs:
+            d = [abs(x - base - o * k) for o in NDA_MARK_OFFSETS]
+            if min(d) > NDA_MARK_TOL * k:
+                break
+            cols.append(d.index(min(d)))
+            err += min(d)
+        else:
+            if best is None or err < best[0]:
+                best = (err, cols)
+    return [NDA_STATUS[c] for c in best[1]] if best else None
+
+
+def _nda_unrule(im, min_len=40):
+    """The crop without its ruled lines: dark runs of `min_len` pixels or
+    more, across or down, painted white. The totals table's cell borders
+    read as ')', '|' and '6)' beside its numbers ("Priority Item | 1 0 )"),
+    and one read as a digit ("Total Violations 20 0 . 0" for 2 0 0); no
+    letter has a stroke that long."""
+    from PIL import Image
+
+    def across(img):
+        w, h = img.size
+        mask = img.point(lambda v: 255 if v < 200 else 0).tobytes()
+        data = bytearray(img.tobytes())
+        run = b'\xff' * min_len
+        for y in range(h):
+            row = mask[y * w:(y + 1) * w]
+            i = row.find(run)
+            while i >= 0:
+                j = i + min_len
+                while j < w and row[j] == 255:
+                    j += 1
+                data[y * w + i:y * w + j] = b'\xff' * (j - i)
+                i = row.find(run, j)
+        return Image.frombytes('L', (w, h), bytes(data))
+    return across(across(im).transpose(Image.TRANSPOSE)).transpose(Image.TRANSPOSE)
+
+
+def _nda_ocr(crops):
+    """The text of each image (grayscale Pillow images), read in one
+    tesseract run: enlarged, cut to black and white at a fixed level and
+    given a white border, one image a page."""
+    import subprocess
+    import tempfile
+    from PIL import Image, ImageOps
+    if not crops:
+        return []
+    with tempfile.TemporaryDirectory(prefix='nda') as tmp:
+        names = []
+        for i, im in enumerate(crops):
+            im = im.resize((max(1, int(im.width * NDA_OCR_SCALE)), max(1, int(im.height * NDA_OCR_SCALE))), Image.LANCZOS)
+            im = ImageOps.expand(im.point(lambda v: 0 if v < NDA_OCR_CUT else 255), border=24, fill=255)
+            path = os.path.join(tmp, f'{i:03d}.png')
+            im.save(path, format='PNG')
+            names.append(path)
+        listing = os.path.join(tmp, 'pages.txt')
+        with open(listing, 'w') as fh:
+            fh.write('\n'.join(names) + '\n')
+        # one thread a run: the reader's own threads fight each other when
+        # several reports are read at once
+        env = dict(os.environ, OMP_THREAD_LIMIT='1')
+        try:
+            out = subprocess.run(['tesseract', listing, 'stdout', '--psm', '6'], capture_output=True,
+                                 timeout=NDA_OCR_TIMEOUT, env=env)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise _NdaUnread(f'the image reader did not run ({type(e).__name__})')
+    if out.returncode != 0:
+        raise _NdaUnread('the image reader failed')
+    texts = out.stdout.decode('utf-8', 'replace').split('\f')
+    if len(texts) < len(crops):
+        raise _NdaUnread('the image reader lost a crop')
+    return texts[:len(crops)]
+
+
+def _nda_scan(pdf):
+    """What one report's images hold, before any parsing: {'marks': [status
+    per item], 'head': the header's text, 'boxes': [{'after': items above
+    it, 'text'[, 'foot': True]}] (every gray band below the first item, and
+    the white foot of a page the next page's box goes on from), 'gap': the
+    text between the last item or box and the comments heading, 'tail': the
+    text below that heading}. RAISES _NdaUnread."""
+    import io as _io
+    from PIL import Image
+    jpegs = _nda_pages(pdf)
+    if not jpegs:
+        raise _NdaUnread('not one image a page')
+    try:
+        pages = [Image.open(_io.BytesIO(j)).convert('L') for j in jpegs]
+    except Exception:
+        raise _NdaUnread('a page image that does not open')
+    if any(im.size != pages[0].size for im in pages):
+        raise _NdaUnread('page images of another size')
+    if 800 <= pages[0].width < 1000:
+        # a report saved at half the usual size (one in a few hundred)
+        pages = [im.resize((im.width * 2, im.height * 2), Image.LANCZOS) for im in pages]
+    if pages[0].width < 1500:
+        raise _NdaUnread('page images of another size')
+    events, first_band = [], None
+    for pi, im in enumerate(pages):
+        for y, x in _nda_dots(im):
+            events.append((pi, y, 'mark', x))
+        for y0, y1 in _nda_bands(im):
+            events.append((pi, y0, 'band', y1))
+            if pi == 0 and first_band is None:
+                first_band = y0
+    events.sort()
+    marks = [(pi, y, x) for pi, y, kind, x in events if kind == 'mark']
+    if len(marks) not in NDA_ITEM_COUNTS:
+        raise _NdaUnread(f'{len(marks)} answer marks, not a form the reader knows')
+    w, h = pages[0].size
+    statuses = _nda_statuses([x for _, _, x in marks], w)
+    if not statuses:
+        raise _NdaUnread('answer marks outside the four columns')
+    if first_band is None or first_band < 200:
+        raise _NdaUnread('no header on the first page')
+    left, right = int(w * 0.025), int(w * 0.975)
+    # (some reports draw a box round every header field: without the lines
+    # the fields read)
+    crops = [_nda_unrule(pages[0].crop((0, 0, w, first_band)))]
+    boxes, seen = [], 0
+    for i, (pi, y, kind, v) in enumerate(events):
+        if kind == 'mark':
+            seen += 1
+        elif seen:
+            if i and events[i - 1][0] == pi - 1:
+                # the page opens on a band: the box began at the foot of the
+                # page before, where the form leaves it white
+                ppi, py, pkind, pv = events[i - 1]
+                top = (py + 14) if pkind == 'mark' else pv + 2
+                if h - top >= 24:
+                    foot = pages[ppi].crop((left, top, right, h))
+                    if foot.getextrema()[0] < 100:
+                        boxes.append({'page': ppi, 'y0': top, 'y1': h, 'after': seen, 'foot': True})
+                        crops.append(foot)
+            boxes.append({'page': pi, 'y0': y, 'y1': v, 'after': seen})
+            crops.append(pages[pi].crop((left, y, right, v)))
+    texts = _nda_ocr(crops)
+    for b, t in zip(boxes, texts[1:]):
+        b['text'] = t
+    # the comments heading is the last gray band of the report
+    tail_at = None
+    for b in reversed(boxes):
+        if b['after'] == len(marks) and not b.get('foot') and NDA_COMMENTS_RE.match(' '.join(b['text'].split())):
+            tail_at = b
+            break
+    if tail_at is None:
+        raise _NdaUnread('no comments heading after the last item')
+    # the white gap above it, from the last mark or box before it
+    prev = (marks[-1][0], marks[-1][1] + 14)
+    for b in boxes:
+        if b is tail_at:
+            break
+        if not b.get('foot') and (b['page'], b['y1']) > prev:
+            prev = (b['page'], b['y1'])
+    gap = []
+    if prev[0] == tail_at['page']:
+        if tail_at['y0'] - prev[1] > 12:
+            gap.append(pages[prev[0]].crop((0, prev[1], w, tail_at['y0'])))
+    else:
+        if h - prev[1] > 12:
+            gap.append(pages[prev[0]].crop((0, prev[1], w, h)))
+        gap.extend(pages[prev[0] + 1:tail_at['page']])
+        if tail_at['y0'] > 12:
+            gap.append(pages[tail_at['page']].crop((0, 0, w, tail_at['y0'])))
+    after = []
+    if h - tail_at['y1'] > 12:
+        after.append(pages[tail_at['page']].crop((0, tail_at['y1'], w, h)))
+    after.extend(pages[tail_at['page'] + 1:])
+    more = _nda_ocr(gap + [_nda_unrule(im) for im in after])
+    return {'marks': statuses, 'head': texts[0],
+            'boxes': [dict({'after': b['after'], 'text': b['text']}, **({'foot': True} if b.get('foot') else {}))
+                      for b in boxes if b is not tail_at],
+            'gap': '\n'.join(more[:len(gap)]), 'tail': '\n'.join(more[len(gap):])}
+
+
+def _nda_number(tok):
+    """A count cell of the totals table: the image reader gives a zero as
+    '0', 'O', '6)', '0)', '10)', 'e)' or 'te)' (49 of 209 sampled tables had
+    a '6)'). Read as 0, which is safe only because every column must then
+    add up to its total and the findings must number the counts."""
+    tok = tok.strip('|[]{}:;.,!')
+    if re.fullmatch(r'\d{1,2}', tok):
+        return int(tok)
+    if tok in ('O', 'o', 'Q', 'D') or re.fullmatch(r'\S{0,2}\)', tok):
+        return 0
+    return None
+
+
+def _nda_totals(tail):
+    """{'priority': (count, corrected, repeat), 'priority_foundation', 'core',
+    'total'} from the totals table, or None unless every column adds up to
+    its total. One row the image reader lost is the total less the others."""
+    rows = {}
+    for line in tail.split('\n'):
+        for key, rx in NDA_TOTAL_ROWS:
+            m = rx.match(line.strip())
+            if m:
+                nums = [_nda_number(t) for t in m.group(1).split() if t.strip('|[]{}:;.,!')]
+                if len(nums) == 3 and None not in nums:
+                    rows[key] = tuple(nums)
+                break
+    tiers = ('priority', 'priority_foundation', 'core')
+    if len(rows) == 3 and 'total' in rows:
+        missing = [k for k in tiers if k not in rows][0]
+        parts = [rows[k] for k in tiers if k in rows]
+        got = tuple(rows['total'][i] - parts[0][i] - parts[1][i] for i in range(3))
+        if min(got) < 0:
+            return None
+        rows[missing] = got
+    if not all(k in rows for k, _ in NDA_TOTAL_ROWS):
+        return None
+    if any(sum(rows[k][i] for k in tiers) != rows['total'][i] for i in range(3)):
+        return None
+    return rows
+
+
+def _nda_chunks(text):
+    """One gray band's text as [(words, tier, repeat, corrected)]: a finding
+    ends at its marks ('- (R) - (COS) - (Core)'), and a line that opens on a
+    code section starts the next one. The tier is None where no mark closes
+    the words (the box goes on in the next band, or the mark was cut)."""
+    t = text.replace('|', ' ')
+    pieces, pos = [], 0
+    for m in NDA_TAGS_RE.finditer(t):
+        tags = [x.lower() for x in NDA_TAG_RE.findall(m.group(0))]
+        if not any(x in NDA_TIERS for x in tags):
+            continue                       # '- (R)' alone: the tier follows, or was cut
+        pieces.append((t[pos:m.start()], tags))
+        pos = m.end()
+    rest = t[pos:]
+    if rest.strip(' .\n'):
+        tags = []
+        m = NDA_END_TAG_RE.search(rest)
+        if m:
+            tags = [m.group(1).lower()]
+            rest = rest[:m.start()]
+        else:
+            m = NDA_CUT_TAG_RE.search(rest)
+            if m:
+                cut = m.group(1).lower()
+                tags = ['core'] if cut in ('cor', 'core') else ['pf'] if cut == 'pf' else []
+                rest = rest[:m.start()]
+        pieces.append((rest, tags))
+    out = []
+    for words, tags in pieces:
+        side = [x.lower() for x in NDA_SIDE_TAG_RE.findall(words)]
+        if side:
+            words = NDA_SIDE_TAG_RE.sub(' ', words)
+        parts, cur = [], []
+        for line in (ln.strip() for ln in words.split('\n')):
+            if not line:
+                continue
+            if cur and NDA_CODE_RE.match(line):
+                parts.append(cur)
+                cur = []
+            cur.append(line)
+        if cur:
+            parts.append(cur)
+        for i, part in enumerate(parts):
+            last = i == len(parts) - 1
+            tier = next((NDA_TIERS[x] for x in tags if x in NDA_TIERS), None) if last else None
+            out.append((' '.join(' '.join(part).split()).strip(' -~=_'), tier,
+                        last and ('r' in tags or 'r' in side), last and ('cos' in tags or 'cos' in side)))
+    return out
+
+
+def _nda_parse(scan):
+    """The report a scan holds: {'day', 'purpose', 'zip', 'form' (55 or 56),
+    'marks', 'findings': [{'item', 'code', 'words', 'tier', 'repeat',
+    'cos'}], 'comments': [(item, words)], 'off_sale', 'remarks', 'totals'}.
+    RAISES _NdaUnread unless the findings are the ones the report's own
+    totals table counts."""
+    head = scan['head']
+    m = NDA_DATE_RE.search(head)
+    if not m:
+        raise _NdaUnread('no date in the header')
+    day = f'{int(m.group(3)):04d}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+    m = NDA_PURPOSE_RE.search(head)
+    purpose = ' '.join(m.group(1).split()) if m else ''
+    m = NDA_ZIP_RE.search(head)
+    zip5 = m.group(1) if m else ''
+    findings, comments = [], []
+    cur = None                             # the finding or comment still open
+    boxes = scan['boxes']
+    for i, b in enumerate(boxes):
+        flat = ' '.join(b['text'].replace('|', ' ').split())
+        if not flat or NDA_HEADING_RE.match(flat):
+            continue
+        if b.get('foot'):
+            # the white foot of a page counts only as the start of the box
+            # the next page goes on with
+            nxt = ' '.join(boxes[i + 1]['text'].split()) if i + 1 < len(boxes) else ''
+            if not NDA_CODE_RE.match(flat) or NDA_CODE_RE.match(nxt) or NDA_COMMENT_RE.match(nxt):
+                continue
+        if cur and cur['item'] != b['after']:
+            cur = None
+        for words, tier, repeat, cos in _nda_chunks(b['text']):
+            if not words and tier is None:
+                continue
+            m = NDA_COMMENT_RE.match(words)
+            code = NDA_BARE_CODE_RE.match(words) or NDA_CODE_RE.match(words)      # a code section and no words, first
+            if m and tier is None:
+                cur = {'kind': 'comment', 'item': b['after'], 'words': words[m.end():].strip()}
+                comments.append(cur)
+                continue
+            if code or cur is None or (cur['kind'] == 'comment' and tier is not None):
+                cur = {'kind': 'finding', 'item': b['after'], 'code': code.group(1) if code else '',
+                       'words': words[code.end():] if code else words, 'tier': None, 'repeat': False, 'cos': False}
+                findings.append(cur)
+            else:
+                cur['words'] = f"{cur['words']} {words}".strip()
+            if cur['kind'] == 'finding':
+                cur['repeat'] = cur['repeat'] or bool(repeat)
+                cur['cos'] = cur['cos'] or bool(cos)
+                if tier is not None:
+                    cur['tier'] = tier
+                    cur = None
+    comments = [(c['item'], c['words']) for c in comments if c['words']]
+    for f in findings:
+        f.pop('kind', None)
+    totals = _nda_totals(scan['tail'])
+    if not totals:
+        raise _NdaUnread('a totals table that does not read')
+    # each finding's tier is printed after it; one the form cut off is the
+    # tier the totals table still misses, when that is one tier only
+    want = {k: totals[k][0] for k in ('priority', 'priority_foundation', 'core')}
+    short = {k: want[k] - sum(1 for f in findings if f['tier'] == k) for k in want}
+    if min(short.values()) < 0:
+        raise _NdaUnread('more findings of a tier than the totals table counts')
+    untagged = [f for f in findings if f['tier'] is None]
+    if untagged:
+        open_tiers = [k for k, n in short.items() if n]
+        if len(open_tiers) != 1 or short[open_tiers[0]] != len(untagged):
+            raise _NdaUnread('a finding with no tier the totals table cannot settle')
+        for f in untagged:
+            f['tier'] = open_tiers[0]
+    elif sum(short.values()):
+        raise _NdaUnread('fewer findings than the totals table counts')
+    # the lines under the last item: what was placed off sale, then the comments
+    off_sale = ''
+    lines = [ln.strip() for ln in scan['gap'].split('\n')]
+    for i, line in enumerate(lines):
+        m = NDA_OFFSALE_RE.match(line)
+        if m:
+            parts = [m.group(1)]
+            for nxt in lines[i + 1:]:
+                if NDA_FOLLOW_RE.search(nxt):
+                    break
+                parts.append(nxt)
+            off_sale = ' '.join(' '.join(parts).split()).strip(' |_[](){}')
+    # the additional comments end at the signature block, which is never
+    # read: without its label nothing of the foot ships
+    remarks = ''
+    tl = scan['tail'].split('\n')
+    stop = next((i for i, line in enumerate(tl) if NDA_PIC_RE.search(line)), None)
+    if stop is not None:
+        remarks = ' '.join(' '.join(tl[:stop]).split())
+    return {'day': day, 'purpose': purpose, 'zip': zip5, 'form': len(scan['marks']), 'marks': scan['marks'],
+            'findings': findings, 'comments': comments, 'off_sale': off_sale, 'remarks': remarks, 'totals': totals}
+
+
+def _nda_title(form, item):
+    """The item's plain title on its form, the pest and sewage items in the
+    registered wording (never an F from a title)."""
+    if form == 56:
+        return TIPP_SAFE_TITLES.get(item) or TIPP_FORM_TITLES.get(item) or f'Item {item}'
+    return 'Other violations' if item == 55 else _wda_title(item)
+
+
+# A sentence that opens on a first name and goes on with something only a
+# person does ("<first name> has taken manager ServSafe", "<first name> added
+# a second unit permit"). The sitewide scrub (unname_people) asks for a role
+# or a speech verb beside a lone first name and left these two in the 305
+# sampled reports; a town that is also a first name ("Lincoln office",
+# "Columbus on September 15th") is not followed by one of these.
+NDA_LEAD_NAME_RE = re.compile(
+    r"(^|[.!?;:]\s+)([A-Z][a-z]{2,})((?:\s+[A-Z][a-z'’-]+)?)(?=\s+(?:"
+    r"(?:has|had)\s+(?:taken|completed|passed|obtained|received|attended|been|his|her|their)\b|"
+    r"(?:took|completed|passed|obtained|added|said|stated|says|plans|owns|runs|manages|attended|called|told|"
+    r"asked|agreed|explained|showed|washed|handled|touched)\b|"
+    r"did(?:n['’]?t|\s+not)\b|"
+    r"is\s+(?:the|a|an|now|certified|registered|taking|planning|going|working|aware)\b|"
+    r"was\s+(?:present|not|the|told|informed|given|shown|sent|observed|seen|working|unable|able)\b|"
+    r"will\s+(?:be\s+)?(?:tak|complet|attend|send|email|call|get|have|fix|repair|clean|contact|order|look)\w*))")
+
+
+# A person's training certificate or verification number, typed into the
+# remarks beside their name: the label stays, the number goes.
+NDA_CERT_NO_RE = re.compile(
+    r"\b((?:cert(?:ificate|ification)?|verification)\s*(?:number|num\.?|no\.?|#)?)\s*[:#]?\s*"
+    r"(?=(?:[A-Za-z-]*\d){4})[A-Za-z0-9][A-Za-z0-9-]{4,}", re.I)
+
+
+def _nda_lead_names(text):
+    """`text` with 'Staff' in place of a person's name that opens a sentence
+    (NDA_LEAD_NAME_RE); the Census first names decide what is a name."""
+    if not NDA_LEAD_NAME_RE.search(text):
+        return text
+    _pn_load()
+
+    def staff(m):
+        kind = _pn_kind(m.group(2))
+        if kind == 'name' or (m.group(3) and kind in ('unknown', 'word-name')):
+            return m.group(1) + 'Staff'
+        return m.group(0)
+
+    return NDA_LEAD_NAME_RE.sub(staff, text)
+
+
+def _nda_words(text):
+    """An inspector's words as they ship: the asterisks inspectors set their
+    own remarks off with and the telephone numbers and e-mail addresses gone,
+    with a person's certificate number and a name that opens a sentence (the
+    rest of the names go out in main(), with every other source's)."""
+    t = ' '.join(str(text or '').replace('*', ' ').split())
+    t = re.sub(r'[\s\-~=_|{}\[\]]+$|\s*\($', '', t)     # what is left of a mark the image reader half read
+    t = NDA_CERT_NO_RE.sub(r'\1', t)
+    return _nda_lead_names(re.sub(r'\s+([.,;:])', r'\1', _tp_strip_contacts(t)).strip(' -'))
+
+
+def _nda_place(row):
+    """(name, street, town) from a listed row, typed in capitals there."""
+    name = ' '.join(row['name'].split())
+    m = re.match(r'^(.*?),\s*THE$', name, re.I)
+    if m:
+        name = f'THE {m.group(1)}' if name.isupper() else f'The {m.group(1)}'
+    if name and not re.search(r'[a-z]', name):
+        name = _dvs_case(name)
+    street = _tp_title(row['street'])
+    town = ' '.join(row['town'].split())
+    town = NDA_TOWNS.get(town.upper().replace('.', '')) or _tp_title(town)
+    return name, street, town
+
+
+def _nda_record(row, rep):
+    """(record, '') or (None, why it ships nothing); RAISES _NdaUnread for a
+    report that is not the listed visit."""
+    if rep['day'] != row['day']:
+        raise _NdaUnread("the report's date is not the listed one")
+    kind = NDA_PURPOSES.get(rep['purpose'].lower())
+    if not rep['purpose']:
+        raise _NdaUnread('no purpose in the header')
+    if not kind:
+        return None, f"purpose {rep['purpose'].lower()}"
+    name, street, town = _nda_place(row)
+    if not name or not street or not town:
+        return None, 'no name or address'
+    day = row['day']
+    base = {
+        'name': name, 'address': street, 'city': town, 'state': 'NE', 'zip': rep['zip'],
+        'latitude': None, 'longitude': None, 'inspection_date': day, 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [], 'inspection_type': kind, 'results': '',
+        'source': NDA_SOURCE, 'source_url': NDA_URL,
+        'source_id': f"nda_{make_restaurant_id(name, street, town)}_{day.replace('-', '')}"
+                     + ('_f' if kind == 'Follow-up' else ''),
+        'metro': '',
+    }
+    fk = institution_kind(name, '', 'NE')
+    if fk:
+        base['facility_kind'] = fk
+    worst, violations, said = {}, [], []
+    for f in rep['findings']:
+        item, level = f['item'], f['tier']
+        if item not in worst or HNDR_TIER_RANK[level] > HNDR_TIER_RANK[worst[item]]:
+            worst[item] = level
+        words = _nda_words(f['words'])
+        said.append(words)
+        if len(re.findall(r'[A-Za-z]{2,}', words)) < 3:
+            words = f"{_nda_title(rep['form'], item)}{': ' + words if words else ''}"
+        text = f"{item}: {f['code'] + ' ' if f['code'] else ''}{words}"
+        if f['cos'] and not re.search(r'\bcorrected\b|\bCOS\b', words, re.I):
+            text = f"{text.rstrip(' .')}. Corrected on site."
+        if f['repeat']:
+            text = f"{text.rstrip(' .')}. Repeat violation."
+        violations.append([classify_violation(text)[0], level, text[:LINE_TEXT_MAX]])
+    notes = []
+    for item, words in rep['comments']:
+        words = _nda_words(words)
+        if len(re.findall(r'[A-Za-z]{2,}', words)) >= 3:
+            notes.append(f'{item}: {words}')
+            said.append(words)
+    off = _nda_words(rep['off_sale'])
+    if len(re.findall(r'[A-Za-z]{2,}', off)) >= 2:
+        notes.append(f'Placed off sale: {off}')
+    remarks = _nda_words(rep['remarks'])
+    if len(re.findall(r'[A-Za-z]{2,}', remarks)) >= 3:
+        notes.append(remarks)
+        said.append(remarks)
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    told = ' '.join(said)
+    if _nda_closed(said) and not (CCEH_NOT_HEALTH_RE.search(told) and not CCEH_HAZARD_RE.search(told)):
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        base['results'] = 'Closed'
+    base.update({'risk_score': risk, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                 'core_violations': cv, 'total_violations': pv + pfv + cv,
+                 'violations': violations + note_lines(notes)})
+    return base, ''
+
+
+def _nda_session():
+    s = requests.Session()
+    s.headers['User-Agent'] = NDA_UA
+    return s
+
+
+def _nda_call(session, url, body=None, binary=False):
+    """A JSON answer of the viewer's API, or a document's bytes; RAISES
+    _NdaUnread. A refusal is never tried again."""
+    last = ''
+    for attempt in range(NDA_TRIES):
+        if attempt and _past_deadline():
+            break
+        try:
+            if body is None:
+                r = session.get(url, timeout=NDA_TIMEOUT)
+            else:
+                r = session.post(url, json=body, timeout=NDA_TIMEOUT, headers={'Accept': 'application/json'})
+            if r.status_code == 200:
+                if binary:
+                    if r.content[:5] == b'%PDF-':
+                        return r.content
+                    last = 'not a PDF'
+                else:
+                    try:
+                        return r.json()
+                    except ValueError:
+                        last = 'not JSON'
+            elif r.status_code in (401, 403, 429):
+                raise _NdaUnread(f'HTTP {r.status_code} (refused)')
+            else:
+                last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = type(e).__name__
+        time.sleep(3 * (attempt + 1))
+    raise _NdaUnread(last or 'no answer')
+
+
+def _nda_rows(ans):
+    """[{'id', 'day', 'name', 'street', 'town'}] of a search answer; the
+    owner column is never read. RAISES _NdaUnread."""
+    if not isinstance(ans, dict) or not isinstance(ans.get('Data'), list):
+        raise _NdaUnread('a search answer that does not read')
+    heads = [str(c.get('Heading') or '') for c in ans.get('DisplayColumns') or []]
+    try:
+        at = [heads.index(h) for h in NDA_COLUMNS]
+    except ValueError:
+        raise _NdaUnread('the search columns changed')
+    out = []
+    for r in ans['Data']:
+        cells = r.get('DisplayColumnValues') or []
+        if not r.get('ID') or len(cells) != len(heads):
+            raise _NdaUnread('a search row that does not read')
+        day, name, street, town = (html_lib.unescape(str(cells[i].get('Value') or '')).strip() for i in at)
+        m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', day)
+        if not m:
+            raise _NdaUnread('a search row with no date')
+        out.append({'id': str(r['ID']), 'day': f'{int(m.group(3)):04d}-{int(m.group(1)):02d}-{int(m.group(2)):02d}',
+                    'name': name, 'street': street, 'town': town})
+    return out
+
+
+def _nda_search(session, a, b):
+    """The rows of the inspections dated a..b ('YYYY-MM-DD'), or None when
+    the viewer cut the answer short."""
+    def mdy(d):
+        return datetime.strptime(d, '%Y-%m-%d').strftime('%m/%d/%Y')
+    ans = _nda_call(session, NDA_API + '/CustomQuery/KeywordSearch', {
+        'QueryID': NDA_QUERY_ID,
+        'Keywords': [{'ID': NDA_DATE_KEYWORD, 'Value': mdy(a), 'KeywordOperator': '>='},
+                     {'ID': NDA_DATE_KEYWORD, 'Value': mdy(b), 'KeywordOperator': '<='}],
+        'FromDate': None, 'ToDate': None, 'QueryLimit': 0})
+    rows = _nda_rows(ans)
+    if ans.get('Truncated'):
+        return None
+    return [r for r in rows if a <= r['day'] <= b]
+
+
+def _nda_chunks_of(start, until):
+    """[(first day, last day)] NDA_CHUNK_DAYS long, the newest first."""
+    out = []
+    end = datetime.strptime(until, '%Y-%m-%d')
+    first = datetime.strptime(start, '%Y-%m-%d')
+    while end >= first:
+        a = max(end - timedelta(days=NDA_CHUNK_DAYS - 1), first)
+        out.append((a.strftime('%Y-%m-%d'), end.strftime('%Y-%m-%d')))
+        end = a - timedelta(days=1)
+    return out
+
+
+def _nda_visit(session, row):
+    """('record', record) / ('skip', why) / ('unread', why) /
+    ('download', why) for one listed report."""
+    try:
+        pdf = _nda_call(session, NDA_API + '/Document/' + quote(row['id'], safe='') + '/', binary=True)
+    except _NdaUnread as e:
+        return 'download', str(e)
+    try:
+        record, why = _nda_record(row, _nda_parse(_nda_scan(pdf)))
+    except _NdaUnread as e:
+        return 'unread', re.sub(r'^\d+ answer marks', 'another count of answer marks', str(e))
+    except Exception as e:                 # an image the reader cannot open
+        return 'unread', type(e).__name__
+    return ('record', record) if record else ('skip', why)
+
+
+def fetch_nebraska_ag(since_date=None, limit=None):
+    """
+    Fetch the Nebraska Department of Agriculture's retail food inspections
+    (see the section notes): the viewer's search by inspection date, a week
+    at a time and the newest first, and each listed report read as an image
+    and checked against its own totals table.
+    """
+    fmt = '%Y-%m-%d'
+    today = datetime.now().strftime(fmt)
+    until = min(_backfill_until('NDA') or today, today)
+    if limit:
+        start = (datetime.now() - timedelta(days=NDA_TEST_DAYS)).strftime(fmt)
+    else:
+        reread = (datetime.now() - timedelta(days=NDA_REREAD_DAYS)).strftime(fmt)
+        start = min(str(since_date)[:10] if since_date else reread, reread)
+        start = max(start, NDA_HISTORY_START)
+    missing = _nda_tools_missing()
+    if missing:
+        log.warning(f"{NDA_GROUP}: {missing} is not installed here: nothing read")
+        _set_group_status(NDA_GROUP, 'skipped', f'{missing} is not installed (the reports are images)')
+        return []
+    log.info(f"{NDA_GROUP}: fetching (inspections {start}..{until}, limit={limit})")
+    session = _nda_session()
+    results, skipped, unread = [], collections_Counter(), collections_Counter()
+    failed, hold_days, cut = [], [], False
+    listed = reports = 0
+    pending = _nda_chunks_of(start, until) if start <= until else []
+    with ThreadPoolExecutor(max_workers=NDA_WORKERS) as pool:
+        while pending:
+            a, b = pending.pop(0)
+            if _past_deadline() or (limit and reports >= NDA_TEST_REPORTS):
+                cut = True
+                break
+            try:
+                rows = _nda_search(session, a, b)
+            except _NdaUnread as e:
+                failed.append(f'{a}..{b}: {e}')
+                if 'refused' in str(e):
+                    break
+                continue
+            if rows is None:
+                if a == b:
+                    failed.append(f'{a}: one day fills the search')
+                    continue
+                mid = datetime.strptime(a, fmt) + (datetime.strptime(b, fmt) - datetime.strptime(a, fmt)) / 2
+                pending[:0] = [((mid + timedelta(days=1)).strftime(fmt), b), (a, mid.strftime(fmt))]
+                continue
+            listed += len(rows)
+            todo = []
+            for row in rows:
+                if institution_excluded(row['name']) or _tp_institutional(row['name']):
+                    skipped['an excluded institution by name'] += 1
+                elif not row['street'] or not row['town'] or not row['name']:
+                    skipped['no name or address'] += 1
+                else:
+                    todo.append(row)
+            if limit:
+                todo = todo[:max(0, NDA_TEST_REPORTS - reports)]
+
+            def one(row):
+                if _past_deadline():
+                    return row, 'cut', ''
+                return (row,) + _nda_visit(session, row)
+            for row, what, got in pool.map(one, todo):
+                if what == 'cut':
+                    cut = True
+                    continue
+                reports += 1
+                if what == 'record':
+                    results.append(got)
+                elif what == 'skip':
+                    skipped[got] += 1
+                elif what == 'download':
+                    unread[f'download: {got}'] += 1
+                    hold_days.append(row['day'])
+                else:
+                    unread[got] += 1
+            if cut:
+                log.warning(f"{NDA_GROUP}: cut by the deadline in {a}..{b}; the days before {a} were not read")
+                break
+    seen, unique = set(), []
+    for r in sorted(results, key=lambda r: (r['inspection_date'], r['source_id'])):
+        if r['source_id'] in seen:
+            skipped['a report listed twice'] += 1
+            continue
+        seen.add(r['source_id'])
+        unique.append(r)
+    results = unique
+    n_unread = sum(unread.values())
+    log.info(f"{NDA_GROUP}: {listed} reports listed, {reports} opened, {len(results)} shipped, "
+             f"{n_unread} unread, {len(failed)} searches failed")
+    if skipped:
+        log.info(f"{NDA_GROUP}: not shipped: " + '; '.join(f'{n} {why}' for why, n in skipped.most_common(10)))
+    if unread:
+        log.warning(f"{NDA_GROUP}: unread reports: " + '; '.join(f'{n} {why}' for why, n in unread.most_common(8)))
+    for day in sorted(set(hold_days)):
+        _hold_freshness(NDA_SOURCE, day)   # a report that did not download is read again next run
+    if failed:
+        log.warning(f"{NDA_GROUP}: searches that did not read: " + '; '.join(failed[:5]))
+        _hold_freshness(NDA_SOURCE, start, counted=False)
+        _set_group_status(NDA_GROUP, 'error', f'{len(failed)} searches did not read ({failed[0]})')
+    elif n_unread >= NDA_UNREAD_ERROR_MIN and n_unread * 5 > reports:
+        _set_group_status(NDA_GROUP, 'error', f'{n_unread} of {reports} reports did not read')
+    elif cut and not limit:
+        _hold_freshness(NDA_SOURCE, start, counted=False)
+        _set_group_status(NDA_GROUP, 'skipped', 'cut by the deadline')
+    log.info(f"{NDA_GROUP}: {len(results)} inspections (newest {max((r['inspection_date'] for r in results), default='none')})")
+    return results
+
 # ---------------------------------------------------------------------------
 # Iowa's SAFHER portal (the Department of Inspections, Appeals, and
 # Licensing's inspection system since 2026-10-19; an Appian portal). See the
@@ -78934,6 +80842,661 @@ def canonical_city(city, state):
     """The spelling a town is shown under ('St Petersburg' FL is 'St.
     Petersburg'). For output only: ids hash the city as the source typed it."""
     return _city_aliases().get(state_code(state), {}).get(city, city)
+
+
+# ─── PEOPLE'S NAMES ──────────────────────────────────────────────────────────
+#
+# A person's name never ships (owner's rule, CLAUDE.md "People's names"):
+# not on the site, not in the database, not in the Jev cache committed to the
+# public repo. A few readers took names out themselves (San Mateo, Medina,
+# Hendricks, Wyoming), but inspectors write them into findings and notes
+# everywhere: the person in charge ("PIC Maria stated"), a certificate's
+# holder ("certificate for Daniel Okafor expired"), the inspector ("EHS Jane
+# Doe"), a list of food handlers, an inspector's e-mail address. On
+# 2026-12-27 about 5,900 distinct stored lines of the newest visits named
+# someone, in 153 sources (Florida's DBPR reports 2,900 of them).
+#
+# unname_people() takes the person out and keeps every other word of the
+# note (the owner's 2026-12-09 rule: notes ship in full): 'PIC Maria stated'
+# -> 'PIC stated', 'spoke with Maria' -> 'spoke with staff', 'Maria stated'
+# -> 'Staff stated', 'employees: Ana G, Rosa H' -> 'employees: [name],
+# [name]', 'jsmith@county.gov' -> '[email]'. A capitalised word counts as a
+# name only beside a clue (a role before it, a verb of speech after it, an
+# honorific, a label, a verb like "spoke with") or as a first-and-last pair
+# from the Census name lists (data/person_names.txt); firms, brands, places,
+# streets and equipment ('Hobart', 'Garland Oven', 'Santa Ana', 'Bain
+# Marie') stay. It changes no grade: the text rules that cap a grade read the
+# same on every one of those 5,900 lines before and after (2026-12-27).
+#
+# main() runs unname_records() on every record before Jev reads it, so Jev's
+# new cache lines hold no names; jev_reader.TEXT_ALIASES maps each changed
+# line back to the text it was cached under, so a line read before keeps its
+# answer and costs no request.
+
+PN_NAMES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'person_names.txt')
+PN_FIRST_MIN = 4000             # the Census lists hold 5,163 first names and 88,799 surnames
+PN_ABBREV = set(WDA_ABBREV) | set('''LV LVL GM KM AM PM MOD DM MGT MGMT MGNT MNGT MNGR MGR MGRS CPH DBPR DHHS DOH DPH EHI
+EHSI EHSIT REHS RS PIC CFM CFPM CFSM CPFM FSM AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO
+MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC HR TPHC COVID LLC INC CO CORP DBA ID USA
+US DSHS TFER TDA ODA MDARD MDA OPQ FSE SOP CCP TCS PHF'''.split())
+# Read once, on first use (_pn_load): the Census first names and surnames,
+# the plain words inspectors write (_wda_vocab), and the towns' words.
+PN_VOCAB = PN_FIRST = PN_LAST = PN_PLACE_WORDS = PN_PLACE_PAIRS = None
+
+
+def _pn_load():
+    global PN_VOCAB, PN_FIRST, PN_LAST, PN_PLACE_WORDS, PN_PLACE_PAIRS
+    if PN_VOCAB is not None:
+        return
+    first, last, cur = set(), set(), None
+    with open(PN_NAMES_PATH, encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if line == '# first':
+                cur = first
+            elif line == '# last':
+                cur = last
+            elif line and not line.startswith('#') and cur is not None:
+                cur.add(line)
+    if len(first) < PN_FIRST_MIN:
+        raise RuntimeError(f'{PN_NAMES_PATH} is missing or short ({len(first)} first names)')
+    words, pairs = set(), set()     # 'santa ana', 'el paso': a town's words, pair by pair
+    try:
+        with open(EMBED_CITY_SIZES_FILE, encoding='utf-8') as fh:
+            towns = json.load(fh).get('sizes') or {}
+    except (OSError, ValueError):
+        towns = {}
+    for key in towns:
+        ws = re.findall(r"[a-z]+", str(key).split('|')[0].lower())
+        words.update(w for w in ws if len(w) >= 4)
+        pairs.update(f'{a} {b}' for a, b in zip(ws, ws[1:]))
+    PN_FIRST, PN_LAST, PN_PLACE_WORDS, PN_PLACE_PAIRS = first, last, words, pairs
+    PN_VOCAB = _wda_vocab()
+
+
+# Capitalised words that are no one's name here: months and days, states,
+# firms an inspector cites, brands.
+PN_NOT_NAME = set('''dominos domino mcdonalds mcdonald wendys starbucks chipotle popeyes arbys dennys ihop applebees chilis culvers zaxbys raising canes whataburger braums hardees kfc sbarro qdoba jimmyjohns firehouse wingstop papajohns ecolab sysco impinger meta bane bain barback busser lye phila philly bojangles bluetooth gentrol kool airpods fitbit tylenol advil motrin ibuprofen nyquil dayquil january february march april may june july august september october november december
+monday tuesday wednesday thursday friday saturday sunday
+alabama alaska arizona arkansas california colorado connecticut delaware florida georgia hawaii idaho illinois
+indiana iowa kansas kentucky louisiana maine maryland massachusetts michigan minnesota mississippi missouri
+montana nebraska nevada ohio oklahoma oregon pennsylvania tennessee texas utah vermont virginia washington
+wisconsin wyoming carolina dakota hampshire jersey york mexico
+ecolab sysco orkin terminix rentokil hobart servsafe prometric nrfsp usfoods gordon aramark sodexo compass
+cintas rollins nolen aptive ehrlich
+coca cola pepsi pepsico keurig frito nestle tyson kraft heinz pillsbury quaker hormel
+walmart kroger costco safeway publix meijer albertsons aldi
+thunder pepper flippy
+jan feb mar apr jun jul aug sep sept oct nov dec mon tue tues wed thu thur thurs fri sat sun
+powerpoint excel google microsoft facebook instagram gmail outlook zoom youtube amazon venmo
+calcode tfer learn2serve statefoodsafety mio alani stanley yeti
+vietnamese chinese mexican italian korean japanese thai indian french greek spanish cajun creole american asian
+hispanic filipino cuban peruvian salvadoran honduran guatemalan colombian venezuelan brazilian ethiopian somali
+lebanese turkish persian halal kosher caribbean jamaican haitian polish german russian ukrainian african
+mediterranean hawaiian cantonese szechuan sichuan hunan taiwanese burmese nepali pakistani afghan mongolian
+laotian cambodian english irish scottish dutch swiss belgian portuguese moroccan egyptian syrian israeli
+nigerian ghanaian kenyan dominican puerto rican latin latino tex mex
+chief committee commissioner chairman chairperson chairwoman secretary treasurer superintendent coordinator
+reverend professor lieutenant firefighter paramedic trustee governor senator councilmember'''.split())
+
+PN_ROLE = (r"(?:PICs?|P\.I\.C\.?|persons?[- ]in[- ]charge|manager[s']*|mgr|GM|KM|MOD|owners?|co-owners?|proprietors?|"
+        r"operators?|(?:head |sous |executive |line |prep )?(?:chef|cook)s?|supervisors?|employees?|staff(?: member)?|"
+        r"workers?|servers?|cashiers?|dishwashers?|bartenders?|baristas?|barbacks?|bussers?|busboys?|hosts?|landlord|tenant|partner|president|"
+        r"CEO|COO|CFO|CFPMs?|CFMs?|CFSMs?|CPFMs?|FSMs?|"
+        r"directors?|shift (?:lead(?:er)?|supervisor|manager)|team lead(?:er)?|"
+        r"EHS|EHSI|EHI|EHSIT|REHS|R\.E\.H\.S\.?|RS|R\.S\.|sanitarian|inspectors?|specialists?|"
+        r"technician|rep(?:resentative)?|trainee|intern|contractor|plumber|"
+        r"chief|captain|lieutenant|sergeant|officer|deputy|sheriff|marshal|mayor|commissioner|chair(?:man|person|woman)|"
+        r"secretary|treasurer|superintendent|coordinator|administrator|reverend|pastor|professor|trustee|"
+        r"firefighter|paramedic|nurse|"
+        r"son|daughter|wife|husband|brother|sister|mother|father|"
+        r"(?:certificate|card) holder)")
+# verbs and prepositions after which a capitalised word is someone spoken to
+PN_VERB_BEFORE_RE = re.compile(
+    r"(?i:\b(?:spoke|speaking|spoken|talked|talking|met|conversed)\s+(?:with|to)"
+    r"|\b(?:discussed|reviewed|went over|explained|demonstrated|shown|showed|verified|confirmed)\b(?:\s+[\w'/-]+){0,4}?\s+(?:with|to)"
+    r"|\b(?:accompanied|assisted|escorted|informed|told|reported|received|signed|completed|conducted|performed|done|"
+    r"approved|reviewed|trained|observed|witnessed|cleaned|corrected|discarded|moved|removed)\s+by"
+    r"|\baccording to|\b(?:as )?per|\bwith the help of|\b(?:given|sent|handed|forwarded|e-?mailed|left|delivered)\s+to"
+    r"|\b(?:contacted|e-?mailed|texted|informed|educated|instructed|advised|notified|told|asked|trained|reminded|"
+    r"warned|interviewed|thanked))\s*$")
+PN_LABEL_RE = re.compile(
+    r"(?i:\b(?:PIC|person in charge|manager|owner|operator|inspector|inspected by|received by|signed by|contact(?: person)?|"
+    r"CFPM|CFM|CFSM|certified (?:food )?(?:protection |safety )?manager|certificate holder|food manager|employee|"
+    r"name|chef|cook|food (?:handler|safety|manager)s? cert\w*|food safety certificate|food handler card))\s*(?:name)?\s*"
+    r"(?:\([A-Za-z ]{2,12}\)\s*)?[:#]\s*$")
+PN_SPEECH_AFTER_RE = re.compile(
+    r"^(?:\s*\([^)]{1,30}\))?\s*,?\s+(?i:stated|states|said|says|indicated|indicates|explained|explains|reported|reports|"
+    r"advised|agreed|agrees|mentioned|confirmed|confirms|claimed|claims|verbalized|acknowledged|admitted|answered|"
+    r"replied|responded|asserted|informed|told|notified|showed|demonstrated|provided|"
+    r"was (?:informed|advised|educated|instructed|told|notified|asked|shown|unable|able|not able|not aware|not present)|"
+    r"has been (?:informed|advised|educated|instructed|told|notified)|will be (?:informed|advised|notified))\b")
+PN_SOFT_SPEECH_RE = re.compile(r"^(?:\s*\([^)]{1,30}\))?\s*,?\s+(?i:provided|showed|demonstrated)\b")
+PN_HUMAN_AFTER_RE = re.compile(r"\s*(?:,\s*)?(?:(?:was|were|has been|had been|got)\s+)?(?:hired|re-?hired|employed\s+(?:here|for|since)|"
+                            r"started\s+(?:working|work|on)|arrived\b|has been (?:working|employed)|"
+                            r"is (?:not )?(?:certified|the only|currently (?:working|employed)))\b")
+PN_WEAK_AFTER_RE = re.compile(
+    r"^\s*,?\s+(?i:was hired|has been hired|hired|who|is (?:the|a|an|currently|not)|was (?:the|a|not)|has (?:a|no|not|been)|"
+    r"does not|did not|doesn't|didn't|could not|couldn't|can not|cannot|works|worked|arrived|left|"
+    r"voluntarily|discarded|removed|moved|corrected|washed|cleaned|will)\b")
+PN_ROLE_AFTER_RE = re.compile(r"^\s*(?:\(\s*(?:the\s+)?" + PN_ROLE + r"\b[^)]{0,20}\)|,\s+(?:the\s+)?" + PN_ROLE + r"\b)", re.I)
+PN_ORG_AFTER_RE = re.compile(
+    r"^\s*(?:'s\s+)?(?:County|City|Public|Health|Department|Dept|Division|District|Fire|Police|Pest|Exterminat\w*|Services?|"
+    r"Inc|LLC|Co|Company|Corp|Corporation|Plumbing|Electric|Refrigeration|Restaurant|Cafe|Market|Store|Grill|School|"
+    r"University|College|Hospital|Center|Centre|Labs?|Laboratory|Foods?|Farms?|Bakery|Brewing|Brewery|Distributing|"
+    r"Distribution|Supply|Systems?|Solutions|Group|Management|Hood|Cleaning|Sanitation|Waste|Water|Utilities|Kitchen|"
+    r"Blvd|Ave|Avenue|Street|St|Rd|Road|Dr|Drive|Hwy|Highway|Pkwy|Parkway|Way|Lane|Ln|Jr\.?\s+Blvd|Mall|Plaza|Park|"
+    r"Brand|Brands|Machine|Sauce|Seasoning|Juice|Tea|Soda|Cola|Beer|Wine|Law|Act|Code|Rules?|Labeling|"
+    r"drinks?|cups?|bottles?|tumblers?|beverages?|energy|coffee|soda|cans?|mugs?|thermos|"
+    r"Ovens?|Fryers?|Range|Equipment|Coolers?|Freezers?|Refrigerators?|Grills?|Mixers?|Slicers?|Steamers?|"
+    r"Brothers|Bros|Culinary|Catering|Kitchens?|Products?|Distributors?|Wholesale|Produce|Meats?|Dairy|"
+    r"mayonnaise|sauce|style|cuisine|restaurant|building|hall|campus|facility|store|location|school|church|center|"
+    r"thermometers?|probes?|Temp|Impinger|speaker|speakers|phone|Church|Chapel|Temple|Mosque|Synagogue|Elementary|Middle|High|Academy|Hall|Union|Building|Tower|Hotel|Inn|Motel|Bar|Pub|Tavern|Lounge|Deli|Pizza|Pizzeria|Tacos?|Taqueria|Bistro|Diner|Memorial|Library|Arena|Stadium|Field|Center|Collection|Foundation|Museum|Club|Camp|Ranch|Winery|Vineyards?|Creamery|Sandwich(?:es)?|Biscuits?|Sausage|Whiskey|Bourbon|Vodka|Tequila|Rum|Ice\s+Cream|Cookies?|Coleslaw|Chips|Seasoning|Spices?|phones|cellphone|headphones|earbuds|charger|vape|cigarettes?|medications?|medicine|pills|vitamins|lotion|purse|wallet|lunch|snacks?|brand|Beach)\b")
+PN_ORG_TAIL_RE = re.compile(r"^(?:\s+(?:&\s+)?[A-Z][\w'’&.-]*){1,3}\s*,?\s+(?:Inc|LLC|L\.L\.C|Corp|Ltd|Co\b|Company|"
+                         r"Ventures|Enterprises|Holdings|Hospitality|Concepts|Restaurants|Group|Foods|Services|"
+                         r"Hotel|Inn|Church|School|Elementary|Academy|Market|Kitchen|Cafe|Bakery|Restaurant|Bar|Grill)\b")
+# words that make a run of capitalised words a firm, a place or a thing
+# wherever they stand in it ('Daisy Field ham', 'Hope Church kitchen')
+PN_ORG_WORDS = frozenset('''academy act arena ave avenue bakery bar beach beer beverages biscuits bistro blvd bottles bourbon brand
+brands brewery brewing bros brothers building cafe camp campus cans catering cellphone center centre chapel
+charger chips church cigarettes city cleaning club code coffee cola coleslaw collection college company
+cookies coolers corp corporation county cream creamery cuisine culinary cups dairy deli department dept
+diner distributing distribution distributors district division drinks drive earbuds electric elementary
+energy equipment exterminat facility farms field fire foods foundation freezers fryers grill grills group
+hall headphones health high highway hood hospital hotel hwy ice impinger inc inn juice kitchen kitchens
+labeling laboratory labs lane law library llc location lotion lounge lunch machine mall management market
+mayonnaise meats medications medicine memorial middle mixers mosque motel mugs museum national oven ovens
+park parkway pest phone phones pills pizza pizzeria pkwy plaza plumbing police probes produce products pub
+public purse ranch range refrigeration refrigerators restaurant road rules rum sandwich sanitation sauce
+sausage school seasoning services slicers snacks soda solutions speaker speakers spices stadium state
+steamers store street style supply synagogue systems tacos taqueria tavern tea temp temple tequila
+thermometers thermos tower tumblers union university utilities vape vineyards vitamins vodka wallet waste
+water way whiskey wholesale wine winery'''.split())
+PN_WORD_NAMES = set(WDA_NAME_WORDS) | set('''mary marie sean scott johnson clayton alfredo damien refugio
+margarita graham colby cole mason tim matt max ben dan don ed joe al chuck hank sal kim tom pat sue bill mark rose
+dawn grace pearl ruby amber jasmine ginger heather holly ivy lily daisy iris violet robin penny sandy terry
+marion vera viola luz flor dulce mai li lin min han'''.split()) - {'will', 'may', 'art', 'rich', 'guy', 'page', 'lane',
+    'chance', 'grant', 'chase', 'hunter', 'summer', 'autumn', 'skip', 'buck', 'bud', 'cookie', 'candy', 'honey',
+    'sugar', 'cherry', 'angel', 'destiny', 'harmony', 'reed', 'wolf', 'stormy', 'misty', 'rocky', 'rusty', 'sunny',
+    'dusty', 'brandy', 'sky', 'joy', 'hope', 'faith', 'crystal', 'jade', 'olive', 'sage', 'basil', 'clay', 'drew',
+    'gene', 'jean', 'les', 'lou', 'mo', 'nick', 'norm', 'pete', 'rob', 'ron', 'stan', 'ted', 'val', 'vic', 'walt',
+    'wes', 'willy', 'carl', 'dean', 'earl', 'gale', 'gil', 'jo', 'ken', 'kit', 'liz', 'marsh', 'nat', 'neil',
+    'rex', 'roger', 'rod', 'roy', 'sid', 'sonny', 'barb', 'cliff', 'dale', 'glen', 'wade', 'ray', 'frank', 'jack',
+    'victor', 'warren', 'tucker', 'wren', 'paige', 'kelly', 'lindsay', 'tony', 'jerry', 'jim', 'jay', 'hank'}
+# first-and-last pairs that are brands, products or places, not people
+PN_BRAND_PAIRS = set("""jimmy dean|johnnie walker|monte cristo|sara lee|betty crocker|duncan hines|marie callender|
+tony chachere|jack daniel|jim beam|jose cuervo|ronald mcdonald|wolfgang puck|john deere|bob evans|papa john|
+papa murphy|jimmy john|famous dave|aunt jemima|uncle ben|chef boyardee|little debbie|mrs smith|marie callenders|
+martin luther|luther king|george washington|thomas jefferson|abraham lincoln|john wayne|ben franklin|
+benjamin franklin|robert mondavi|kendall jackson|sam adams|samuel adams|jameson irish|captain morgan|
+tommy bahama|ruth chris|dave buster|arthur treacher|bob marley|willie nelson|elvis presley|pepe lopez|
+emeril lagasse|rachael ray|paula deen|bobby flay|guy fieri|james beard|julia child|hector garcia|
+william pitt|alice springs|lincoln impinger|taylor temp|bradford white|jimmy johns|bain marie|bane marie|benny blanco|vida sana|walt disney|carl junior|charlie brown|andy capp|frank thomas|marie antoinette|vera wang|
+calvin klein|ralph lauren|tommy hilfiger|kenneth cole|michael kors|kate spade|lou malnati|giordano|
+oscar mayer|hormel|tyson|kraft|kellogg|nathan famous|hebrew national|ballpark|boar head|sabrett|
+wei chuan|lee kum|kum kee|ka prao|kra pao|ka pao""".replace('\n', '').split('|'))
+PN_HONORIFICS = {'mr', 'mrs', 'ms', 'mx', 'dr', 'miss', 'sir', 'madam', 'mister'}
+# a word just before a capitalised word that makes it a place or a thing
+PN_PRE_NOT = {'bain', 'bane', 'baine', 'st', 'saint', 'san', 'santa', 'fort', 'ft', 'lake', 'mount', 'mt', 'port',
+           'glen', 'point', 'new', 'north', 'south', 'east', 'west', 'upper', 'lower', 'little', 'big', 'old',
+           'pad'}   # 'Pad' before a word: a Thai dish (Pad Ka Prao, Pad See Ew)
+PN_HONOR_BRANDS = {'hero', 'gerry', 'gerrys', 'fields', 'pepper', 'thunder', 'clean', 'coffee', 'pibb', 'goodbar', 'flippy', 'pig', 'g', 'b'}
+PN_TOKEN_RE = re.compile(r"[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’]*(?:-[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’]*)*")
+_PN_DEL1 = None
+
+
+def _pn_deletes(w):
+    return {w[:i] + w[i + 1:] for i in range(len(w))}
+
+
+def _pn_misspelt(lw):
+    """True when a word nobody uses is an edit or two from a word inspectors
+    use ('Certifation', 'Reloacted'): a typing slip, not a name."""
+    global _PN_DEL1
+    if _PN_DEL1 is None:
+        _PN_DEL1 = set()
+        for w in PN_VOCAB:
+            if len(w) >= 5:
+                _PN_DEL1.add(w)
+                _PN_DEL1 |= _pn_deletes(w)
+    d = _pn_deletes(lw)
+    if lw in _PN_DEL1 or d & _PN_DEL1:
+        return True
+    if len(lw) >= 8:
+        return any(_pn_deletes(x) & _PN_DEL1 for x in d)
+    return False
+
+
+def _pn_kind(tok):
+    """'name' (a first name or surname inspectors do not use as a word),
+    'word-name' (a first name that is also a word: Mark, Rose), 'surname-word'
+    (a surname that is also a word: Fields, Cook), 'unknown', 'initial', or
+    None (a word, an abbreviation, a brand)."""
+    core = re.sub(r"['’]s?$", '', tok)
+    if re.fullmatch(r'[A-Z]', core):
+        return 'initial'
+    if len(core) < 2 or core.upper() in PN_ABBREV or core.lower() in PN_HONORIFICS:
+        return None
+    if core.endswith('s') and core[:-1].upper() in PN_ABBREV:
+        return None             # 'PICs', 'PHFs'
+    lw = core.lower()
+    if not core.isupper() and re.search(r"[A-Z]", core[1:]) and not re.fullmatch(
+            r"(?:Mc|Mac|O['’]|D['’]|De|Di|Da|Du|La|Le|Van|Von|St)?[A-Z][a-zà-öø-ÿ'’]+(?:-[A-Z][a-zà-öø-ÿ'’]+)?", core):
+        return None             # 'UcR', 'PziC': typing, not a name
+    if lw[:1] == 'i' and len(lw) > 2 and 'l' + lw[1:] in PN_VOCAB:
+        return None             # 'Iine', a typed 'line'
+    parts = [p for p in lw.split('-') if p]
+    if lw in PN_NOT_NAME or any(p in PN_NOT_NAME for p in parts):
+        return None
+    if len(parts) > 1 and any(p in PN_VOCAB and p not in PN_FIRST for p in parts):
+        return None             # 'On-Duty', 'Walk-In'
+    caps = core.isupper()
+    if lw in PN_VOCAB:
+        if caps:
+            return None
+        if lw in PN_WORD_NAMES:
+            return 'word-name'
+        if lw in PN_LAST:
+            return 'surname-word'
+        return None
+    if all(p in PN_FIRST or p in PN_LAST for p in parts):
+        if caps and not (len(lw) >= 3 and all(p in PN_FIRST for p in parts)):
+            return 'caps-surname' if len(lw) >= 3 else None
+        return 'name'
+    if any(p in PN_VOCAB for p in parts) or caps:
+        return None             # capitals the vocabulary does not know: mostly typing slips
+    if lw in PN_PLACE_WORDS:
+        return None
+    if len(lw) >= 6 and _pn_misspelt(lw):
+        return None
+    return 'unknown'
+
+
+def _pn_span_at(text, i):
+    """[(start, end, token, kind)] of a run of name tokens starting at i
+    ('Maria', 'Ana R Lopez', 'Maria and Jose'), or None."""
+    toks = []
+    pos = i
+    while True:
+        m = PN_TOKEN_RE.match(text, pos)
+        if not m:
+            break
+        tok, k = m.group(0), _pn_kind(m.group(0))
+        if k is None or (toks and k == 'word-name' and toks[-1][3] == 'initial'):
+            break
+        if not toks and k in ('surname-word', 'caps-surname'):
+            return None
+        if toks and k == 'surname-word' and (tok.isupper() or toks[-1][3] not in ('name', 'unknown', 'word-name', 'initial')):
+            break
+        if k == 'word-name' and toks:
+            k = 'surname-word'
+        end = m.end()
+        if k == 'initial' and text[end:end + 1] == '.' and re.match(r"\.\s+[A-Z][a-z]", text[end:end + 4]) \
+                and _pn_kind(PN_TOKEN_RE.match(text, end + 2).group(0) if PN_TOKEN_RE.match(text, end + 2) else 'X') in ('name', 'unknown', 'surname-word', 'word-name'):
+            end += 1            # 'J. Smith'
+        nick = re.match(r"\s*[\"“]([A-Z][a-z]+)[\"”]", text[end:]) if k in ('name', 'unknown', 'word-name') else None
+        if nick and _pn_kind(nick.group(1)) in ('name', 'unknown', 'word-name', 'surname-word'):
+            end += nick.end()   # 'William "Bill"'
+        toks.append((m.start(), end, tok, k))
+        if tok.endswith(("'s", "’s")) or len(toks) >= 4:
+            break
+        nxt = re.match(r"\s+(?:(?i:de|del|la|van|von|da|di|le|du|dos|das)\s+(?=[A-Z]))?(?=[A-Z])", text[end:])
+        conj = re.match(r"\s*(?:,\s*)?(?:and|&)\s+(?=[A-Z])", text[end:])
+        if conj and toks[0][3] in ('name', 'unknown', 'word-name'):
+            m2 = PN_TOKEN_RE.match(text, end + conj.end())
+            if m2 and _pn_kind(m2.group(0)) in ('name', 'unknown', 'word-name') and m2.group(0).isupper() == tok.isupper():
+                pos = end + conj.end()
+                continue
+        if not nxt or '\n' in nxt.group(0):
+            break
+        pos = end + nxt.end()
+    while len(toks) > 1 and toks[-1][3] == 'surname-word' and toks[-2][3] == 'initial':
+        toks.pop()
+        a, b, t, kk = toks[-1]
+        if text[b - 1:b] == '.':
+            toks[-1] = (a, b - 1, t, kk)     # the period ends the sentence ('Maria D. Warning')
+    if not toks or toks[0][3] in ('surname-word', 'caps-surname'):
+        return None
+    if toks[0][3] == 'initial':
+        rest = [t for t in toks[1:] if t[3] != 'initial']
+        if not rest or rest[0][3] not in ('name', 'unknown', 'surname-word'):
+            return None
+    return toks
+
+
+PN_EMAIL_RE = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
+PN_URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.I)
+PN_LIST_SEP_RE = re.compile(r"(?:\s*\([^)]{0,25}\))?(?:\s*,\s*(?:and\s+|&\s+)?|\s+(?:and|&)\s+)(?=[A-Z])")
+_PN_PREFIXES = None
+
+
+def _pn_vocab_prefix(lw):
+    global _PN_PREFIXES
+    if _PN_PREFIXES is None:
+        _PN_PREFIXES = {w[:i] for w in PN_VOCAB for i in range(3, len(w))}
+    return lw in _PN_PREFIXES
+
+
+def _pn_personal_email(addr):
+    """An address whose local part names someone ('first.last@', 'jsmith@')."""
+    local = addr.split('@')[0]
+    parts = [p for p in re.split(r"[._+'\d-]+", local.lower()) if p]
+    if len(parts) >= 2 and any(p in PN_FIRST or p in PN_LAST for p in parts) and not all(p in PN_VOCAB for p in parts):
+        return True
+    return len(parts) == 1 and len(parts[0]) >= 4 and parts[0] not in PN_VOCAB and (
+        parts[0] in PN_LAST or parts[0][1:] in PN_LAST or parts[0] in PN_FIRST)
+
+
+def _unname_uncached(text):
+    """The text with the people it names taken out: 'PIC Maria stated' ->
+    'PIC stated', 'spoke with Maria' -> 'spoke with staff', 'Maria stated'
+    -> 'Staff stated', 'employees: Ana G, Rosa H' -> 'employees: [name],
+    [name]', a personal e-mail address -> '[email]'. Roles, firms, places
+    and everything else stay."""
+    if not text or not re.search(r'[A-Z][a-z]|[A-Z]{2}|@', text):
+        return text
+    edits = []                      # (start, end, replacement)
+    masked = []
+    for m in PN_EMAIL_RE.finditer(text):
+        masked.append((m.start(), m.end()))
+        if _pn_personal_email(m.group(0)):
+            edits.append((m.start(), m.end(), '[email]'))
+    for m in PN_URL_RE.finditer(text):
+        masked.append((m.start(), m.end()))
+
+    def in_mask(i):
+        return any(a <= i < b for a, b in masked)
+    pos = 0
+    for m in PN_TOKEN_RE.finditer(text):
+        if m.start() < pos or in_mask(m.start()):
+            continue
+        if m.start() > 0 and (text[m.start() - 1].isalnum() or text[m.start() - 1] in "'’-_/@."):
+            continue
+        toks = _pn_span_at(text, m.start())
+        if not toks:
+            continue
+        s, e = toks[0][0], toks[-1][1]
+        pos = e                     # a span read once, whatever it is
+        before = text[max(0, s - 80):s]
+        after = text[e:e + 80]
+        if PN_ORG_AFTER_RE.match(after) or PN_ORG_AFTER_RE.match(re.sub(r"^[\"”’')]+", '', after)) \
+                or (after[:12].strip().isupper() and PN_ORG_AFTER_RE.match(after[:40].title())) \
+                or PN_ORG_TAIL_RE.match(after) or re.match(r"[-@_]\w", text[e:e + 2]) or in_mask(e - 1):
+            continue
+        if any(re.sub(r"['’]s?$", '', t[2]).lower() in PN_ORG_WORDS for t in toks):
+            continue
+        if len(toks) == 1 and e == len(text) and (toks[0][3] == 'unknown' or toks[0][2].isupper()) \
+                and _pn_vocab_prefix(toks[0][2].lower()):
+            continue                # a word cut off at the end ('Employee Healt', 'INSTRUCTED MANA')
+        if toks[-1][2].endswith(("s'", "s’")) and toks[-1][3] == 'unknown':
+            continue                # 'Per Bojangles' written policy'
+        if re.search(r"[\"“]\s*(?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s*)?$", before):
+            # '"Mr. Giles Coleslaw"', '"Benny Blanco" tortillas': a product's name;
+            # '("Ana Lopez" expires 9/15/2026)' is a name
+            if not re.match(r"[\"”]\s*(?:[),.;:]|$|(?i:expire|is |was |has |had |stated|said|\())", after):
+                continue
+        pair = ' '.join(re.sub(r"['’]s?$", '', t[2]).lower() for t in toks[:2])
+        if pair in PN_BRAND_PAIRS or pair in PN_PLACE_PAIRS or pair.rstrip('s') in PN_BRAND_PAIRS:
+            continue
+        prev_w = re.search(r"([A-Za-z]+)\.?\s+$", before)
+        if prev_w and prev_w.group(1).lower() in PN_PRE_NOT:
+            continue                # 'Bain Marie', 'St. Bernard', 'Fort Worth'
+        honor_m = re.search(r"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr)\.?\s*$", before)
+        if honor_m and re.sub(r"['’]s?$", '', toks[0][2].lower()) in PN_HONOR_BRANDS:
+            continue
+        if honor_m and re.search(r"(?i:\b(?:of|bottles?|cans?|cases?|boxes?|bags?|jars?|containers?)\s*)$", before[:honor_m.start()]):
+            continue                # 'containers of Mrs Gerrys', a brand
+        nw = re.match(r"\s+([A-Z][a-z]+)\b", after)
+        if honor_m and nw and _pn_kind(nw.group(1)) is None and not re.match(PN_ROLE + r"$", nw.group(1), re.I):
+            continue                # 'Mrs Smith Cookies', a product's name
+        lead = before[:honor_m.start()] if honor_m else before
+        role_m = re.search(r"\b(" + PN_ROLE + r")(\s*(?:,|:|-|–|\bnamed\b|\bis\b)?\s*)$", lead, re.I)
+        if role_m and re.search(r"\bis\s*$", role_m.group(2)) and toks[0][3] != 'name':
+            role_m = None           # 'New owner is Canteen', a company
+        if role_m and re.fullmatch(r"(?i:son|daughter|wife|husband|brother|sister|mother|father)", role_m.group(1)) \
+                and re.search(r"(?i:\b(?:from|at|of|in)\s+)$", lead[:role_m.start()]):
+            continue                # 'catered from Sister Mae's kitchen'
+        label_m = PN_LABEL_RE.search(lead)
+        verb_m = PN_VERB_BEFORE_RE.search(lead)
+        speech = bool(PN_SPEECH_AFTER_RE.match(after)) or bool(PN_ROLE_AFTER_RE.match(after)) \
+            or bool(PN_HUMAN_AFTER_RE.match(after))
+        weak = bool(PN_WEAK_AFTER_RE.match(after))
+        # a whole name, first and last ('certificate for Daniel Okafor expired')
+        fullname = (len(toks) >= 2 and toks[0][3] == 'name' and not toks[0][2].isupper()
+                    and not text[toks[0][1]:toks[1][0]].strip()
+                    and toks[0][2].lower() in PN_FIRST and toks[1][3] in ('name', 'unknown', 'surname-word')
+                    and not toks[1][2].isupper())
+        if fullname and not (role_m or honor_m or label_m or verb_m) and toks[-1][2].endswith(("'s", "’s")) \
+                and not re.match(r"\s*\)?\s*(?i:food|manager|certificate|certification|certified|card|handler|training|course|servsafe|license|permit|name|cfm|cfpm|cfsm)", after):
+            fullname = False        # 'Lucy Mae's hand sinks', a business
+        if fullname and not (role_m or honor_m or label_m or verb_m):
+            nw2 = re.match(r"\s+([A-Z][a-z]+)\b", after)
+            if nw2 and _pn_kind(nw2.group(1)) is None and not re.match(PN_ROLE + r"$", nw2.group(1), re.I):
+                fullname = False    # 'Kay Sink Sanitizer', a product
+        strong = bool(role_m or honor_m or label_m or verb_m or fullname)
+        k0, t0 = toks[0][3], toks[0][2]
+        if not (role_m or honor_m or label_m or verb_m) and re.search(r"(?:(?i:\b(?:at|in|inside|from|of|on|into|near|behind|under|above|for|the|this|that|our|their|its))|\ba|\ban)\s*$", lead):
+            if not (fullname and re.search(r"(?i:\b(?:of|for|under)\s*)$", lead) and toks[1][3] != 'surname-word'):
+                continue            # 'at Hy-Chi'; but 'certificate for Daniel Okafor'
+        if k0 == 'initial' and not strong:
+            continue
+        if k0 == 'word-name':
+            # 'PIC Mark stated', 'Ms. Rose', 'spoke with Mark.' but not 'PIC Will discard'
+            closed = re.match(r"^\s*(?:[.,;:)!?]|$)", after) or len(toks) > 1
+            if t0.isupper() or not (speech or honor_m or ((role_m or verb_m) and closed)):
+                continue
+        if not (strong or speech or (weak and k0 in ('name', 'unknown') and not t0.isupper())):
+            continue
+        if k0 in ('unknown', 'word-name') and speech and not strong and PN_SOFT_SPEECH_RE.match(after) \
+                and not PN_SPEECH_AFTER_RE.match(PN_SOFT_SPEECH_RE.sub('', after, count=1)):
+            continue                # 'Additionalhandsink provided', 'Ecolab showed'
+        if k0 == 'unknown' and not (strong or speech):
+            continue
+        # a list of names ('employees: Ana G (Expired), Rosa H and Jose')
+        listed = []
+        q = e
+        while strong:
+            sep = PN_LIST_SEP_RE.match(text, q)
+            if not sep:
+                break
+            nxt = _pn_span_at(text, sep.end())
+            if not nxt or nxt[0][3] not in ('name', 'unknown', 'word-name') or nxt[0][2].isupper() != t0.isupper():
+                break
+            if any(re.sub(r"['’]s?$", '', t[2]).lower() in PN_ORG_WORDS for t in nxt):
+                break
+            listed.append(nxt)
+            q = nxt[-1][1]
+        possessive = toks[-1][2].endswith(("'s", "’s"))
+        base = s - len(before)
+        if listed:
+            edits.append((s, e, '[name]'))
+            for nx in listed:
+                edits.append((nx[0][0], nx[-1][1], '[name]'))
+            pos = q
+            continue
+        tail = text[e:e + 1]
+        if role_m:
+            sep = role_m.group(2)
+            cut = base + role_m.end(1)
+            if ',' in sep and tail and tail not in '.,;:)!?':
+                rep = ', staff'       # 'is a cook, Maria hired ...'
+            else:
+                rep = "'s" if possessive else ''
+                if ',' in sep and tail == ',':
+                    e += 1            # 'Owner, Juan, was informed' -> 'Owner was informed'
+        else:
+            cut = base + honor_m.start() if honor_m else s
+            prev = text[:cut].rstrip()
+            word = 'Staff' if (not prev or prev[-1] in '.!?:;("') else 'staff'
+            if label_m and not verb_m and not honor_m:
+                word = '[name]'
+            rep = word + ("'s" if possessive else '')
+        edits.append((cut, e, rep))
+        pos = e
+    if not edits:
+        return text
+    edits.sort()
+    out, last = [], 0
+    for a, b, r in edits:
+        if a < last:
+            continue
+        head = text[last:a]
+        nxt = text[b:b + 1]
+        if not r:
+            # dropping a name: one space between what is left
+            if head.endswith(' ') and (not nxt or nxt in ' ,.;:)!?'):
+                head = head.rstrip(' ')
+        elif nxt and nxt not in ' ,.;:)!?\n\'’"”-':
+            r += ' '
+        out.append(head)
+        out.append(r)
+        last = b
+    out.append(text[last:])
+    t = ''.join(out)
+    return re.sub(r'\b([Ss]taff)(?:\s*(?:,|and|&)\s*staff)+\b', r'\1', t)
+
+
+_PN_CACHE = {}
+PN_MAX_PASSES = 8
+_PN_CACHE_MAX = 400000
+# the names left in a comma list whose last entry is already out: 'for Ana,
+# Rosa, staff hired' -> 'for staff hired' (a pass takes one entry a time, the
+# last first, and the first entry after 'for' had no cue of its own)
+PN_LIST_TAIL_RE = re.compile(
+    r"((?:[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’-]*(?:\s+[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’-]*)?(?:\s+[A-Z]\.?)?"
+    r"\s*,\s*(?:and\s+|&\s+)?)+)(Staff|staff|\[name\])\b")
+PN_LIST_WORD_RE = re.compile(r"[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’-]*")
+
+
+def _pn_list_tail(text):
+    """The names of a comma list taken out where its last entry already is.
+    Words go from the right while each is a first name, a surname, an
+    initial or a word no dictionary has; the first other word stops it
+    ('Observed Ana, staff' -> 'Observed staff'). Initials at the front of
+    what goes stay. What goes must hold a first name or surname of the
+    Census lists, or be two entries or more: a lone word no dictionary has
+    ('in Pavilion, staff dish area') stays."""
+    def fix(m):
+        if m.start() and (text[m.start() - 1].isalnum() or text[m.start() - 1] in "-'’"):
+            return m.group(0)
+        run = m.group(1)
+        words = list(PN_LIST_WORD_RE.finditer(run))
+        kinds = [_pn_kind(w.group(0)) for w in words]
+        cut = len(words)
+        while cut and kinds[cut - 1] in ('name', 'unknown', 'word-name', 'initial'):
+            cut -= 1
+        while cut < len(words) and kinds[cut] == 'initial':
+            cut += 1
+        if cut == len(words):
+            return m.group(0)
+        head = run[:words[cut].start()]
+        if not any(k in ('name', 'word-name') for k in kinds[cut:]) and run[words[cut].start():].count(',') < 2:
+            return m.group(0)
+        tail = m.group(2)
+        if tail != '[name]':
+            before = (text[:m.start()] + head).rstrip()
+            tail = 'Staff' if not before or before[-1] in '.!?:;("' else 'staff'
+        return head + tail
+    return PN_LIST_TAIL_RE.sub(fix, text)
+
+
+def unname_people(text):
+    """The text with the people it names taken out (see PEOPLE'S NAMES):
+    'PIC Maria stated' -> 'PIC stated', 'spoke with Maria' -> 'spoke with
+    staff', 'certificate for Daniel Okafor expired' -> 'certificate for staff
+    expired', 'jsmith@county.gov' -> '[email]'. Every other word stays.
+    Running it twice changes nothing more."""
+    if not text or not isinstance(text, str) or not re.search(r'[A-Z][a-z]|[A-Z]{2}|@', text):
+        return text
+    hit = _PN_CACHE.get(text)
+    if hit is None:
+        _pn_load()
+        # again until nothing changes: 'Ana, Ruth L, Joe hired in May' loses one
+        # name a pass, the last one first ('Ana, Ruth L, staff hired' cues Ruth)
+        hit = text
+        for _ in range(PN_MAX_PASSES):
+            nxt = _unname_uncached(hit)
+            if nxt == hit:
+                break
+            hit = nxt
+        if hit != text:
+            hit = _pn_list_tail(hit)
+        if len(_PN_CACHE) >= _PN_CACHE_MAX:
+            _PN_CACHE.clear()
+        _PN_CACHE[text] = hit
+    return hit
+
+
+def unname_summaries(summaries):
+    """Summary items ({'text', 'verbatim', ...}) with the names taken out of
+    their words, in place; returns how many changed."""
+    changed = 0
+    for s in summaries or []:
+        if not isinstance(s, dict):
+            continue
+        for key in ('verbatim', 'text'):
+            v = s.get(key)
+            if isinstance(v, str):
+                w = unname_people(v)
+                if w != v:
+                    s[key] = w
+                    changed += 1
+    return changed
+
+
+def _unname_violation(v):
+    """One finding (a (category, tier, text) tuple or list, or a dict) with
+    the names taken out of its text, and the text before and after."""
+    if isinstance(v, (list, tuple)) and len(v) > 2 and isinstance(v[2], str):
+        new = unname_people(v[2])
+        if new != v[2]:
+            out = list(v)
+            out[2] = new
+            return (tuple(out) if isinstance(v, tuple) else out), v[2], new
+    elif isinstance(v, dict):
+        for key in ('description', 'text'):
+            if isinstance(v.get(key), str):
+                new = unname_people(v[key])
+                if new != v[key]:
+                    out = dict(v)
+                    out[key] = new
+                    return out, v[key], new
+    return v, None, None
+
+
+def unname_records(records):
+    """Take the names out of every finding of every record, in place, before
+    Jev reads them (main()). Each changed line is told to Jev
+    (jev_reader.TEXT_ALIASES), so a line it judged with the name in keeps
+    that answer. Returns how many lines changed."""
+    import jev_reader
+    changed = 0
+    by_source = collections_Counter()
+    for rec in records:
+        if not isinstance(rec, dict):
+            continue
+        viol = rec.get('violations')
+        if viol:
+            new_list = None
+            for i, v in enumerate(viol):
+                nv, old, new = _unname_violation(v)
+                if old is None:
+                    continue
+                if new_list is None:
+                    new_list = list(viol)
+                new_list[i] = nv
+                jev_reader.alias_text(new, old)
+                changed += 1
+                by_source[rec.get('source') or '?'] += 1
+            if new_list is not None:
+                rec['violations'] = new_list
+        jev = rec.get('_jev')
+        if isinstance(jev, dict) and jev.get('summaries'):
+            unname_summaries(jev['summaries'])
+    if changed:
+        log.info(f"People's names: took names out of {changed} lines "
+                 f"({', '.join(f'{s} {n}' for s, n in by_source.most_common(8))})")
+    return changed
 
 
 def write_records_json(all_inspections, output_path):
@@ -85309,6 +87872,7 @@ def _apply_grades(rec):
             summaries = [dict(s) for s in jev['summaries']]
         else:
             summaries = summarize_violations(cited_text)
+        unname_summaries(summaries)       # a record read back from an older run (PEOPLE'S NAMES)
         for s in summaries:
             s['verbatim'] = s['verbatim'][:200]
         rec['vs'] = summaries
@@ -85664,6 +88228,7 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
         for s in rec.get('vs') or []:          # records kept from earlier runs too
             if isinstance(s, dict) and s.get('text'):
                 s['text'] = display_summary_text(s['text'])
+        unname_summaries(rec.get('vs'))        # and their findings hold no one's name (PEOPLE'S NAMES)
 
     from datetime import datetime as _dt
     header = f"/* DineScores embedded data — auto-generated {_dt.now().strftime('%Y-%m-%d')} */\n"
@@ -86478,6 +89043,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             summaries = [dict(s) for s in jev['summaries']]
         else:
             summaries = summarize_violations(cited_text)
+        unname_summaries(summaries)       # a record read back from an older run (PEOPLE'S NAMES)
         for s in summaries:
             s['verbatim'] = s['verbatim'][:200]
         infractions = jev['chips'] if jev.get('chips') is not None else detect_infractions(cited_text)
@@ -87517,6 +90083,7 @@ def main():
             (('newbraunfels',), NB_GROUP, fetch_new_braunfels),
             (('seguin',), SGN_GROUP, fetch_seguin),
             (('rowlett',), RWL_GROUP, fetch_rowlett),
+            (('weatherford',), WFD_GROUP, fetch_weatherford),
             (('nacogdoches',), NAC_GROUP, fetch_nacogdoches),
             (('corpuschristi',), CC_GROUP, fetch_corpus_christi),
             (('abilene',), ABL_GROUP, fetch_abilene),
@@ -87533,6 +90100,7 @@ def main():
             (('iowa', 'iowastate'), IA_GROUP, fetch_iowa),
             (('wyomingstate', 'wyag'), WDA_GROUP, fetch_wyoming_ag),
             (('alaska', 'alaskadec', 'fairbanks', 'juneau'), ADEC_GROUP, fetch_alaska_dec),
+            (('nebraskaag', 'nebraskastate'), NDA_GROUP, fetch_nebraska_ag),
             (('miag', 'mdard', 'michigangrocery'), MIAG_GROUP, fetch_michigan_ag),
             (('safher', 'iowasafher'), SFH_GROUP, fetch_iowa_safher),
             (('mohave', 'kingman', 'lakehavasu'), MOH_GROUP, fetch_mohave),
@@ -87606,6 +90174,7 @@ def main():
             (('longview',), LGV_GROUP, fetch_longview),
             (('rosenberg',), ROS_GROUP, fetch_rosenberg),
             (('greenvilletx',), GVL_GROUP, fetch_greenville_tx),
+            (('pearland',), PRL_GROUP, fetch_pearland),
             (('fredericksburg', 'gillespie'), FBG_GROUP, fetch_gillespie),
             (('instantinspector', 'littleelm', 'sachse', 'pilotpoint', 'justintx', 'fannincounty',
               'bonham'), INSI_GROUP, fetch_instant_inspector),
@@ -87638,6 +90207,7 @@ def main():
             (('swdhid', 'nampa'), HH_PORTALS['swdhid']['group'], fetch_swdh_id),
             (('lincolnne',), HH_PORTALS['lincoln']['group'], fetch_lincoln_ne),
             (('kentmi', 'grandrapids'), HH_PORTALS['kentmi']['group'], fetch_kent_mi),
+            (('houstonportal', 'houstonhh'), HH_PORTALS['houstonhh']['group'], fetch_houston_portal),
             (('barryeaton',), HH_PORTALS['bedhd']['group'], fetch_barry_eaton_mi),
             (('calhounmi', 'battlecreek'), HH_PORTALS['calhounmi']['group'], fetch_calhoun_mi),
             (('dhd4',), HH_PORTALS['dhd4']['group'], fetch_dhd4_mi),
@@ -87980,6 +90550,10 @@ def main():
         log.info(f"Kinds-only backfill: shipping {len(kept)} of {len(all_inspections)} inspections "
                  f"(schools, child care, hospitals, care homes, senior sites)")
         all_inspections[:] = kept
+
+    # People's names come out of every finding before anything reads or
+    # writes them (PEOPLE'S NAMES): Jev's cache, the records file, D1, data.js.
+    unname_records(all_inspections)
 
     # Jev violation reading (JEV_MODE=shadow|decide; off by default). Runs
     # after the fetch phase on its own budget and can only ever leave a line

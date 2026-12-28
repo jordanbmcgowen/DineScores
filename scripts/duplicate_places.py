@@ -32,6 +32,20 @@ direction, and one suite. Then:
               same day (two permits side by side).
   (nothing)   any other two names: different businesses share addresses.
 
+A department that moved to another feed (Austin's open dataset to its
+portal, Sacramento's open layer to its portal: `SUCCESSORS`) is one
+department here. Its two feeds type a place their own way ("Pleasant Hill
+Elementary School" and "Pleasant Hill Elementary" for one school), and a
+place stored from both is one record from each. So a pair with one record
+from each feed is also
+
+  refiled     close names (as `renamed`) and an inspection day in common: one
+              visit read from both feeds, which is the department saying they
+              are one place. merge_places.py folds it once the stored rows
+              agree (its `same_visit`: the same score that day where both feeds
+              carry the department's score). Within one feed a shared day is
+              two permits side by side, as before.
+
 A `renamed` pair is only evidence. `finished` says when the older record can
 be called an earlier one: its last visit came before the newer record's first,
 and it has gone unvisited for `QUIET_DAYS`. The backtest replays that rule
@@ -85,6 +99,36 @@ QUIET_DAYS = 548                  # 18 months, the site's own line for a recent 
 BUILDING_MAX = 150                # an airport or a stadium: too many permits to compare by name
 
 HOUSE_RE = re.compile(r'\s*(\d[\w-]*)')
+
+# A department's feed that another has replaced: the old feed's source label,
+# then (the new feed's label, the source_id prefix of the old feed's stored
+# visits, whether both feeds carry the department's own score for a visit).
+# The prefixes are the config's 'supersedes' (write_d1_sql replaces the old
+# copy of a visit under the SAME record; a place the feeds spell differently
+# had a record of each until this). Sacramento's layer made its scores up from
+# a result word, so a shared day is enough there.
+SUCCESSORS = {
+    'Austin Open Data': ('Austin-Travis County Health Dept', 'atx_', True),
+    'Sacramento County Open Data': ('Sacramento County Health Dept', 'sac_', False),
+    # Houston's Tyler search to its Hedgerow portal (2026-12-27): neither
+    # publishes a score, each computed its own, so a shared day is enough.
+    'Houston Health Dept': ('Houston Health Department', 'hou_', False),
+}
+
+
+def department(source):
+    """The label a source's records are compared under: a replaced feed's
+    successor, else the label itself."""
+    return SUCCESSORS.get(source, (source,))[0]
+
+
+def cross_feed(a, b):
+    """(old record, new record) when the two come from a replaced feed and
+    its successor, else None."""
+    for old, new in ((a, b), (b, a)):
+        if old.get('source') in SUCCESSORS and new.get('source') == department(old.get('source')):
+            return old, new
+    return None
 
 
 # UTF-8 read as Latin-1 (Florida's extract from July 2026 on: "Cafã\x89",
@@ -218,7 +262,7 @@ def buildings(rows):
         if m and r.get('name'):
             z = re.match(r'\s*(\d{5})', r.get('zip') or '')
             where = z.group(1) if z else _plain(r.get('city'))
-            rough[(r.get('source'), r.get('state'), where, m.group(1).lower())].append(r)
+            rough[(department(r.get('source')), r.get('state'), where, m.group(1).lower())].append(r)
     for key, group in rough.items():
         if len(group) < 2:
             continue
@@ -236,7 +280,9 @@ def pairs(rows):
     """(relation, older, newer) for every two records that look like one
     place; older / newer by first inspection. `side by side` is a renamed pair
     once inspected on the same day: two permits, kept for the backtest, which
-    must not know on day one what a later visit showed."""
+    must not know on day one what a later visit showed. `refiled` is such a
+    pair with one record from each feed of a department that moved (see the
+    module docstring)."""
     for sub in buildings(rows):
         named = [(kind, r, name_parts(r['name'])) for kind, r in sub]
         for i, (ka, a, na) in enumerate(named):
@@ -247,7 +293,8 @@ def pairs(rows):
                 if not rel:
                     continue
                 if rel == 'renamed' and set(a['days']) & set(b['days']):
-                    rel = 'side by side'           # two permits, inspected together
+                    # one visit read from both feeds, or two permits inspected together
+                    rel = 'refiled' if cross_feed(a, b) else 'side by side'
                 first = lambda r: min(r['days'], default='9999')      # noqa: E731
                 yield (rel, a, b) if first(a) <= first(b) else (rel, b, a)
 
@@ -310,19 +357,23 @@ def summarize(rows, today):
     same = [p for p in found if p[0] == 'respelled']
     near = [p for p in found if p[0] == 'renamed']
     beside = [p for p in found if p[0] == 'side by side']
+    refiled = [p for p in found if p[0] == 'refiled']
     merged = groups(same)
     done = [p for p in near if finished(p[1]['days'], p[2]['days'], today)]
     out = {
         'records': len(rows),
         'respelled': {'places': len(merged), 'records': sum(map(len, merged)),
                       'extra_records': sum(len(g) - 1 for g in merged),
-                      'by_source': Counter(g[0]['source'] for g in merged for _ in g[1:]).most_common()},
+                      'by_source': Counter(g[0]['source'] for g in merged for _ in g[1:]).most_common(),
+                      'across_feeds': sum(1 for p in same if cross_feed(p[1], p[2]))},
+        'refiled': {'pairs': len(refiled), 'by_source': Counter(cross_feed(a, b)[0]['source']
+                                                                  for _, a, b in refiled).most_common()},
         'renamed': {'pairs': len(near), 'older_finished': len({p[1]['id'] for p in done}),
                     'by_source': Counter(p[1]['source'] for p in done).most_common(),
                     'side_by_side': len(beside),
                     'backtest': dict(backtest(near + beside, today))},
     }
-    return out, same, near, done
+    return out, same + refiled, near, done
 
 
 def main(argv=None):

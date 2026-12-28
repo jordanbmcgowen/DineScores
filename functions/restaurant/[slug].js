@@ -24,7 +24,7 @@
 import { edgeCached, parseJson, retryRead, readDb } from '../api/_utils.js';
 import {
   SITE, esc, displayName, restaurantPath, statePath, cityPath, stateName,
-  slugify, gradeBadge, formatDate, renderPage, withAnalytics, GRADE_WORDS,
+  slugify, gradeBadge, formatDate, renderPage, withAnalytics, gradeWords,
   evAttrs, restaurantEvParams, safeHref,
 } from '../_lib/seo.js';
 import { isThinPage } from '../_lib/thin_pages.js';
@@ -48,6 +48,7 @@ import { followFormHtml, areaAlertLink } from '../_lib/alerts_ui.js';
 import { perfectRecord } from '../../src/perfectRecord.js';
 import { perfectCardHtml } from '../_lib/perfect_badge.js';
 import { readPlaceLinks, placeLinksHtml } from '../_lib/place_links.js';
+import { gradeReason } from '../_lib/grade_reason.js';
 
 const MAX_AGE = 21600; // six hours; data changes weekly
 const RETRY_AFTER = '300';
@@ -382,7 +383,7 @@ export function nearbySection(nearby, city, state = '') {
     const s = Number.isFinite(n.weighted_score) ? n.weighted_score : n.risk_score;
     const where = [n.address, n.city && n.city !== city ? n.city : ''].filter(Boolean).join(', ');
     const ev = evAttrs('select_restaurant', { ...restaurantEvParams({ state, ...n }), via: 'nearby' });
-    return `<tr><td><a href="${esc(restaurantPath(n.id, n.name))}"${ev}>${esc(displayName(n.name))}</a>${where ? `<br><span class="mut">${esc(where)}</span>` : ''}</td><td>${gradeBadge(g, s)}</td><td>${esc(formatMiles(n.miles))}</td></tr>`;
+    return `<tr><td><a href="${esc(restaurantPath(n.id, n.name))}"${ev}>${esc(displayName(n.name))}</a>${where ? `<br><span class="mut">${esc(where)}</span>` : ''}</td><td class="nw">${gradeBadge(g, s)}</td><td class="nw">${esc(formatMiles(n.miles))}</td></tr>`;
   }).join('');
   return `<h2>Nearby restaurants</h2>
 <table><thead><tr><th>Restaurant</th><th>Grade</th><th>Distance</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -534,6 +535,25 @@ export function moreHtml(row, { city, state, sn, cityLink, town, recentLow, evp 
   return `<h2>${city ? `More in ${esc(city)}` : 'More nearby'}</h2>\n<ul class="more">${items.join('')}</ul>`;
 }
 
+/**
+ * Why an F is an F, right under the grade (2026-12-28): "F 93 Avoid" with no
+ * word on why read as a mistake. The record's own cause where it names one
+ * (functions/_lib/grade_reason.js, the city pages' rule); an F at 70 or more
+ * with none named gets the rule itself and a pointer to the findings, never
+ * a guess at which part of it applied.
+ */
+export function whyFHtml(grade, score, reason) {
+  if (grade !== 'F') return '';
+  if (reason) {
+    const rule = reason.code === 'low'
+      ? 'A latest inspection under 70 makes the grade an F whatever the blend.'
+      : 'That makes the grade an F whatever the score.';
+    return `<p class="why-f"><strong>Why an F:</strong> ${esc(reason.text)}. ${rule}</p>\n`;
+  }
+  if (!(Number(score) >= 70)) return '';
+  return '<p class="why-f"><strong>Why an F:</strong> live pests, sewage, a closure, a failed inspection or a latest inspection under 70 make the grade an F whatever the score. <a href="#findings">See what the inspector found</a>.</p>\n';
+}
+
 export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = [], town = null, links = [], today = undefined) {
   // The links come from the health departments' data: only http(s) ones are
   // rendered (safeHref), whatever a source portal sent.
@@ -579,6 +599,11 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const reportUrl = (gradeReport && gradeReport.source_url) || row.source_url || '';
   const evp = restaurantEvParams(row);
   const official = via => evAttrs('official_record', { ...evp, via });
+  const whyF = whyFHtml(grade, score, gradeReason({
+    grade, score, latestScore, summaries,
+    results: sameDay.map(h => h.results).filter(Boolean),
+    lines: sameDay.flatMap(h => parseJson(h.violations, [])),
+  }));
   const description = grade
     ? `${name} at ${row.address || place} has a DineScores grade of ${grade} (${score}/100) from official health inspection records. ${reopened ? `Cleared to reopen ${date}.` : `Last scored inspection ${date}${shown.length ? `, ${shown.length} violation${shown.length === 1 ? '' : 's'} noted` : lostPoints ? '' : ', no violations noted'}.`}`
     : `Health inspection history for ${name}${place ? ` in ${place}` : ''} from official health department records.`;
@@ -643,10 +668,10 @@ ${recentFollowup ? `<aside class="card"><strong>${esc(recentFollowup.label)} on 
 This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_url)}" rel="nofollow noopener"${official('page_followup')}>View the official follow-up report</a>.</aside>` : ''}
 <div class="card hero">
 <div class="hero-top"><div class="big">${gradeBadge(grade, score)}</div>${grade ? `<p class="hero-word">${esc(GRADE_LABELS[grade])}</p>` : ''}</div>
-<div class="acts">${mapButton}
+${whyF}<div class="acts">${mapButton}
 ${followFormHtml(row.id, evp)}
 ${officialButton}</div>
-<p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, based on up to three recent inspection dates.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} ${reopened ? 'Cleared to reopen' : 'Last scored inspection'} ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
+<p>${grade ? `DineScores grade <strong>${esc(gradeWords(grade, score))}</strong>, based on up to three recent inspection dates.` : 'Not yet graded.'} ${reopened ? 'Cleared to reopen' : 'Last scored inspection'} ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
 ${townComparison(town, { city, score, grade })}
 ${sourceNote(row) ? `<p class="mut">${esc(sourceNote(row))}</p>
 ` : ''}</div>

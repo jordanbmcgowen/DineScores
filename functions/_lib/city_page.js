@@ -240,7 +240,7 @@ export function cityRowsTable(rows, state, city, via, facts) {
       : official ? esc(official) : '<span class="mut">Not published</span>';
     return `<tr><td>${rowLink(r, state, city, via)}${tag}<br><span class="mut">${esc(streetZip(r))}</span></td><td>${gradeBadge(r.vetted_grade, Number.isFinite(s) ? s : undefined)}${reasonHtml(r, facts)}</td><td>${officialTd}</td><td>${esc(formatDate(r.inspection_date, r.source))}</td></tr>`;
   }).join('\n');
-  return `<table><thead><tr><th>Restaurant</th><th>DineScores grade</th><th>Official score</th><th>Inspected</th></tr></thead><tbody>\n${body}\n</tbody></table>`;
+  return `<table class="places"><thead><tr><th>Restaurant</th><th>DineScores grade</th><th>Official score</th><th>Inspected</th></tr></thead><tbody>\n${body}\n</tbody></table>`;
 }
 
 function kindsSentence(kinds) {

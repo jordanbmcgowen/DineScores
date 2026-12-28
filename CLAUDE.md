@@ -358,6 +358,15 @@ towns' InstantInspector pages, since 2026-12-24)
 and Spokane County WA (Spokane, Spokane Valley, Cheney, Liberty Lake, Airway
 Heights, Deer Park, Mead; the Health District's yearly report file, visits
 of 2025, the items cited with no points or words, since 2026-12-24)
+and Weatherford TX (the city's permit site, each license's inspection scores
+and notes, visits since 2022, since 2026-12-28)
+and Pearland TX (the city's restaurant results list, each place's latest
+letter grade, since 2026-12-28)
+and Nebraska outside Omaha, Lincoln and Grand Island (Bellevue, Papillion,
+Kearney, Norfolk, Fremont, North Platte, Hastings, Columbus, Scottsbluff and
+every other town; the Department of Agriculture's inspection reports, which
+are images: read by the form's layout and checked against each report's own
+totals, visits since 2025, since 2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -725,10 +734,28 @@ Cloudflare Pages builds on deploy, serves public/
   and a bar's letter sits in the middle of its bar. Body text is the
   self-hosted Inter only since 2026-12-15: the Tailwind stack named
   'InterVariable', which nothing registers (fontsource's family is 'Inter
-  Variable'), so phones and PCs drew SF Pro or Segoe UI. Search suggestions rank nearest to the map's centre
+  Variable'), so phones and PCs drew SF Pro or Segoe UI. **Names read as people write them** (2026-12-27): departments' capitals
+  go through Python's str.title() ("Wolfgang Puck'S", "Mcdonald'S", "Llc",
+  "Bbq"; 2,500 and 3,000 of the embedded names), so the map, the search box
+  and the built pages show every name through `src/displayName.js`
+  (`ensureVettedFields` tidies each record as it comes in; `seo.js`
+  re-exports it): display only, stored names, ids and the lower-cased URL
+  slugs stay. `node tests/test_display_name.mjs`. **The map credit sits out
+  of the button column's flow** (`src/index.css`, a fixed 44 px band):
+  it fills in after the style loads and pushed the zoom and GPS buttons up
+  44 px, the phone's biggest layout shift (0.13 of 0.19). Search suggestions rank nearest to the map's centre
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.
+  **Taps answer before the work they start** (2026-12-27, measured with a
+  4x CPU slowdown, a mid-range phone): the grade chips set `gradeFilter`
+  and the list, pins and donuts read `gradeShown` (`useDeferredValue`), so
+  a chip shows pressed in 40 ms, not 0.4-0.5 s. The search box's restaurant
+  and city scans run on the deferred query, and each record's lower-cased
+  name and address (`matchKind`, a WeakMap) and each city's folded name
+  (`formsOf`) are kept between keys: median key 140 ms to 40 ms. The list
+  sort runs on every area load: work a distance out once per record and
+  compare ISO dates as strings, never localeCompare (294 ms to 96 ms).
   **Opening a restaurant never resets the map, and Back closes it**
   (owner, 2026-12-14: "whenever you click into one of the restaurants, it
   goes back to the default page"). A list pick no longer flies to street
@@ -785,7 +812,22 @@ Cloudflare Pages builds on deploy, serves public/
   a selected city, metro or place, a picked search result) and NEVER the
   whole database: see the invariant below. Below z9 the donuts count the
   database through `/api/map-cells` (above), never by loading more
-  records; the search pill shows the true total from `/api/cities`. Basemap tiles are OpenFreeMap vector tiles since 2026-11-28 (free, no
+  records; the search pill shows the true total from `/api/cities`.
+  **data.js never holds up the page** (2026-12-27): `index.html` no longer
+  has a plain `<script src="data.js">` (the loading screen stayed until all
+  5.8 MB had arrived and run: 7 s on 4G, 32 s on a weak signal, in a phone
+  emulation). Its loader starts the file when the app calls
+  `window.loadEmbeddedData()` (`startEmbeddedLoad` in `App.jsx`: at once on
+  a computer, on a phone after its first nearby answer, a failed location
+  or a failed API probe; a 6 s timer otherwise), and the app waits on
+  `window.DATA_READY`, folding the file in under what the API already
+  loaded (`seedEmbedded`: embedded records first, as `recordPool.js`
+  expects). Until it lands an empty list says "Loading restaurants…", and
+  "Failed to load" shows only when the file AND the API failed. A shared
+  `#r/` link opens from the API without waiting for the file. Map at 1.2 s
+  and nearby list at 2.8 s on 4G (were 6.8 s and 7.2 s). Parsing the file
+  still costs about 2 s of a mid-range phone's main thread when it lands.
+  Basemap tiles are OpenFreeMap vector tiles since 2026-11-28 (free, no
   key, no quota; `src/basemap/style.js` merges the vendored positron and dark
   styles into one style and the theme toggle flips layer visibility, `node
   tests/test_basemap.mjs`). CARTO's raster tiles before that needed a key
@@ -2002,6 +2044,52 @@ read yet. The ones worth building next:
 
 ## Hard-won invariants (violate at your peril)
 
+- **People's names never ship** (not on the site, not in D1, not in the
+  Jev cache or any seed, artifact or file of this public repository). Many
+  readers left them out themselves (San Mateo, Medina, Hendricks, Wyoming;
+  the bullets below), but inspectors write them into findings and notes
+  everywhere: the person in charge ("PIC Maria stated"), a certificate's
+  holder, the inspector ("EHS Jane Doe"), food handlers in a list, an
+  inspector's e-mail. On 2026-12-27 about 5,900 distinct lines of the
+  newest visits named someone, in 153 sources (Florida DBPR 2,900;
+  Allegheny, Erie County OH, Fairfax, Vermont among them). Since then
+  `unname_people` (dinescores_pipeline.py, PEOPLE'S NAMES) takes the
+  person out and keeps every other word, as the 2026-12-09 rule wants:
+  'PIC Maria stated' -> 'PIC stated', 'spoke with Maria' -> 'spoke with
+  staff', 'employees: Ana G, Rosa H' -> 'employees: [name], [name]', a
+  personal address -> '[email]'. A capitalised word is a name only beside a
+  clue (a role before it, a verb of speech after it, an honorific, a label,
+  "spoke with") or as a first-and-last pair from the Census lists
+  (`data/person_names.txt`); firms, brands, places, streets and equipment
+  stay (`PN_ORG_AFTER_RE`, `PN_ORG_WORDS`, `PN_BRAND_PAIRS`, the towns of
+  `city_sizes.json`). `main()` runs `unname_records` on every record before
+  Jev reads it; `write_d1_sql` and `write_data_js` clean summaries kept
+  from earlier runs. **No grade moves**: the text rules that cap a grade
+  (`regex_text_cap`, the pest and sewage reading) gave the same answer on
+  all 5,900 lines before and after, and nothing changes a score or a
+  result. Jev keeps its answers: `jev_reader.TEXT_ALIASES` maps a cleaned
+  line to the text it was cached under, and the answer is stored again
+  under the clean text (`lines_unnamed_alias`); a line's own earlier answer
+  wins over one cached under its clean text, and
+  `scripts/unname_jev_cache.py` copied the cache's answers under the
+  cleaned lines (`jev_20261227T132016Z_unname.jsonl.gz`, 18,764 lines).
+  Stored rows were cleaned by `data/d1_seed_2026-12-27_unname.sql.gz`
+  (18,609 inspections, 20,045 lines, and 1,848 places' summaries) from
+  `scripts/unname_d1.py` (export-d1.yml `unname`: read-only, about 50
+  minutes over 3.4M inspections, writes UPDATEs holding the new text alone,
+  each guarded by the stored text's length, so a row a refresh rewrote in
+  between is left alone). A second pass the same evening
+  (`d1_seed_2026-12-27_unname_2.sql.gz`, 69 rows) caught rows written in
+  between and the rest of long name lists: since then a comma list that
+  lost its last entry loses the rest too (`_pn_list_tail`: 'for Ana, Rosa,
+  staff hired' -> 'for staff hired'; a lone unknown word stays, 'in
+  Pavilion, staff'). A new reader needs nothing of its own, but a field that
+  is only a name (an inspector, a "received by") is still left out at the
+  reader. The Jev cache files and seeds committed before 2026-12-27 still
+  hold the old text in git history. Tests: `python3 -m unittest
+  tests.test_unname_people` (made-up names only; never put a real
+  person's name in a test, fixture, commit or PR).
+
 - **The browser never loads the whole database.** From first paint the map
   used to stream every record in the background (`fetchAllFromApi`,
   `/api/restaurants?cursor=`, 30,000 a page) so the donuts showed true
@@ -2155,9 +2243,41 @@ read yet. The ones worth building next:
   'summary'): a 'note' counts when Jev's confident summary phrase names a
   problem no cited line or already-counted note names, at the tier of that
   phrase's level (`NOTE_TIER_BY_LEVEL`), off the source's own score too;
-  without Jev nothing is counted, only the text rules apply. A note never
+  without Jev nothing is counted, only the text rules apply. **A cited
+  line names its problem however it was read** (2026-12-26: 6 of the 7
+  notes counted in Austin's first load of comments repeated a citation,
+  five of them "the food permit was expired" under the cited item 1a, whose
+  stock sentence Jev gives no phrase): by Jev's phrase, by the regex's
+  phrase, by its own words for pests, a permit, a food manager's
+  certificate, a hand sink and hot water (`NOTE_CITED_TOPICS`: a note about
+  roaches under a cited pest item is that item's detail; the text rule still
+  reads it, so a live roach is an F all the same; for hot water the note
+  must speak of it too, since its phrase is the sink's: "3 compartment sink
+  needs to reach 110 degrees F" read 'Dishwasher not sanitizing' under a
+  cited 5-103.11, Austin 2025-10-01), and by pointing at the notes
+  ("See inspector notes on second page": no note of that visit counts,
+  `NOTE_CITED_REFERS_RE`). Hot and cold holding stay two problems. It errs
+  toward not counting: a second problem of a cited kind goes uncounted,
+  never a cited one twice. **A note about the permit never counts**
+  (`NOTE_NEVER_COUNT_PHRASES`, 2026-12-26): a permit's status is paperwork,
+  not food safety, as on the sources that print it as an item of its own
+  (Suffolk County, Erie County NY, FDACS). Of the 151 notes counted in
+  Austin's loads of December 2025 on, 102 said only that the food permit
+  had expired, most written while the department had paused renewals and
+  its inspectors were not citing item 1a for it (a 70 read 69, an F). The
+  note still ships. What is left is what the rule is for: of the other 46,
+  and of Tacoma-Pierce's 849, nearly all are a leak, a hand sink without
+  hot water, a cooler at 47 F or broken tiles the inspector wrote up and
+  gave no points. **After a source's notes first ship, list the
+  notes that were counted (history API lines tiered 'note-priority' /
+  'note-priority_foundation' / 'note-core') and read each beside the
+  visit's cited lines.** A note never
   counts when it reports an earlier problem fixed, points at a cited item
-  ("see violation"), is advice alone with no reading or observation, or
+  ("see violation"), is advice alone with no reading or observation, is
+  nothing but a quotation (`NOTE_QUOTED_RE`: the complaint's words, not what
+  the inspector saw; Austin 2025-07-07, '"touching face without gloves and
+  then handling food"' beside "Inspector did not observe any bare hand
+  contact"), or
   names nothing wrong (`note_states_defect`: a defect word or a pest seen,
   outside "no evidence of" / "not observed" sentences, or a temperature of
   46-134 F; Jev names the topic of an in-range reading, "QUAT residual
@@ -2826,7 +2946,37 @@ read yet. The ones worth building next:
   by itself; of 840 past cases 3.3% were inspected again, against 14% at 12
   months: a backtest must test the first day the rule turns true). Two live
   permits under one name and suite share a record, as two spelled alike always
-  did. Tests: `tests/test_duplicate_places.py`, `tests/test_merge_places.py`,
+  did. **A feed and the feed that replaced it are one department**
+  (`duplicate_places.SUCCESSORS`, 2026-12-27: Austin's open dataset and its
+  portal, Sacramento's open layer and its portal). The two type a place their
+  own way ("Pleasant Hill Elementary School" and "Pleasant Hill Elementary"),
+  and `place_rewrite` keeps a stored id only where the new feed's spelling
+  reproduces it, so 231 Austin places had a record from each feed, both on
+  the map, the old one with no findings and frozen (7 showed an A, B or C
+  beside an F for one visit). A pair with one record from each feed is
+  folded when it is respelled, or `refiled`: close names (as `renamed`) at
+  one address and a day in common, which `merge_places.same_visit` confirms
+  on the saved rows (a stored visit of the old feed's source_id prefix on a
+  day the new feed stored, with the same score where both carry the
+  department's: Austin yes, Sacramento's layer made its scores up). A new
+  feed's record can still hold old-feed rows (Sacramento's portal reader
+  wrote into the layer's ids), so only its own rows count as the new feed's
+  visits (`new_reports`), and two records that each hold old-feed rows of
+  different facility numbers are two permits (`_facilities`: Franklin High
+  School and its student store, Randalls #1850 and Randall's Shady Hollow).
+  The new feed's record is kept (`choose`), and the old feed's copy of a
+  shared visit goes as `'supersedes'` would have taken it under one id; its
+  other visits move. Refiled pairs fold since Jordan's card pick "Merge all
+  210" (2026-12-27; his 2026-12-25 pick covered respellings only, and on
+  2026-12-24 he asked that nothing else be merged without his OK):
+  `merge_places.FOLD_REFILED` turns them off again. Within one feed a shared day is still two permits side by side. A
+  source that moves to another feed goes into `SUCCESSORS` with its
+  supersedes prefix. **A merge e-mails no follower**: a letter that moves
+  because records were joined is not news, so a follow with nothing waiting
+  to be sent takes the new letter silently (`merge_quiet_follows`, a real
+  table since d1_apply sends statements separately; the plan's report counts
+  them from the follows it saves, status and letter only). Tests:
+  `tests/test_duplicate_places.py`, `tests/test_merge_places.py`,
   `node tests/test_place_links.mjs`.
 - **NYC places split when the city re-spells them.** The id hashes name and
   address, so "55 Water St" becoming "55 Water Street" files a new record
@@ -2840,15 +2990,41 @@ read yet. The ones worth building next:
   `restaurant_redirects` row, so the old URL 301s to the merged record
   (`data/d1_seed_2026-12-07_restaurant_redirects.sql.gz` added them for the
   2026-12-03 merge).
-- **Houston posts weeks late; every weekly run re-reads 35 days.**
-  Searched 2026-12-02: October listed 500+ visits a week (the search cap),
-  Nov 5-11 302, Nov 12-18 six, Nov 19-25 one. The weekly window started the
-  day before the latest SHIPPED row, so a few early-posted rows carried it
-  past the backlog: the 2026-11-30 run shipped 7 records, and D1 held about
-  850 of October's 2,000+ (backfilled 2026-12-03 from 2026-07-01). Houston
-  now runs in the open-data pool (`socrata_jobs['houston']`, about half an
-  hour of detail pages) with `HOUSTON_REREAD_DAYS`, and skips inspections
-  in the known list before reading their detail pages.
+- **Houston is read from the health department's Hedgerow portal since
+  2026-12-27; the Tyler search's reader is off the weekly list, and its copy
+  of a visit is replaced, never kept beside the portal's.** The department
+  left houston-tx.healthinspections.us (`fetch_houston`, slug `houston`,
+  label 'Houston Health Dept': newest visit 2026-11-24, every search empty
+  since) for hhd-portal-prod.hedgerowsoftware.com (`fetch_houston_portal`,
+  `HH_PORTALS['houstonhh']`, slugs `houstonportal` / `houstonhh`, Sundays,
+  label 'Houston Health Department', prefix `hhd_`, `metro` ''). Never run
+  `houston` and `houstonportal` in the same period. What differs from the
+  family's other tenants (the section comment above `HOU_PLACES_PATH`):
+  the list holds a row per grease trap ('<name> - Grease Trap', 11,195 of
+  24,670) and enforcement files ('ILLEGAL ESTABLISHMENT OPERATION'), left
+  out by name (`HOU_NOT_FOOD_RE`); only the new system's visits ship
+  ('Routine', 'Re-inspection', 'Complaint', 'Change of Ownership', from
+  2026-11-17): the visits migrated from the old system ('Routine
+  Inspection (001)' ...) carry an EMPTY checklist, their findings are the
+  stored `hou_` rows. No score is published (hazardScore reads 0 on visits
+  citing 13 items), so risk is 100 - 5P - 2PF - C over the department's own
+  severities, as the old reader computed it. criticalInfractionCount is 0
+  on visits citing Priority items (`'count_fields': ()`), so an empty
+  checklist is clean only with a hazardScore of 0 and no re-inspection
+  within 14 days (`empty_needs_zero_score`). **The place**: `_hou_place`
+  (the config's `place_fn`) gives a row the old reader's name, street and
+  town (always 'Houston') and, where its `_kkm_key` is a stored place's,
+  that place's spelling (`data/houston_places.json`, 19,190 of 20,065
+  stored places; under `HOU_PLACES_MIN` stops the group). The API answers
+  5,000 places a town, so Houston's table was built with `scripts/
+  place_table.py --bbox` (the box read in 0.05-degree cells); a place with
+  no pin was not in it and ships under the portal's spelling, and the
+  Saturday merge folds such pairs once both feeds hold one visit
+  (`SUCCESSORS`). **The visit**: `'supersedes': 'hou_'` (the Hedgerow
+  reader passes it on like the MHD one). A point published with under four
+  decimals (`coord_min_decimals`: 3,200 rows round to a kilometre) ships
+  no pin, or it would replace a stored one; the geocoder places it. Tests:
+  `python3 -m unittest tests.test_houston_portal`.
 - **Austin's addresses carry the state and ZIP since about December 2026;
   the id is the street and town without them.** The dataset (`ecmv-9xxi`, a
   rolling three years: 19,991 visits at 6,432 facilities on 2026-12-18) was
@@ -2895,7 +3071,12 @@ read yet. The ones worth building next:
   `austin` and `austinportal` in the same period: the dataset's rows would
   come back as second copies. A history chunk of such a tenant (an
   `until_date`) reads known days again (`_drop_known` is off for it: the
-  known copy is the one to replace); a weekly run skips them as usual.
+  known copy is the one to replace); a weekly run skips them as usual. A
+  place the portal spells differently from the dataset gets a record of its
+  own; the weekly merge folds the pair into the portal's record once the two
+  share a visit (`SUCCESSORS` in `scripts/duplicate_places.py`, the "One
+  restaurant, one record" invariant), so an older chunk's new pairs fold the
+  next Saturday.
   **The lines**: 'NN: <Food Code or 25 TAC 228 section> <the department's
   sentence for the citation, the inspector's words written into it or
   after it> Corrective Actions: [CORRECTIVE ACTION] <the standard
@@ -2913,7 +3094,14 @@ read yet. The ones worth building next:
   own words can read as sewage or a rodent. The last two sewage wordings
   shipped as printed until 2026-12-25: the regex never fired on them, but
   Jev read them as sewage seen, and twelve places held an F for a leak under
-  a sink (found by sampling the F's of the first history loads: 12 of 143).
+  a sink (found by sampling the F's of the first history loads: 12 of 143). A third
+  shape turned up when the rest of the year loaded (2026-12-26, three more
+  false F's): some inspectors' copy of the sentence reads "sewage/leaking
+  dirty water", "sewage or leaking dirty water" or "sewage / dirty water"
+  and is printed over a leak under a sink; the slash form ships as
+  "(leaking) dirty water", and the sentence's second half ("and sewage
+  system was not constructed ...") as "as the law requires" wherever it
+  follows typed-in words.
   **After a first load of a source with stock sentences, sample its F's and
   read the line that made each.** Stored rows were healed with
   `scripts/aph_sewage_heal.py` on a history export of the source
@@ -2950,7 +3138,20 @@ read yet. The ones worth building next:
   must stop is capped at 65 with `results` 'Closed' (`APH_CLOSED_RE`); a
   warning of what may happen, a condition ("if", "failure to") or a lifted
   suspension is not one (`APH_NOT_CLOSED_RE`), nor a closure for a fire or
-  building work with no pest or sewage in the comments. Only a tenant with
+  building work with no pest or sewage in the comments. **The order must
+  stop the place, not one thing in it** (2026-12-26: five of the first seven
+  comment closures were false and stood as F's for half a day at places the
+  department scored 75 to 93): "Establishment must cease using the walk-in
+  cooler until it has been repaired", "must cease reduced oxygen packaging
+  of Swordfish", "must cease using unpasteurized eggs", "must cease food
+  preparation due to no kitchen facilities" (a hotel's self-service
+  breakfast) and "Establishment was closed for service but prepping during
+  time of inspection" are not closures. "Must cease" counts only with
+  operations, operating or service after it, "must close" only as an order
+  of its own, "is / was closed" only by someone, due to something or until
+  it is approved, cleared or re-inspected. **After any load that turns a
+  closure rule on, list the visits it closed (stored `results` 'Closed')
+  and read each beside the department's score.** Only a tenant with
   a reader ships its comments (Austin alone so far): every other
   MyHealthDepartment tenant's "Additional Comments" are still read for the
   reopening verdict only. To add a tenant, sample its comments first (the
@@ -3548,7 +3749,74 @@ read yet. The ones worth building next:
   the compact field `tc`: 1). It errs toward the F: a live word, droppings,
   un-negated "activity", sewage, or a flagged line naming no pest at all (a
   failing septic system read as minor before the last check) stay F.
-  `src/grading.js` mirrors it. (2) Fort Worth and Frisco are `tx-demerit`
+  `src/grading.js` mirrors it. **A live word the inspector denies is not a
+  live word** (2026-12-27; the "Grade them a C" side of the owner's decision
+  card "Stop a 'no live pests seen' remark from forcing an F?"): "2 dead
+  cockroaches on a glue board. No live activity observed." was an F and the
+  same finding without its second sentence a C; 146 of 26,905 F's rested on
+  nothing else (read-only count over the 2026-12-25 grades export; 101 in
+  California, 95 with a department score of 90+; every one read by hand).
+  `_pest_word_denied`: a denial counts only in the word's own sentence and
+  ON the word ("no" / "none" / "without" / "free of" before it; "not" only
+  on a verb of seeing; "... was not observed" after it); "and", "but",
+  "other than" and a comma that opens a new clause end it; "except ..."
+  after the word and a denial of the denial ("none of the traps were free
+  of live roaches") undo it; "NO LESS THAN 20 LIVE ROACHES" (Suffolk
+  County) is a count; there is no "prevent" exemption (the stock "at a
+  frequency that prevents ..." sentence precedes real droppings); and
+  between the denial and a live-evidence word only the words such remarks
+  are made of may stand (`PEST_DENIAL_GAP_RE`: every gap in the 142 counted
+  findings fits), so "No screens on the windows allowing live roaches in"
+  denies nothing. Add a word to that list only with a stored finding that
+  needs it.
+  `_found_only_dead_or_trapped` then keeps the F unless what the line
+  reports found is dead or trapped pests alone: a dead or trap word outside
+  the denial, no eggs, chewing or pellets, no pest seen or counted in a
+  sentence without such a word (list items take their header's). The guards
+  run only where a denial would lift the F, so the rule only ever adds
+  minor lines (`tests/test_grading_rules.py` `PestDenialTests`: the 142
+  stored F's it turns into C's, 17 more lines read while the stored grades
+  were moved, the 4 it leaves and the 11 findings looser versions softened
+  are `tests/fixtures/pest_denials.json`, which `node tests/test_grading.mjs`
+  reads too). A refresh keeps a stored text F it does not re-read, so stored
+  rows move only with `scripts/pest_denial_regrade.py` (grades export in; a
+  guarded seed, `moved.csv` and `undo.sql.gz` out; `python3 -m unittest
+  tests.test_pest_denial_regrade`). **Loaded 2026-12-27**
+  (`data/d1_seed_2026-12-27_pest_denials.sql.gz`, from the export taken
+  after that Sunday's weekly refresh): 142 stored F's became C's, every one
+  read by hand on its current visit; no blended score moved. A row whose
+  stored text may be cut (20 lines, or a line of exactly 400 characters:
+  before 2026-12-09 the database kept 400 a line) keeps the F unless the
+  whole line is on hand, three ways: `--recover-cut` reads it from the Jev
+  cache (a cached text that starts with the cut line and is not itself at
+  the readers' old 500 or 600 limit; 10 rows), `--whole-lines FILE`
+  ({restaurant id: [lines]}) takes lines read again from the department's
+  own record, matched within that restaurant only and with people's names
+  taken out (13 rows: Santa Clara and Boulder open data, Napa report pages,
+  Pima's portal), and a one-day refresh re-reads the visit (Pennsylvania,
+  Plano; a same-day re-read rewrites the restaurant row only where its
+  source URL is unchanged). Two rows were still held at the load (Placer
+  and Washington County OR, their days queued); one keeps its F on its
+  whole text (House Of Bagels, San Jose: the advice sentence "If
+  cockroaches are observed, contact pest control" trips the pest-seen
+  guard; known, not changed). `--cut-reference EXPORT` names an export
+  taken before the names cleanups of 2026-12-27 (PRs 415 and 421), which
+  rewrote stored lines that named someone: a cut line is then no longer
+  exactly 400 long and would read as whole (14 lines), so any line that is
+  that export's cut line rewritten still counts as cut. Any later cleanup
+  that rewrites stored lines needs the same guard. **Before loading a seed
+  that moves stored letters, wait out any refresh that checked out main
+  before the rule merged** (the jobs API's "Checkout repository" time): the
+  restaurant upsert rewrites a re-read visit's row when its own letter is F
+  and the stored one is not, so the seed would be undone and followers
+  e-mailed each way (that Sunday's weekly run made two new F's of this kind,
+  both in the 142). A stored grade that moves e-mails its followers both
+  ways: load that seed once, never to try it. Not changed, known: Vermont's
+  code title "... prevented
+  from entering, living, or breeding ..." makes a lone dead mouse an F at
+  two places, and "one cockroach on the shelf, two dead on the floor" with
+  no live word was minor before this rule and still is.
+  (2) Fort Worth and Frisco are `tx-demerit`
   with `tiers: 'tx-form'`: the city's demerit total is the score and the
   form item number gives each line its tier; keyword scoring made 15% of
   Fort Worth F's. (3) An agency verdict caps the inspection:
@@ -7720,6 +7988,121 @@ read yet. The ones worth building next:
   establishments listed, 136 routine reports, 86 shipped (A 82, B 4; 14
   school kitchens), none unread. Tests: `tests/test_alaska_dec.py` (rows
   and reports in the site's layout, made-up places and people).
+- **Nebraska's state reports are images: they are read by the form's
+  layout, and a report ships only when the findings read number its own
+  totals table.** `fetch_nebraska_ag` (`NDA_`, group 'Nebraska Dept of
+  Agriculture', slugs `nebraskaag` / `nebraskastate`, Wednesdays,
+  2026-12-28). The Department of Agriculture inspects every retail food
+  business outside Douglas, Lancaster and Hall / Hamilton / Merrick
+  counties (Omaha, Lincoln and Grand Island have their own sources) and a
+  few stores inside them, and posts each report in an OnBase public viewer
+  (`ecmp.nebraska.gov/agr-fspav/`, no robots.txt, the honest `NDA_UA`). Its
+  JSON search (`_nda_search`: `POST api/CustomQuery/KeywordSearch`, query
+  711, keyword 1333 = the inspection date with `KeywordOperator` '>=' and
+  '<=') lists date, firm name, owner, street and town, about 420 rows a
+  month statewide, read a week at a time, the newest week first; columns
+  are found by heading and the OWNER COLUMN IS NEVER READ (often a
+  person). A row's document (`GET api/Document/<id>/`, the id is a token
+  that differs per search) is a PDF of ONE IMAGE A PAGE, 1700 x 2200, with
+  no text layer: the listed dead end of 2026-12-24 ("scans"). It is a
+  printed form, not handwriting, so `_nda_scan` reads its STRUCTURE from
+  pixels and only then its words (Pillow plus the tesseract program, which
+  `refresh-data.yml` and `source-qa.yml` install only for a run whose
+  cities name `nebraska`; without them the group reports itself skipped):
+  - each item of the form has four answer circles (Y, N, N/O, N/A), one
+    filled. The filled marks (`_nda_dots`: solid dark blobs in the right
+    22%) are counted: 55 on the form numbered like the 2013 FDA form (item
+    55 'Other violations'; every sampled report through November 2025) and 56 on the
+    one numbered like the 2017 form (both in December 2025, every report
+    from January 2026). Mark k is item k, so no word is read to number an
+    item. Another count, or a mark outside the four columns
+    (`_nda_statuses`), is not a form the reader knows (the 2021 layouts)
+    and the report is not read;
+  - what was cited sits in gray boxes under an item's row (`_nda_bands`:
+    rows with no white from margin to margin). Each box is cut out and
+    read on its own: read with the whole page, tesseract dropped lines
+    inside the gray. A box belongs to the item whose mark is the last
+    above it. A box split by the page break is white at the foot of the
+    first page, which is read too and counts only when it opens on a code
+    section and the next page's box does not;
+  - a box holds one finding or several, each '<code section> <the
+    inspector's words> - (R) - (COS) - (Core|PF|P)' (`_nda_chunks`): a
+    finding ends at its tier mark, and a line that opens on a code section
+    (Food Code or the Nebraska Pure Food Act's '81-2,272.01') starts the
+    next. The Food Code's own '(Pf)' inside a sentence is not a mark: a
+    mark follows a dash. 'Comment: ...' boxes are the inspector's notes on
+    an item;
+  - the last page prints a totals table (Priority / Priority Foundation /
+    Core / Total, each with corrected on site and repeat). **Every report
+    is checked against it** (`_nda_parse`, `_nda_totals`): each column
+    must add up to its total (one row the reader lost is the total less
+    the others), and the findings read must number exactly its priority,
+    priority foundation and core counts. The form cuts a mark at the
+    box's edge now and then ('- (P'): such a finding takes the one tier the
+    table still misses; with two tiers open, more findings than the table
+    or fewer, the report is NOT READ: logged and counted, never guessed,
+    never held (it would read the same next week). The table's ruled
+    lines are erased before it is read (`_nda_unrule`: dark runs of 40+
+    px across or down; with them a cell border read as '|' or ')' and one
+    report in eight failed the check), and a zero that still reads '6)' or
+    'O' counts as zero only because the sums must then agree. Two rare
+    layouts are handled: a 1703 x 2201 page with a box drawn round every
+    header field (the header is unruled too) and 850 x 1100 half-size
+    pages (doubled first; the one sampled still failed its totals and
+    stayed unread). Measured before shipping on 308 reports, 14 a month
+    from January 2025 to October 2026: 305 records, 2 rows with no street
+    left out, 1 unread, 0.6 s a report on four threads.
+  The header gives the date (it must be the listed day), the purpose and
+  the ZIP; nothing else of it is kept. 'Regular' ships as Routine;
+  'FOLLOW-UP' ships as `inspection_type` 'Follow-up' with its own findings
+  (`source_id` + '_f'), which the sitewide rule keeps from lifting a
+  grade; any other purpose ships nothing. The firm number, owner,
+  corporation, telephone, e-mail, inspector and person in charge are never
+  parsed out: the additional comments ship only up to the 'Person in
+  Charge' label, and when that label did not read nothing of the foot
+  ships. Inspectors type staff names and their training certificate
+  numbers into the remarks ("<first name> has taken manager ServSafe
+  Cert: <number>"): `_nda_words` puts 'Staff' for a first name that opens
+  a sentence and goes on with something a person does (`NDA_LEAD_NAME_RE`,
+  the Census first names decide; the sitewide scrub wants a role or a
+  speech verb beside a lone first name and left 2 in 305 reports) and
+  drops a certificate or verification number (`NDA_CERT_NO_RE`); the
+  sitewide scrub then runs as for every source. Towns that are also first
+  names (Lincoln, Columbus, David City, Wilber) stay. Name, street and town are the listing's own text (capitals:
+  `_dvs_case`, 'X, THE', `NDA_TOWNS` for 'S SIOUX CITY' and 'MC COOK'); a
+  row with no street ships nothing. No score is published: each item once
+  at its worst printed tier, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SCORE_SOURCES`; never re-tiered). A line is 'NN: <code>
+  <the inspector's words>' plus "Corrected on site." / "Repeat
+  violation." from the marks (an item's form title when a box has a code
+  and no words, the pest and sewage items in the registered wording);
+  item comments, 'Placed off sale: ...' and the additional comments are
+  notes. Closure words in the inspector's text ("has agreed to stay
+  closed", "asked to voluntarily close") cap the visit at 65 with result
+  'Closed', by the reader's own rule (`NDA_CLOSED_RE`, `_nda_closed`,
+  sentence by sentence): the shared 'remain closed' pattern made closures
+  of two sampled reports that said dumpster lids and the back door must
+  remain closed, so a sentence about lids, doors, containers or a
+  conditional ("if ...", "failure to ...") is never one. The Food Code
+  sentence these reports print for 5-403.12 ("... other non-sewage
+  liquids shall be drained from point of discharge ...") read as sewage
+  to the sitewide regex and would have been an F on 2 of the 305 whenever
+  Jev's budget ran out: `SEWAGE_ISSUE_RE` no longer takes "non-sewage" /
+  "nonsewage" for sewage, for every source (`src/grading.js` too; Jev had
+  called 390 of the 392 such lines in its caches "conditions only"; tests
+  in `tests/test_grading_rules.py` and `tests/test_grading.mjs`). Words come from an
+  image, so a letter can be wrong ("Asign" for "A sign", "2110°F" for
+  "≥110°F"): the counts are what the totals check guards, and the card
+  links the state's viewer. `source_id` is 'nda_' + the place's id + the
+  day (never the firm number, which is read from the image). `metro` '',
+  no point (geocoded). Every run re-reads `NDA_REREAD_DAYS` (21: reports
+  reach the viewer one to two weeks after the visit); history from
+  `NDA_HISTORY_START` (2025-01-01), `NDA_WORKERS` 4, about a second a
+  report. An image-reading source like this one is how the other
+  scan-only departments in `docs/coverage-dead-ends.md` could be read, but
+  only where the form prints something to check the read against. Tests:
+  `tests/test_nebraska_ag.py` (made-up places; the image tests draw a
+  three-page report and need Pillow, which `pipeline-tests.yml` installs).
 - **Kitsap County WA posts every inspection on a public page per
   establishment; its score is Washington's points divided by four, and
   the site ships the points.** `fetch_kitsap` (`KIT_`, group 'Kitsap
@@ -9732,6 +10115,65 @@ read yet. The ones worth building next:
   read: 207 inspections, A 168, B 38, C 1. Smoke and vape shops, pharmacies
   and dollar stores go by `SGN_EXCLUDED_NAME_RE` in both. Tests:
   `tests/test_rowlett_nacogdoches.py`.
+- **Weatherford TX is read from the city's GovBuilt permit site**
+  (`fetch_weatherford`, `WFD_`, group 'Weatherford TX', slug
+  `weatherford`, metro 'DFW', Sundays, 2026-12-28). Two public JSON answers
+  asked with `X-Requested-With: XMLHttpRequest`: the Food Establishment
+  Operating Licenses (`PublicReport/GetAllContentToolModels`, `Start` is a
+  1-based PAGE number, 200 a page; 2,602 licenses, 1,980 of them
+  'Histo-License' rows imported in 2024) and each license's inspections
+  (`GetCaseOrLicenseInspectionsByCaseIdOrLicenseId`: date, score, the
+  inspector's notes as HTML; visits since 2022). **The license rows also
+  carry the applicant's name and phone: `_wfd_licenses` keeps neither.**
+  robots.txt is Cloudflare's managed file (named AI crawlers turned away),
+  read as DineScores under the 2026-12-24 rule; a 403, 429 or non-JSON page
+  stops the run. One place holds several licenses spelled differently
+  ("Papa John's" at '1314 S Main St 104 104', "Papa Johns" at '1314 S MAIN
+  ST'; LongHorn at '325 E I-20' and '325 E INTERSTATE 20'): licenses are
+  grouped by house number and the name's first word (`_wfd_place_key`), the
+  license with the newest visit gives the spelling, and a visit filed under
+  two licenses ships once. The score is the Texas form's 0-100, shipped as
+  is. Words in the score box ('Unscored', 'Pass', 'Final CO Health',
+  'Follow-up inspection' ...) ship nothing, nor do permit visits whose notes
+  open 'Health Review', 'Certificate of Occupancy' or 'Remodel Inspection'
+  (`WFD_PERMIT_VISIT_RE`: plan reviews and pre-opening visits, 100 nearly
+  always); a visit whose notes say the city closed the place for a health
+  reason is an F (`_wfd_closed`; not a gas leak, fire or remodel). Notes
+  ship in full as note lines, less the attachment pointer and bare visit
+  labels ('Courtesy and Complaint Investigation' types the visit). Hotels,
+  dollar stores, pharmacies and the jail go by name as in the other Texas
+  score sources. A weekly run reads the licenses that are not Expired,
+  Withdrawn or Denied plus those changed since 30 days before the window
+  (about 1.4 s a license); a backfill window, or a run in a month's first
+  week, reads all of them (about an hour), which catches a seasonal stand
+  inspected on an expired license. `source_url` is the permit site's
+  license search by street (`SEARCH_PREFIXES` in `src/officialLink.js`).
+  A visit whose note only names a concession stand (a school district's
+  ball-field stands are inspected under the school's license) ships nothing
+  (`WFD_CONCESSION_RE`). First read (2026-12-27, all 2,602 licenses): 1,320
+  inspections of 293 places, 2022-01-03 to 2026-12-20 (A 250, B 42, C 1 on
+  the blend); only 7 visits carry notes (most bodies are the attachment
+  pointer or a label); one closure (Papa John's, 2025-03-10, no hot water).
+  Tests: `tests/test_weatherford.py`.
+- **Pearland TX is the city's results list on its GIS host, letters
+  only** (`fetch_pearland`, `PRL_`, group 'Pearland TX', slug `pearland`,
+  Sundays, 2026-12-28). gis.pearlandtx.gov/Web/RestaurantOpenData (no
+  robots.txt; www.pearlandtx.gov is behind Akamai), 20 rows a page, newest
+  first with `sortOrder=date_desc`, each row a place's latest visit: name,
+  street, the posted letter, the date and a report PDF named for the
+  permit. The PDFs are never read: a sample of 20 found 7 missing and every
+  other one an older visit than the row's. The city's bands (A 92-100, B
+  84-91, C 76-83, a number at 75 or below) are not DineScores', so a
+  letter ships at the middle of DineScores' band for the same letter
+  (`PRL_LETTER_SCORE` 95 / 85 / 75, the owner's 2026-12-12 rule for
+  letter-only sources) and a place keeps the city's letter; a number ships
+  as itself, a closure word is an F, anything else raises. Every run reads
+  all 25 pages (`_prl_rows`, `PRL_PAUSE` apart) through `_citytbl_fetch`
+  (now taking `read_rows`, `name_fn` and `url_fn`), so history builds week by
+  week. `source_url` is the list searched for the place's name
+  (`SEARCH_PREFIXES`). 2026-12-27: 495 rows, 473 shipped (A 432, B 36, C 5),
+  newest 2026-09-18, so the source shows as posting late. Tests:
+  `tests/test_pearland.py`.
 - **Burleson TX is an Inspect2Go portal with no date filter; the city's
   score ships and the report's comments table gives the lines.**
   `fetch_burleson` (`BUR_`, group 'Burleson TX', slug `burleson`, Sundays,

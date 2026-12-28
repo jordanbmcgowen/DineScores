@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""People's names come out of inspectors' findings (CLAUDE.md "People's
+names"; dinescores_pipeline.py PEOPLE'S NAMES). Every name below is made up.
+
+    python3 -m unittest tests.test_unname_people -v
+"""
+import gzip
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+sys.path.insert(0, REPO)
+sys.path.insert(0, os.path.join(REPO, 'scripts'))
+
+import dinescores_pipeline as dp  # noqa: E402
+import jev_reader as jr           # noqa: E402
+
+# (stored line, the line shipped)
+TAKEN_OUT = [
+    ('PIC Marisol stated the cooler was repaired yesterday.', 'PIC stated the cooler was repaired yesterday.'),
+    ('Spoke with Marisol about handwashing.', 'Spoke with staff about handwashing.'),
+    ('Marisol stated the dish machine is serviced weekly.', 'Staff stated the dish machine is serviced weekly.'),
+    ('Food manager certificate for Daniel Okafor expired in May.',
+     'Food manager certificate for staff expired in May.'),
+    ('Owner, Teodoro, was informed of the correction.', 'Owner was informed of the correction.'),
+    ('Inspection conducted by EHS Priya Ramaswamy.', 'Inspection conducted by EHS.'),
+    ('Discussed date marking with manager Kwame Mensah.', 'Discussed date marking with manager.'),
+    ('Ms. Okonkwo stated the sanitizer was mixed this morning.',
+     'Staff stated the sanitizer was mixed this morning.'),
+    ('Food handler cards missing for employees: Ana G, Rosa H and Lena P.',
+     'Food handler cards missing for employees: [name], [name] and [name].'),
+    ('Contact dkowalczyk@county.gov to schedule the follow-up.', 'Contact [email] to schedule the follow-up.'),
+    ('PIC Mark stated the hood was cleaned.', 'PIC stated the hood was cleaned.'),
+    ('Fire Chief Ana Lopez stated the hood system was tagged.', 'Fire Chief stated the hood system was tagged.'),
+    # a list loses every name, the last one first
+    ('Training not available for employees. Graciela, Ruth L, Teodoro hired over 60 days ago.',
+     'Training not available for employees. Staff hired over 60 days ago.'),
+    # a list longer than the passes, and its first entry after 'for'
+    ('No proof of training for Graciela, Marisol, Teodoro, Lucinda, Rosalba, Herminia, Eustacia, '
+     'Florinda, Clotilde, Benita, Okafor hired more than 60 days ago.',
+     'No proof of training for staff hired more than 60 days ago.'),
+    ('Training expired for Marisol Okafor, Teodoro K, and Lucinda Mensah.',
+     'Training expired for [name], [name], and [name].'),
+]
+
+# firms, brands, places, equipment and words: never touched
+KEPT = [
+    'Garland Oven door gasket is torn.',
+    'Bain Marie holding chili at 120F.',
+    'Hobart dish machine not reaching 160F at the plate.',
+    'Bradford White water heater leaking at the base.',
+    'Lincoln Impinger conveyor oven needs cleaning.',
+    'Jimmy Dean sausage stored on the floor of the walk-in.',
+    'Moved to Santa Ana location; menu unchanged.',
+    'Dr Pepper and Mrs Fields cookies stored under the hand sink.',
+    'PIC Will discard the food and retrain staff.',
+    'Spoke with the person in charge about the hot water.',
+    'Received from Sysco on 12/20; invoices on file.',
+    'Email foodsafety@county.gov with questions.',
+    'Spoke with manager about date marking.',
+    'No hot water at the hand sink. Corrected on site.',
+    'Captain Morgan rum stored above the prep table.',
+    'Spoke with the Fire Marshal about the exit sign.',
+    'Reviewed by the Variance Committee in 2025.',
+    '13: can of Wei Chuan pineapple stored on the floor.',
+    '19: Pad Ka Prao meal contains undercooked egg.',
+    'Observed Chicken, Rice, staff did not wash hands.',
+]
+
+
+class UnnameTests(unittest.TestCase):
+
+    def test_names_come_out(self):
+        for raw, want in TAKEN_OUT:
+            with self.subTest(raw=raw):
+                self.assertEqual(dp.unname_people(raw), want)
+
+    def test_everything_else_stays(self):
+        for raw in KEPT:
+            with self.subTest(raw=raw):
+                self.assertEqual(dp.unname_people(raw), raw)
+
+    def test_twice_changes_nothing_more(self):
+        for raw, _ in TAKEN_OUT:
+            once = dp.unname_people(raw)
+            self.assertEqual(dp.unname_people(once), once)
+
+    def test_no_grade_moves(self):
+        # the text rules that cap a grade read a line the same without its names
+        lines = [
+            'PIC Marisol stated she saw live roaches behind the fryer last week.',
+            'Observed live cockroaches; spoke with Marisol about pest control.',
+            'Sewage backup in the kitchen floor drain; owner Teodoro notified.',
+            'Establishment closed by EHS Priya Ramaswamy for no hot water.',
+        ] + [raw for raw, _ in TAKEN_OUT]
+        for raw in lines:
+            new = dp.unname_people(raw)
+            with self.subTest(raw=raw):
+                self.assertEqual(dp.regex_text_cap(new), dp.regex_text_cap(raw))
+                self.assertEqual(dp.has_active_pest_or_sewage(new), dp.has_active_pest_or_sewage(raw))
+                self.assertEqual(bool(dp.note_hazard_text(new)), bool(dp.note_hazard_text(raw)))
+
+    def test_not_text(self):
+        for v in (None, '', 42, 'no capitals here'):
+            self.assertEqual(dp.unname_people(v), v)
+
+
+class RecordTests(unittest.TestCase):
+
+    def setUp(self):
+        jr.TEXT_ALIASES.clear()
+
+    def tearDown(self):
+        jr.TEXT_ALIASES.clear()
+
+    def test_records_and_jev_aliases(self):
+        raw = 'PIC Marisol stated the cooler was repaired yesterday.'
+        recs = [{'source': 'Test County', 'violations': [
+            ('temperature', 'core', raw),
+            ['general', 'note-core', 'No soap at the hand sink.'],
+            {'description': 'Spoke with Marisol about handwashing.'},
+        ], '_jev': {'summaries': [{'text': 'Repair', 'verbatim': raw}]}}]
+        self.assertEqual(dp.unname_records(recs), 2)
+        v = recs[0]['violations']
+        self.assertEqual(v[0], ('temperature', 'core', 'PIC stated the cooler was repaired yesterday.'))
+        self.assertIsInstance(v[0], tuple)
+        self.assertEqual(v[1], ['general', 'note-core', 'No soap at the hand sink.'])
+        self.assertEqual(v[2]['description'], 'Spoke with staff about handwashing.')
+        self.assertEqual(recs[0]['_jev']['summaries'][0]['verbatim'], 'PIC stated the cooler was repaired yesterday.')
+        self.assertEqual(jr.TEXT_ALIASES[jr.normalize_text(v[0][2])], jr.normalize_text(raw))
+
+    def test_jev_keeps_an_answer_read_with_the_name(self):
+        raw = 'PIC Marisol stated she saw live roaches behind the fryer last week.'
+        new = dp.unname_people(raw)
+        self.assertNotEqual(new, raw)
+        client = jr.JevClient(api_key='sk-test', open_fn=lambda req, timeout: self.fail('no request'),
+                              sleep_fn=lambda s: None)
+        cache = jr.JudgmentCache(tempfile.mkdtemp())
+        old_key = jr.judgment_key(jr.normalize_text(raw), jr.QUESTION_SET_VERSION, client.model)
+        answers = {q: {'c': c, 'p': 0.9} for q, c in (('category', 'pest_control'), ('hazard', 'vermin_observed'),
+                                                      ('summary', jr.SUMMARY_NO_MATCH))}
+        cache._mem[old_key] = {'k': old_key, 'm': client.model, 'q': jr.QUESTION_SET_VERSION,
+                               't': jr.normalize_text(raw), 'n': list(jr.QUESTIONS), 'a': answers}
+        reader = jr.JevReader(mode='decide', client=client, cache=cache)
+        reader._cache_loaded = True
+        jr.alias_text(new, raw)
+        res = reader.judge_texts([new])
+        self.assertEqual(res[jr.normalize_text(new)]['hazard']['choice'], 'vermin_observed')
+        self.assertEqual(reader.stats['lines_unnamed_alias'], 1)
+        # stored again under the text without the name, and only that text
+        path = reader.flush_cache('test')
+        with gzip.open(path, 'rt', encoding='utf-8') as fh:
+            stored = [json.loads(line) for line in fh if line.strip()]
+        self.assertEqual([r['t'] for r in stored], [jr.normalize_text(new)])
+        self.assertNotIn('Marisol', json.dumps(stored))
+
+    def test_summaries_in_data_js_and_d1(self):
+        items = [{'text': 'Spoke with Marisol', 'verbatim': 'Spoke with Marisol about handwashing.'}, 'x']
+        self.assertEqual(dp.unname_summaries(items), 2)
+        self.assertEqual(items[0]['verbatim'], 'Spoke with staff about handwashing.')
+
+
+class StoredRowTests(unittest.TestCase):
+
+    def test_seed_rows(self):
+        import unname_d1
+        import d1_apply
+        raw = json.dumps([['temperature', 'core', "PIC Marisol stated the cooler's door was repaired; ok."],
+                          ['general', 'core', 'No soap.']])
+        new, n = unname_d1.unname_lines(raw, dp.unname_people)
+        self.assertEqual(n, 1)
+        self.assertEqual(new[0][2], "PIC stated the cooler's door was repaired; ok.")
+        self.assertEqual(unname_d1.unname_lines(json.dumps([['a', 'b', 'No soap.']]), dp.unname_people), (None, 0))
+        self.assertEqual(unname_d1.unname_lines('not json', dp.unname_people), (None, 0))
+        sql = (f"UPDATE inspections SET violations = {unname_d1.sql_json(new)} "
+               f"WHERE id = {unname_d1.sql_quote('a1')} AND length(violations) = {len(raw)};\n")
+        self.assertNotIn('Marisol', sql)
+        self.assertEqual(len(d1_apply.split_statements(sql)), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

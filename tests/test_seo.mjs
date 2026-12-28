@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage, safeHref } from '../functions/_lib/seo.js';
-import { handleGet as restaurantGet, onRequestGet as restaurantRequest, renderRestaurant, nearbyRestaurants, nearbyCells, NEARBY_CELL_SQL, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT, townStats, townComparison } from '../functions/restaurant/[slug].js';
+import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage, safeHref, gradeWords } from '../functions/_lib/seo.js';
+import { handleGet as restaurantGet, onRequestGet as restaurantRequest, renderRestaurant, nearbyRestaurants, nearbyCells, NEARBY_CELL_SQL, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT, townStats, townComparison, whyFHtml } from '../functions/restaurant/[slug].js';
 import { DatabaseSync } from 'node:sqlite';
 import { handleGet as sitemapGet, onRequestGet as sitemapRequest, renderSitemap, shardEnd } from '../functions/sitemaps/[file].js';
 import { retryRead, DB_RETRY_WAITS_MS } from '../functions/api/_utils.js';
@@ -55,7 +55,9 @@ await test('slugify and display names', () => {
   assert.equal(slugify('St. Louis'), 'st-louis');
   assert.equal(slugify('Cañon City'), 'canon-city');
   assert.equal(slugify('A & W'), 'a-and-w');
-  assert.equal(displayName("Mcdonald'S Restaurant"), "Mcdonald's Restaurant");
+  assert.equal(displayName("Mcdonald'S Restaurant"), "McDonald's Restaurant");
+  // The slug is lower-cased, so tidying a name never moves its URL
+  assert.equal(restaurantPath('0123456789abcdef', 'Smokey Joe Bbq Llc'), '/restaurant/smokey-joe-bbq-llc-0123456789abcdef');
   assert.equal(restaurantPath('0123456789abcdef', "Joe'S Grill"), '/restaurant/joes-grill-0123456789abcdef');
   assert.equal(restaurantPath('0123456789abcdef', '***'), '/restaurant/0123456789abcdef');
 });
@@ -1014,6 +1016,28 @@ await test('restaurant page: more in the city: the city page, its closures and a
   // A town with no city page: its state's page; no closures link
   const lone = renderRestaurant(clean, [], null, [], [], [], null);
   assert.ok(lone.includes('href="/inspections/tx/"') && !lone.includes('/closures/tx/dallas/'));
+});
+
+await test('restaurant page: an F says why under the grade, and drops a band its score is outside', () => {
+  assert.equal(gradeWords('F', 65), 'F (Avoid, below 70)');
+  assert.equal(gradeWords('F', 93), 'F (Avoid)');
+  assert.equal(gradeWords('C', 92), 'C (Warning)');
+  assert.equal(gradeWords('A', 96), 'A (Safe, 90-100)');
+  assert.equal(gradeWords('B', null), 'B (Caution, 80-89)');
+  // Mali Thai Kitchen, Dallas: roaches at a 93
+  const row = { ...ROW, risk_score: 93, weighted_score: 94, vetted_grade: 'F',
+    summaries: JSON.stringify([{ text: 'Roaches found', verbatim: '38: OBSERVED ROACHES IN THE KITCHEN', severity: 'CRITICAL' }]) };
+  const page = renderRestaurant(row, [{ inspection_date: row.inspection_date, risk_score: 93, results: '', violations: '[]' }], null);
+  const hero = page.slice(page.indexOf('<div class="card hero">'), page.indexOf('<div class="acts">'));
+  assert.ok(hero.includes('<strong>Why an F:</strong> Live pests or droppings recorded. That makes the grade an F whatever the score.'), hero);
+  assert.ok(page.includes('DineScores grade <strong>F (Avoid)</strong>') && !page.includes('despite the score'));
+  // a closure in the latest day's result, a latest inspection under 70, nothing named
+  assert.ok(whyFHtml('F', 88, { code: 'closure', text: 'Closure recorded at its latest inspection' }).includes('Closure recorded at its latest inspection. That makes'));
+  assert.ok(whyFHtml('F', 74, { code: 'low', text: 'Latest inspection scored 62' }).includes('Latest inspection scored 62. A latest inspection under 70 makes the grade an F whatever the blend.'));
+  const none = whyFHtml('F', 91, null);
+  assert.ok(none.includes('href="#findings"') && none.includes('whatever the score'), 'the rule, not a guess');
+  assert.equal(whyFHtml('F', 62, null), '', 'an F under 70 needs no word');
+  assert.equal(whyFHtml('C', 92, null), '');
 });
 
 console.log(`test_seo: ${passed} passed`);

@@ -4,6 +4,7 @@ import { facilityKindLabel } from '../facilityKind.js';
 import { fetchSearchFromApi } from '../api.js';
 import { matchAreas, namesArea } from '../areaSearch.js';
 import { rankMatches, nearbyBbox, formatMiles } from '../searchRank.js';
+import { displayName } from '../displayName.js';
 
 const MAX_RESTAURANTS = 8;
 const API_LIMIT = 25;
@@ -51,9 +52,11 @@ export default function SearchBar({
   // Cities (with their state), metros and places, nearest the map first.
   // Places also match on their aliases and on any word ("water" →
   // WaterColor, WaterSound; "30a" → the corridor).
+  // (on the deferred query, as the restaurants are: scanning every city on
+  // each keystroke held the key press up to a quarter second on a phone)
   const areaItems = useMemo(
-    () => (areas ? matchAreas(q, areas, rankOrigin) : []),
-    [q, areas, rankOrigin]);
+    () => (areas ? matchAreas(scanQ, areas, rankOrigin) : []),
+    [scanQ, areas, rankOrigin]);
 
   // Full-database matches (debounced): the area around the origin first,
   // and the whole country as well so a name with no nearby match is found.
@@ -270,7 +273,7 @@ export default function SearchBar({
                     <GradeLetter grade={item.r.vg} />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block font-bold text-[14px] truncate">{item.r.n}</span>
+                    <span className="block font-bold text-[14px] truncate">{displayName(item.r.n)}</span>
                     <span className="block text-[12px] text-ink-muted truncate">
                       {facilityKindLabel(item.r) ? `${facilityKindLabel(item.r)} · ` : ''}{item.r.a}{item.r.c ? ` · ${item.r.c}` : ''}
                     </span>

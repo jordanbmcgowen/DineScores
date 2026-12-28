@@ -2,6 +2,7 @@
 pests and ants cap the grade at C; live pests, droppings and sewage force
 the F), the Texas form score for Fort Worth and Frisco, and the agencies'
 own verdicts on the older sources. No network."""
+import json
 import os
 import sys
 import unittest
@@ -22,6 +23,9 @@ MINOR = (
     'Observed ants crawling at the warewashing sink',
     'Observed one dead cockroach on floor of pantry. Saw no other signs of pest activity.',
     'Observed a dead cockroach on the floor. A thorough inspection for vermin activity did not reveal any',
+    # a live word the inspector denies is not evidence (2026-12-27; until then
+    # "the test errs toward the F" kept this one)
+    'Observed dead roaches in the trap; no live roaches seen',
 )
 SERIOUS = (
     "Evidence of mice or live mice in establishment's food or non-food areas.",
@@ -33,9 +37,162 @@ SERIOUS = (
     'OSBERVED DEAD AND LIIVE ROACHES',
     'Observed dead pests on shelving. Observed rodent activity below shelves.',
     'There was evidence observed of roach activity(dead insects)',
-    # a negated live word still keeps the F: the test errs toward the F
-    'Observed dead roaches in the trap; no live roaches seen',
 )
+
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'pest_denials.json'),
+          encoding='utf-8') as _f:
+    DENIALS = json.load(_f)
+
+
+def _old_minor(line):
+    """pest_finding_is_minor before the denial rule: any live-evidence word,
+    denied or not, kept the F."""
+    t = dp.LISTED_PEST_TITLE_RE.sub(' ', dp.DEAD_PEST_TITLE_RE.sub(' ', dp.findings_only(line)))
+    if dp.SEWAGE_ISSUE_RE.search(t):
+        return False
+    if not dp.PEST_OTHER_THAN_ANTS_RE.search(t):
+        if dp.PEST_ANTS_RE.search(t):
+            return True
+        if not dp.PEST_GENERIC_RE.search(t):
+            return False
+    if dp.PEST_LIVE_EVIDENCE_RE.search(t) or dp._unnegated_activity(t):
+        return False
+    return bool(dp.PEST_DEAD_OR_TRAPPED_RE.search(t))
+
+
+class PestDenialTests(unittest.TestCase):
+    """A live-evidence word the inspector denies is not evidence: "2 dead
+    cockroaches on a glue board. No live activity observed." is the dead-roach
+    finding, a C. tests/fixtures/pest_denials.json holds the sentences and the
+    stored findings of the 2026-12-27 count; node tests/test_grading.mjs runs
+    the same file through src/grading.js."""
+
+    def test_denied_live_words_cap_at_c(self):
+        for line in DENIALS['units']['minor']:
+            self.assertTrue(dp.pest_finding_is_minor(line), line)
+            self.assertFalse(_old_minor(line), line)                  # each is a line the rule changed
+            self.assertEqual(dp.regex_text_cap(line), 'C', line)
+            self.assertEqual(dp.calculate_vetted_grade(96, line), 'C', line)
+            self.assertEqual(dp.text_cap_of_lines([(line, True)]), 'C', line)
+
+    def test_live_findings_beside_a_denial_keep_the_f(self):
+        for line in DENIALS['units']['serious']:
+            self.assertFalse(dp.pest_finding_is_minor(line), line)
+            self.assertEqual(dp.text_cap_of_lines([(line, True)]), 'F', line)
+
+    def test_the_stored_fs_the_count_found(self):
+        # every line behind one of the 142 F's that rested on a denied word, and
+        # the 17 read while the stored grades were moved (whole text of cut lines)
+        self.assertEqual(len(DENIALS['real']['minor']), 159)
+        for case in DENIALS['real']['minor']:
+            self.assertTrue(dp.pest_finding_is_minor(case['text']), case['text'][:200])
+            self.assertFalse(_old_minor(case['text']), case['text'][:200])
+
+    def test_the_real_findings_that_must_stay_f(self):
+        # four the count turned up (a cockroach not called dead beside two
+        # dead ones, hatched eggs, a mouse seen chewing, egg sacks) and the
+        # eleven that looser versions of the rule softened ("NO LESS THAN 20
+        # LIVE ROACHES", "not in service ... two lives roaches crawl", real
+        # droppings after a stock "prevented" sentence)
+        self.assertEqual(len(DENIALS['real']['serious']), 15)
+        for case in DENIALS['real']['serious']:
+            self.assertFalse(dp.pest_finding_is_minor(case['text']), case['why'])
+            self.assertEqual(dp.text_cap_of_lines([(case['text'], True)]), 'F', case['why'])
+
+    def test_the_rule_only_ever_adds_minor_lines(self):
+        # the guards are read only where a denial would lift the F, so no
+        # line that was minor before stops being minor
+        lines = list(MINOR) + list(SERIOUS) + DENIALS['units']['minor'] + DENIALS['units']['serious'] \
+            + [c['text'] for c in DENIALS['real']['minor'] + DENIALS['real']['serious']]
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'advice_lines.json'),
+                  encoding='utf-8') as f:
+            lines += [c['text'] for c in json.load(f)['cases']]
+        for line in lines:
+            if _old_minor(line):
+                self.assertTrue(dp.pest_finding_is_minor(line), line)
+        # a pest named beside dead ones with no live word was minor, and is
+        for line in ('Observed one cockroach on the shelf and two dead cockroaches on the floor',
+                     'Observed hatched cockroach eggs beside a dead cockroach'):
+            self.assertEqual(dp.pest_finding_is_minor(line), _old_minor(line), line)
+
+    def test_what_a_denial_covers(self):
+        def denied(text, word):
+            at = text.index(word)
+            return dp._pest_word_denied(text, at, at + len(word))
+        for text, word in (
+                ('No live roaches or droppings seen', 'live'),
+                ('No live roaches or droppings seen', 'droppings'),
+                ('No live roaches, droppings, or gnaw marks observed', 'gnaw'),
+                ('Did not observe any live roaches', 'live'),
+                ("Inspector didn't see any droppings", 'droppings'),
+                ('Live activity was not observed', 'Live'),
+                ('The area is free of droppings', 'droppings'),
+                ('dead roaches on monitors (not live pests observed)', 'live'),
+                ('Dead roach. No live roaches', 'live')):
+            self.assertTrue(denied(text, word), text)
+        for text, word in (
+                ('NO LESS THAN 20 LIVE ROACHES WERE OBSERVED', 'LIVE'),          # a count
+                ('No fewer than five live roaches', 'live'),
+                ('Not only dead but live roaches on the board', 'live'),
+                ('unit not in service, two live roaches crawl on it', 'live'),   # "not" on no verb of seeing
+                ('Dead roaches not removed and live roaches seen', 'live'),
+                ('No dead roaches but live roaches under the sink', 'live'),
+                ('No pest control service, mouse droppings on shelf', 'droppings'),
+                ('No pests seen. Live roach under the sink', 'Live'),            # another sentence
+                ('Not all live roaches were removed', 'live'),
+                ('No signs of live rodents other than droppings', 'droppings'),
+                ('No live roaches seen except under the dishwasher', 'live'),    # an exception after it
+                ('no live mice or droppings observed, gnaw marks on boxes', 'gnaw'),
+                ('No screens on the windows allowing live roaches in', 'live'),  # words no denial holds
+                ('did not observe the manager remove the live roach', 'live'),
+                ('None of the traps were free of live roaches', 'live'),         # a denial of a denial
+                ('The kitchen is not without droppings', 'droppings')):
+            self.assertFalse(denied(text, word), text)
+        # the guards ask loosely: there a yes can only keep the F
+        text = 'No live roaches seen in traps'
+        self.assertFalse(dp._pest_word_denied(text, text.index('traps'), len(text)))
+        self.assertTrue(dp._pest_word_denied(text, text.index('traps'), len(text), strict=False))
+
+    def test_frontend_mirror(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'grading.js'),
+                  encoding='utf-8') as f:
+            js = f.read()
+        for name, flags in (('SEWAGE_ISSUE_RE', 'i'), ('PEST_DEAD_OR_TRAPPED_RE', 'i'), ('PEST_LIVE_EVIDENCE_RE', 'i'),
+                            ('PEST_OTHER_THAN_ANTS_RE', 'i'), ('PEST_DENIAL_RE', 'gi'),
+                            ('PEST_DENIAL_PLAIN_RE', 'i'), ('PEST_DENIAL_COUNT_RE', 'i'),
+                            ('PEST_DENIAL_TURN_RE', 'i'), ('PEST_DENIAL_OR_RE', 'i'), ('PEST_DENIAL_VERB_RE', 'i'),
+                            ('PEST_DENIAL_OF_RE', 'i'), ('PEST_DENIAL_DOUBLE_RE', 'i'),
+                            ('PEST_DENIAL_CLOSED_RE', 'i'), ('PEST_DENIAL_EXCEPT_RE', 'i'),
+                            ('PEST_DENIAL_GAP_RE', 'i'),
+                            ('PEST_DENIAL_BARE_RE', 'i'), ('PEST_DENIAL_SEEN_AFTER_RE', 'i'),
+                            ('PEST_DENIED_AFTER_RE', 'i'), ('PEST_SENTENCE_END_RE', ''),
+                            ('PEST_OTHER_EVIDENCE_RE', 'gi'), ('PEST_MODIFIER_RE', 'i'),
+                            ('PEST_SIGHTING_VERB_RE', 'i'), ('PEST_COUNTED_RE', 'i'), ('PEST_LIST_ITEM_RE', '')):
+            self.assertIn(f'const {name} = /' + getattr(dp, name).pattern + f'/{flags};', js, name)
+
+
+class NonSewageTests(unittest.TestCase):
+    """The Food Code's "non-sewage liquids" (5-403.12) are not sewage."""
+
+    STOCK = ('50: 5-403.12 Condensate drainage and other non-sewage liquids shall be drained from point of '
+             'discharge to disposal according to law. (Please do not dump waste water on the ground outside.)')
+
+    def test_stock_sentence_is_no_sewage_finding(self):
+        for line in (self.STOCK,
+                     'Improper disposal of condensation and other nonsewage liquids. Mop water poured outside.',
+                     'Ice bin drips into a pail: non sewage liquid is not drained to a floor drain.',
+                     'Leaking condensate line; nonsewage liquids pooled by the cooler'):
+            self.assertFalse(dp.has_active_pest_or_sewage(line), line)
+            self.assertIsNone(dp.regex_text_cap(line), line)
+
+    def test_sewage_still_forces_the_f(self):
+        for line in ('Sewage backing up from the floor drain in the kitchen',
+                     'Raw sewage on the floor of the mop room',
+                     'Floor drain overflowing with sewage',
+                     self.STOCK + ' Sewage is backing up at the floor sink.'):
+            self.assertTrue(dp.has_active_pest_or_sewage(line), line)
+            self.assertEqual(dp.regex_text_cap(line), 'F', line)
 
 
 class PestRuleTests(unittest.TestCase):

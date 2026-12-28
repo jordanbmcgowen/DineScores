@@ -92,12 +92,19 @@ export default function BottomSheet({ header, children, collapseKey, expandKey, 
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onClick={cycle}
-        role="button"
-        tabIndex={0}
-        aria-label="Drag or tap to resize the results list"
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycle(); } }}
       >
-        <div className="w-10 h-1.5 bg-ink-muted/40 rounded-full mx-auto mt-3 mb-2" />
+        {/* The grabber is the keyboard's and screen reader's way to resize
+            the list: a button of its own (Enter or Space clicks it, and the
+            click reaches the header's cycle above). The header itself holds
+            the sort menu, so it cannot be a button too: one control inside
+            another reads as neither (axe "nested-interactive", 2026-12-27). */}
+        <button
+          type="button"
+          aria-label={`Resize the results list (now ${state === 'collapsed' ? 'folded down' : state === 'half' ? 'half open' : 'open'})`}
+          className="flex justify-center w-16 h-[26px] pt-3 mx-auto rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        >
+          <span className="block w-10 h-1.5 bg-ink-muted/40 rounded-full" aria-hidden="true" />
+        </button>
         {header}
       </div>
       <div className="flex-1 overflow-y-auto pb-safe overscroll-contain" style={{ touchAction: 'pan-y' }}>

@@ -98,6 +98,24 @@ html.dark .maplibregl-ctrl-group {
   font-size: 11px;
   @apply !bg-surface/70 !text-ink-muted;
 }
+/* The map credit (OpenFreeMap, OpenStreetMap) is filled in once the map's
+   style has loaded, and it opened up under the zoom and GPS buttons and
+   pushed them 44 px up a second or two after the page appeared: the page's
+   biggest layout shift on a phone (0.13 of 0.19, measured 2026-12-27;
+   Cloudflare's visitors' CLS was 0.13 on phones and 0.15 on computers).
+   The credit now sits in a fixed 44 px band at the foot of the button
+   column (24 px tall plus its 10 px margins), out of the column's flow, so
+   it can open, wrap or fold up to its (i) without moving a button. */
+.maplibregl-ctrl-bottom-right {
+  padding-bottom: 44px;
+}
+.maplibregl-ctrl-bottom-right > .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+}
 .maplibregl-ctrl-attrib a {
   @apply !text-ink-muted;
 }

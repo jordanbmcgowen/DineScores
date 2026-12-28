@@ -223,6 +223,133 @@ class CountProblemNotesTest(unittest.TestCase):
         self.assertEqual(jr.count_problem_notes(rec, lines, [_reading(self.warning)], dp), 1)
 
 
+class AlreadyCitedTest(unittest.TestCase):
+    """A note never counts for a problem a cited line names, however either
+    line was read (Austin's first load of comments, 2026-12-26: 6 of the 7
+    notes counted repeated a citation)."""
+
+    PERMIT = ('docs', 'priority_foundation',
+              '1a: 8-301.11 Observed establishment operating without a valid permit. Corrective Actions: Obtain '
+              'a valid operating permit within 10 business days, in order to avoid legal action.')
+    PESTS = ('pests', 'core', '38: 6-501.111 Establishment failed to eliminate the presence of pests. '
+                              'Corrective Actions: Eliminate pests; remove evidence of pests.')
+    COLD = ('temp', 'priority', '22: 3-501.16(A)(2) Observed improper cold hold of TCS foods. Observed sliced '
+                                'watermelon at 55 degrees. Corrective Actions: Immediately chill.')
+
+    def _count(self, lines, readings, rs=90):
+        rec = {'violations': [list(v) for v in lines], 'risk_score': rs}
+        return jr.count_problem_notes(rec, lines, readings, dp), rec
+
+    def test_a_cited_line_jev_gave_no_phrase_still_names_its_problem(self):
+        # Jev answers "none of these" for the department's stock sentence; the regex names it
+        lines = [self.COLD, ('note', 'note', 'Walk-in cooler at 48 F.')]
+        n, rec = self._count(lines, [_reading('22: 3-501.16(A)(2) Observed improper cold hold...'),
+                                     _reading('Food not kept cold enough')], rs=83)
+        self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (0, 83, 'note'))
+        # with no cold holding cited the same note counts, at its level
+        lines = [self.PERMIT, lines[1]]
+        n, rec = self._count(lines, [_reading('1a: 8-301.11 Observed establishment operating...'),
+                                     _reading('Food not kept cold enough')], rs=83)
+        self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (1, 81, 'note-priority_foundation'))
+
+    def test_a_permit_note_never_counts(self):
+        # paperwork, not food safety: cited or not, the note ships and costs nothing
+        note = ('note', 'note', 'Permit is expired. EHSD not accepting permit renewals until 1/6/26.')
+        for cited, reading in ((self.PERMIT, '1a: 8-301.11 Observed establishment operating...'),
+                               (self.COLD, 'Food not kept cold enough')):
+            n, rec = self._count([cited, note], [_reading(reading), _reading('Permit not posted')], rs=70)
+            self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (0, 70, 'note'))
+        n, rec = self._count([note], [_reading('Permit not posted')], rs=100)       # a clean visit stays 100
+        self.assertEqual((n, rec['risk_score']), (0, 100))
+        # a second note of the visit that names a real problem still counts
+        lines = [note, ('note', 'note', 'No paper towels at the kitchen hand sink.')]
+        n, rec = self._count(lines, [_reading('Permit not posted'), _reading('Hand sink blocked/dirty')], rs=100)
+        self.assertEqual((n, rec['risk_score'], [v[1] for v in rec['violations']]),
+                         (1, 98, ['note', 'note-priority_foundation']))
+
+    def test_a_pest_note_under_a_cited_pest_item_is_its_detail(self):
+        note = ('note', 'note', 'Inspector observed one live German roach and rodent droppings near glassware.')
+        lines = [self.PESTS, note]
+        n, rec = self._count(lines, [_reading('38: 6-501.111 Establishment failed to elimina...'),
+                                     _reading('Live roaches found')], rs=85)
+        self.assertEqual((n, rec['risk_score']), (0, 85))
+        # the text rule still reads the note: a live roach is an F whether or not it costs points
+        self.assertTrue(dp.has_active_pest_or_sewage(dp.build_violation_text(lines)))
+        # an entry gap cited, flies in the notes: the same topic, not counted
+        gap = ('pests', 'core', '38: 6-202.15 Observed outer openings not protected against the entry of pests.')
+        self.assertEqual(self._count([gap, ('note', 'note', 'Small flies observed in the mop room.')],
+                                     [_reading('Gaps/Openings (Risk of entry)'), _reading('Flies/Gnats present')])[0], 0)
+        # nothing about pests cited: the note counts
+        n, rec = self._count([self.COLD, note], [_reading('Food not kept cold enough'), _reading('Live roaches found')],
+                             rs=85)
+        self.assertEqual((n, rec['risk_score']), (1, 80))
+
+    def test_a_managers_certificate_and_a_hand_sink(self):
+        manager = ('docs', 'core', '2: 228.31(b) Observed food protection manager not present during hours or '
+                                   'operation. Corrective Actions: Certified food protection manager must be present.')
+        self.assertEqual(self._count([manager, ('note', 'note', 'No CFM on site.')],
+                                     [_reading('2: 228.31(b) Observed food protection manager...'),
+                                      _reading('No certified food manager', used='phrase_guard')])[0], 0)
+        sink = ('hygiene', 'priority_foundation', '10: 6-301.12 Observed handwashing sink within the establishment '
+                                                  'lacking readily available paper towels.')
+        hot = ('note', 'note', 'Both restroom hand sinks were not reaching hot water temperature.')
+        self.assertEqual(self._count([sink, hot], [_reading('10: 6-301.12 Observed handwashing sink w...'),
+                                                   _reading('Hand sink blocked/dirty')])[0], 0)
+        self.assertEqual(self._count([self.PERMIT, hot], [_reading('Permit not posted'),
+                                                          _reading('Hand sink blocked/dirty')])[0], 1)
+
+    def test_hot_water_at_a_sink_is_the_cited_hot_water_items_detail(self):
+        # Austin 2025-10-01: item 50 cited for hot water, the note repeats its reading
+        water = ('water', 'priority_foundation',
+                 '50: 5-103.11 Observed the water system and hot water generation insufficient to meet peak demands '
+                 'throughout the establishment - sinks do not reach 100 degrees F and 3 compartment sink does not '
+                 'reach 110 degrees F,. Corrective Actions: Provide hot water generation and distribution system.')
+        note = ('note', 'note', '3 compartment sink needs to reach 110 degrees F - max 98 degrees F today at '
+                                'inspection.')
+        cited = _reading('50: 5-103.11 Observed the water system and hot...')
+        n, rec = self._count([water, note], [cited, _reading('Dishwasher not sanitizing')], rs=77)
+        self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (0, 77, 'note'))
+        # with no hot water cited the same note counts
+        n, rec = self._count([self.COLD, note], [_reading('Food not kept cold enough'),
+                                                 _reading('Dishwasher not sanitizing')], rs=77)
+        self.assertEqual((n, rec['risk_score']), (1, 75))
+        # a dish machine that does not sanitize is another problem, hot water cited or not
+        machine = ('note', 'note', 'Dish machine at 0 ppm chlorine, not sanitizing.')
+        self.assertEqual(self._count([water, machine], [cited, _reading('Dishwasher not sanitizing')])[0], 1)
+
+    def test_a_note_that_is_only_a_quotation_never_counts(self):
+        # Austin 2025-07-07: the complaint's words, which the inspector did not see
+        quoted = ('note', 'note', '"touching face without gloves and then handling food"')
+        n, rec = self._count([self.COLD, quoted], [_reading('Food not kept cold enough'),
+                                                   _reading('Improper hand washing')], rs=88)
+        self.assertEqual((n, rec['risk_score'], rec['violations'][1][1]), (0, 88, 'note'))
+        for t in ('"touching face without gloves and then handling food"',
+                  '\u201cemployees not washing hands\u201d.', ' "No soap in the restroom" '):
+            self.assertFalse(dp.note_may_count(t), t)
+        # the inspector's own words around a quotation still count
+        for t in ('Observed the cook touching his face without gloves, then handling food.',
+                  'Sign reads "Employees must wash hands" but no soap at the hand sink.',
+                  '"No soap" per complainant; no soap at the hand sink today.'):
+            self.assertTrue(dp.note_may_count(t), t)
+
+    def test_hot_and_cold_holding_are_two_problems(self):
+        lines = [self.COLD, ('note', 'note', 'Soup on the steam table at 120 F.')]
+        self.assertEqual(self._count(lines, [_reading('Food not kept cold enough'),
+                                             _reading('Food not kept hot enough')])[0], 1)
+
+    def test_a_citation_that_points_at_the_notes_makes_them_its_detail(self):
+        cited = ('pests', 'core', self.PESTS[2] + ' See inspector notes on second page.')
+        lines = [cited, ('note', 'note', 'Walk-in cooler at 48 F.'), ('note', 'note', 'Soup on the steam table at 120 F.')]
+        n, rec = self._count(lines, [_reading('none'), _reading('Food not kept cold enough'),
+                                     _reading('Food not kept hot enough')])
+        self.assertEqual((n, rec['risk_score']), (0, 90))
+        for said in ('See inspector notes on second page.', 'see comments', "See inspector's comments below",
+                     'See additional comments.'):
+            self.assertTrue(jr.NOTE_CITED_REFERS_RE.search(said), said)
+        for said in ('See attached notice of violation.', 'Seen in use.', 'See violation 22.'):
+            self.assertFalse(jr.NOTE_CITED_REFERS_RE.search(said), said)
+
+
 class FixedSinceTest(unittest.TestCase):
     """A note sentence reporting an earlier problem fixed is not a finding;
     one fixed during the inspection, or still open, is."""

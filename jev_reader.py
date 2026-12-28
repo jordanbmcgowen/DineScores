@@ -1213,6 +1213,23 @@ class JudgmentCache:
         return path
 
 
+# A line whose people's names the pipeline took out (dinescores_pipeline
+# unname_records, before this reader runs) -> the line as it was read, with
+# the name in. judge_texts looks a line up under its old text first, so a
+# line judged before keeps its own answer (no request, no change of grade),
+# and stores that answer under the new text too, so the run's cache file
+# holds the line without the name and D1 readers that look lines up by their
+# stored text find it.
+TEXT_ALIASES = {}
+
+
+def alias_text(new, old):
+    """Record that `new` is `old` with people's names taken out."""
+    nn, no = normalize_text(new), normalize_text(old)
+    if nn and no and nn != no:
+        TEXT_ALIASES.setdefault(nn, no)
+
+
 def record_questions(rec):
     """The questions a cache record was asked: its 'n', or all three for the
     records written before 2026-12-06, which were always asked all three."""
@@ -1274,6 +1291,7 @@ class JevReader:
             'latency_total': 0.0, 'latency_max': 0.0, 'cache_files_written': [],
             'hazard_verified_alone': 0, 'hazard_changed_on_verify': 0,
             'questions_asked': {q: 0 for q in QUESTIONS}, 'hazard_not_asked': 0,
+            'lines_unnamed_alias': 0,
         }
 
     @classmethod
@@ -1314,7 +1332,18 @@ class JevReader:
         results = {}
         misses = []
         for nt, key in wanted.items():
-            rec = self.cache.get(key)
+            rec = None
+            if nt in TEXT_ALIASES:
+                # the line as it was read first: two lines that differ only in
+                # a name may have been answered differently
+                old = self.cache.get(judgment_key(TEXT_ALIASES[nt], QUESTION_SET_VERSION, self.client.model))
+                if old is not None:
+                    rec = dict(old, k=key, t=nt)
+                    if self.cache.get(key) != rec:
+                        self.cache.put(key, rec)
+                    self.stats['lines_unnamed_alias'] += 1
+            if rec is None:
+                rec = self.cache.get(key)
             need = self.questions_for(nt)
             lacking = tuple(q for q in need if rec is None or q not in record_questions(rec))
             if rec is not None and not lacking:
@@ -1981,6 +2010,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # item of the state's 50-item form takes the usual tier of the FDA form
     # item it stands for, each item once, 100 - 5P - 2PF - C, in the fetcher.
     'Alaska Department of Environmental Conservation',
+    # Nebraska Agriculture (2026-12-28): no score published; the report's own
+    # Priority / Priority Foundation / Core on each finding, each item once
+    # at its worst, 100 - 5P - 2PF - C, in the fetcher.
+    'Nebraska Department of Agriculture',
     # Michigan Agriculture (MiSafe, 2026-12-24): the department's Priority /
     # Priority Foundation / Core on each cited section, each section once,
     # 100 - 5P - 2PF - C, in the fetcher.
@@ -2059,6 +2092,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # state's critical mark / the severity each citation states.
     'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
     'Lincoln-Lancaster County Health Department', 'Kent County Health Department (MI)',
+    # Houston's Hedgerow portal (2026-12-27): no score; the department's
+    # Priority / Priority Foundation / Core on each citation.
+    'Houston Health Department',
     'Barry-Eaton District Health Department (MI)', 'Calhoun County Public Health Department (MI)',
     'District Health Department #4 (MI)', 'Jackson County Health Department (MI)',
     'Branch-Hillsdale-St. Joseph Community Health Agency (MI)',
@@ -2351,6 +2387,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Alaska DEC (2026-12-24): each cited item at its form item's usual
     # tier, set by the fetcher: never re-tiered or re-scored.
     'Alaska Department of Environmental Conservation',
+    # Nebraska Agriculture (2026-12-28): the report's own tier on each
+    # finding, checked against its totals table: never re-tiered or re-scored.
+    'Nebraska Department of Agriculture',
     # Michigan Agriculture (2026-12-24): the department's Criticality on each
     # cited section: never re-tiered or re-scored.
     'Michigan Department of Agriculture and Rural Development',
@@ -2437,6 +2476,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # state's critical mark / the severity each citation states.
     'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
     'Lincoln-Lancaster County Health Department', 'Kent County Health Department (MI)',
+    # Houston's Hedgerow portal (2026-12-27): no score; the department's
+    # Priority / Priority Foundation / Core on each citation.
+    'Houston Health Department',
     'Barry-Eaton District Health Department (MI)', 'Calhoun County Public Health Department (MI)',
     'District Health Department #4 (MI)', 'Jackson County Health Department (MI)',
     'Branch-Hillsdale-St. Joseph Community Health Agency (MI)',
@@ -2603,20 +2645,99 @@ def note_problem(d):
     return phrase if phrase in SUMMARY_LEVEL_BY_PHRASE else None
 
 
+# A note counts only for a problem no cited line names, and a cited line
+# names its problem three ways. (1) By its phrase: Jev's, else the regex's.
+# Jev answers "none of these" for many of a department's stock sentences
+# (Austin's "Observed establishment operating without a valid permit"), so a
+# note saying "the food permit was expired" under that citation took a point
+# of its own: 5 of the 7 notes counted in Austin's first load of comments
+# (2026-12-26) were that one. (2) By its words, for the problems whose
+# phrases come in variants: a note about roaches, rodents or flies is the
+# detail of a cited pest item whatever phrase either line got (the pest and
+# sewage text rules still read the note, so a live roach in a note is an F
+# all the same); likewise a permit, a food manager's certificate, a hand
+# sink, hot water. (3) By pointing at the notes: "See inspector notes on second page"
+# under a cited item makes the notes that item's own detail, and none
+# counts. Erring this way a real second problem of a cited kind goes
+# uncounted, never a cited one counted twice.
+NOTE_PEST_PHRASES = frozenset({'Live roaches found', 'Rodent activity detected', 'Flies/Gnats present',
+                               'Pests found'})
+NOTE_CITED_TOPICS = (
+    (NOTE_PEST_PHRASES, re.compile(
+        r'\b(?:pests?|vermin|rodents?|mice|mouse|rats?|(?:cock)?roach(?:es)?|insects?|fl(?:y|ies)|gnats?|'
+        r'droppings?)\b', re.I)),
+    (frozenset({'Permit not posted'}), re.compile(r'\b(?:permits?|licen[cs]es?)\b', re.I)),
+    (frozenset({'No certified food manager', 'No food handler cards'}), re.compile(
+        r'\bfood (?:protection |safety )?managers?\b|\bCFP?M\b|\bmanager(?:\'s)? certif|\bfood handlers?\b',
+        re.I)),
+    (frozenset({'Hand sink blocked/dirty'}), re.compile(
+        r'\bhand\s*-?\s*(?:wash(?:ing)?|sinks?)\b|\bhandsinks?\b|\blavator(?:y|ies)\b', re.I)),
+    # Hot water: the note must speak of it too (the third pattern), since its
+    # phrase is the sink's ("3 compartment sink needs to reach 110 degrees F"
+    # read 'Dishwasher not sanitizing' under a cited 5-103.11, Austin
+    # 2025-10-01); a dish machine at 0 ppm under that citation still counts.
+    (frozenset({'Dishwasher not sanitizing', 'Hand sink blocked/dirty'}), re.compile(r'\bhot water\b', re.I),
+     re.compile(r'\bhot water\b|\bwater temp|\bsinks?\b[^.;]{0,80}\b(?:reach\w*|degrees?)\b|\bsinks?\b[^.;]{0,80}\u00b0',
+                re.I)),
+)
+# A permit's status is paperwork, not food safety. The departments that print
+# it as an item of its own ship it as a note that never counts (Suffolk
+# County, Erie County NY, FDACS), so a note whose one problem is the permit
+# (expired, missing, not posted) never counts either. Austin's first loads
+# (2026-12-26): 102 of the 151 notes counted said only that the food permit
+# had expired, most of them written during the months the department had
+# paused renewals and inspectors were not citing item 1a for it. The note
+# still ships and shows.
+NOTE_NEVER_COUNT_PHRASES = frozenset({'Permit not posted'})
+NOTE_CITED_REFERS_RE = re.compile(
+    r"\bsee\b[^.;]{0,40}\b(?:inspector(?:'s|s)?\s+|additional\s+|general\s+)?(?:notes?|comments?)\b", re.I)
+
+
+def _cited_problems(parts, readings, dp):
+    """(phrases, findings, refers): the phrases the cited lines and counted
+    notes carry (Jev's and the regex's), the cited lines' own finding text,
+    and whether a cited line points at the notes."""
+    phrases, findings, refers = set(), [], False
+    for d, p in zip(readings, parts):
+        note = dp.is_note_line(p)
+        if note and p[1] not in dp.NOTE_COUNTED_TIERS:
+            continue
+        phrases.add(d['summary'])
+        if note:
+            continue
+        found = dp.finding_text(p[2])
+        findings.append(found)
+        phrases.add(dp._paraphrase_violation(p[2]))
+        refers = refers or bool(NOTE_CITED_REFERS_RE.search(p[2] or ''))
+    return phrases, findings, refers
+
+
+def _topic_cited(phrase, findings, note=''):
+    """True when `phrase` belongs to a topic one of the cited findings names
+    (and, for a topic with a pattern of its own, the note speaks of it)."""
+    for family, rx, *own in NOTE_CITED_TOPICS:
+        if phrase in family and (not own or own[0].search(note or '')) \
+                and any(rx.search(t) for t in findings):
+            return True
+    return False
+
+
 def count_problem_notes(rec, parts, readings, dp):
     """Count the notes that record a problem no citation names: re-tier each
     'note-<tier>' and take its points off rec['risk_score'] (whatever scale
     the source's score is on). Returns how many were counted. A note
     already counted (a record read twice in one run) is not counted again."""
-    cited = {d['summary'] for d, p in zip(readings, parts)
-             if not dp.is_note_line(p) or p[1] in dp.NOTE_COUNTED_TIERS}
+    cited, findings, refers = _cited_problems(parts, readings, dp)
+    if refers:
+        return 0                         # the notes are a cited item's own detail
     taken = {}
     for i, (d, p) in enumerate(zip(readings, parts)):
         if not dp.is_note_line(p) or p[1] != dp.NOTE_TIER or not dp.note_may_count(p[2]):
             continue                     # a cited item's caption, a counted note, a fix since an
             #                              earlier visit, a pointer to a cited item, advice alone
         phrase = note_problem(d)
-        if not phrase or phrase in cited or phrase in taken.values():
+        if not phrase or phrase in NOTE_NEVER_COUNT_PHRASES or phrase in cited or phrase in taken.values() \
+                or _topic_cited(phrase, findings, p[2]):
             continue
         taken[i] = phrase
     vio = list(rec.get('violations') or [])
