@@ -36104,6 +36104,471 @@ def fetch_sussex_nj(since_date=None, limit=None):
     return results
 
 
+# ─── BURLINGTON COUNTY, NJ (the Health Department's own list and report PDFs) ─
+# The Burlington County Health Department inspects the whole county (Mount
+# Laurel, Evesham / Marlton, Willingboro, Medford, Moorestown, Burlington,
+# Bordentown, Maple Shade, Cinnaminson, Mount Holly) and publishes on its
+# own site, bcnj.co.burlington.nj.us/Views/HealthInspections/ (probed live
+# 2026-12-28; no robots.txt, "Updated each Monday"):
+#   the list page   one row per inspection of ANY program (food, pools,
+#       mobile vendors): inspection id, municipality, establishment, street,
+#       "City, NJ ZIP", date and the result, 50 rows a page. A form post
+#       with a start and an end date lists start <= day < end (the end day
+#       is NOT included); the grid's own page-size request (a WebForms
+#       callback, 'PAGERONCLICK|PSP200') answers up to 200 rows of the same
+#       window. Rows back to 2019 at least.
+#   Report?id=<inspection id>   the inspection's report, a text PDF built
+#       on request (about four seconds each). For a food inspection it is
+#       the county's RISK-BASED INSPECTION REPORT: New Jersey's retail food
+#       form, items 1-24 with IN / OUT / N.O. / N/A / COS / REPEAT boxes and
+#       25-53 with OUT / COS / REPEAT, the checked "Additional Remarks" and a
+#       "Fail Notes Summary": under each cited item, a row per N.J.A.C. 8:24
+#       section with the inspector's words. Pools and mobile vendors print
+#       other forms and are skipped by their title.
+# The server answers a report with its error page now and then ("A system
+# error has occurred"); the same request seconds later gives the PDF, so a
+# report is asked for up to BCNJ_TRIES times, one reader, and one still
+# unread is held for the next run.
+# Graded as Camden's and Sussex's (the same form items, CAM_ITEM_FDA):
+# 100 - 5P - 2PF - C, capped by the result (Conditionally Satisfactory 79,
+# Unsatisfactory 65). "Satisfactory with Recall" is the county's
+# Satisfactory with a return visit booked for the items cited: no cap, the
+# items count as on any report. Annual visits, re-inspections and recalls
+# ship (a re-inspection or a recall lowers a grade, never raises it);
+# pre-opening visits and complaints are skipped. The report prints people's
+# names (the inspector, the business owner, the certified manager): only the
+# date, the reason, the result, the grid, the remarks and the fail notes are
+# read, and the fail notes go through the strict names net
+# (STRICT_NAME_SOURCES). The list has no permit type: names that are not
+# food businesses are left out as Lake County's are (`_lake_ships`).
+BCNJ_BASE = 'https://bcnj.co.burlington.nj.us/Views/HealthInspections/'
+BCNJ_REPORT_URL = BCNJ_BASE + 'Report?id={}'
+BCNJ_GROUP = 'Burlington County NJ'
+BCNJ_SOURCE = 'Burlington County NJ Health Department'
+BCNJ_UA = 'DineScores/1.0 (+https://dinescores.com)'
+BCNJ_FIELD = 'ctl00$MainContent$bsflCriteria$'
+BCNJ_GRID = 'ctl00$MainContent$bsgvHDInspection'
+BCNJ_PAGE_SIZE_CALL = 'c0:KV|2;[];GB|23;12|PAGERONCLICK6|PSP200;'
+BCNJ_MAX_ROWS = 200                   # the largest page the grid offers
+BCNJ_CHUNK_DAYS = 3
+BCNJ_DELAY = 1.0                      # between list requests
+BCNJ_REPORT_DELAY = 1.0               # between report requests
+BCNJ_RETRY_PAUSE = 3.0                # before a report that answered the error page is asked for again
+BCNJ_TRIES = 3
+BCNJ_TIMEOUT = 90
+BCNJ_REREAD_DAYS = 21
+BCNJ_TEST_WINDOW_DAYS = 6
+BCNJ_HISTORY_START = '2025-01-01'
+BCNJ_UNREAD_ERROR_MIN = 25
+BCNJ_FOOD_TITLE = 'RISK-BASED INSPECTION REPORT'
+BCNJ_ITEMS = 53
+BCNJ_RISK_ITEMS = 24
+BCNJ_MIN_GRID_MARKS = 12              # boxes marked among items 1-24 on a scored report
+BCNJ_NAMING_ITEMS = (1, 2)            # the person in charge and the certified manager: a remark there names them
+BCNJ_RATINGS = {'satisfactory': 'satisfactory', 'satisfactory with recall': 'satisfactory',
+                'conditionally satisfactory': 'conditionally satisfactory', 'unsatisfactory': 'unsatisfactory'}
+BCNJ_SHIP_REASON_RE = re.compile(r'^\s*(annual|routine|re-?inspection|recall)\b', re.I)
+BCNJ_REASON_TYPES = {'annual': 'Annual inspection', 'routine': 'Routine inspection',
+                     'reinspection': 'Re-inspection', 'recall': 'Recall (re-check)'}
+BCNJ_HIDDEN_RE = re.compile(r'<input type="hidden" name="([^"]+)" id="[^"]*" value="([^"]*)"')
+BCNJ_ROW_RE = re.compile(r'<tr id="MainContent_bsgvHDInspection_DXDataRow\d+"[^>]*>(.*?)</tr>', re.S)
+BCNJ_CELL_RE = re.compile(r'<td[^>]*>(.*?)</td>', re.S)
+BCNJ_COUNT_RE = re.compile(r"itemCount\\?':(\d+)")
+BCNJ_STATE_RE = re.compile(r"'uniqueID':'ctl00\$MainContent\$bsgvHDInspection','stateObject':"
+                           r"\{'focusedRow':'','keys':\[\],'callbackState':'([^']*)'")
+BCNJ_EMPTY_RE = re.compile(r'No data to display', re.I)
+BCNJ_ID_RE = re.compile(r'^[A-Z]{1,3}\d{4,8}$')
+BCNJ_CITY_RE = re.compile(r'^\s*(.*?),\s*NJ\s*(\d{5})?')
+BCNJ_PAGE_LINE_RE = re.compile(r'^Page \d+ of \d+$')
+BCNJ_ITEM_RE = re.compile(r'^(\d{1,2})\.\s+(\S.*)$')
+BCNJ_BOX_LABELS = ('IN', 'OUT', 'N.O.', 'N/A', 'COS', 'REPEAT')
+BCNJ_CHECKED = '\u00fe'               # the form font's checked box
+BCNJ_EMPTY = '\u00a8'                 # and its empty one
+BCNJ_BOX_REACH = 12.0                 # points between a checked box and its column's heading
+BCNJ_NOTE_X = 90.0                    # the fail notes' words start right of this; codes and item titles left of it
+BCNJ_REMARK_BOILER_RE = re.compile(
+    r'\b(?:ALL MUNICIPAL APPROVALS SHALL BE OBTAINED PRIOR TO OPERATING|'
+    r'INSPECTION EXPIRES ON DECEMBER 31ST OF CURRENT CALENDAR YEAR)\b\.?', re.I)
+
+
+def _bcnj_request(url, data=None):
+    """GET, or POST with `data`; a failed request is asked for again."""
+    last = None
+    for attempt in range(BCNJ_TRIES):
+        if attempt:
+            time.sleep(BCNJ_RETRY_PAUSE * attempt)
+        try:
+            if data is None:
+                r = requests.get(url, headers={'User-Agent': BCNJ_UA}, timeout=BCNJ_TIMEOUT)
+            else:
+                r = requests.post(url, data=data, headers={'User-Agent': BCNJ_UA}, timeout=BCNJ_TIMEOUT)
+            r.raise_for_status()
+            return r
+        except requests.RequestException as e:
+            last = e
+    raise last
+
+
+def _bcnj_form(page):
+    """The list page's hidden form fields."""
+    fields = {html_lib.unescape(n): html_lib.unescape(v) for n, v in BCNJ_HIDDEN_RE.findall(page)}
+    if not fields.get('__VIEWSTATE'):
+        raise requests.RequestException(f'{BCNJ_GROUP}: the list page has no form state')
+    return fields
+
+
+def _bcnj_rows(text):
+    """The list rows of a page or of a page-size answer: (inspection id,
+    municipality, name, street, city line, 'YYYY-MM-DD', result). The owner
+    of a business is not on the list."""
+    rows = []
+    for m in BCNJ_ROW_RE.finditer(text):
+        cells = [' '.join(html_lib.unescape(re.sub(r'<[^>]+>', '', c)).split()) for c in BCNJ_CELL_RE.findall(m.group(1))]
+        if len(cells) < 7 or not BCNJ_ID_RE.match(cells[0]):
+            raise requests.RequestException(f'{BCNJ_GROUP}: a list row did not read')
+        try:
+            day = datetime.strptime(cells[5], '%m/%d/%Y').strftime('%Y-%m-%d')
+        except ValueError:
+            raise requests.RequestException(f'{BCNJ_GROUP}: a list row has no date')
+        rows.append((cells[0], cells[1], cells[2], cells[3], cells[4], day, cells[6]))
+    return rows
+
+
+def _bcnj_criteria(start, end):
+    """The form fields that list start <= day < end."""
+    def state(day):
+        raw = int(datetime(day.year, day.month, day.day, tzinfo=timezone.utc).timestamp()) * 1000
+        return json.dumps({'rawValue': str(raw), 'useMinDateInsteadOfNull': False},
+                          separators=(',', ':')).replace('"', '&quot;')
+    return {
+        '__EVENTARGUMENT': '',
+        BCNJ_FIELD + 'bscbMunicipality': 'ALL',
+        BCNJ_FIELD + 'bstxtEstablishment': '',
+        BCNJ_FIELD + 'bstxtStartDate': f'{start.month}/{start.day}/{start.year}',
+        BCNJ_FIELD + 'bstxtEndDate': f'{end.month}/{end.day}/{end.year}',
+        BCNJ_FIELD + 'bstxtStartDate$State': state(start),
+        BCNJ_FIELD + 'bstxtEndDate$State': state(end),
+    }
+
+
+def _bcnj_window(form, start, end):
+    """The list rows dated start <= day < end (dates), or None when the
+    window holds more rows than the grid's largest page."""
+    criteria = _bcnj_criteria(start, end)
+    fields = dict(form, **criteria)
+    fields['__EVENTTARGET'] = BCNJ_FIELD + 'bstxtEndDate'
+    page = _bcnj_request(BCNJ_BASE, fields).text
+    rows = _bcnj_rows(page)
+    counted = BCNJ_COUNT_RE.search(page)
+    if not counted:
+        if rows or not BCNJ_EMPTY_RE.search(page):
+            raise requests.RequestException(f'{BCNJ_GROUP}: the list answered without a row count')
+        return []
+    total = int(counted.group(1))
+    if total > BCNJ_MAX_ROWS:
+        return None
+    if total > len(rows):
+        state = BCNJ_STATE_RE.search(page)
+        if not state:
+            raise requests.RequestException(f'{BCNJ_GROUP}: the list page has no grid state')
+        call = dict(_bcnj_form(page), **criteria)
+        call['__EVENTTARGET'] = ''
+        call[BCNJ_GRID] = json.dumps({'focusedRow': '', 'keys': [], 'callbackState': state.group(1)},
+                                     separators=(',', ':')).replace('"', '&quot;')
+        call['__CALLBACKID'] = BCNJ_GRID
+        call['__CALLBACKPARAM'] = BCNJ_PAGE_SIZE_CALL
+        time.sleep(BCNJ_DELAY)
+        rows = _bcnj_rows(_bcnj_request(BCNJ_BASE, call).text)
+    if len(rows) != total:
+        raise requests.RequestException(f'{BCNJ_GROUP}: a list of {total} rows read as {len(rows)}')
+    return rows
+
+
+def _bcnj_list(form, start, end):
+    """Every list row dated start <= day < end, a window split in two while
+    it holds more than the grid's largest page."""
+    rows = _bcnj_window(form, start, end)
+    if rows is not None:
+        return rows
+    days = (end - start).days
+    if days <= 1:
+        raise requests.RequestException(f'{BCNJ_GROUP}: more than {BCNJ_MAX_ROWS} rows on {start}')
+    middle = start + timedelta(days=days // 2)
+    time.sleep(BCNJ_DELAY)
+    first = _bcnj_list(form, start, middle)
+    time.sleep(BCNJ_DELAY)
+    return first + _bcnj_list(form, middle, end)
+
+
+def _bcnj_report(pdf):
+    """(report, why) for one report PDF. report: {'title', 'date', 'reason',
+    'evaluation', 'activity', 'marks', 'lines': [(item, code, words)],
+    'notes': [words]}; None with the reason when the PDF does not read.
+    Another program's form comes back with its title and nothing else."""
+    try:
+        pages = _oc_pdf_text_rows(pdf, y_tolerance=4.5)
+    except Exception:  # noqa: BLE001 -- any parse failure is an unread report
+        return None, 'the PDF did not parse'
+    lines = []
+    for rows in pages:
+        for row in rows:
+            cells = sorted((t[1], ' '.join(t[3].split())) for t in row if t[3].strip())
+            if cells and not (len(cells) == 1 and BCNJ_PAGE_LINE_RE.match(cells[0][1])):
+                lines.append(cells)                # an empty box stays: it says a printed remark was not chosen
+    if not lines:
+        return None, 'no text in the PDF'
+    title = next((t for cells in lines[:14] for _x, t in cells
+                  if len(cells) == 1 and re.search(r'\breport$', t, re.I)), '')
+    report = {'title': title, 'date': '', 'reason': '', 'evaluation': '', 'activity': '',
+              'marks': 0, 'lines': [], 'notes': []}
+    if title != BCNJ_FOOD_TITLE:
+        return report, ''
+
+    def after(cells, label):
+        for i, (_x, t) in enumerate(cells[:-1]):
+            if t == label:
+                return cells[i + 1][1]
+        return ''
+    columns, item, marked, titles = {}, 0, {}, {}
+    part, remarks, notes, note_item, chosen = 'head', [], [], 0, False
+    for cells in lines:
+        boxes = [t for _x, t in cells if t in (BCNJ_CHECKED, BCNJ_EMPTY)]
+        if part != 'remarks':
+            cells = [c for c in cells if c[1] != BCNJ_EMPTY]
+            if not cells:
+                continue
+        texts = [t for _x, t in cells]
+        if texts == [BCNJ_FOOD_TITLE]:
+            continue
+        if texts[0] == 'Fail Notes Summary':
+            part = 'fail'
+            continue
+        if texts[0] == 'Additional Remarks' and len(cells) == 1:
+            part = 'remarks'
+            continue
+        if part == 'head':
+            report['date'] = report['date'] or after(cells, 'Insp Date:')
+            report['reason'] = report['reason'] or after(cells, 'Reason:')
+            report['evaluation'] = report['evaluation'] or after(cells, 'Results:')
+        if part in ('head', 'grid'):
+            heads = {t: x for x, t in cells if t in BCNJ_BOX_LABELS}
+            if 'OUT' in heads and 'COS' in heads:
+                columns, part = heads, 'grid'
+                continue
+        if part == 'grid':
+            m = BCNJ_ITEM_RE.match(texts[0]) if cells[0][0] < BCNJ_NOTE_X else None
+            if m and 1 <= int(m.group(1)) <= BCNJ_ITEMS:
+                item = int(m.group(1))
+                titles[item] = m.group(2)
+            elif item and cells[0][0] < BCNJ_NOTE_X and texts[0] != BCNJ_CHECKED and not columns.keys() & set(texts):
+                first = texts[0]
+                if first.isupper() and len(first) > 12 and item in titles and not titles[item].isupper():
+                    item = 0                       # a section heading: the item's title is over
+                else:
+                    titles[item] = f'{titles[item]} {first}'
+            for x, t in cells:
+                if t != BCNJ_CHECKED or not item:
+                    continue
+                label, reach = min(((lab, abs(x - cx)) for lab, cx in columns.items()), key=lambda p: p[1])
+                if reach > BCNJ_BOX_REACH:
+                    return None, f'a checked box of item {item} is under no heading'
+                marked.setdefault(item, set()).add(label)
+        elif part == 'remarks':
+            words = ' '.join(t for x, t in cells if t not in (BCNJ_CHECKED, BCNJ_EMPTY))
+            if boxes:
+                chosen = boxes[0] == BCNJ_CHECKED  # a remark with an empty box was not chosen
+                if chosen:
+                    remarks.append(words)
+            elif chosen and words:
+                remarks[-1] = f'{remarks[-1]} {words}'.strip()
+        elif part == 'fail':
+            left = [t for x, t in cells if x < BCNJ_NOTE_X]
+            right = ' '.join(t for x, t in cells if x >= BCNJ_NOTE_X)
+            if left == ['Code'] and right == 'Text':
+                continue
+            m = BCNJ_ITEM_RE.match(left[0]) if left and not right else None
+            if m and 1 <= int(m.group(1)) <= BCNJ_ITEMS:
+                note_item = int(m.group(1))
+            elif not right:
+                continue                           # an item title's second line
+            elif not note_item:
+                return None, 'a fail note under no item'
+            elif left or not notes or notes[-1][0] != note_item:
+                notes.append([note_item, ' '.join(left), right])
+            else:
+                notes[-1][2] = f'{notes[-1][2]} {right}'
+    if not columns:
+        return None, 'no item grid on the form'
+    report['marks'] = sum(1 for n in marked if n <= BCNJ_RISK_ITEMS)
+    cited = sorted(n for n, boxes in marked.items() if boxes & {'OUT', 'COS', 'REPEAT'} and 'IN' not in boxes)
+    noted = {n for n, _code, _words in notes}
+    for n, code, words in notes:
+        if n in cited:
+            report['lines'].append((n, code, words))
+        elif n not in BCNJ_NAMING_ITEMS:
+            report['notes'].append(words)
+    for n in cited:
+        if n not in noted:
+            report['lines'].append((n, '', titles.get(n, '')))
+    report['lines'].sort(key=lambda line: line[0])
+    report['notes'] += [r for r in remarks if r]
+    try:
+        report['date'] = datetime.strptime(report['date'], '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return None, 'no inspection date on the form'
+    reason = BCNJ_SHIP_REASON_RE.match(report['reason'])
+    report['activity'] = BCNJ_REASON_TYPES[reason.group(1).lower().replace('-', '')] if reason else ''
+    return report, ''
+
+
+def _bcnj_fetch_report(insp_id):
+    """(report, why) for one inspection; the server's error page is asked
+    for again."""
+    why = 'no answer'
+    for attempt in range(BCNJ_TRIES):
+        if attempt:
+            time.sleep(BCNJ_RETRY_PAUSE * attempt)
+        try:
+            r = requests.get(BCNJ_REPORT_URL.format(insp_id), headers={'User-Agent': BCNJ_UA}, timeout=BCNJ_TIMEOUT)
+            r.raise_for_status()
+        except requests.RequestException as e:
+            why = str(e)[:80]
+            continue
+        if not r.content.lstrip()[:5].startswith(b'%PDF'):
+            why = "the server's error page"
+            continue
+        return _bcnj_report(r.content)
+    return None, why
+
+
+def _bcnj_record(row, report):
+    """The record for one food inspection."""
+    insp_id, _municipality, name, street, city_line, _day, _result = row
+    m = BCNJ_CITY_RE.match(city_line)
+    city = re.sub(r'^Mt\.?\s+', 'Mount ', m.group(1).strip(), flags=re.I) if m else ''   # 'Mt Laurel', 'Mt. Holly'
+    fac = {'name': name, 'address': street, 'city': city, 'zip': (m.group(2) or '') if m else ''}
+    graded = dict(report, evaluation=BCNJ_RATINGS[report['evaluation'].lower()])
+    rec = _cam_record(fac, (insp_id, report['date']), graded)
+    rec['violations'] = rec['violations'] + note_lines(report['notes'], boiler=BCNJ_REMARK_BOILER_RE)
+    rec.update({
+        'inspection_type': report['activity'],
+        'results': report['evaluation'],
+        'source': BCNJ_SOURCE,
+        'source_url': BCNJ_REPORT_URL.format(insp_id),
+        'source_id': f'bcnj_{insp_id}',
+    })
+    return rec
+
+
+def fetch_burlington_nj(since_date=None, limit=None):
+    """
+    Fetch food inspections of Burlington County, NJ (see the section notes).
+    Window: since_date, never later than BCNJ_REREAD_DAYS ago; test mode
+    BCNJ_TEST_WINDOW_DAYS; no since and no limit from BCNJ_HISTORY_START.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=BCNJ_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=BCNJ_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = BCNJ_HISTORY_START
+    start = max(start, BCNJ_HISTORY_START)
+    until = min(_backfill_until('BCNJ') or '9999-12-31', now.strftime(fmt))
+    log.info(f"Fetching {BCNJ_GROUP} data (since={start}, until={until}, limit={limit})")
+    first_day = datetime.strptime(start, fmt).date()
+    last_day = datetime.strptime(until, fmt).date()
+    try:
+        form = _bcnj_form(_bcnj_request(BCNJ_BASE).text)
+    except requests.RequestException as e:
+        _hold_window_start(BCNJ_SOURCE, start, key='list')
+        _set_group_status(BCNJ_GROUP, 'error', f'the list page did not read: {str(e)[:80]}')
+        return []
+    listed, list_failed, day = {}, [], first_day
+    while day <= last_day:
+        nxt = min(day + timedelta(days=BCNJ_CHUNK_DAYS), last_day + timedelta(days=1))
+        if _past_deadline():
+            list_failed.append((day.strftime(fmt), 'deadline'))
+            break
+        time.sleep(BCNJ_DELAY)
+        try:
+            for row in _bcnj_list(form, day, nxt):
+                listed[row[0]] = row
+        except requests.RequestException as e:
+            list_failed.append((day.strftime(fmt), str(e)[:80]))
+        day = nxt
+    for day_text, why in list_failed:
+        _hold_window_start(BCNJ_SOURCE, day_text, counted=(why != 'deadline'), key=f'list:{day_text}')
+    if list_failed:
+        log.warning(f"  {BCNJ_GROUP}: {len(list_failed)} list windows unread, held: {list_failed[:3]}")
+    skipped = collections_Counter()
+    todo = []
+    for row in sorted(listed.values(), key=lambda r: (r[5], r[0])):   # oldest first: a cut drops the newest tail
+        if not BCNJ_CITY_RE.match(row[4]) or not row[3] or re.match(r'mobile food vendor', row[3], re.I):
+            skipped['no street address (a mobile vendor)'] += 1
+        elif row[6].lower() not in BCNJ_RATINGS:
+            skipped[f"result {row[6] or 'blank'}"] += 1
+        elif not _lake_ships(row[2]):
+            skipped['not a food business by its name'] += 1
+        else:
+            todo.append(row)
+    log.info(f"  {BCNJ_GROUP}: {len(listed)} inspections listed, {len(todo)} reports to read")
+    if limit:
+        todo = todo[-max(5, min(limit * 2, 40)):]
+    results, unread = [], []
+    for row in todo:
+        if _past_deadline():
+            unread.append((row[5], row[0], 'deadline'))
+            continue
+        time.sleep(BCNJ_REPORT_DELAY)
+        report, why = _bcnj_fetch_report(row[0])
+        if report is None:
+            unread.append((row[5], row[0], why))
+            continue
+        if report['title'] != BCNJ_FOOD_TITLE:
+            skipped[f"form {report['title'] or 'untitled'}"] += 1
+            continue
+        if report['date'] != row[5]:
+            unread.append((row[5], row[0], "the report is another day's"))
+            continue
+        if not report['activity']:
+            skipped[f"reason {re.sub(r'[ 0-9]+$', '', report['reason']) or 'blank'}"] += 1
+            continue
+        if report['evaluation'].lower() not in BCNJ_RATINGS:
+            skipped[f"result {report['evaluation'] or 'blank'}"] += 1
+            continue
+        if report['marks'] < BCNJ_MIN_GRID_MARKS and not report['lines']:
+            if not report['marks']:
+                skipped['no box marked, nothing cited'] += 1
+            else:
+                unread.append((row[5], row[0], f"{report['marks']} boxes marked and nothing cited"))
+            continue
+        results.append(_bcnj_record(row, report))
+    for date, iid, why in unread:
+        _hold_freshness(BCNJ_SOURCE, date, counted=(why != 'deadline'), key=iid)
+    if unread:
+        whys = collections_Counter(w for _, _, w in unread)
+        log.warning(f"  {BCNJ_GROUP}: {len(unread)} reports unread, held: {dict(whys.most_common(6))}")
+    if skipped:
+        log.info(f"  {BCNJ_GROUP}: skipped {dict(skipped.most_common(12))}")
+    cut = sum(1 for _, w in list_failed if w == 'deadline') + sum(1 for _, _, w in unread if w == 'deadline')
+    bad = len(list_failed) + len(unread)
+    if len(unread) >= BCNJ_UNREAD_ERROR_MIN and len(unread) * 2 > len(results) and not cut:
+        raise RuntimeError(f"{BCNJ_GROUP}: {len(unread)} of {len(todo)} reports unread; the report changed")
+    if list_failed or len(unread) * 20 > max(20, len(todo)):
+        _set_group_status(BCNJ_GROUP, 'skipped' if cut == bad else 'error',
+                          f"{len(list_failed)} list windows and {len(unread)} reports unread")
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if newest and not cut:
+        _note_source_lag(BCNJ_GROUP, newest)
+    log.info(f"{BCNJ_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── ACCELA ENVISIONCONNECT "PRESSAGENT" (Snohomish County WA, Anchorage AK) ──
 # Both health departments publish on the same vendor portal
 # (<agency>online.envisionconnect.com, probed live 2026-11-02 and
@@ -86156,11 +86621,14 @@ relabled rfe rhinegeist rite rl rsp saturdays scoot screiber seagate seamless se
 similac soup spaceman sparkle spotmerch srnty starry stickie stoelting str strw sugar sunshine superlyte suppliets
 swpt taaph taaphc tablecloth tailored tango tapphc taw teethers tems tex thamaylee thanks thermoking thoroghly toast
 toddlers traulasen traulsen trausen truworld ttc turboair tvs ul united univex validation valley vantco vevor vi vii
-waive wilco winner wter yy zinger'''.split())
+waive wilco winner wter yy zinger
+burlington marlton evesham medford moorestown willingboro westampton cinnaminson bordentown pemberton lumberton
+hainesport delran palmyra tabernacle eastampton shamong delanco roebling
+cbd comm dole fmc hemp jamaican njdoh nov nutella pics preopening rehs remco sunkist thc'''.split())
 STRICT_NAME_PLACES = frozenset('''allen anthony wendell wayne shelby boone jackson mercer logan sidney marion clinton
 warren franklin morgan grant hamilton madison harrison lincoln washington adams kendall troy newton vernon sussex
 celina anna houston russia lebanon jamestown advance thorntown sheridan'''.split())
-STRICT_NAME_SOURCES = frozenset({ALN_SOURCE, BNE_SOURCE, SSX_SOURCE}) | AGZ_SOURCES | YFS_SOURCES
+STRICT_NAME_SOURCES = frozenset({ALN_SOURCE, BNE_SOURCE, SSX_SOURCE, BCNJ_SOURCE}) | AGZ_SOURCES | YFS_SOURCES
 STRICT_NAME_KEEP_RE = re.compile(
     r"\b(?:Sloppy Joes?|(?:Monterey|Monteray|Pepper|Jumping) Jack|Bain[- ]?Maries?|Members'? Mark|Taylor Ham|"
     r"Cole ?Slaw|[A-Za-z]+n['’]t)\b", re.I)
@@ -86172,6 +86640,26 @@ def strict_own_words(rec):
     them (lower case, cut at an apostrophe)."""
     words = PN_WORD_RE.findall(f"{rec.get('name') or ''} {rec.get('city') or ''}")
     return frozenset(re.split(r"['’]", w.lower())[0] for w in words)
+
+
+# A surname that is a word too, straight after a marked first name ('the
+# covering manager, Dana Beach, said' reads '[name] Beach' after the net:
+# 'Beach' is a plain word, so it stayed; Burlington County NJ's trial of
+# December 2026). A Title-case word the Census surname list holds goes with
+# the mark before it, unless it is what a street, a town or a firm ends in.
+STRICT_NAME_TAIL_RE = re.compile(r"\[name\] ([A-Z][a-z]{2,})\b")
+STRICT_NAME_TAIL_KEEP = frozenset(
+    'street road lane drive court place way hill hall park county township village '
+    'farm farms market house bar kitchen room brand foods mills bakery deli grill '
+    'pizza brothers sons company inn church school center station creek lake river '
+    'valley island city town building plaza square mall store shop club lodge'.split())
+
+
+def _strict_tail(m):
+    word = m.group(1).lower()
+    if word in STRICT_NAME_TAIL_KEEP or word not in PN_LAST:
+        return m.group(0)
+    return PN_MARK
 
 
 def strict_unname(text, own=frozenset()):
@@ -86187,6 +86675,7 @@ def strict_unname(text, own=frozenset()):
     out = mark_unknown_names(t, STRICT_NAME_PLAIN, places=STRICT_NAME_PLACES, own=own)
     if out.count(PN_MARK) <= t.count(PN_MARK):
         return text
+    out = STRICT_NAME_TAIL_RE.sub(_strict_tail, out)
     out = STRICT_NAME_SIGNOFF_RE.sub('', out)
     return re.sub(r'qqheld(\d+)qq', lambda m: held[int(m.group(1))], out)
 
@@ -96122,6 +96611,7 @@ def main():
             (('lakeil', 'waukegan'), LAKE_GROUP, fetch_lake_il),
             (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj),
             (('sussexnj', 'newtonnj', 'spartanj'), SSX_GROUP, fetch_sussex_nj),
+            (('burlingtonnj', 'burlingtoncountynj', 'mountlaurelnj', 'bcnj'), BCNJ_GROUP, fetch_burlington_nj),
             (('kankakee', 'kankakeeil'), KK_GROUP, fetch_kankakee),
             (('birmingham', 'jeffersoncountyal'), JCDH_GROUP, fetch_jefferson_al),
             (('baltimore', 'baltimorecity'), BAL_GROUP, fetch_baltimore),
