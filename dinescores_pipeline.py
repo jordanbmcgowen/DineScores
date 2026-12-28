@@ -39293,6 +39293,284 @@ def fetch_dover_nh(since_date=None, limit=None):
     return records
 
 
+# ─── SOUTHEAST UTAH (Moab, Price, Green River: the department's grade map) ───
+# The Southeast Utah Health Department (Grand, Carbon and Emery counties:
+# Moab, Price, Helper, Wellington, Green River, Castle Dale, Huntington)
+# shows a "Restaurant Grades Map" on its Environmental Data page (SEU_PAGE):
+# an ArcGIS map of one hosted layer (SEU_LAYER, anonymous) filtered to the
+# places with a letter and a date. Found 2026-12-28 by a search of ArcGIS
+# Online's public catalog. Each place (323 with a letter on 2026-12-28) has
+# its trade name, a street, town, state and ZIP, the LATEST inspection's
+# date, letter and a link to that inspection's report (a Google Drive file),
+# and a point. The service's second layer (SEU_VISITS, a table the map does
+# not show) lists every inspection since December 2025 (294) by permit
+# number: date, letter and report link.
+# The department's own scale (its Food Service Enforcement Guidelines):
+# A 90-100, B 80-89, C 70-79, D 60-69, F 59 or lower. No number is given, so
+# a letter ships at the middle of its band (SEU_LETTER_SCORE: A 95, B 85,
+# C 75, D 65 and F 55, both an F here; the owner's rule for letter-only
+# sources, 2026-12-12), `original_score` None, `results` 'Grade <letter>',
+# no findings. A letter not on the scale raises (a skipped D would leave a
+# place on its better grade).
+# Every run reads both layers whole. A place's visits are the table's rows
+# for its permit plus the latest visit on its own row, one visit a permit a
+# day; where a day has several rows (14 permit-days on 2026-12-28, five
+# reports at one permit on one of them) the LOWEST letter of the day ships
+# with its own report. Table rows with permit 0 or a permit the map does not
+# show ship nothing. Visits dated in the window ship, never later than
+# SEU_REREAD_DAYS ago.
+# What is read: the fields the map itself shows (SEU_PLACE_FIELDS) and the
+# table's permit, date, letter and report. NEVER the entity name (an owner's
+# or a company's), the contact phone and e-mail, or the editors' names.
+# The report files sit on Google Drive, whose download host turns every
+# robot away: they are linked (each visit's `source_url`, the card's link to
+# the department's record), never opened.
+# Dates are instants: one at exactly midnight UTC is a date typed with no
+# time and ships as that date, any other as its Mountain-time day.
+# The street is the department's "billing" field, which its own map shows
+# as the address. It is the site's own street for all but a few: a row
+# outside Utah, with a PO box or no street number, or whose point is over
+# SEU_TOWN_KM from the middle of its town's other places (a school listed
+# under its district's town, one on 2026-12-28) ships nothing.
+# River outfitters and tour companies (licensed for the meals of their
+# trips), hotels with no restaurant word, jails and club lodges go by name;
+# schools, senior centres, care homes, hospitals and day care ship tagged.
+SEU_GROUP = 'Southeast Utah'
+SEU_SOURCE = 'Southeast Utah Health Department'
+SEU_PAGE = 'https://seuhealth.gov/environmental-data/'
+SEU_SERVICE = ('https://services9.arcgis.com/wQQj57OtszWDhclO/arcgis/rest/services/'
+               'All_Food_Establishments/FeatureServer')
+SEU_LAYER = SEU_SERVICE + '/0'
+SEU_VISITS = SEU_SERVICE + '/1'
+SEU_WHERE = 'Letter_Grade IS NOT NULL AND Last_Inspection_Date IS NOT NULL'   # the map's own filter
+SEU_PLACE_FIELDS = ('OBJECTID', 'Permit_Number', 'Doing_Business_As', 'Billing_Address_Street',
+                    'Billing_Address_City', 'Billing_Address_State', 'Billing_Address_Zip',
+                    'Letter_Grade', 'Last_Inspection_Date', 'Last_Inspection_Report')
+SEU_VISIT_FIELDS = ('OBJECTID', 'permit_number', 'inspection_date', 'letter_grade', 'inspection_report')
+SEU_LETTER_SCORE = {'A': 95, 'B': 85, 'C': 75, 'D': 65, 'F': 55}
+SEU_REPORT_RE = re.compile(r'^https://drive\.google\.com/file/d/[A-Za-z0-9_-]{10,}(?:/[a-z]+)?(?:\?[\w=&-]*)?$')
+SEU_REREAD_DAYS = 120
+SEU_TEST_WINDOW_DAYS = 365
+SEU_HISTORY_START = '2023-01-01'
+SEU_MIN_ROWS = 200                     # 323 places with a letter on 2026-12-28
+SEU_TOWN_KM = 25
+SEU_BOUNDS = (38.3, 40.0, -111.5, -109.0)
+SEU_TOWN_FIXES = {'Greenriver': 'Green River', 'Castledale': 'Castle Dale',
+                  'Crescent Jct': 'Crescent Junction'}
+SEU_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:expeditions?|adventures?|rafting|outfitters?|tours?|o\.a\.r\.s|navtec|"
+    r"visitor\s+cent(?:er|re)|youth\s+garden|athletics)\b", re.I)
+SEU_HOTEL_RE = re.compile(r"\b(?:inn|hotel|motel|suites?|lodge|hyatt|wingate|voco|super\s*8)\b", re.I)
+
+
+def _seu_day(ms):
+    """The calendar day of one of the layer's instants (see the section
+    notes), '' when unreadable."""
+    if not isinstance(ms, (int, float)) or isinstance(ms, bool) or ms <= 0:
+        return ''
+    try:
+        u = datetime.fromtimestamp(ms / 1000, timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return ''
+    if (u.hour, u.minute, u.second) != (0, 0, 0):
+        mar = datetime(u.year, 3, 8, tzinfo=timezone.utc)
+        nov = datetime(u.year, 11, 1, tzinfo=timezone.utc)
+        dst_from = mar + timedelta(days=(6 - mar.weekday()) % 7, hours=9)    # 2 am MST
+        dst_to = nov + timedelta(days=(6 - nov.weekday()) % 7, hours=8)      # 2 am MDT
+        u -= timedelta(hours=6 if dst_from <= u < dst_to else 7)
+    return u.strftime('%Y-%m-%d')
+
+
+def _seu_letter(cell):
+    """The department's letter, '' when the cell is empty; raises on a
+    value that is not on its scale."""
+    c = ' '.join(str(cell or '').split()).upper()
+    if not c:
+        return ''
+    if c not in SEU_LETTER_SCORE:
+        raise RuntimeError(f"{SEU_GROUP}: unknown grade {cell!r}; not shipping")
+    return c
+
+
+def _seu_report(cell):
+    """The visit's report link when it is a Google Drive file link."""
+    u = str(cell or '').strip()
+    return u if SEU_REPORT_RE.match(u) else ''
+
+
+def _seu_town(cell):
+    t = ' '.join(str(cell or '').split()).title()
+    return SEU_TOWN_FIXES.get(t, t)
+
+
+def _seu_ships(name):
+    """(ships, why not, kind) for a Southeast Utah place by its name."""
+    if SEU_EXCLUDED_NAME_RE.search(name):
+        return False, 'outfitter, tour company or visitor centre (by name)', ''
+    if CITYTBL_EXCLUDED_NAME_RE.search(name) or DVR_EXCLUDED_NAME_RE.search(name):
+        return False, 'not a restaurant kitchen (by name)', ''
+    if (SGN_EXCLUDED_NAME_RE.search(name) or CITYTBL_HOTEL_RE.search(name) or SEU_HOTEL_RE.search(name)) \
+            and not CITYTBL_FOOD_WORD_RE.search(name):
+        return False, 'shop or hotel (by name)', ''
+    kind = institution_kind(name, state='UT') or ('care' if DVR_CARE_RE.search(name) else '')
+    if not kind and SJT_CHURCH_RE.search(name):
+        return False, 'church or lodge hall', ''
+    if institution_excluded(name):
+        return False, 'jail, pantry or warehouse', ''
+    return True, '', kind
+
+
+def _seu_km(a, b):
+    return math.hypot((a[0] - b[0]) * 111.0, (a[1] - b[1]) * 111.0 * math.cos(math.radians(a[0])))
+
+
+def _seu_read(layer, fields, where, label):
+    expected = _tx_layer_count(layer, where, label)
+    try:
+        rows = _arcgis_query_all(layer, where=where, out_fields=','.join(fields), page_size=1000, strict=True)
+    except Exception as e:
+        raise RuntimeError(f'{label}: layer unreadable ({e}); nothing shipped') from e
+    if len(rows) < expected:
+        raise RuntimeError(f'{label}: read {len(rows)} of {expected} rows; not shipping a partial layer')
+    out = []
+    for f in rows:
+        a = f.get('attributes') if isinstance(f, dict) else None
+        if not isinstance(a, dict) or any(k not in a for k in fields):
+            raise RuntimeError(f'{label}: a row lacks the layer fields; the layer changed, not shipping')
+        out.append((a, f.get('geometry') if isinstance(f.get('geometry'), dict) else {}))
+    return out
+
+
+def fetch_southeast_utah(since_date=None, limit=None):
+    """
+    Fetch the Southeast Utah Health Department's letter grades (see the
+    section notes): both layers each run, the visits dated in the window
+    shipped. With a since_date the window never starts later than
+    SEU_REREAD_DAYS ago; without one, the last SEU_TEST_WINDOW_DAYS when
+    `limit` is set, else everything from SEU_HISTORY_START. Returns
+    oldest-first records; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=SEU_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=SEU_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else SEU_HISTORY_START)
+    since = max(since, SEU_HISTORY_START)
+    today = datetime.now().strftime('%Y-%m-%d')
+    log.info(f"Fetching {SEU_GROUP} data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(SEU_GROUP, 'skipped', 'fetch deadline reached before the layers were read')
+        return []
+    places = _seu_read(SEU_LAYER, SEU_PLACE_FIELDS, SEU_WHERE, SEU_GROUP)
+    if len(places) < SEU_MIN_ROWS:
+        raise RuntimeError(f'{SEU_GROUP}: only {len(places)} places on the layer (under {SEU_MIN_ROWS}); '
+                           f'not shipping')
+    visits = _seu_read(SEU_VISITS, SEU_VISIT_FIELDS, '1=1', SEU_GROUP)
+
+    # every visit of a permit: {permit: {day: (letter, report)}}, the lowest letter of a day
+    by_permit = defaultdict(dict)
+
+    def note(permit, day, letter, report):
+        had = by_permit[permit].get(day)
+        if had is None or SEU_LETTER_SCORE[letter] < SEU_LETTER_SCORE[had[0]] \
+                or (letter == had[0] and report and not had[1]):
+            by_permit[permit][day] = (letter, report)
+
+    skipped = defaultdict(int)
+    for a, _ in visits:
+        permit, day, letter = a.get('permit_number'), _seu_day(a.get('inspection_date')), _seu_letter(a.get('letter_grade'))
+        if not permit or not day or not letter:
+            skipped['table row with no permit, date or letter'] += 1
+            continue
+        note(permit, day, letter, _seu_report(a.get('inspection_report')))
+
+    kept, points = [], defaultdict(list)
+    for a, geometry in places:
+        letter, day = _seu_letter(a.get('Letter_Grade')), _seu_day(a.get('Last_Inspection_Date'))
+        permit = a.get('Permit_Number')
+        if not letter or not day or not permit:
+            skipped['no permit, grade or date'] += 1
+            continue
+        lat, lon = _dfw_hole_coord(geometry.get('y')), _dfw_hole_coord(geometry.get('x'))
+        if lat is None or lon is None or not (SEU_BOUNDS[0] <= lat <= SEU_BOUNDS[1]
+                                              and SEU_BOUNDS[2] <= lon <= SEU_BOUNDS[3]):
+            lat = lon = None
+        town = _seu_town(a.get('Billing_Address_City'))
+        if lat is not None and town:
+            points[town].append((lat, lon))
+        kept.append((a, permit, letter, day, town, lat, lon))
+    centres = {t: (sorted(p[0] for p in v)[len(v) // 2], sorted(p[1] for p in v)[len(v) // 2])
+               for t, v in points.items()}
+
+    records, seen, newest = [], set(), ''
+    letters = defaultdict(int)
+    for a, permit, letter, day, town, lat, lon in kept:
+        raw_name = ' '.join(str(a.get('Doing_Business_As') or '').split())
+        name = _dvr_name(raw_name)
+        if not name or not re.search(r'[A-Za-z]', name):
+            skipped['no name'] += 1
+            continue
+        state = ' '.join(str(a.get('Billing_Address_State') or '').split()).upper()
+        zip_code = ' '.join(str(a.get('Billing_Address_Zip') or '').split())[:5]
+        street = ' '.join(str(a.get('Billing_Address_Street') or '').split())
+        if state != 'UT' or not re.fullmatch(r'84\d{3}', zip_code) or not town:
+            skipped['address outside Utah'] += 1
+            continue
+        if re.search(r'\bp\.?\s*o\.?\s*box\b', street, re.I) or not re.search(r'\d', street):
+            skipped['no street address'] += 1
+            continue
+        if lat is not None and _seu_km((lat, lon), centres[town]) > SEU_TOWN_KM:
+            skipped['point far from the listed town'] += 1
+            continue
+        ok, why, kind = _seu_ships(name)
+        if ok and raw_name != name:
+            ok, why, _ = _seu_ships(raw_name)
+        if not ok:
+            skipped[why] += 1
+            continue
+        address = _wm_address(street)
+        rid = make_restaurant_id(name, address, town)
+        note(permit, day, letter, _seu_report(a.get('Last_Inspection_Report')))
+        for vday, (vletter, report) in sorted(by_permit[permit].items()):
+            if vday > today or vday < '2015-01-01':
+                skipped['no readable date'] += 1
+                continue
+            newest = max(newest, vday)
+            if vday < since:
+                continue
+            if (rid, vday) in seen:
+                skipped['the same visit listed twice'] += 1
+                continue
+            seen.add((rid, vday))
+            letters[vletter] += 1
+            rec = {
+                'name': name, 'address': address, 'city': town, 'state': 'UT', 'zip': zip_code,
+                'latitude': lat, 'longitude': lon,
+                'inspection_date': vday,
+                'original_score': None, 'risk_score': SEU_LETTER_SCORE[vletter],
+                'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+                'total_violations': 0, 'violations': [],
+                'inspection_type': 'Inspection', 'results': f'Grade {vletter}',
+                'source': SEU_SOURCE, 'source_url': report or SEU_PAGE,
+                'source_id': f"seu_{permit}_{vday.replace('-', '')}",
+                'metro': '',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {SEU_GROUP}: skipped {dict(skipped)}")
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(SEU_GROUP, newest)
+    log.info(f"{SEU_GROUP}: {len(records)} inspections at {len({r['source_id'].split('_')[1] for r in records})} "
+             f"of {len(places)} places ({dict(letters)}; newest {newest or 'n/a'})")
+    return records
+
+
 # ─── MENDOCINO COUNTY CA (Tyler publicportals list, full reports) ───────
 # Mendocino County Environmental Health (Ukiah, Fort Bragg, Willits,
 # Mendocino) runs a Tyler publicportals tenant (probed 2026-11-30) that the
@@ -94496,6 +94774,7 @@ def main():
             (('albuquerque', 'abq'), ABQ_GROUP, fetch_albuquerque),
             (('newhampshire',), NH_GROUP, fetch_new_hampshire),
             (('dovernh',), DVR_GROUP, fetch_dover_nh),
+            (('southeastutah', 'seutah', 'moab'), SEU_GROUP, fetch_southeast_utah),
             (('fresno',), FRES_GROUP, fetch_fresno),
             (('merced',), MERC_GROUP, fetch_merced),
             (('sanmateo',), SMC_GROUP, fetch_san_mateo),

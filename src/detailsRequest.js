@@ -312,6 +312,17 @@ export const DETAILS_SOURCES = [
     agency: 'Riverside County',
     url: 'https://weblink.rivcoeh.org/',
   },
+  {
+    // Southeast Utah's grade map gives a letter and links each inspection's
+    // report (a Google Drive file DineScores links and never opens: the
+    // download host turns robots away). A visit with no report linked
+    // falls back to the map.
+    sources: ['Southeast Utah Health Department'],
+    urlPrefix: 'https://seuhealth.gov/',
+    how: 'online',
+    agency: 'the Southeast Utah Health Department',
+    url: 'https://seuhealth.gov/environmental-data/',
+  },
 ];
 
 /**

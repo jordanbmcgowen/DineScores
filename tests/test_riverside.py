@@ -357,8 +357,10 @@ class WiringTest(unittest.TestCase):
         self.assertIn("(('riverside', 'riversidecounty', 'riversideca'), RVC_GROUP, fetch_riverside)", src)
         with open(os.path.join(root, '.github', 'workflows', 'refresh-data.yml')) as fh:
             wf = fh.read()
-        self.assertRegex(wf, r'SUNDAY=.*\briverside\b')
-        self.assertRegex(wf, r'THURSDAY=.*\briverside\b')
+        # Off every weekly list until the owner answers the card of
+        # 2026-12-28 (failures-only coverage is their call): the reader is
+        # reachable by a manual run alone.
+        self.assertNotRegex(wf, r'(?:SUNDAY|MIDWEEK|THURSDAY)="[^"\n]*\briverside\b')
         with open(os.path.join(root, 'src', 'sourceNotes.js')) as fh:
             self.assertIn(f"'{dp.RVC_SOURCE}'", fh.read())
         with open(os.path.join(root, 'src', 'detailsRequest.js')) as fh:

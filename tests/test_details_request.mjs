@@ -39,6 +39,10 @@ test('falls back to the source URL', () => {
   assert.equal(detailsSource({ source: 'Erie County Department of Health (NY)' }), null);
   assert.equal(detailsSource({ source: 'Riverside County Department of Environmental Health' }).how, 'online');
   assert.equal(detailsSource({ url: 'https://weblink.rivcoeh.org/LFAPI/OpenDoc/1' }).agency, 'Riverside County');
+  // Southeast Utah: a letter and a link to the report, which holds the findings
+  assert.equal(detailsSource({ source: 'Southeast Utah Health Department' }).url, 'https://seuhealth.gov/environmental-data/');
+  assert.equal(detailsSource({ source: 'Southeast Utah Health Department',
+    url: 'https://drive.google.com/file/d/AAAAAAAAAAAA1' }).how, 'online');
 });
 
 test('a source that publishes findings, or none at all, is null', () => {
