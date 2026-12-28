@@ -85980,6 +85980,9 @@ PSD_BODY_BOTTOM = 40
 PSD_PARAGRAPH_GAP = 16
 PSD_CITES_RE = re.compile(r'\(\s*CHSC\b[^()]*(?:\([^()]*\)[^()]*)*\)[\s.]*$')
 PSD_TEMP_COLUMNS = (135, 255, 370, 450)
+PSD_CONTACT_SENTENCE_RE = re.compile(
+    r"@|\be-?mail\b|\[phone\]|\[email\]|\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b|(?<![\d.])\d{10}(?![\d.])|"
+    r"\bcontact (?!(?:the|this|your|our|a|an|pasadena|environmental|public|health|pest|licensed)\b)[A-Z][a-z]+ [A-Z][a-z]+")
 PSD_EXCLUDED_NAME_RE = re.compile(
     r"\bTRUCK\b|\bTRAILER\b|\bCART\b|\bCATERING\b|\bCATERERS?\b|\bCOMMISSARY\b|\bVENDING\b|\bMICRO MARKET\b|"
     r"FARMER'?S'? MARKET|\bCONCESSIONS?\b|\bROSE BOWL (?:STADIUM|PAVILION)\b|\bOVG HOSPITALITY\b|"
@@ -86328,8 +86331,12 @@ def _psd_words(text):
     out, the pests of a clause that reports none written 'pests'."""
     t = ' '.join(str(text or '').split())
     t = re.sub(r'\s+([.,;:])', r'\1', t)
-    t = re.sub(r'(?<![\d.])\d{10}(?![\d.])', '[phone]', t)      # a number typed with no dashes
-    return unname_people(_tp_strip_contacts(_stan_no_pests(t))).strip()
+    # a sentence with an e-mail address or a phone number names who to send
+    # something to ('Submit plans to <a person> (<address>)'): it goes whole
+    drop = lambda t: ' '.join(x for x in re.split(r'(?<=[.!?])\s+', t)        # noqa: E731
+                              if not PSD_CONTACT_SENTENCE_RE.search(x))
+    # before the shared strip and after it, which marks the numbers it knows
+    return unname_people(drop(_tp_strip_contacts(_stan_no_pests(drop(t))))).strip()
 
 
 def _psd_lines(report):
@@ -86453,6 +86460,220 @@ def _psd_record(place, visit, report, permit_id=''):
     return base, ''
 
 
+# ── The older system (visits before the city changed systems in late 2025) ──
+# The same host serves the city's previous system, EnvisionConnect, frozen
+# since the change:
+#   POST /Inspection/SearchEnvisionPermits {keyword, permitType: null, limit,
+#       offset}   its permits ('PASADENA' answers all 948): the business
+#       name (under 'CompanyName'), the street and 'PR0000295'.
+#   POST /Inspection/GetEnvisionInspections {entityId}   that permit's
+#       visits back to 2014: type, day, the city's score (always 100 less the
+#       points), and each violation: its code ('K023'), the item's title,
+#       the standard text (never shipped), the inspector's comments, a
+#       status (C critical, NC not critical, OU out) and its points (4, 2,
+#       1; a permit suspension 26).
+# Its permits have other ids, and sometimes other spellings of a name or a
+# street, so a place's older visits ship under its current permit's name
+# and address, and only when exactly one older permit at the same street
+# number and street carries the same name (`_psd_env_match`: 660-odd of 856
+# on 2026-12-28). A place that changed its name, or one of two permits that
+# share a name and an address, gets no older visits; an older permit with no
+# current one is a business that closed and ships nothing.
+# 'ROUTINE INSPECTION' ships graded on the city's score, the status (or the
+# points) as each line's tier. K051 'Permit Suspension' and K053 'Imminent
+# Health Hazard - Closure' are the closure (the 65 cap, 'Closed'), on a
+# routine visit or a complaint one; K055 'Permit reinstated' on a follow-up
+# is the `cleared_to_reopen` follow-up. Other follow-ups and complaint
+# visits ship nothing. K048 'Plan Review', K052 'Permit Suspension Hearing'
+# and K055 are not findings and never ship; a line with no points ships as
+# a note. A violation listed twice ships once. Read only by a backfill
+# whose window starts before PSD_HISTORY_START, back to PSD_ENV_START.
+PSD_ENV_START = '2023-01-01'
+PSD_ENV_LIST_MIN = 500
+PSD_ENV_CLOSURE_CODES = frozenset({'K051', 'K053'})
+PSD_ENV_REOPEN_CODE = 'K055'
+PSD_ENV_ADMIN_CODES = frozenset({'K048', 'K052', 'K055'})
+# permits available, permit suspension and its hearing: a suspension that
+# cites nothing else, over an unpaid or expired permit, is no closure
+PSD_ENV_PERMIT_CODES = frozenset({'K049', 'K051', 'K052'})
+PSD_ENV_NAME_STOP = frozenset({'THE', 'OF', 'AND', 'RESTAURANT', 'CAFE', 'PASADENA', 'INC', 'LLC', 'CO', 'GRILL',
+                               'KITCHEN', 'BAR', 'A', 'AT', 'MARKET', 'STORE', 'NO'})
+
+
+def _psd_street_key(street):
+    """(number, the street's first word past a direction) of a street
+    address, or None: what two spellings of one address share."""
+    t = re.sub(r'[^A-Z0-9 ]', ' ', str(street or '').upper()).split()
+    if not t or not t[0].isdigit():
+        return None
+    rest = [x for x in t[1:] if x not in ('N', 'S', 'E', 'W', 'NORTH', 'SOUTH', 'EAST', 'WEST')]
+    return (t[0], rest[0] if rest else '')
+
+
+def _psd_name_key(name):
+    """A business name with its punctuation, spacing and store number off."""
+    n = re.sub(r"['\u2019]", '', str(name or '').upper())
+    n = re.sub(r'#\s*\d+|\b\d{3,}\b', ' ', n)
+    return re.sub(r'[^A-Z0-9]+', ' ', n).strip()
+
+
+def _psd_env_match(current, older):
+    """{current permit id: older permit id} for the current permits ({id:
+    row}) that exactly one older permit ({id: row}) answers: the same street
+    number and street, and the same name (the whole name first, then most
+    of its words). An older permit two current ones claim answers neither."""
+    by_street = {}
+    for old_id, row in older.items():
+        key = _psd_street_key(row.get('FullAddressLine1'))
+        if key:
+            by_street.setdefault(key, []).append((old_id, _psd_name_key(row.get('CompanyName'))))
+    found = {}
+    for permit_id, row in current.items():
+        name = _psd_name_key(row.get('DBA'))
+        near = by_street.get(_psd_street_key(row.get('FullAddressLine1')), [])
+        if not name or not near:
+            continue
+        hits = [old_id for old_id, other in near if other == name]
+        if not hits:
+            # another spelling of the name: the same first word, and most
+            # of the words either way ('Vons' / 'Vons - Market')
+            words = set(name.split()) - PSD_ENV_NAME_STOP
+            for old_id, other in near:
+                theirs = set(other.split()) - PSD_ENV_NAME_STOP
+                if words and theirs and name.split()[0] == other.split()[0] \
+                        and len(words & theirs) >= 0.6 * max(len(words), len(theirs)):
+                    hits.append(old_id)
+        if len(hits) == 1:
+            found[permit_id] = hits[0]
+    claimed = collections_Counter(found.values())
+    return {permit_id: old_id for permit_id, old_id in found.items() if claimed[old_id] == 1}
+
+
+def _psd_env_said(v):
+    """The inspector's comments on one violation of the older system, its
+    HTML entities and bullet marks read."""
+    t = html_lib.unescape(str(v.get('InspectorComments') or ''))
+    return ' '.join(re.sub(r'[\x80-\x9f\u2022\u00b7]', ' ', t).split())
+
+
+def _psd_env_points(v):
+    try:
+        return float(str(v.get('Score') or 0))
+    except ValueError:
+        return 0.0
+
+
+def _psd_env_record(place, visit, suffix=''):
+    """(record, '') of one visit of the older system, or (None, why it
+    ships nothing)."""
+    day = str(visit.get('InspectionDate') or '')[:10]
+    permit = ' '.join(str(visit.get('RegistrationId') or visit.get('BlLicenseId') or '').split())
+    if not permit or not sane_inspection_date(day):
+        return None, 'no permit or date'
+    kind = ' '.join(str(visit.get('InspectionType') or '').split())
+    code_of = lambda v: ' '.join(str(v.get('ViolationCode') or '').upper().split())      # noqa: E731
+    cited, seen = [], set()
+    for v in visit.get('Violations') or []:
+        if not isinstance(v, dict):
+            continue
+        same = (code_of(v), ' '.join(str(v.get('InspectorComments') or '').split()))
+        if same not in seen:
+            seen.add(same)
+            cited.append(v)
+    codes = {code_of(v) for v in cited}
+    base = {'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'CA',
+            'zip': place['zip'], 'latitude': None, 'longitude': None,
+            'inspection_date': day, 'source': PSD_SOURCE, 'metro': 'Los Angeles',
+            'source_id': f"psd_{permit}_{day}_{str(visit.get('ServiceCode') or '0').strip()}{suffix}",
+            'source_url': PSD_PAGE}
+    if place['kind']:
+        base['facility_kind'] = place['kind']
+    routine = bool(PSD_ROUTINE_RE.match(kind))
+    closed = bool(codes & PSD_ENV_CLOSURE_CODES)
+    if not routine and not closed:
+        if PSD_ENV_REOPEN_CODE in codes:
+            base.update({'followup_status': REOPENING_STATUS, 'results': REOPENING_RESULT,
+                         'risk_score': None, 'violations': []})
+            return base, ''
+        return None, f'not graded: {_stan_kind_label(kind)}'
+    said = ' '.join(_psd_env_said(v) for v in cited)
+    if closed and codes <= PSD_ENV_PERMIT_CODES and (not said.strip() or PSD_PERMIT_CLOSURE_RE.search(said)):
+        # the permit suspended with nothing else cited: an unpaid or expired
+        # permit, or no reason given at all
+        return None, 'a closure for a permit, or with no reason given'
+    if closed and CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said):
+        return None, 'a closure for a fire or building work'
+    lines, remarks = [], []
+    for v in cited:
+        if code_of(v) in PSD_ENV_ADMIN_CODES:
+            continue
+        title = ' '.join(str(v.get('ViolationItem') or '').split()) or 'Item cited'
+        words = _psd_env_said(v)
+        if code_of(v) in PSD_ENV_CLOSURE_CODES:
+            # the notice's own words stay; how to ask for a hearing does not
+            words = ' '.join(x for x in re.split(r'(?<=[.!?])\s+', words) if not re.search(r'\bhearing\b', x, re.I))
+        words = _psd_words(_mi_sentence(words))
+        if words and not words.endswith(('.', '!', '?', ')')):
+            words += '.'
+        text = f'{title}: {words}' if words else title
+        points, status = _psd_env_points(v), str(v.get('ViolationStatus') or '').strip().upper()
+        if not points and code_of(v) not in PSD_ENV_CLOSURE_CODES:
+            if words:
+                remarks.append(text)                    # cited with no points: the inspector's remark
+            continue
+        tier = ('priority' if status == 'C' or points == 4 or code_of(v) in PSD_ENV_CLOSURE_CODES else
+                'priority_foundation' if status == 'NC' or points == 2 else 'core')
+        lines.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
+    try:
+        score = float(str(visit.get('InspectionScore')))
+    except ValueError:
+        score = None
+    if routine:
+        if score is None or not 0 < score <= 100:
+            return None, 'a routine inspection with no score'
+        risk = score
+    else:
+        # a permit suspended on a complaint visit: its number counts only the
+        # closure, which is the verdict
+        score, risk = None, VERDICT_FAIL_RISK_CAP
+    if closed:
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+    tiers = [v[1] for v in lines]
+    if score is not None and score == int(score):
+        score = int(score)
+    base.update({
+        'original_score': score, 'risk_score': int(risk) if risk == int(risk) else risk,
+        'priority_violations': tiers.count('priority'),
+        'priority_foundation_violations': tiers.count('priority_foundation'),
+        'core_violations': tiers.count('core'), 'total_violations': len(lines),
+        'violations': lines + note_lines(remarks, min_words=3),
+        'inspection_type': 'Routine' if routine else _hh_title(kind.upper()),
+        'results': 'Closed' if closed else '',
+    })
+    return base, ''
+
+
+def _psd_env_permits(session):
+    """({older permit id: its row}, whether the list is whole), read as the
+    current list is: by the town's keyword, the ZIP codes as the fallback."""
+    permits, read = {}, set()
+    for keyword in PSD_TOWN_KEYWORDS + PSD_ZIPS:
+        try:
+            d = _psd_send(session, '/Inspection/SearchEnvisionPermits',
+                          {'keyword': keyword, 'permitType': None, 'limit': PSD_LIST_LIMIT, 'offset': 0})
+            rows = d.get('Rows')
+            if not isinstance(rows, list) or len(rows) < int(d.get('Total') or 0):
+                raise RuntimeError('the list is cut')
+        except RuntimeError as e:
+            log.warning(f"  {PSD_GROUP}: the older permits of {keyword} did not list ({e})")
+            continue
+        read.add(keyword)
+        for row in rows:
+            if isinstance(row, dict) and row.get('BlLicenseId'):
+                permits[str(row['BlLicenseId'])] = row
+    return permits, PSD_TOWN_KEYWORDS[0] in read or all(z in read for z in PSD_ZIPS)
+
+
 def fetch_pasadena(since_date=None, limit=None, until_date=None):
     """
     Fetch Pasadena, CA food inspections (see the section notes). Window, by
@@ -86468,9 +86689,12 @@ def fetch_pasadena(since_date=None, limit=None, until_date=None):
         start = (now - timedelta(days=PSD_TEST_WINDOW_DAYS)).strftime(fmt)
     else:
         start = PSD_HISTORY_START
+    # a backfill that reaches before the city changed systems also reads the
+    # older system, back to PSD_ENV_START
+    older_start = max(start, PSD_ENV_START) if start < PSD_HISTORY_START and not limit else ''
     start = max(start, PSD_HISTORY_START)
     until = min(str(until_date or _backfill_until('PSD') or '9999-12-31')[:10], now.strftime(fmt))
-    log.info(f"Fetching {PSD_GROUP} data (since={start}, until={until}, limit={limit})")
+    log.info(f"Fetching {PSD_GROUP} data (since={older_start or start}, until={until}, limit={limit})")
     session = _psd_session()
     try:
         permits, whole = _psd_permits(session)
@@ -86524,12 +86748,13 @@ def fetch_pasadena(since_date=None, limit=None, until_date=None):
             streak[0] += 1
             return permit_id, None, str(e)
 
-    visits, lost, seen = [], collections_Counter(), 0
+    visits, lost, seen, days = [], collections_Counter(), 0, {}
     with ThreadPoolExecutor(max_workers=PSD_WORKERS) as pool:
         for permit_id, rows, why in pool.map(listed, todo):
             if rows is None:
                 lost[why if why in ('blocked', 'deadline', 'outage') else 'list'] += 1
                 continue
+            days[permit_id] = {str(r.get('InspectionActualStartDateTime') or '')[:10] for r in rows}
             by_visit = {}
             for r in rows:
                 by_visit.setdefault(str(r.get('ImInspectionId') or r.get('InspectionNumber') or ''), []).append(r)
@@ -86613,6 +86838,56 @@ def fetch_pasadena(since_date=None, limit=None, until_date=None):
                 continue
             latest = max(latest, rec['inspection_date'])
             records.append(rec)
+    older_records = []
+    if older_start and not blocked:
+        try:
+            older, whole = _psd_env_permits(session)
+        except _PsdBlocked as e:
+            blocked.append(str(e))
+            older, whole = {}, True
+        if not whole or (len(older) < PSD_ENV_LIST_MIN and not blocked):
+            lost['list'] += 1
+            older = {}
+        match = _psd_env_match({permit_id: permits[permit_id] for permit_id in days}, older)
+
+        def older_listed(permit_id):
+            why = gave_up()
+            if why:
+                return permit_id, None, why
+            try:
+                d = _psd_send(worker_session(), '/Inspection/GetEnvisionInspections', {'entityId': match[permit_id]})
+                streak[0] = 0
+                return permit_id, [r for r in d.get('Inspections') or [] if isinstance(r, dict)], ''
+            except _PsdBlocked as e:
+                blocked.append(str(e))
+                return permit_id, None, 'blocked'
+            except RuntimeError as e:
+                local.s = None
+                streak[0] += 1
+                return permit_id, None, str(e)
+
+        with ThreadPoolExecutor(max_workers=PSD_WORKERS) as pool:
+            for permit_id, rows, why in pool.map(older_listed, sorted(match)):
+                if rows is None:
+                    lost[why if why in ('blocked', 'deadline', 'outage') else 'list'] += 1
+                    continue
+                same = collections_Counter()
+                for visit in sorted(rows, key=lambda v: (str(v.get('InspectionDate')), str(v.get('ServiceCode')),
+                                                         str(v.get('TotalViolationScore')))):
+                    day = str(visit.get('InspectionDate') or '')[:10]
+                    # a visit the current system lists too ships from there
+                    if not older_start <= day <= until or day in days[permit_id]:
+                        continue
+                    same[(day, str(visit.get('ServiceCode')))] += 1
+                    nth = same[(day, str(visit.get('ServiceCode')))]
+                    rec, out = _psd_env_record(places[permit_id], visit, suffix=f'_{nth}' if nth > 1 else '')
+                    if rec is None:
+                        skipped[out] += 1
+                    else:
+                        older_records.append(rec)
+        log.info(f"  {PSD_GROUP}: {len(older_records)} older visits at {len(match)} of {len(days)} permits "
+                 f"matched to the older system ({len(older)} permits there)")
+        records += older_records
     if left_out:
         log.info(f"  {PSD_GROUP}: permits left out {dict(left_out.most_common(8))}")
     if skipped:

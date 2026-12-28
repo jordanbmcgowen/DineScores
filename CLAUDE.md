@@ -376,7 +376,8 @@ are images: read by the form's layout and checked against each report's own
 totals, visits since 2023, since 2026-12-28)
 and Pasadena CA (the city's own Public Health Department, not LA County's;
 its inspection site's scores and report PDFs, visits since November 2025,
-since 2026-12-28)
+and the city's previous system for a place's visits of 2023 to 2025, since
+2026-12-28)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -8022,11 +8023,42 @@ read yet. The ones worth building next:
   homes ship tagged. Measured on 2026-12-28: 982 permits, 1,372 visits
   since November 2025 (about 110 a month), 48 of 49 sampled reports read
   (the one left is an owner investigation, which ships nothing anyway).
-  **Not read yet:** visits before the change of systems, which the same
-  host serves as plain JSON back to 2014 (`/Inspection/SearchEnvisionPermits`,
-  `/Inspection/GetEnvisionInspections`, each with its score and the
-  inspector's comment per item): match those places to current permits by
-  address before loading them, or every place ships twice. The card links
+  **Visits before the change of systems come from the city's previous
+  system, and only for a place it can be sure of.** The same host serves
+  EnvisionConnect, frozen since late 2025, as plain JSON back to 2014:
+  `/Inspection/SearchEnvisionPermits` (948 permits by the same keyword; the
+  business name sits under 'CompanyName' there) and
+  `/Inspection/GetEnvisionInspections {entityId}` (each visit's type, day,
+  the city's score, always 100 less the points, and each violation's code,
+  title, standard text, inspector's comment, status and points). Its
+  permits have other ids, so a place's older visits ship under its
+  current permit's name and address, and only when exactly one older
+  permit at the same street number and street carries the same name
+  (`_psd_env_match`: the whole name, or the same first word and most of
+  the words; 723 of 856 kept permits on 2026-12-28). A business that
+  changed its name, one of two permits that share a name and an address,
+  and an older permit with no current one (a business that closed) get
+  nothing: a new restaurant must never carry the last one's record.
+  `_psd_env_record`: a 'ROUTINE INSPECTION' ships on the city's score,
+  each line '<item title>: <the inspector's comment>' with the status as
+  its tier (C priority, NC priority foundation, OU core: 4, 2 and 1
+  points); the standard text never ships; a violation the system lists
+  twice ships once; a line with no points is a note. K051 'Permit
+  Suspension' and K053 'Imminent Health Hazard - Closure' (26 points) are
+  the closure: the 65 cap and 'Closed', on a routine visit or a complaint
+  one (which ships at the cap with no score); with nothing else cited and
+  no words, or words about an unpaid permit, it ships nothing. K055
+  'Permit reinstated' on a follow-up is the `cleared_to_reopen` follow-up;
+  other follow-ups and complaint visits ship nothing; K048 'Plan Review',
+  K052 'Permit Suspension Hearing' and K055 are not findings. **A sentence
+  that carries an e-mail address or a phone number goes whole
+  (`PSD_CONTACT_SENTENCE_RE`, both systems): the comments tell operators
+  to send plans or invoices to a named member of the city's staff, and
+  stripping the address alone left the name.** Read only by a backfill
+  whose window starts before `PSD_HISTORY_START`, back to `PSD_ENV_START`
+  (2023-01-01; raise the depth by moving that date and running a backfill);
+  a weekly run never asks the older system, and a visit both systems list
+  ships from the current one. The card links
   the site's search page (`SEARCH_PAGES`, `FOLLOWUP_DATASET_URLS`,
   functions/_lib/followups.js). Tests: `python3 -m unittest
   tests.test_pasadena`.
