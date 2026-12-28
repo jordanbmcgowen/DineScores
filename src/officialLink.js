@@ -170,6 +170,8 @@ export const SEARCH_PREFIXES = [
   'https://fvhd.org/environmental-health/food/food-ratings/',
   // Stanislaus County CA: the county's page opens on a search for the place and day
   'https://secure.stancounty.com/foodinspections',
+  // Pasadena CA: the city's inspection site is a search by the place's name
+  'https://healthinspectionreports.cityofpasadena.net',
   // Weatherford TX: the permit site's license search, by the place's street
   'https://permits.weatherfordtx.gov/ActivitySearchTool',
   // Pearland TX: the city's results list, searched for the place's name

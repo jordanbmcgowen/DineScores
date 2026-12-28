@@ -85828,6 +85828,821 @@ def fetch_stanislaus(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── PASADENA CA (the Public Health Department's inspection site) ───────────
+# Pasadena (about 138,000 people) has its own health department: with Long
+# Beach and Vernon it is one of the three cities LA County does not inspect.
+# Logged on 2026-12-11 as a Blazor app with no plain requests; by 2026-12-28
+# the city had replaced it. healthinspectionreports.cityofpasadena.net is a
+# small page whose script posts JSON to the same host (it serves no
+# robots.txt: the path answers 404; no cookie, token or sign-in):
+#   POST /Inspection/SearchPermits {keyword, permitType: 'Permanent Food',
+#       limit, offset}   the permits whose name or address holds the keyword:
+#       the business name, the owner's company (never kept), the street,
+#       'PASADENA CA 91101' and the permit's id. A keyword is required.
+#       'PASADENA' answers every permit in about a second (982 on
+#       2026-12-28, all of the class 'Restaurant/Market') and the six ZIP
+#       codes answer the same list, so either reading is the whole list; a
+#       one-letter keyword takes half a minute and fails, and a body that
+#       carries `city` or `zipCode` as null is an error.
+#   POST /Inspection/GetInspections {entityId}   that permit's inspections
+#       since the city changed systems in late 2025: number
+#       ('ROUT-25067054'), start time, the city's 0-100 score, rating
+#       ('Pass', 'Conditional Pass', 'Closed', 'No Violations Observed'),
+#       type, status ('Complete', 'Reinspection Required', 'Permit
+#       Suspended', 'Permit Reinstated') and the report's attachment. A
+#       report filed again lists the inspection again, and the earlier
+#       filing can be a draft with nothing marked yet, scored 100 (one
+#       convention centre stand lists 24,234 rows on one inspection: at
+#       most PSD_REPORTS_MAX filings of a visit are ever opened).
+#   POST /Inspection/DownloadReport (a form: ImInspectionId, AttachmentId,
+#       FileName, DBA)   the report, a text PDF. Every page repeats a header
+#       (facility, date, score, inspection number, and the owner's, the
+#       inspector's and the certified food manager's names: never read).
+# Two report forms, told apart by the header:
+#   the routine form ('Score'). Page 1 is the "Inspection Summary", the
+#       state form's 49 items each with a mark: IN, N/A, N/O, or MAJ / MIN /
+#       OUT when cited. "Violation Details" follows: per cited item its
+#       number and title in bold, 'Repeat Violation' when it is one, the
+#       department's standard text ending in its '(CHSC ...)' sections, then
+#       the inspector's own words. Then "Measured Observations" (a table of
+#       temperatures and sanitizer readings), "Overall Comments" (the
+#       inspector's summary, which ends by naming who the report was
+#       reviewed with and the addresses it was e-mailed to: those sentences
+#       never ship) and a signature page (never read).
+#   the other form ('Number of Violations': a complaint visit, a
+#       reinspection). No summary; each item is a paragraph 'ITEM TITLE: the
+#       standard text (CHSC ...)' and the inspector's words follow.
+# The city's score ships as it is, and the routine form's marks are the
+# tiers: MAJ priority, MIN priority foundation, OUT core, labels only
+# (jev_reader.SOURCE_TIER_SOURCES); the other form's items take the form's
+# own split (1-24 priority foundation, the rest core). A finding is '<item
+# title>: <the inspector's words>'; the standard text never ships (item
+# 24's names "rats, mice, cockroaches, flies" on every report that cites
+# it). A report is read only when it checks: its inspection number is the
+# list's, and a routine report's score is the list's and the items its
+# summary marks are exactly the items detailed; the other form must detail
+# as many items as its header counts. A routine visit whose report does not
+# check, has no attachment or does not download ships on the city's score
+# with no findings (counted; a download that failed is held and read again).
+# 'Routine Inspection' ships graded. The owner's verdict rule applies: a
+# rating of 'Closed' or a status of 'Permit Suspended' caps at 65 and ships
+# as 'Closed' (a permit suspended on a complaint visit has no score and
+# ships at the cap), 'Conditional Pass' caps at 79. A closure needs its
+# report: one whose report did not read ships nothing, and so does a
+# suspension over the permit itself (an unpaid or expired permit, nothing
+# else cited), a fire or building work, since the city scores any
+# suspension about 70. A 'Permit Reinstatement' (or any visit whose status
+# is 'Permit Reinstated') is the `cleared_to_reopen` follow-up; a
+# 'Reinspection' rated 'No Violations Observed' the `violations_corrected`
+# one; other reinspections, incidental visits and owner investigations ship
+# nothing. Stadium and convention centre stands, theaters, vending and
+# micro markets, shops and fuel stations go by name; schools, hospitals and
+# care homes ship tagged with their kind.
+# Every run reads every permit's list (about 900 small requests) and the
+# reports of the visits in its window. Visits before the change of systems
+# sit in the older one (/Inspection/SearchEnvisionPermits,
+# /Inspection/GetEnvisionInspections, JSON back to 2014): not read yet.
+PSD_GROUP = 'Pasadena CA'
+PSD_SOURCE = 'Pasadena Public Health Department'
+PSD_BASE = 'https://healthinspectionreports.cityofpasadena.net'
+PSD_PAGE = PSD_BASE + '/'
+PSD_PERMIT_TYPE = 'Permanent Food'
+PSD_HISTORY_START = '2025-11-01'
+PSD_REREAD_DAYS = 21
+PSD_TEST_WINDOW_DAYS = 30
+# The list is read by town (981 and 1 permits on 2026-12-28) and again by
+# ZIP code, which answers the same permits: either reading is the whole list.
+PSD_TOWN_KEYWORDS = ('PASADENA', 'ALTADENA')
+PSD_ZIPS = ('91101', '91103', '91104', '91105', '91106', '91107')
+PSD_LIST_LIMIT = 2000
+PSD_REPORTS_MAX = 4
+PSD_LIST_MIN = 600
+PSD_WORKERS = 2
+PSD_DELAY = 0.4
+PSD_TIMEOUT = 90
+PSD_TRIES = 4
+PSD_OUTAGE_MIN = 12
+PSD_UNREAD_ERROR_SHARE = 0.2
+PSD_TOWNS = frozenset({'PASADENA', 'ALTADENA'})
+PSD_TOWN_RE = re.compile(r'^(.*?\S),?\s+CA\.?\s+(\d{5})(?:-\d{4})?$', re.I)
+PSD_NUMBER_RE = re.compile(r'^[A-Z]{3,5}-\d{6,}$')
+PSD_ROUTINE_RE = re.compile(r'^routine inspection$', re.I)
+PSD_REINSPECTION_RE = re.compile(r'^re-?inspection$', re.I)
+PSD_REINSTATED_RE = re.compile(r'^permit reinstate(?:d|ment)$', re.I)
+PSD_SUSPENDED_RE = re.compile(r'^permit suspended$', re.I)
+PSD_CLEAN_RATING_RE = re.compile(r'^no violations observed$', re.I)
+PSD_RATING_CAPS = {'closed': VERDICT_FAIL_RISK_CAP, 'conditional pass': VERDICT_CONDITIONAL_RISK_CAP}
+PSD_MARK_TIERS = {'MAJ': 'priority', 'CRIT': 'priority', 'MIN': 'priority_foundation', 'OUT': 'core'}
+PSD_NOT_CITED = frozenset({'IN', 'N/A', 'N/O', ''})
+PSD_SECTIONS = ('Violation Details', 'Measured Observations', 'Overall Comments', 'Signatures')
+PSD_ITEMS = (
+    'Demonstration of knowledge; food handler card', 'Food manager certification',
+    'Communicable disease reporting and restrictions', 'No discharge from eyes, nose, and mouth',
+    'Proper eating, tasting, drinking or tobacco use', 'Hands clean and properly washed; glove use',
+    'Handwashing facilities supplied and accessible', 'Proper hot and cold holding temperatures',
+    'Time as a public health control (TPHC)', 'Proper cooling methods', 'Proper cooking time & temperatures',
+    'Proper reheating procedures for hot holding', 'Returned and reservice of food',
+    'Food in good condition, safe and unadulterated', 'Food contact surfaces clean and sanitized',
+    'Food obtained from approved source', 'Shellstock tags, condition, display', 'Gulf oyster regulations',
+    'HACCP, variance, specialized process', 'Consumer advisory for raw or undercooked foods',
+    'Healthcare and school prohibited food items', 'Hot and cold water available',
+    'Sewage and wastewater properly disposed', 'No rodents, insects, birds, or animals',
+    'Person in charge present and performs duties', 'Personal cleanliness and hair restraints',
+    'Approved thawing methods used; frozen food', 'Food separated and protected', 'Washing fruits and vegetables',
+    'Toxic substances and cleaning items', 'Food storage; food storage containers identified',
+    'Consumer self service', 'Food properly labeled, honestly presented', 'Non-food contact surfaces clean',
+    'Warewashing (install, maintain, use, test strips)', 'Equipment, utensils (approved, installed, repair)',
+    'Equipment, utensils, linens (storage and use)', 'Ventilation and lighting',
+    'Thermometers provided and accurate', 'Wiping cloths properly used and stored',
+    'Plumbing & backflow devices', 'Garbage properly disposed; facilities maintained',
+    'Toilet facilities (constructed, supplied, clean)', 'Premises, personal items, vermin-proofing',
+    'Floors, walls, ceilings (built and maintained)', 'Signs posted; last inspection report available',
+    'Permit available', 'Permit suspension', 'Conditional pass (reinspection required)')
+PSD_ITEM_MAX = len(PSD_ITEMS)
+PSD_ITEM_NUMBERS = {title.upper(): n for n, title in enumerate(PSD_ITEMS, 1)}
+# items 1-24 are the form's critical risk factors, the rest good retail practices
+PSD_RISK_ITEMS = 24
+# 'Permit available', 'Permit suspension', 'Conditional pass': a suspension
+# that cites nothing else, for an unpaid or expired permit, is not a closure
+# of the kitchen
+PSD_PERMIT_ITEMS = frozenset({47, 48, 49})
+PSD_PERMIT_CLOSURE_RE = re.compile(
+    r"\bwithout a valid (?:public )?(?:health )?permit\b|\b(?:health )?permit (?:is |has |was )?(?:expired|delinquent)\b|"
+    r"\b(?:delinquent|expired) (?:public )?(?:health )?permit\b|\bpermit (?:balance|fees?)\b", re.I)
+# the report of a visit that is not a routine inspection: 'ITEM TITLE: The standard text ...'
+PSD_OTHER_TITLE_RE = re.compile(r"^([A-Z][A-Z0-9 ,;&()/'-]{5,80}?):\s+(?=[A-Z])")
+# the summary page: an item's mark sits this far right of its title at most
+PSD_MARK_REACH = 275
+# rows of a page that belong to its body (below the header, above the footer)
+PSD_BODY_TOP = 572
+PSD_BODY_BOTTOM = 40
+# lines of one paragraph are 11 points apart, paragraphs 22 or more
+PSD_PARAGRAPH_GAP = 16
+PSD_CITES_RE = re.compile(r'\(\s*CHSC\b[^()]*(?:\([^()]*\)[^()]*)*\)[\s.]*$')
+PSD_TEMP_COLUMNS = (135, 255, 370, 450)
+PSD_EXCLUDED_NAME_RE = re.compile(
+    r"\bTRUCK\b|\bTRAILER\b|\bCART\b|\bCATERING\b|\bCATERERS?\b|\bCOMMISSARY\b|\bVENDING\b|\bMICRO MARKET\b|"
+    r"FARMER'?S'? MARKET|\bCONCESSIONS?\b|\bROSE BOWL (?:STADIUM|PAVILION)\b|\bOVG HOSPITALITY\b|"
+    r"\bTHEAT(?:RE|ER)S?\b|\bCINEMAS?\b|\bREGAL\b|\bGIFT SHOP\b|\bAGENTS ONLY\b|^ROSS$|\bHOMEGOODS\b|"
+    r"\bT\.?J\.? ?MAXX\b|\bMARSHALLS\b|\bBEST BUY\b|\bMACY'?S\b|\bFITNESS\b|\bAUTO SERVICE\b|\bOIL CORP|"
+    r"\b76\b|\bBOOKSTORE\b|\bWINE SHOP\b|\bTOTAL WINE\b|\bCOMPANY STORE\b|\bFOOD BANK\b|\bPANTRY\b|\bSHELTER\b|"
+    r"\bHOMELESS\b|\bBOYS (?:AND|&) GIRLS CLUB\b|\b(?:COMMUNITY|RECREATION) CENTER\b", re.I)
+# a tea shop the shared shop rule takes for a smoke shop ('Puff & Tea')
+PSD_TEA_SHOP_RE = re.compile(r'\b(?:tea|boba)\b', re.I)
+PSD_NAME_NOTE_RE = re.compile(r'\s*-\s*WITH REMOTE STORAGE\s*$', re.I)
+# sentences of the overall comments that are not the inspector's findings:
+# who the report was reviewed with, where it was e-mailed, why they came
+PSD_COMMENT_DROP_RE = re.compile(
+    r"\breviewed with\b|\be-?mailed\b|\bcopy of (?:this|the) report\b|\bperson in charge,|\breceived by\b|@|"
+    r"^\W*the purpose (?:for|of) (?:today'?s|this|the) visit (?:is|was) to conduct an? [\w /-]{3,60}\.?\W*$|"
+    r"^\W*routine inspection\W*$|"
+    r"\bcontact (?:the|your|this|our) (?:pasadena |public |environmental )*(?:health )?(?:department|division|office)\b|"
+    r"\[phone\]|\b\d{3}[-. ]\d{3}[-. ]\d{4}\b|(?<![\d.])\d{10}(?![\d.])|"
+    r"\bcontact your inspector\b|\bbillable\b|\bbilled\b|\bfees?\b|\$\s?\d|\bhearing\b|"
+    r"\brequest a re-?inspection\b|\bleave a message\b|\bcall you back\b|\bjoint inspection\b|"
+    r"\binspection was conducted (?:with|by)\b", re.I)
+
+
+class _PsdBlocked(Exception):
+    """The site refused a request (401, 403 or a challenge page)."""
+
+
+def _psd_session():
+    s = requests.Session()
+    s.headers.update({'User-Agent': NOMINATIM_USER_AGENT})
+    return s
+
+
+def _psd_send(session, path, body, form=False):
+    """One answer of the site: the JSON of a search (its 'Success' true), or
+    a report's bytes for a form post. The site fails a request now and then
+    and answers the next one, so each is tried PSD_TRIES times, further
+    apart each time. A refusal raises _PsdBlocked; a request that never
+    answered raises RuntimeError."""
+    last = ''
+    for attempt in range(PSD_TRIES):
+        time.sleep(PSD_DELAY if not attempt else 4 * attempt)
+        try:
+            if form:
+                r = session.post(PSD_BASE + path, data=body, timeout=PSD_TIMEOUT)
+            else:
+                r = session.post(PSD_BASE + path, json=body, timeout=PSD_TIMEOUT)
+        except requests.RequestException as e:
+            last = type(e).__name__
+            continue
+        kind = r.headers.get('content-type', '')
+        if r.status_code in (401, 403) or ('html' in kind and DNV_CHALLENGE_RE.search(r.text[:3000])):
+            raise _PsdBlocked(f'HTTP {r.status_code}')
+        if r.status_code != 200:
+            last = f'HTTP {r.status_code}'
+            continue
+        if form:
+            if r.content[:5] == b'%PDF-':
+                return r.content
+            last = 'not a PDF'
+            continue
+        try:
+            d = r.json()
+        except ValueError:
+            last = 'not JSON'
+            continue
+        if isinstance(d, dict) and d.get('Success'):
+            return d
+        last = 'the site answered an error'
+    raise RuntimeError(f'{path.rsplit("/", 1)[-1]}: {last}')
+
+
+def _psd_permits(session):
+    """({permit id: its row}, whether the list is whole): the permits the
+    town keywords and the ZIP codes answer. The list is whole when the
+    town's own keyword read, or every ZIP code did."""
+    permits, read = {}, set()
+    for keyword in PSD_TOWN_KEYWORDS + PSD_ZIPS:
+        try:
+            d = _psd_send(session, '/Inspection/SearchPermits',
+                          {'keyword': keyword, 'permitType': PSD_PERMIT_TYPE, 'limit': PSD_LIST_LIMIT, 'offset': 0})
+            rows = d.get('Rows')
+            if not isinstance(rows, list) or len(rows) < int(d.get('Total') or 0):
+                raise RuntimeError('the list is cut')
+        except RuntimeError as e:
+            log.warning(f"  {PSD_GROUP}: the permits of {keyword} did not list ({e})")
+            continue
+        read.add(keyword)
+        for row in rows:
+            if isinstance(row, dict) and row.get('BlLicenseId'):
+                permits[str(row['BlLicenseId'])] = row
+    return permits, PSD_TOWN_KEYWORDS[0] in read or all(z in read for z in PSD_ZIPS)
+
+
+def _psd_place(row):
+    """({'name', 'address', 'city', 'zip', 'kind'}, '') of a permit's row,
+    or (None, why it ships nothing). The owner's company is never read."""
+    raw = ' '.join(str(row.get('DBA') or '').replace('\u2019', "'").split())
+    raw = PSD_NAME_NOTE_RE.sub('', raw).strip(' -')
+    if not raw:
+        return None, 'no name'
+    if PSD_EXCLUDED_NAME_RE.search(raw):
+        return None, 'a stand, theater, shop or station by name'
+    if re.match(r"^[A-Za-z'-]+, [A-Za-z'-]+(?: [A-Za-z]\.?)?$", raw):
+        return None, "a permit filed under a person's name"
+    street = ' '.join(str(row.get('FullAddressLine1') or '').split())
+    town = PSD_TOWN_RE.match(' '.join(str(row.get('FullAddressLine2') or '').split()))
+    if not re.match(r'\d', street) or not town:
+        return None, 'no street address'
+    if town.group(1).upper() not in PSD_TOWNS:
+        return None, 'an address outside the city'
+    name = _dvs_case(raw) if raw.upper() == raw else raw
+    kind = institution_kind(name, '', 'CA')
+    if institution_excluded(name) or not _cceh_name_ships(name) or (
+            _achd_name_out(name) and not PSD_TEA_SHOP_RE.search(name)):
+        return None, 'not a restaurant by name'
+    return {'name': name, 'address': _hh_title(street.upper()), 'city': _hh_title(town.group(1).upper()),
+            'zip': town.group(2), 'kind': kind}, ''
+
+
+def _psd_row_text(runs):
+    """A row's runs as one string. The report draws every number as a run of
+    its own and keeps the spaces inside the runs, so they join with nothing
+    between them ('(CHSC ', '114130', ', ', '114132', ')')."""
+    return ' '.join(''.join(t for (_y, _x, _b, t) in runs).split())
+
+
+def _psd_header(page):
+    """(inspection number, score or None, violation count or None) of a
+    report's first page. The header's names are not read."""
+    number, score, count, score_y, count_y = '', None, None, None, None
+    for row in page:
+        for (y, x, bold, text) in row:
+            t = text.strip()
+            if bold and not number and PSD_NUMBER_RE.match(t):
+                number = t
+            elif not bold and x > 480 and t == 'Score':
+                score_y = y
+            elif not bold and x > 480 and t.startswith('Number of'):
+                count_y = y
+    for row in page:
+        for (y, x, bold, text) in row:
+            t = text.strip()
+            if not bold or x < 500 or not re.fullmatch(r'\d{1,3}(?:\.\d+)?', t):
+                continue
+            if score_y is not None and 5 < score_y - y < 32:
+                score = float(t)
+            elif count_y is not None and 5 < count_y - y < 42:
+                count = int(float(t))
+    return number, score, count
+
+
+def _psd_body(pages):
+    """(detail rows, measurement rows, comment paragraphs) of a report's
+    body pages: the rows under 'Violation Details' as (first of its page?,
+    y, runs), the 'Measured Observations' table as cells, the 'Overall
+    Comments' as paragraphs. The signature page is not read."""
+    section, details, temps, comments, last_y = '', [], [], [], None
+    for page in pages:
+        first = True
+        for row in page:
+            runs = sorted(row, key=lambda r: r[1])
+            y, bold0 = runs[0][0], runs[0][2]
+            if y > PSD_BODY_TOP or y < PSD_BODY_BOTTOM:
+                continue
+            text = _psd_row_text(runs)
+            if not text:
+                continue
+            if bold0 and text in PSD_SECTIONS:
+                section, last_y = text, None
+                continue
+            if section == 'Signatures' or (bold0 and text.startswith('Failure to correct violations')):
+                section = 'Signatures'
+                continue
+            if section == 'Violation Details':
+                details.append((first, y, runs))
+            elif section == 'Measured Observations':
+                cells = ['', '', '', '', '']
+                for (_yy, xx, _bb, tt) in runs:
+                    col = sum(1 for edge in PSD_TEMP_COLUMNS if xx >= edge)
+                    cells[col] = (cells[col] + tt).strip()
+                if cells[0] == 'Item' and cells[2] == 'Measurement':
+                    continue
+                cells = [' '.join(c.split()) for c in cells]
+                if not cells[2]:
+                    if temps and (cells[0] or cells[1] or cells[4]):
+                        # a cell that wrapped onto a second row
+                        temps[-1] = [' '.join(x for x in pair if x) for pair in zip(temps[-1], cells)]
+                    continue                # or a row left blank but for its unit
+                temps.append(cells)
+            elif section == 'Overall Comments':
+                if last_y is None or (not first and last_y - y > PSD_PARAGRAPH_GAP):
+                    comments.append(text)
+                else:
+                    comments[-1] += ' ' + text
+                last_y = y
+            first = False
+    return details, temps, comments
+
+
+def _psd_routine_blocks(details):
+    """(blocks, '') of a routine report's violation details, or (None, why):
+    per cited item its number, title, repeat mark and the inspector's own
+    words (what follows the standard text and its '(CHSC ...)' sections)."""
+    blocks, block, last_y = [], None, None
+    for first, y, runs in details:
+        lead = runs[0][3].strip()
+        if runs[0][2] and runs[0][1] < 60 and lead.isdigit():
+            block = {'item': int(lead), 'title': '', 'repeat': False, 'paragraphs': []}
+            for (_yy, xx, bb, tt) in runs[1:]:
+                if bb and 60 <= xx < 270 and tt.strip() not in ('.', ''):
+                    block['title'] = ' '.join((block['title'] + tt).split())
+                elif bb and re.search(r'repeat', tt, re.I):
+                    block['repeat'] = True
+            blocks.append(block)
+            last_y = None
+            continue
+        if block is None:
+            return None, 'violation details the reader does not know'
+        paragraphs, text = block['paragraphs'], _psd_row_text(runs)
+        if last_y is None or not paragraphs:
+            new = True
+        elif first:
+            # a block carried over the page: a new paragraph once the
+            # standard text has closed with its sections
+            new = bool(PSD_CITES_RE.search(paragraphs[-1])) and not any(
+                PSD_CITES_RE.search(p) for p in paragraphs[:-1])
+        else:
+            new = last_y - y > PSD_PARAGRAPH_GAP
+        if new:
+            paragraphs.append(text)
+        else:
+            paragraphs[-1] += ' ' + text
+        last_y = y
+    out = []
+    for b in blocks:
+        cut = next((i for i, p in enumerate(b['paragraphs']) if PSD_CITES_RE.search(p)), None)
+        if cut is None and b['paragraphs']:
+            return None, 'an item whose standard text does not end in its sections'
+        words = ' '.join(b['paragraphs'][cut + 1:]) if cut is not None else ''
+        out.append({'item': b['item'], 'title': b['title'], 'repeat': b['repeat'], 'words': ' '.join(words.split())})
+    return out, ''
+
+
+def _psd_other_blocks(details):
+    """(blocks, '') of the violation details of a report that is not a
+    routine inspection's (a complaint visit, a reinspection), or (None,
+    why). That form has no summary page: each item is a paragraph 'ITEM
+    TITLE: <standard text> (CHSC ...)' and the inspector's words follow."""
+    paragraphs, last_y = [], None
+    for first, y, runs in details:
+        if runs[0][2] and runs[0][1] < 60:
+            continue                        # 'Retail Food Violations', its repeat mark and due date
+        text = _psd_row_text(runs)
+        if last_y is None or not paragraphs:
+            new = True
+        elif first:
+            new = paragraphs[-1].rstrip().endswith(('.', ')', '!', '?', ']'))
+        else:
+            new = last_y - y > PSD_PARAGRAPH_GAP
+        if new:
+            paragraphs.append(text)
+        else:
+            paragraphs[-1] += ' ' + text
+        last_y = y
+    blocks, i = [], 0
+    while i < len(paragraphs):
+        m = PSD_OTHER_TITLE_RE.match(paragraphs[i])
+        if m:
+            rule = paragraphs[i]
+            while not PSD_CITES_RE.search(rule) and i + 1 < len(paragraphs) \
+                    and not PSD_OTHER_TITLE_RE.match(paragraphs[i + 1]):
+                i += 1
+                rule += ' ' + paragraphs[i]
+            if not PSD_CITES_RE.search(rule):
+                return None, 'an item whose standard text does not end in its sections'
+            title = ' '.join(m.group(1).split())
+            number = PSD_ITEM_NUMBERS.get(title.upper(), 0)
+            blocks.append({'item': number, 'title': PSD_ITEMS[number - 1] if number else title.capitalize(),
+                           'repeat': False, 'words': []})
+        elif not blocks:
+            return None, 'violation details the reader does not know'
+        else:
+            blocks[-1]['words'].append(paragraphs[i])
+        i += 1
+    for b in blocks:
+        b['words'] = ' '.join(' '.join(b['words']).split())
+    return blocks, ''
+
+
+def _psd_report(data):
+    """(report, '') of a report PDF, or (None, why it did not read):
+    {'number', 'score', 'routine': is it the routine form, 'marks': {item:
+    mark} of its summary page, 'blocks': [{'item', 'title', 'repeat',
+    'words'}], 'temps': [reading cells], 'comments': [paragraph]}. A
+    routine report reads only when the items it details are the items its
+    summary marks; another report when it details as many items as its
+    header counts. The header's names, each item's standard text and the
+    signature page are never kept."""
+    pages = _oc_pdf_text_rows(data)
+    if not pages:
+        return None, 'not a report the reader knows'
+    number, score, count = _psd_header(pages[0])
+    if not number:
+        return None, 'no inspection number'
+    # the routine form's header prints a score, the other form's a count
+    routine, marks = count is None, {}
+    for row in (pages[0] if routine else ()):
+        runs = sorted(row, key=lambda r: r[1])
+        for i, (y, x, _bold, text) in enumerate(runs):
+            m = re.match(r'^(\d{1,2})\.\s+(\S.*)$', text.strip())
+            if not m or y > PSD_BODY_TOP or not 1 <= int(m.group(1)) <= PSD_ITEM_MAX:
+                continue
+            mark = ''
+            for (_y2, x2, _b2, t2) in runs[i + 1:]:
+                if x2 - x <= PSD_MARK_REACH and not re.match(r'^\d{1,2}\.\s', t2.strip()):
+                    mark = t2.strip().upper()
+                break
+            marks[int(m.group(1))] = mark
+    if routine:
+        if len(marks) < PSD_ITEM_MAX - 2:
+            return None, 'not a report the reader knows'
+        details, temps, comments = _psd_body(pages[1:])
+        blocks, why = _psd_routine_blocks(details)
+        if blocks is None:
+            return None, why
+        cited = sorted(n for n, mark in marks.items() if mark not in PSD_NOT_CITED)
+        if cited != sorted(b['item'] for b in blocks):
+            return None, 'the items detailed are not the items the summary marks'
+        for b in blocks:
+            b['title'] = b['title'] or PSD_ITEMS[b['item'] - 1]
+    else:
+        details, temps, comments = _psd_body(pages)
+        blocks, why = _psd_other_blocks(details)
+        if blocks is None:
+            return None, why
+        if len(blocks) != count:
+            return None, 'the items detailed do not number the count in the header'
+        marks, score = {}, None
+    return {'number': number, 'score': score, 'routine': routine, 'marks': marks, 'blocks': blocks,
+            'temps': temps, 'comments': comments}, ''
+
+
+def _psd_words(text):
+    """An inspector's words as they ship: contacts and people's names taken
+    out, the pests of a clause that reports none written 'pests'."""
+    t = ' '.join(str(text or '').split())
+    t = re.sub(r'\s+([.,;:])', r'\1', t)
+    t = re.sub(r'(?<![\d.])\d{10}(?![\d.])', '[phone]', t)      # a number typed with no dashes
+    return unname_people(_tp_strip_contacts(_stan_no_pests(t))).strip()
+
+
+def _psd_lines(report):
+    """(finding lines, notes) of a report that read: each finding '<item
+    title>: <the inspector's words>' at its mark's tier; the measurements
+    and the overall comments as notes."""
+    lines = []
+    for b in report['blocks']:
+        tier = PSD_MARK_TIERS.get(report['marks'].get(b['item'], ''))
+        if tier is None:
+            # the other form marks nothing: a critical risk factor item is
+            # the form's minor at least, a good retail item its 'OUT'
+            tier = 'priority_foundation' if not report['routine'] and 0 < b['item'] <= PSD_RISK_ITEMS else 'core'
+        words = _psd_words(b['words'])
+        title = b['title'] or f"Item {b['item']}"
+        if words and not words.endswith(('.', '!', '?', ')')):
+            words += '.'
+        if b['repeat'] and not re.search(r'\brepeat violation\b', words, re.I):
+            words = (words + ' Repeat violation.').strip()
+        text = f'{title}: {words}' if words else title
+        lines.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
+    notes = []
+    readings = []
+    for item, place, value, unit, said in report['temps']:
+        if not item or not value:
+            continue
+        reading = f'{item} ({place}) {value} {unit}'.replace(' ()', '').strip() if place else f'{item} {value} {unit}'.strip()
+        readings.append(reading + (f', {said}' if said else ''))
+    if readings:
+        notes += note_lines(['Measurements recorded: ' + '; '.join(readings)], tier=NOTE_TIER_ON_CITED)
+    pieces = []
+    for paragraph in report['comments']:
+        kept = [s for s in re.split(r'(?<=[.!?])\s+', paragraph) if s.strip() and not PSD_COMMENT_DROP_RE.search(s)]
+        text = _psd_words(' '.join(kept))
+        if text.strip(' -.'):
+            pieces.append(text)
+    notes += note_lines(pieces, min_words=3)
+    return lines, notes
+
+
+def _psd_visit(rows):
+    """One inspection of a permit's list rows: its first row with every
+    report filed for it under 'reports' ([(attachment id, file name)], at
+    most PSD_REPORTS_MAX). A report filed again lists the inspection again,
+    and an earlier filing can be a draft with nothing marked yet."""
+    visit = dict(rows[0])
+    reports = {}
+    for r in rows:
+        if r.get('AttachmentId'):
+            reports.setdefault(str(r['AttachmentId']), str(r.get('FileName') or ''))
+    visit['reports'] = sorted(reports.items())[:PSD_REPORTS_MAX]
+    return visit
+
+
+def _psd_record(place, visit, report, permit_id=''):
+    """(record, '') of one inspection (its list row, and its report when one
+    read), or (None, why it ships nothing)."""
+    number = ' '.join(str(visit.get('InspectionNumber') or '').split())
+    day = str(visit.get('InspectionActualStartDateTime') or '')[:10]
+    if not number or not sane_inspection_date(day):
+        return None, 'no inspection number or date'
+    kind = ' '.join(str(visit.get('InspectionType') or '').split())
+    rating = ' '.join(str(visit.get('ViolationRating') or '').split())
+    status = ' '.join(str(visit.get('InspectionStatus') or '').split())
+    permit = ' '.join(str(visit.get('LicenseNumber') or '').split()) or str(permit_id)[:8]
+    base = {'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'CA',
+            'zip': place['zip'], 'latitude': None, 'longitude': None,
+            'inspection_date': day, 'source': PSD_SOURCE, 'metro': 'Los Angeles',
+            'source_id': f'psd_{permit}_{number}', 'source_url': PSD_PAGE}
+    if place['kind']:
+        base['facility_kind'] = place['kind']
+    routine = bool(PSD_ROUTINE_RE.match(kind))
+    suspended = bool(PSD_SUSPENDED_RE.match(status)) or rating.lower() == 'closed'
+    if PSD_REINSTATED_RE.match(kind) or PSD_REINSTATED_RE.match(status):
+        base.update({'followup_status': REOPENING_STATUS, 'results': REOPENING_RESULT,
+                     'risk_score': None, 'violations': []})
+        return base, ''
+    if not routine and not suspended:
+        if PSD_REINSPECTION_RE.match(kind) and PSD_CLEAN_RATING_RE.match(rating):
+            base.update({'followup_status': 'violations_corrected', 'results': 'Violations corrected',
+                         'risk_score': None, 'violations': []})
+            return base, ''
+        return None, f'not graded: {_stan_kind_label(kind)}'
+    score = visit.get('ViolationScore')
+    score = float(score) if isinstance(score, (int, float)) and not isinstance(score, bool) else None
+    if routine:
+        if score is None or not 0 < score <= 100:
+            return None, 'a routine inspection with no score'
+        risk = score
+    else:
+        # a permit suspended outside a routine inspection (a complaint
+        # visit): the city gives no score and the closure is the verdict
+        score, risk = None, VERDICT_FAIL_RISK_CAP
+    if suspended:
+        # only the report says why the permit was suspended, and a closure
+        # over the permit itself, a fire or building work is no verdict on
+        # the kitchen: with no report, or such a reason, the visit ships
+        # nothing (the city scores any suspension about 70)
+        if not report:
+            return None, 'a closure whose report did not read'
+        said = ' '.join([b['words'] for b in report['blocks']] + list(report['comments']))
+        if ({b['item'] for b in report['blocks']} <= PSD_PERMIT_ITEMS and PSD_PERMIT_CLOSURE_RE.search(said)) or (
+                CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said)):
+            return None, 'a closure for a permit, a fire or building work'
+    lines, notes = _psd_lines(report) if report else ([], [])
+    cap = VERDICT_FAIL_RISK_CAP if suspended else PSD_RATING_CAPS.get(rating.lower())
+    if cap is not None:
+        risk = min(risk, cap)
+    tiers = [v[1] for v in lines]
+    if score is not None and score == int(score):
+        score = int(score)
+    base.update({
+        'original_score': score, 'risk_score': int(risk) if risk == int(risk) else risk,
+        'priority_violations': tiers.count('priority'),
+        'priority_foundation_violations': tiers.count('priority_foundation'),
+        'core_violations': tiers.count('core'), 'total_violations': len(lines),
+        'violations': lines + notes,
+        'inspection_type': 'Routine' if routine else kind,
+        'results': 'Closed' if suspended else rating,
+    })
+    return base, ''
+
+
+def fetch_pasadena(since_date=None, limit=None, until_date=None):
+    """
+    Fetch Pasadena, CA food inspections (see the section notes). Window, by
+    inspection day: since_date, never later than PSD_REREAD_DAYS ago; test
+    mode PSD_TEST_WINDOW_DAYS; no since and no limit from PSD_HISTORY_START.
+    A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=PSD_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=PSD_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = PSD_HISTORY_START
+    start = max(start, PSD_HISTORY_START)
+    until = min(str(until_date or _backfill_until('PSD') or '9999-12-31')[:10], now.strftime(fmt))
+    log.info(f"Fetching {PSD_GROUP} data (since={start}, until={until}, limit={limit})")
+    session = _psd_session()
+    try:
+        permits, whole = _psd_permits(session)
+    except _PsdBlocked as e:
+        _hold_window_start(PSD_SOURCE, start, counted=False, key='blocked')
+        _set_group_status(PSD_GROUP, 'blocked', f'the site refused the permit list ({e})')
+        return []
+    if not whole or len(permits) < PSD_LIST_MIN:
+        _hold_window_start(PSD_SOURCE, start, counted=False, key='list')
+        _set_group_status(PSD_GROUP, 'error', f'the permit list did not read whole ({len(permits)} permits)')
+        return []
+    places, left_out = {}, collections_Counter()
+    for permit_id, row in sorted(permits.items()):
+        place, why = _psd_place(row)
+        if place is None:
+            left_out[why] += 1
+        else:
+            places[permit_id] = place
+    todo = sorted(places)
+    if limit:
+        todo = todo[:max(60, min(limit * 6, 250))]
+    local, blocked, streak = threading.local(), [], [0]
+
+    def worker_session():
+        if getattr(local, 's', None) is None:
+            local.s = _psd_session()
+        return local.s
+
+    def gave_up():
+        if blocked:
+            return 'blocked'
+        if _past_deadline():
+            return 'deadline'
+        if streak[0] >= PSD_OUTAGE_MIN:
+            return 'outage'
+        return ''
+
+    def listed(permit_id):
+        why = gave_up()
+        if why:
+            return permit_id, None, why
+        try:
+            d = _psd_send(worker_session(), '/Inspection/GetInspections', {'entityId': permit_id})
+            streak[0] = 0
+            return permit_id, [r for r in d.get('Inspections') or [] if isinstance(r, dict)], ''
+        except _PsdBlocked as e:
+            blocked.append(str(e))
+            return permit_id, None, 'blocked'
+        except RuntimeError as e:
+            local.s = None
+            streak[0] += 1
+            return permit_id, None, str(e)
+
+    visits, lost, seen = [], collections_Counter(), 0
+    with ThreadPoolExecutor(max_workers=PSD_WORKERS) as pool:
+        for permit_id, rows, why in pool.map(listed, todo):
+            if rows is None:
+                lost[why if why in ('blocked', 'deadline', 'outage') else 'list'] += 1
+                continue
+            by_visit = {}
+            for r in rows:
+                by_visit.setdefault(str(r.get('ImInspectionId') or r.get('InspectionNumber') or ''), []).append(r)
+            for key, same in by_visit.items():
+                seen += 1
+                day = str(same[0].get('InspectionActualStartDateTime') or '')[:10]
+                if key and start <= day <= until:
+                    visits.append((permit_id, _psd_visit(same)))
+    visits.sort(key=lambda v: (str(v[1].get('InspectionActualStartDateTime') or ''), str(v[1].get('InspectionNumber'))))
+    if limit:
+        visits = visits[-max(5, min(limit, 40)):]
+
+    def needs_report(visit):
+        kind = ' '.join(str(visit.get('InspectionType') or '').split())
+        status = ' '.join(str(visit.get('InspectionStatus') or '').split())
+        if PSD_REINSTATED_RE.match(kind) or PSD_REINSTATED_RE.match(status):
+            return False
+        return bool(PSD_ROUTINE_RE.match(kind) or PSD_SUSPENDED_RE.match(status)
+                    or ' '.join(str(visit.get('ViolationRating') or '').split()).lower() == 'closed')
+
+    def read(item):
+        permit_id, visit = item
+        if not needs_report(visit):
+            return item, None, ''
+        if not visit['reports']:
+            return item, None, 'no report attached'
+        number = ' '.join(str(visit.get('InspectionNumber') or '').split())
+        routine = bool(PSD_ROUTINE_RE.match(' '.join(str(visit.get('InspectionType') or '').split())))
+        score, last = visit.get('ViolationScore'), ''
+        for attachment, file_name in visit['reports']:
+            why = gave_up()
+            if why:
+                return item, None, why
+            try:
+                data = _psd_send(worker_session(), '/Inspection/DownloadReport', {
+                    'ImInspectionId': str(visit.get('ImInspectionId') or ''), 'AttachmentId': attachment,
+                    'FileName': file_name, 'DBA': str(visit.get('DBA') or '')}, form=True)
+                streak[0] = 0
+            except _PsdBlocked as e:
+                blocked.append(str(e))
+                return item, None, 'blocked'
+            except RuntimeError as e:
+                local.s = None
+                streak[0] += 1
+                last = 'download: ' + str(e)
+                continue
+            try:
+                report, why = _psd_report(data)
+            except Exception as e:                          # noqa: BLE001 - a report that does not parse is unread
+                report, why = None, type(e).__name__
+            if report is None:
+                last = 'unread: ' + why
+            elif report['number'] != number:
+                last = "unread: another inspection's report"
+            elif report['routine'] != routine:
+                last = 'unread: a report of another form'
+            elif routine and (report['score'] is None or not isinstance(score, (int, float))
+                              or abs(report['score'] - score) > 0.01):
+                # an earlier filing of the report, before its items were marked
+                last = last if last.startswith('download') else "unread: the report's score is not the list's"
+            else:
+                return item, report, ''
+        return item, None, last
+
+    records, skipped, unread, latest = [], collections_Counter(), collections_Counter(), ''
+    with ThreadPoolExecutor(max_workers=PSD_WORKERS) as pool:
+        for (permit_id, visit), report, why in pool.map(read, visits):
+            day = str(visit.get('InspectionActualStartDateTime') or '')[:10]
+            if why in ('blocked', 'deadline', 'outage'):
+                lost[why] += 1
+                continue
+            if why:
+                # the visit still ships on the city's score; a report that
+                # did not download is read again next run
+                unread['the report did not download' if why.startswith('download') else why.replace('unread: ', '')] += 1
+                if why.startswith('download'):
+                    _hold_freshness(PSD_SOURCE, max(day, start), key=f"report:{visit.get('InspectionNumber')}")
+            rec, out = _psd_record(places[permit_id], visit, report, permit_id)
+            if rec is None:
+                skipped[out] += 1
+                continue
+            latest = max(latest, rec['inspection_date'])
+            records.append(rec)
+    if left_out:
+        log.info(f"  {PSD_GROUP}: permits left out {dict(left_out.most_common(8))}")
+    if skipped:
+        log.info(f"  {PSD_GROUP}: visits left out {dict(skipped.most_common(10))}")
+    if unread:
+        log.info(f"  {PSD_GROUP}: visits shipped on the score alone {dict(unread.most_common(10))}")
+    if blocked:
+        _hold_window_start(PSD_SOURCE, start, counted=False, key='blocked')
+        _set_group_status(PSD_GROUP, 'blocked', f'the site refused a request ({blocked[0]})')
+        return []
+    waited = lost.get('deadline', 0) + lost.get('outage', 0)
+    if waited or lost.get('list'):
+        _hold_window_start(PSD_SOURCE, start, counted=False, key='lists')
+        _set_group_status(
+            PSD_GROUP, 'error' if (lost.get('outage') or lost.get('list')) else 'skipped',
+            f"{sum(lost.values())} permit lists or reports were not read"
+            + (' (the site stopped answering)' if lost.get('outage') else
+               ' (the run ran out of time)' if lost.get('deadline') else ''))
+    elif visits and sum(unread.values()) > max(5, PSD_UNREAD_ERROR_SHARE * len(visits)):
+        _set_group_status(PSD_GROUP, 'error', f'{sum(unread.values())} of {len(visits)} reports did not read')
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif until >= now.strftime(fmt) and not lost:
+        _note_source_lag(PSD_GROUP, latest)
+    log.info(f"{PSD_GROUP}: {len(records)} records from {len(visits)} inspections in the window "
+             f"({seen} listed at {len(todo)} of {len(permits)} permits; newest {latest or 'n/a'})")
+    return records
+
+
 # ─── THURSTON COUNTY WA (the county's inspection lookup page) ───────────────
 # Olympia, Lacey, Tumwater, Yelm, Tenino. Logged on 2026-12-03 as stale
 # (newest row 2026-09-30); by 2026-12-24 Public Health & Social Services was
@@ -88690,7 +89505,8 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
                                    HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE, MIAG_URL,
-                                   TPC_LOOKUP, LCMO_PAGE, SJQ_PAGE, STAN_PAGE, ERPA_PAGE, SACP_PAGE, SPK_PAGE}) | YFS_PAGES | frozenset(
+                                   TPC_LOOKUP, LCMO_PAGE, SJQ_PAGE, STAN_PAGE, ERPA_PAGE, SACP_PAGE, SPK_PAGE,
+                                   PSD_PAGE}) | YFS_PAGES | frozenset(
     f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail')) | frozenset(
     _oha_search_url(a) for a in OHA_AGENCIES)
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
@@ -90556,6 +91372,7 @@ def main():
             (('sanjoaquin', 'stockton', 'sanjoaquincounty'), SJQ_GROUP, fetch_san_joaquin),
             (('solano', 'solanocounty', 'vallejo'), SLN_GROUP, fetch_solano),
             (('stanislaus', 'modesto', 'turlock', 'stanislauscounty'), STAN_GROUP, fetch_stanislaus),
+            (('pasadena', 'pasadenaca'), PSD_GROUP, fetch_pasadena),
             (('thurston', 'olympia', 'thurstoncounty'), THUR_GROUP, fetch_thurston),
             (('buncombe', 'asheville', 'buncombecounty'), BNC_GROUP, fetch_buncombe),
             (('eriepa', 'eriecountypa'), ERPA_GROUP, fetch_erie_pa),

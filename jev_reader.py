@@ -2130,6 +2130,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Richardson Health Dept', 'NYS Department of Health',
     # Orange County's printable tags every item MAJ / MIN / OUT (OC_TAG_SEVERITY).
     'Orange County Health Care Agency',
+    # Pasadena CA (2026-12-28): the city's own 0-100 score and the MAJ / MIN /
+    # OUT mark its report prints on each item: never re-tiered or re-scored.
+    'Pasadena Public Health Department',
     # Omaha: the inspector's own P/PF/C totals score the inspection. Its name
     # ends in MHD_SOURCE_SUFFIX but it is not a MyHealthDepartment county, so
     # without this entry score_policy would let a re-tier re-score it.
