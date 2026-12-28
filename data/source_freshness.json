@@ -446,13 +446,16 @@
    "latest": "2026-12-24"
   },
   "Contra Costa County CA": {
+   "fail_streak": 0,
    "last_run": {
-    "at": "2026-12-27",
-    "detail": "",
-    "latest": "2026-12-23",
-    "records": 650,
-    "run": "52135390252",
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-28",
+    "backfill": true,
+    "detail": "0 ZIPs, 0 facilities and 5219 reports unread",
+    "latest": "2026-02-02",
+    "records": 4175,
+    "run": "52222100723",
+    "status": "skipped"
    },
    "latest": "2026-12-23"
   },
@@ -2561,7 +2564,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T092316Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261228T094118Z_weekly.jsonl.gz",
+  "counted_notes": 110,
   "decide": [
    "hazard",
    "summary"
@@ -2572,52 +2576,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 15710,
-    "regex": 1097
+    "jev": 3470,
+    "regex": 18663
    },
    "summary": {
-    "jev": 16156,
-    "regex": 651
+    "jev": 20246,
+    "regex": 1887
    }
   },
-  "distinct_texts": 70,
-  "elapsed_s": 142.7,
+  "distinct_texts": 19298,
+  "elapsed_s": 175.8,
   "f_vs_regex": {
-   "agree": 7605,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 3977,
+   "jev_only": 22,
+   "regex_only": 28
   },
-  "lines": 16807,
-  "lines_with_judgment": 16807,
+  "lines": 22133,
+  "lines_with_judgment": 22133,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 3,
+   "hazard_not_asked": 0,
    "hazard_verified_alone": 0,
-   "input_tokens": 3519,
-   "latency_max": 0.35791659355163574,
-   "latency_total": 0.35791659355163574,
-   "lines_asked": 3,
-   "lines_cached": 67,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 19298,
    "lines_fallback": 0,
-   "lines_judged": 3,
-   "lines_unnamed_alias": 0,
+   "lines_judged": 0,
+   "lines_unnamed_alias": 29,
    "mode": "decide",
-   "output_tokens": 1023,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
     "hazard": 0,
-    "summary": 3
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 1
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 11582,
-  "records_with_violations": 7605,
+  "records": 4175,
+  "records_with_violations": 4027,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
