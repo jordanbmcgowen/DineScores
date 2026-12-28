@@ -29146,7 +29146,8 @@ SFI_SITES = {
             r'<td[^>]*>(?P<juris>.*?)</td>\s*<td[^>]*>(?P<viol>.*?)</td>', re.S | re.I),
     },
 }
-SFI_REREAD_DAYS = 14
+SFI_REREAD_DAYS = 21   # South Dakota posts some routines 10+ days after the visit (El Rinconsito,
+                       # Flandreau: 2026-12-10, posted after the 12-20 run); 21 as PA, GA, Las Vegas
 SFI_HISTORY_DAYS = 400
 SFI_TEST_WINDOW_DAYS = 3
 SFI_WORKERS = int(os.environ.get('SFI_WORKERS', '3'))
