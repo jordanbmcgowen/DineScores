@@ -2538,7 +2538,15 @@ read yet. The ones worth building next:
   across runs**: one that changes for the same visit files a new row every
   run. Arlington's layer renumbers its OBJECTIDs on every reload, so its key
   is place and day (`_arlington_visit_key`; the 3,444 stored rows were
-  re-keyed by `data/d1_seed_2026-12-08_arlington_source_ids.sql.gz`). The
+  re-keyed by `data/d1_seed_2026-12-08_arlington_source_ids.sql.gz`). A
+  place with several permits (a kitchen and a bar, a grocery's counters) is
+  inspected permit by permit, often on one day, and the layer names a
+  permit only by its type: such a day's reports each get
+  `arlp_<place>_<permit type>_<yyyymmdd>` (`_arlington_permit_keys`; one
+  key had kept the worst report and dropped the rest, The Londoner Pub
+  2026-11-11: kitchen 83 kept, bar 91 lost; 644 reports on 2026-12-28)
+  and supersede the day's shared row. A closure and reopening of one
+  permit on one day keep the shared key. The
   history API, restaurant pages and `/api/v1` list a day's follow-ups first
   (`functions/_lib/inspection_order.js`); the card's summary describes the
   report its grade came from (`inspectionForGrade`). `inspection_count` in D1
@@ -6216,7 +6224,8 @@ read yet. The ones worth building next:
   name is no motel, lodge, cabin, school, child care or institution
   (`SFI_NONFOOD_NAME_RE`, `_tp_institutional`). Routine visits only. No
   ids: `source_id` hashes name, address, date, type and jurisdiction.
-  Every run re-reads `SFI_REREAD_DAYS` (14); an unread line page drops and
+  Every run re-reads `SFI_REREAD_DAYS` (21 since 2026-12-28: South Dakota
+  posted a 12-10 routine after the 12-20 run); an unread line page drops and
   holds its day. Samples (2026-11-19 to 12-03): North Dakota 82 routine
   inspections, A 70, B 8, C 3, F 1; South Dakota 182, A 165, B 16, C 1.
 - **Arkansas shows risk-factor items only; Rhode Island's words are in the
@@ -6255,8 +6264,13 @@ read yet. The ones worth building next:
   Evidence: rodent droppings' (`RI_NOT_CONTROLLED_RE`). Item 38 ships in
   the registered pest wording, 52 as 'Wastewater properly disposed'.
   Licensed care homes ('AdviniaCare', 'The Bridge at Cherry Hill') hold
-  'Seats' licences too; names catch some. `metro` 'Providence'. Sample
-  (2026-11-24 on): 60 routine inspections, A 41, B 13, C 4, F 2.
+  'Seats' licences too; names catch some. `metro` 'Providence'. The list
+  shows a facility under its newest visit days or weeks before its history
+  holds that visit, and a held day was given up after three runs, so the
+  visit was never read: a weekly window lists the last
+  `RI_LISTING_MARGIN_DAYS` (35) days (`_tp_fetch` `listing_margin_days`,
+  2026-12-28). Sample (2026-11-24 on): 60 routine inspections, A 41, B 13,
+  C 4, F 2.
 
 - **The rest of Tennessee is searched by ZIP prefix.** The statewide
   'tennessee' slug caps a plain date search (a 'TN' search hit 225 rows on
@@ -8078,8 +8092,10 @@ read yet. The ones worth building next:
   visits only; places go by name (`_citytbl_name_ships`, the institution
   rules). Every run re-reads `TOO_REREAD_DAYS` (45), history from 2024; the
   whole list is opened each run (about 20 minutes). No point (geocoded),
-  `metro` ''. Live sample (60 places since 2025): 115 inspections, A 110,
-  B 4, C 1, none unread. Tests: `tests/test_tooele.py`.
+  `metro` ''. A visit's id is `too_<number>_<yyyymmdd>`, and a second visit
+  of one day and type gets `_2` (`_too_numbered`, as Salt Lake's same-day
+  pairs; 2026-12-28). Live sample (60 places since 2025): 115 inspections,
+  A 110, B 4, C 1, none unread. Tests: `tests/test_tooele.py`.
 - **Summit County UT's inspection map layer is a Survey123 form: one row
   per inspection, the county's score and each cited section filed under its
   tier.** `fetch_summit_ut` (`SUMUT_`, group 'Summit County UT', slugs
@@ -10084,7 +10100,10 @@ read yet. The ones worth building next:
   suspended", "remain closed"; never "was closed on 3/4"). A visit that
   finds the place still closed within `CCEH_STILL_CLOSED_DAYS` (30) of the
   closure ships nothing, and the first visit after it that says it may
-  reopen ships as the `cleared_to_reopen` follow-up. A closure for a fire
+  reopen ships as the `cleared_to_reopen` follow-up, or, when it posts a
+  Pass or Conditional Pass placard and cites items, as a scored
+  re-inspection (the follow-up rule sets its letter; its yellow placard's
+  majors were lost until 2026-12-28). A closure for a fire
   or building work with no pest or sewage in the report ships nothing
   (`CCEH_NOT_HEALTH_RE`, the owner's rule of 2026-12-10: a fire at a Jack
   in the Box, a remodel after fire damage). A report is read only when its
@@ -10097,7 +10116,16 @@ read yet. The ones worth building next:
   days (the first backfill held 29 such reports and pinned the county at
   2025-02-02, 2026-12-12). Only a report that does not download holds.
   Two reports of one permit, day and
-  kind are one visit filed twice, and the one the history matches ships.
+  kind are one visit filed twice, and the one the history matches ships
+  (both matching: the one with more items). **A visit's id is
+  `cceh_<facility>_<permit>_<yyyymmdd>_<kind>` (`_cceh_visit_key`), never
+  the report id**: the county files a report under a new IRG every few
+  days and the old one then answers "GetFileContentForOnBaseDocument()
+  failed", and ids built on it stored a visit again on every re-read (El
+  Tarasco, Brentwood: one visit six times, 2026-12-28). Each record
+  carries `supersedes_source_id` 'contracosta_', so the old report-id rows
+  of its day go once it is written, except on a day with a report the run
+  did not read. Stored report links older than a few days are dead.
   Reports download oldest first, so a run the deadline cuts holds at the
   oldest report it did not read and the next window starts there (in
   facility order the cut fell on every date: the Sunday of 2026-12-13
