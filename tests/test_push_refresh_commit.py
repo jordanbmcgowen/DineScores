@@ -76,6 +76,8 @@ class PushRefreshCommitTests(unittest.TestCase):
         self.write(seed, 'public/data.js', 'window.DATA = [base];\n')
         self.write(seed, 'data/source_freshness.json',
                    json.dumps({'groups': {'A': 1, 'B': 1}, 'updated': 't0'}, indent=1, sort_keys=True) + '\n')
+        self.write(seed, 'data/louisiana_notices.json',
+                   json.dumps({'lald_1': '2026-12-01'}, indent=1, sort_keys=True) + '\n')
         self.write(seed, 'README', 'x\n')
         self.git(seed, 'add', '-A')
         self.git(seed, 'commit', '-q', '-m', 'seed')
@@ -162,6 +164,18 @@ class PushRefreshCommitTests(unittest.TestCase):
         self.assertEqual(json.loads(self.read_main('data/source_freshness.json')),
                          {'groups': {'A': 3, 'B': 2, 'New': 1}, 'updated': 't2'})
         self.assertEqual(self.read_main('public/data.js'), 'merged(window.DATA = [patched];)\n')
+
+    def test_louisiana_notice_lists_keep_both_runs_reads(self):
+        # two runs (a weekly and a catch-up lane) each add the notices they read
+        main_list = {'lald_1': '2026-12-01', 'lald_2': '2026-12-02'}
+        run_list = {'lald_1': '2026-12-01', 'lald_3': '2026-12-03'}
+        self.merged_mid_run({'data/louisiana_notices.json': json.dumps(main_list, indent=1, sort_keys=True) + '\n'})
+        self.run_commit({'data/louisiana_notices.json': json.dumps(run_list, indent=1, sort_keys=True) + '\n'})
+        r = self.push()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(json.loads(self.read_main('data/louisiana_notices.json')),
+                         {'lald_1': '2026-12-01', 'lald_2': '2026-12-02', 'lald_3': '2026-12-03'})
+        self.assert_no_rebase_left()
 
     def test_without_records_a_data_js_conflict_fails_and_pushes_nothing(self):
         self.merged_mid_run({'public/data.js': 'window.DATA = [patched];\n'})

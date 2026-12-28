@@ -15922,6 +15922,25 @@ LA_PRINTABLE_MAX_MINUTES = float(os.environ.get('LA_PRINTABLE_MAX_MINUTES', '90'
 # never caught up. A window that reads all its notices is not held, and the
 # next starts a day before the newest shipped inspection.
 LA_NOTICE_HOLD_DAYS = 14
+# The notices already stored. Every run re-ships the inspections of its
+# window (and TP_REREAD_MARGIN_DAYS before it), and D1's upsert writes what
+# the run read over what it holds: a notice the budget left unread went out
+# on its item titles and wiped the narratives an earlier run had stored. The
+# weekly run of 2026-12-27 read 2,142 of 4,886 notices and sent 2,742 older
+# inspections back on their titles; the export of that night held 111,678
+# Louisiana inspections on titles alone against 10,790 with the inspector's
+# words, 16,639 of them a place's latest visit. So the run keeps a list of
+# the notices it read (LA_NOTICES_FILE, source_id -> inspection date, the
+# refresh workflow's data/louisiana_notices.json, committed with data.js
+# only when D1 took the run): an inspection on it is neither read nor
+# shipped again (D1 and data.js keep the stored copy), and the budget goes
+# to the notices never read. Entries older than LA_NOTICES_KEEP_DAYS are
+# dropped when the file is written. Unset (tests, the source QA audit), no
+# list is kept and every notice is read as before.
+LA_NOTICES_FILE = os.environ.get('LA_NOTICES_FILE', '').strip()
+LA_NOTICES_KEEP_DAYS = 400
+_LA_NOTICES = None                   # source_id -> date, loaded on first use
+_LA_NOTICES_LOCK = threading.Lock()
 # The /paper/ endpoint is rate-limited like a small token bucket (measured
 # 2026-11-03: about four requests, then paired instant IIS 503s with
 # Retry-After: 3 that clear within five seconds; the JSON API is not), so the
@@ -16845,6 +16864,42 @@ def _la_build_factory(aux):
     return build
 
 
+def _la_notices_known():
+    """The notices already read and stored (LA_NOTICES_FILE), {} when no
+    file is kept. A file that does not parse is an error: read as empty it
+    would send every stored narrative back out on its titles."""
+    global _LA_NOTICES
+    with _LA_NOTICES_LOCK:
+        if _LA_NOTICES is None:
+            _LA_NOTICES = {}
+            if LA_NOTICES_FILE and os.path.exists(LA_NOTICES_FILE):
+                with open(LA_NOTICES_FILE, encoding='utf-8') as f:
+                    data = json.load(f)
+                if not isinstance(data, dict):
+                    raise ValueError(f'{LA_NOTICES_FILE}: expected an object of source_id -> date')
+                _LA_NOTICES = {str(k): str(v)[:10] for k, v in data.items()}
+        return _LA_NOTICES
+
+
+def _la_notices_save(read):
+    """Add `read` (source_id -> date) to LA_NOTICES_FILE and write it,
+    entries older than LA_NOTICES_KEEP_DAYS left out (indent 1, sorted keys:
+    the form scripts/merge_json_3way.py writes when two runs pushed it)."""
+    if not LA_NOTICES_FILE:
+        return
+    known = _la_notices_known()
+    floor = (datetime.now() - timedelta(days=LA_NOTICES_KEEP_DAYS)).strftime('%Y-%m-%d')
+    with _LA_NOTICES_LOCK:
+        known.update(read)
+        for sid in [k for k, d in known.items() if d < floor]:
+            del known[sid]
+        tmp = f'{LA_NOTICES_FILE}.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(known, f, indent=1, sort_keys=True)
+            f.write('\n')
+        os.replace(tmp, LA_NOTICES_FILE)
+
+
 def _la_enrich_factory(aux):
     """Notice pass: GET each shipped inspection's printable notice (newest
     first; LA_PRINTABLE_WORKERS workers, within the fetch deadline,
@@ -16854,9 +16909,21 @@ def _la_enrich_factory(aux):
     inspection the budget or the deadline left unread ships on its items; one
     from the last LA_NOTICE_HOLD_DAYS also holds the window (uncounted) so
     the next run completes it. A notice that failed keeps the items for
-    good."""
+    good. With LA_NOTICES_FILE kept, an inspection whose notice an earlier
+    run read and stored is taken out of `records` unread (its stored copy
+    stays), and every notice read now is added to the file."""
     def enrich(session, records):
         started = time.time()
+        known = _la_notices_known()
+        if known:
+            # Same id and day: read and stored. Shipping it again would only
+            # repeat the stored lines, or, unread, overwrite them with titles.
+            kept = [r for r in records
+                    if not (r['violations'] and known.get(r['source_id']) == r['inspection_date'])]
+            if len(kept) < len(records):
+                log.info(f"  Louisiana: {len(records) - len(kept)} inspections whose notice is already "
+                         f"stored are not read or shipped again")
+                records[:] = kept
         todo = [r for r in records if r['violations'] and aux.get(r['source_id'], ('', {}))[0]]
         # Newest first: the inspections that set today's grades get their
         # narratives before a backlog does.
@@ -16869,6 +16936,7 @@ def _la_enrich_factory(aux):
         log.info(f"  Louisiana: reading {len(todo)} printable notices"
                  f"{f' ({skipped} beyond the per-run cap keep their item titles)' if skipped else ''}...")
         counts = defaultdict(int)
+        read = {}                       # source_id -> date of every notice read this run
 
         def work(rec):
             url = aux[rec['source_id']][0]
@@ -16932,6 +17000,9 @@ def _la_enrich_factory(aux):
                             'priority_foundation_violations': pfv, 'core_violations': cv,
                             'total_violations': len(violations)})
                 counts['read'] += 1
+                read[rec['source_id']] = rec['inspection_date']
+        if read:
+            _la_notices_save(read)
         unread = counts.get('deadline', 0) + counts.get('budget', 0)
         if unread:
             why = ' and '.join(w for w, n in (('the fetch deadline', counts.get('deadline')),
