@@ -6,6 +6,8 @@
  */
 import { SITE } from './seo.js';
 import { API_VERSION, LIMITS } from './public_api.js';
+import { CHAIN_KINDS } from './insights.js';
+import { AREAS } from './insight_problems.js';
 import { API_REASON_CODES } from './grade_reason.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
 
@@ -104,6 +106,9 @@ const errors = {
   503: { description: 'Database temporarily unavailable' },
 };
 
+const DAYS_PARAM = def => int(`Inspections of the last 90 or 365 days (default ${def})`, { enum: [90, 365] });
+const CHAIN_TYPE = str('Kind of chain to rank (default restaurant)', { enum: [...Object.keys(CHAIN_KINDS), 'all'] });
+
 const json = schema => ({ content: { 'application/json': { schema } } });
 
 export function openApiSpec() {
@@ -182,6 +187,64 @@ export function openApiSpec() {
           summary: 'Which states and cities DineScores covers',
           parameters: [q('state', str('Limit the city list to one state'))],
           responses: { 200: { description: 'States and cities with restaurant counts', ...json({ type: 'object' }) }, ...errors },
+        },
+      },
+      '/api/v1/insights/priorities': {
+        get: {
+          operationId: 'foodSafetyPriorities',
+          summary: 'What inspectors cite most in the US, a state or a city, ranked by impact, and what fixes it',
+          description: 'For broad questions such as "what is the biggest opportunity to improve food safety in America over the last 90 days". Counted weekly from every recent inspection.',
+          parameters: [
+            q('state', str('State name or two-letter code; leave out for the whole country')),
+            q('city', str('City (needs state)')),
+            q('days', DAYS_PARAM(90)),
+            q('limit', int('How many problems (default 8, max 20)')),
+          ],
+          responses: { 200: { description: 'priorities, areas and the grade mix', ...json({ type: 'object' }) }, 404: { description: 'Too few recent inspections there' }, ...errors },
+        },
+      },
+      '/api/v1/insights/problems': {
+        get: {
+          operationId: 'worstForProblem',
+          summary: 'The places and chains cited hardest for one kind of problem',
+          description: 'For questions such as "which restaurants have the biggest problem with maintenance". Chains are ranked nationwide only.',
+          parameters: [
+            q('problem', str(`An area (${Object.keys(AREAS).join(', ')}), a problem code or a word such as "roaches"`), true),
+            q('state', str('State name or two-letter code; leave out for the whole country')),
+            q('city', str('City (needs state); city lists are kept by area')),
+            q('days', DAYS_PARAM(90)),
+            q('chain_type', CHAIN_TYPE),
+            q('limit', int('Max places and chains (default 10, max 25)')),
+          ],
+          responses: { 200: { description: 'places and chains', ...json({ type: 'object' }) }, 404: { description: 'Too few recent inspections there' }, ...errors },
+        },
+      },
+      '/api/v1/insights/chain': {
+        get: {
+          operationId: 'chainReport',
+          summary: "One chain across its locations: what to fix first and where it trails its neighbors",
+          description: 'For questions such as "what should McDonald\'s fix first across all units". About 250 chains, matched by name.',
+          parameters: [
+            q('chain', str('Chain name, e.g. "McDonald\'s"'), true),
+            q('state', str("Only this state's C and F locations, with the state's own numbers")),
+            q('days', DAYS_PARAM(365)),
+            q('limit', int('Max C and F locations (default 10, max 40)')),
+          ],
+          responses: { 200: { description: 'The report', ...json({ type: 'object' }) }, 404: { description: 'No report for that chain' }, ...errors },
+        },
+      },
+      '/api/v1/insights/chains': {
+        get: {
+          operationId: 'compareChains',
+          summary: 'Chains ranked against other kitchens inspected by the same departments',
+          parameters: [
+            q('problem', str('Rank on one area or problem; leave out to rank on C and F grades')),
+            q('chain_type', CHAIN_TYPE),
+            q('order', str('worst (default) or best', { enum: ['worst', 'best'] })),
+            q('days', DAYS_PARAM(365)),
+            q('limit', int('Max chains (default 10, max 50)')),
+          ],
+          responses: { 200: { description: 'chains', ...json({ type: 'object' }) }, ...errors },
         },
       },
     },

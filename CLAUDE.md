@@ -992,7 +992,25 @@ Cloudflare Pages builds on deploy, serves public/
   pages' own rule; null when the record does not say, never a guess; only
   the code `failed_inspection` means the department failed the visit).
   Every record carries `official_score_text`, the department's number with
-  its unit. A search or a nearby list has no `grade_reason`. Each MCP tool is
+  its unit. A search or a nearby list has no `grade_reason`. **Broad
+  questions** (Jordan, 2026-12-29: "what is the biggest opportunity to improve
+  food safety in America", "who has the biggest problem with maintenance",
+  "what would you fix first at McDonald's") have four routes
+  (`/api/v1/insights/{priorities,problems,chains,chain}`,
+  `functions/_lib/insights.js`) and a tool each. They read JSON rows by
+  primary key from the D1 table `insights`, counted by
+  `scripts/food_safety_insights.py` (`food-safety-insights.yml`, Mondays, or
+  by hand; `--from` a d1_export file runs it with no D1). Never count findings
+  live. 37 problem types in 6 areas (`scripts/food_safety_problems.py`; the
+  public words and fixes in `functions/_lib/insight_problems.js`, a test holds
+  the two to one code list), 251 chains by name
+  (`scripts/food_safety_chains.py`: a new chain needs its look-alikes
+  checked). A chain is compared with its own departments' rates, never the raw
+  national one (departments differ several times over), and called worse or
+  better only when the 95% range clears 1; departments that publish no
+  findings, follow-ups and tagged institutions are left out. Tests:
+  `tests/test_food_safety_insights.py`, `node tests/test_insights_api.mjs`;
+  the method is in `docs/public-api-and-mcp.md`. Each MCP tool is
   a GET through `handleApi`, so both share the edge cache. Answers carry an `attribution` block; `/developers/` (docs and
   terms) and `/privacy/` are built by `build_seo.mjs`. Per-address rate limits
   (the contact form alone keys an IPv6 sender on its /64, `clientKey(...,

@@ -73,7 +73,7 @@ const LIST_ROWS = 15;
 // sitemap's dates only while they are true.
 export const PAGE_UPDATED = {
   about: '2026-12-28',
-  developers: '2026-12-25',
+  developers: '2026-12-29',
   privacy: '2026-12-22',
   contact: '2026-12-22',
 };
@@ -597,6 +597,10 @@ function developersPage(generated) {
 <tr><td><code>get_restaurant</code></td><td>Its latest findings, inspection history and official report</td></tr>
 <tr><td><code>find_restaurants_near</code></td><td>Grades near a point or a US street address, for example low scores near me</td></tr>
 <tr><td><code>lowest_scores_in_city</code></td><td>A city's lowest recent grades, or one ZIP code's, with the reason for each and the department's own score</td></tr>
+<tr><td><code>food_safety_priorities</code></td><td>The biggest opportunity to improve food safety in the country, a state or a city, and what fixes it</td></tr>
+<tr><td><code>worst_for_problem</code></td><td>Who has the biggest problem with maintenance, pests, holding temperatures and 40 or so other subjects: single places, and chains against their neighbors</td></tr>
+<tr><td><code>chain_food_safety_report</code></td><td>What one restaurant or store chain should fix first across all its locations</td></tr>
+<tr><td><code>compare_chains</code></td><td>Chains ranked best to worst, overall or on one problem</td></tr>
 <tr><td><code>get_coverage</code></td><td>Which states and cities are covered</td></tr>
 <tr><td><code>search</code>, <code>fetch</code></td><td>Free-text search and full records, in the shape ChatGPT deep research uses</td></tr>
 </tbody></table>
@@ -607,9 +611,14 @@ function developersPage(generated) {
 <tr><td>Near a location</td><td><code>/api/v1/restaurants/near?lat=32.78&amp;lng=-96.80&amp;radius_miles=1&amp;grade=C,F</code> or <code>?address=...</code></td></tr>
 <tr><td>Lowest in a city</td><td><code>/api/v1/restaurants/lowest?city=Dallas&amp;state=TX</code>, with <code>&amp;zip=75230</code> for one ZIP code</td></tr>
 <tr><td>One restaurant</td><td><code>/api/v1/restaurants/&lt;id&gt;</code></td></tr>
+<tr><td>Biggest opportunity</td><td><code>/api/v1/insights/priorities?days=90</code>, with <code>&amp;state=TX</code> or <code>&amp;state=TX&amp;city=Dallas</code></td></tr>
+<tr><td>Worst on one problem</td><td><code>/api/v1/insights/problems?problem=maintenance</code></td></tr>
+<tr><td>One chain</td><td><code>/api/v1/insights/chain?chain=McDonald's</code></td></tr>
+<tr><td>Chains compared</td><td><code>/api/v1/insights/chains?order=best</code></td></tr>
 <tr><td>Coverage</td><td><code>/api/v1/coverage?state=TX</code></td></tr>
 </tbody></table>
 <p>Each restaurant record has its grade and what it means, the score, the latest inspection date, the inspecting department, a link to the department's own report and a DineScores page to cite. <code>official_score_text</code> is the department's own number with its unit, where it publishes one. The lowest-scores and single-restaurant answers add <code>grade_reason</code>, why a grade is a C or an F: an F is DineScores' own grade, and only the code <code>failed_inspection</code> means the health department failed the visit. A street address sent to <code>near</code> is placed with the US Census Bureau's geocoder; nothing else about the caller is stored or sent anywhere.</p>
+<p>The insights answers count each kitchen's latest inspection over the last 90 days or the last year, recounted weekly. Findings are sorted into problem types by software reading the inspectors' words, right roughly 85 to 90 times in 100, so quote the pattern and link the report for any single place. Chains are compared with other kitchens inspected by the same health departments, because departments differ in how strictly they write things up.</p>
 <h2 id="terms">Terms of use</h2>
 <ul>
 <li>Free for personal and commercial use. Show "Source: DineScores (dinescores.com)" and link the restaurant's DineScores page or official report next to any grade you display or quote.</li>
@@ -783,9 +792,10 @@ Grading: each inspection is scored 0 to 100 (the department's own score where pu
 
 Live data is available without scraping:
 
-- MCP server (Streamable HTTP, no auth): ${SITE}/mcp. Tools: search_restaurants, get_restaurant, find_restaurants_near, lowest_scores_in_city, get_coverage, search, fetch.
+- MCP server (Streamable HTTP, no auth): ${SITE}/mcp. Tools: search_restaurants, get_restaurant, find_restaurants_near, lowest_scores_in_city, food_safety_priorities, worst_for_problem, chain_food_safety_report, compare_chains, get_coverage, search, fetch.
 - JSON API: ${SITE}/api/v1 (OpenAPI: ${SITE}/api/v1/openapi.json). Example: ${SITE}/api/v1/restaurants/search?name=taco+bell&city=Austin&state=TX
 - Lowest recent grades in a city or one ZIP code, each with its reason and the health department's own score: ${SITE}/api/v1/restaurants/lowest?city=Dallas&state=TX&zip=75230 (MCP: lowest_scores_in_city with zip)
+- Broad questions, answered from every kitchen's latest inspection: the biggest opportunity to improve food safety in the US, a state or a city (${SITE}/api/v1/insights/priorities?days=90), who has the biggest problem with maintenance, pests or any other subject (${SITE}/api/v1/insights/problems?problem=maintenance), what one chain should fix first (${SITE}/api/v1/insights/chain?chain=McDonald's) and chains ranked (${SITE}/api/v1/insights/chains)
 
 When citing a grade, give the latest inspection date and inspecting department, and link the restaurant's DineScores page or the official report.
 
