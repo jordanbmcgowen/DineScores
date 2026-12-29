@@ -1640,15 +1640,16 @@
    "latest": "2026-10-28"
   },
   "Nebraska Dept of Agriculture": {
+   "fail_streak": 0,
    "last_run": {
     "alert": false,
-    "at": "2026-12-28",
+    "at": "2026-12-29",
     "backfill": true,
-    "detail": "",
-    "latest": "2024-12-31",
-    "records": 2506,
-    "run": "52237264412",
-    "status": "ok"
+    "detail": "850 of 1934 reports did not read",
+    "latest": "2024-06-30",
+    "records": 1044,
+    "run": "52237281133",
+    "status": "error"
    },
    "latest": "2026-12-22"
   },
@@ -2590,7 +2591,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261228T210351Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261229T000310Z_weekly.jsonl.gz",
+  "counted_notes": 35,
   "decide": [
    "hazard",
    "summary"
@@ -2601,52 +2603,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 18036,
-    "regex": 5066
+    "jev": 397,
+    "regex": 2544
    },
    "summary": {
-    "jev": 21979,
-    "regex": 1123
+    "jev": 2572,
+    "regex": 369
    }
   },
-  "distinct_texts": 6533,
-  "elapsed_s": 268.7,
+  "distinct_texts": 2479,
+  "elapsed_s": 133.7,
   "f_vs_regex": {
-   "agree": 4544,
-   "jev_only": 112,
-   "regex_only": 20
+   "agree": 975,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 23102,
-  "lines_with_judgment": 23102,
+  "lines": 2941,
+  "lines_with_judgment": 2941,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 1695,
-   "hazard_verified_alone": 40,
-   "input_tokens": 3231688,
-   "latency_max": 0.46561264991760254,
-   "latency_total": 38.61600852012634,
-   "lines_asked": 2317,
-   "lines_cached": 4216,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 1710,
+   "hazard_verified_alone": 29,
+   "input_tokens": 2808082,
+   "latency_max": 0.2795681953430176,
+   "latency_total": 23.70916771888733,
+   "lines_asked": 2125,
+   "lines_cached": 354,
    "lines_fallback": 0,
-   "lines_judged": 2317,
+   "lines_judged": 2125,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 858494,
+   "output_tokens": 770987,
    "questions_asked": {
     "category": 0,
-    "hazard": 622,
-    "summary": 2317
+    "hazard": 415,
+    "summary": 2125
    },
    "request_failures": 0,
-   "requests": 234
+   "requests": 207
   },
   "record_errors": 0,
-  "records": 6218,
-  "records_with_violations": 4656,
+  "records": 1044,
+  "records_with_violations": 975,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -9420,5 +9422,5 @@
    "latest": "2026-12-18"
   }
  },
- "updated": "2026-12-28"
+ "updated": "2026-12-29"
 }
