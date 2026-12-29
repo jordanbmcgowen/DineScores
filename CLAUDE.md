@@ -6923,6 +6923,21 @@ read yet. The ones worth building next:
   overlaps. First read (2026-12-12): 2,775 facilities, 2,396 inspections,
   none unread: A 2,066, B 252, C 67, F 11 (all by score); 162 places with no
   inspection on file, 229 school kitchens. Tests: `tests/test_macomb.py`.
+  **The facility's block is the one under the page's title and
+  introduction** (2026-12-29): the title block ('Macomb County Health
+  Department') closes with an unmatched `<P>`, so the header match ran from
+  it through the introduction ('The following is a listing of the
+  "priority" and ...') into the facility's block, and every stored name
+  (2,395) began with both; an ALL-CAPS name was never title-cased, the
+  senior sites shipped as '... MCSCNP' and one camp kitchen the rules leave
+  out shipped. `_MCMB_HEAD_RE` may not cross another `<font>` or `<p>`, a
+  name holding the introduction leaves the page unread, and the test pages
+  carry the title and introduction. `scripts/macomb_names.py` healed the
+  stored names in place from each place's page (seed
+  `data/d1_seed_2026-12-29_macomb_names.sql.gz`, guarded on the old name;
+  2,388 aliases in `data/place_aliases.json` from the fixed reader's id to
+  the stored one, so ids, pins, page links and followers stayed; the camp
+  kitchen was renamed, not deleted). Tests: `tests/test_macomb_names.py`.
 - **Jefferson County CO is a portal that opens one establishment or one
   inspection per token; its date search lists every place with a visit in
   range.** `fetch_jeffco` (`JFC_`, group 'Jefferson County CO', slugs

@@ -62210,7 +62210,13 @@ MCMB_SECTION_TITLES = {
     '7-208.11': 'First aid supplies stored where they could contaminate food',
     '7-301.11': 'Chemicals for sale stored where they could contaminate food',
 }
-_MCMB_HEAD_RE = re.compile(r'<p align="center"><b><font[^>]*>(.*?)</font></b></p>', re.S | re.I)
+# The facility's block: name, street, town, date. The page's title block above
+# it ("Macomb County Health Department", closed by an unmatched <P>) and the
+# introduction under it open the same way, so the match may not cross another
+# <font> or <p>: until 2026-12-29 it ran from the title on to the facility's
+# block and every name shipped as the introduction plus the name (2,395 places).
+_MCMB_HEAD_RE = re.compile(r'<p align="center"><b><font[^>]*>((?:(?!<font\b|<p\b).)*?)</font></b></p>', re.S | re.I)
+_MCMB_INTRO_RE = re.compile(r'following is a listing', re.I)
 _MCMB_ROW_RE = re.compile(
     r'<a href="Citation\.aspx\?NarrativeID=[0-9a-fA-F-]+">([^<]*)</a>.*?'
     r'<font[^>]*color="#000000">(.*?)</font>.*?<font face="Verdana" size="1">(.*?)</font>', re.S | re.I)
@@ -62328,7 +62334,7 @@ def _mcmb_page(page):
         raise ValueError('no facility header')
     parts = [_pa_text(x) for x in re.split(r'<br\s*/?>', m.group(1), flags=re.I)]
     at = next((i for i, x in enumerate(parts) if x.lower().startswith('inspection date')), -1)
-    if at != 3:
+    if at != 3 or _MCMB_INTRO_RE.search(parts[0]):
         raise ValueError('the header does not read')
     rows = None
     start = page.find('divViolations')
