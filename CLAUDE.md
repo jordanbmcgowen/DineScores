@@ -1065,7 +1065,12 @@ Cloudflare Pages builds on deploy, serves public/
   The chain table is the one place where green and red mean something other than
   a grade (owner, 2026-12-29): green where a chain is cited less often than other
   kitchens under the same departments, red where more, and only for a difference
-  that passed the four tests. Never write that the FDA sets our scale: severity
+  that passed the four tests. The states are a map (owner, 2026-12-29), filled by
+  each state's leading problem, never by a rate (departments differ in how strict
+  they are); its fills (`MAP_COLORS`, one per problem, checked for color-blind
+  readers) are identity, not a grade, and stay clear of the grade colors, and the
+  whole table sits folded under it. Outlines: `scripts/seo/us_states.mjs`.
+  Never write that the FDA sets our scale: severity
   follows its Food Code's three tiers, the points and letters are ours.
   A chain whose claim changed in a recount is told to the owner. **A chain is named only when a difference passes four
   tests** (500+ inspections; clears chance over all the comparisons, measured

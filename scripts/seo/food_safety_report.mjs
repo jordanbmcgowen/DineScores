@@ -13,6 +13,7 @@ import { SITE, esc, evAttrs, formatDate, gradeBadge, renderPage, stateName, STAT
 import { AREAS, PROBLEMS } from '../../functions/_lib/insight_problems.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
 import { LIGHT } from '../../src/designTokens.js';
+import { US_STATES } from './us_states.mjs';
 
 export const REPORT_NAME = '2026 Food Safety Report';
 export const REPORT_PATH = '/reports/food-safety-2026/';
@@ -31,7 +32,7 @@ const SHORT = {
   holding_temps: 'Holding temperatures', sanitizing: 'Sanitizer and dishwashing', food_contact_surfaces: 'Dirty food-contact surfaces',
   hand_sinks: 'Hand sinks', food_protection: 'Unprotected food', equipment_repair: 'Broken or worn equipment',
   nonfood_surfaces: 'Grease and buildup', utensil_storage: 'Utensil storage', floors_walls: 'Floors, walls and ceilings',
-  plumbing: 'Leaks and plumbing', certified_manager: 'No certified manager', date_marking: 'Date labels',
+  plumbing: 'Leaks and plumbing', certified_manager: 'No certified manager', date_marking: 'Date labels', thermometers: 'Faulty or no thermometer',
 };
 const short = code => SHORT[code] || PROBLEMS[code].label;
 const MOSTLY = {
@@ -41,6 +42,24 @@ const MOSTLY = {
   food_protection: 'uncovered or badly stored food', sanitizing: 'sanitizer', food_contact_surfaces: 'dirty food-contact surfaces', utensil_storage: 'utensil storage',
   employee_illness: 'no sick-worker policy', other_pests: 'other signs of pests', procedures: 'written procedures',
 };
+
+// The map's fills say which problem leads in a state and nothing about how good
+// it is, so they stay clear of the grades' green, yellow, orange and red. Each
+// set was checked for color-blind readers, every pair against every other; the
+// state's letters and the table carry the same facts without color. A problem
+// keeps its color when a recount moves states: [class, light, its text, dark, its text].
+const MAP_COLORS = {
+  holding_temps: ['m1', '#1e40af', '#fff', '#3b6df5', '#fff'],
+  sanitizing: ['m2', '#a23bdc', '#fff', '#a32fae', '#fff'],
+  hand_sinks: ['m3', '#f075aa', '#0f172a', '#f85da5', '#0f172a'],
+  food_protection: ['m4', '#6b1a42', '#fff', '#ecc8fc', '#0f172a'],
+  food_contact_surfaces: ['m5', '#58a6dc', '#0f172a', '#38b0ff', '#0f172a'],
+};
+const OTHER_COLOR = ['m0', '#cbd5e1', '#0f172a', '#334155', '#fff'];
+const mapClass = code => (MAP_COLORS[code] || OTHER_COLOR)[0];
+const mapVars = i => [...Object.values(MAP_COLORS), OTHER_COLOR].map(c => `--${c[0]}:${c[i]};--${c[0]}t:${c[i + 1]}`).join(';');
+// too small to hold two letters: a labeled square in the Atlantic stands in
+const MAP_SIDE = ['VT', 'NH', 'MA', 'RI', 'CT', 'NJ', 'DE', 'MD', 'DC'];
 
 const n0 = v => Number(v).toLocaleString('en-US');
 const pct = (v, d = 1) => `${(100 * v).toFixed(d)}%`;
@@ -85,11 +104,18 @@ figure{border-top:2px solid var(--ink);padding-top:12px}.src{font-size:12px;line
 @media(max-width:560px){.bars li{grid-template-columns:minmax(0,1fr) 52px;padding:8px 0}.bars.two li{grid-template-columns:minmax(0,1fr) 52px 52px}.bars .track,.bars .dot{grid-column:1/-1;grid-row:2;margin-top:4px}.bars .hd .track,.bars .hd .x{display:none}}
 .st{min-width:640px}.st td .p{display:block;color:var(--mut);font-variant-numeric:tabular-nums}.mx{min-width:640px}.mx th,.mx td{padding-inline:4px!important}.mx tr>:first-child,.st tr>:first-child{position:sticky;left:0;z-index:1;background:var(--surface)}html.dark .mx tr>:first-child,html.dark .st tr>:first-child{background:var(--page)}.mx tr>:first-child{padding-left:0!important;padding-right:12px!important;min-width:136px}.mx .c{text-align:center;font-variant-numeric:tabular-nums}.mx td{vertical-align:middle;color:var(--mut)}.mx td.c{padding:2px 1px!important;border-bottom:0}.mx tbody th,.mx tbody td.n{border-bottom:0}
 .h{display:block;padding:6px 0;border-radius:4px;text-align:center;font-weight:700;font-size:14px;line-height:20px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,var(--surface))}td .h{min-width:60px}td .h.same{font-weight:400;color:var(--mut)}.h.less2{background:color-mix(in srgb,var(--grade-a) 55%,var(--surface))}.h.less1{background:color-mix(in srgb,var(--grade-a) 22%,var(--surface))}.h.more1{background:color-mix(in srgb,var(--grade-f) 22%,var(--surface))}.h.more2{background:color-mix(in srgb,var(--grade-f) 55%,var(--surface))}.key .h{width:28px;height:20px;padding:0;flex:none}
+.map{${mapVars(1)}}html.dark .map{${mapVars(3)}}
+.us{display:block;width:100%;height:auto}.us path{stroke:var(--surface);stroke-width:1.5;stroke-linejoin:round}html.dark .us path{stroke:var(--page)}.us g[data-s]{cursor:pointer}.us text{font-size:15px;font-weight:600;text-anchor:middle;dominant-baseline:central;pointer-events:none}.us .nodata{fill:url(#nodata)}.us .nodata+text{fill:var(--mut)}#nodata path{stroke:var(--ink-muted);stroke-width:1.5}.us path.on,html.dark .us path.on{fill:none;stroke:var(--ink);stroke-width:3.5;pointer-events:none}.us .out{fill:var(--ink)!important}
+${[...Object.values(MAP_COLORS), OTHER_COLOR].map(([c]) => `.us .${c}{fill:var(--${c})}.us .${c}+text{fill:var(--${c}t)}.key .${c}{background:var(--${c})}`).join('')}.key .nd{background:repeating-linear-gradient(45deg,var(--ink-muted) 0 1px,transparent 1px 4px)}
+.pick{display:grid;grid-template-columns:184px minmax(0,1fr);gap:16px 24px;margin:0 0 16px;padding:16px 0;border-block:1px solid var(--line);font-size:14px;line-height:20px}.pick[hidden]{display:none}.pick label{display:block;font-size:12px;line-height:16px;color:var(--mut);margin-bottom:4px}.pick select{font:inherit;font-size:16px;font-weight:600;width:100%;height:44px;padding:0 8px;color:var(--ink);background:var(--surface);border:1px solid var(--ink-muted);border-radius:8px}.pick ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px;min-height:92px;align-content:start}.pick ol b{display:block;font-size:20px;line-height:24px;font-variant-numeric:tabular-nums}.pick .kit{grid-column:1/-1;color:var(--mut)}
+@media(max-width:720px){.pick{grid-template-columns:minmax(0,1fr)}.us .sq,.us .tiny{display:none}.us text{font-size:27px}}
+@media(max-width:560px){.pick ol{grid-template-columns:minmax(0,1fr);min-height:112px}.pick ol li:not(.kit){display:grid;grid-template-columns:48px minmax(0,1fr)}.pick ol b{font-size:16px;line-height:20px}}
+details.all{margin:0 0 32px;border-bottom:1px solid var(--line)}details.all summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer;gap:8px;border-top:1px solid var(--line);list-style:none}details.all summary::-webkit-details-marker{display:none}details.all summary::after{content:"Show";font-weight:400;color:var(--mut);margin-left:auto}details.all[open] summary::after{content:"Hide"}details.all figure{border-top:0;margin-top:8px}
 .tests{padding-left:20px;margin:0 0 16px}.tests li{margin:4px 0;line-height:24px}
 .rep dl{margin:0}.rep dt{font-weight:700;margin-top:16px;line-height:24px}.rep dd{margin:0;line-height:24px}
 .quote{padding:16px;border-radius:16px;background:color-mix(in srgb,var(--ink) 6%,var(--surface));overflow-wrap:anywhere}.dl{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 24px}.dl button{font-family:inherit;cursor:pointer}
 .refs{padding-left:20px;font-size:14px;line-height:20px}.refs li{margin:8px 0;overflow-wrap:anywhere}
-@media print{html.dark{${Object.entries(LIGHT).map(([k, v]) => `--${k}:${v}`).join(';')};color-scheme:light}html body,html.dark body{background:none}header,footer,.toc,.dl,.side{display:none!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.rep{display:block}.rep h2,.rep h3,figcaption{break-after:avoid}figure,.keys li,tr{break-inside:avoid}figure.long{break-inside:auto}.scroll{overflow:visible}}
+@media print{html.dark{${Object.entries(LIGHT).map(([k, v]) => `--${k}:${v}`).join(';')};color-scheme:light}html body,html.dark body{background:none}header,footer,.toc,.dl,.side{display:none!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.rep{display:block}.rep h2,.rep h3,figcaption{break-after:avoid}figure,.keys li,tr{break-inside:avoid}figure.long{break-inside:auto}.pick,details.all summary{display:none!important}.scroll{overflow:visible}}
 </style>`;
 
 /** The differences a chain's row prints: [{area, ratio, share, mostly}]. */
@@ -196,6 +222,39 @@ export function reportPage(d) {
     d.states.map(s => [s, s.state === 'DC' ? 'Washington, DC' : stateName(s.state)]).sort((a, b) => a[1].localeCompare(b[1]))
       .map(([s, name]) => `<tr><th scope="row">${esc(name)}</th><td class="n">${n0(s.kitchens)}</td>${s.top.map(([c, v]) => `<td><span class="p">${pct(v, 0)}</span>${esc(short(c))}</td>`).join('')}</tr>`), { cls: 'st', caption: 'Leading problems by state' });
 
+  const byState = Object.fromEntries(d.states.map(s => [s.state, s]));
+  const nameOf = s => (s === 'DC' ? 'Washington, DC' : stateName(s));
+  const lead = {};
+  for (const s of d.states) { const c = mapClass(s.top[0][0]); (lead[c] ||= []).push(s.state); }
+  const legend = Object.entries(MAP_COLORS).filter(([, [c]]) => lead[c]).sort((a, b) => lead[b[1][0]].length - lead[a[1][0]].length).map(([code, [c]]) => [c, short(code)]);
+  if (lead.m0) legend.push(['m0', 'Another problem']);
+  // letters are hidden on a phone where they would not fit the state
+  const tiny = ['SC', 'WV', 'IN', 'KY', 'TN', 'VA', 'MS', 'AL', 'OH', 'HI', 'NC', 'FL', 'LA', 'AR', 'ME', 'MD', 'MI', 'WI', 'IL', 'IA', 'PA'];
+  const shape = s => {
+    const [x, y, path] = US_STATES[s], st = byState[s], cls = st ? mapClass(st.top[0][0]) : 'nodata', i = MAP_SIDE.indexOf(s);
+    const label = i < 0 ? `<text x="${x}" y="${y}"${tiny.includes(s) ? ` class="tiny${s === 'HI' ? ' out' : ''}"` : ''}>${s}</text>` : `<g class="sq"><rect x="968" y="${206 + 28 * i}" width="40" height="24" class="${cls}"/><text x="988" y="${218 + 28 * i}">${s}</text></g>`;
+    return `<g data-s="${s}"><title>${esc(nameOf(s))}: ${st ? esc(short(st.top[0][0]).toLowerCase()) : 'too few inspections'}</title><path class="${cls}" d="${path}"/>${label}</g>`;
+  };
+  const mapped = Object.keys(US_STATES).sort((a, b) => MAP_SIDE.includes(a) - MAP_SIDE.includes(b) || a.localeCompare(b));
+  const threeOf = top => top.map(([c, v]) => [short(c), pct(v, 0)]);
+  const pickData = { US: ['United States', n0(n), threeOf(us.problems.slice(0, 3).map(p => [p.problem, p.share]))], ...Object.fromEntries(mapped.map(s => [s, byState[s] ? [nameOf(s), n0(byState[s].kitchens), threeOf(byState[s].top)] : [nameOf(s)]])) };
+  const panel = ([, kitchens, top]) => (top ? top.map(([l, v]) => `<li><b>${v}</b>${esc(l)}</li>`).join('') + `<li class="kit">Share of ${kitchens} kitchens cited, in order of weight</li>` : '<li class="kit">Too few inspections with findings to include.</li>');
+  const [first, second] = legend.filter(([c]) => c !== 'm0');
+  const headWord = first[1] === SHORT.holding_temps ? 'Food temperature' : first[1];
+  const stateHead = `${esc(headWord)} leads in ${lead[first[0]].length} of ${places} places, ${esc(second[1].toLowerCase())} in ${lead[second[0]].length}`;
+  const stateMap = `<div class="map"><ul class="key">${legend.map(([c, l]) => `<li><i class="${c}"></i>${esc(l)} (${lead[c].length})</li>`).join('')}${missing.length ? `<li><i class="nd"></i>Too few inspections (${missing.length})</li>` : ''}</ul>
+<div class="pick" hidden><div><label for="st-pick">Pick a state here or on the map</label><select id="st-pick">${Object.entries(pickData).sort((a, b) => (b[0] === 'US') - (a[0] === 'US') || a[1][0].localeCompare(b[1][0])).map(([k, [name]]) => `<option value="${k}">${esc(name)}</option>`).join('')}</select></div><ol aria-live="polite">${panel(pickData.US)}</ol></div>
+<svg class="us" viewBox="0 0 1010 610" role="img" aria-label="Map of the United States. Each state is colored by its leading problem; the table below lists the same facts."><defs><pattern id="nodata" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v7"/></pattern></defs>${mapped.map(shape).join('\n')}<path class="on" d=""/></svg></div>
+<script>(function(){var D=${JSON.stringify(pickData)},m=document.querySelector('.map'),p=m.querySelector('.pick'),s=p.querySelector('select'),o=p.querySelector('ol'),on=m.querySelector('.on');
+function li(b,t){var e=document.createElement('li');if(b){var x=document.createElement('b');x.textContent=b;e.append(x)}else e.className='kit';e.append(t);return e}
+function show(k){var d=D[k],g=m.querySelector('[data-s="'+k+'"]>path');s.value=k;on.setAttribute('d',g?g.getAttribute('d'):'');o.replaceChildren.apply(o,d[2]?d[2].map(function(t){return li(t[1],t[0])}).concat(li('','Share of '+d[1]+' kitchens cited, in order of weight')):[li('','Too few inspections with findings to include.')])}
+function at(e){var g=e.target.closest('[data-s]');return g&&g.dataset.s}
+var kept='US';p.hidden=false;s.onchange=function(){show(kept=s.value)};
+m.querySelector('svg').addEventListener('click',function(e){show(kept=at(e)||'US')});
+m.querySelector('svg').addEventListener('pointerover',function(e){if(e.pointerType==='mouse')show(at(e)||kept)});
+m.querySelector('svg').addEventListener('pointerleave',function(){show(kept)});
+addEventListener('beforeprint',function(){document.querySelector('details.all').open=true})})()</script>`;
+
   const contents = [['summary', 'Summary'], ['grades', 'Grades'], ['opportunity', 'Food temperatures'], ['problems', 'The ten leading problems'], ['missed', 'What inspections miss'],
     ['pests', 'Pests'], ['chains', 'Chains and other kitchens'], ['named', `${named.length} chains compared`], ['states', 'State by state'], ['method', 'Method and limits'], ['cite', 'Citation and data']];
   const links = `<ol>${contents.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join('')}</ol>`;
@@ -259,8 +318,9 @@ ${exhibit('Table', 'How often each chain is cited, compared with other kitchens'
 ${over.length ? exhibit('Table', 'Where a chain was cited more often', 'Every difference in this direction that passed the four tests', overTable) : ''}
 <p>${same.length ? `For ${same.length} chains no column shows a clear difference. That does not mean nothing was found there, only that they were cited about as often as others or differed too little to be sure. ` : ''}Company-run and franchised locations are counted together.</p>
 <h2 id="states">State by state</h2>
-<p>States are listed by name and not compared with each other. Departments follow different codes, visit on different schedules and write up different things, so a higher number can mean a stricter department.${missing.length ? ` ${esc(list(missing))} had too few inspections with findings to include.` : ''}</p>
-${exhibit('Table', 'The three leading problems in each state', 'In order of weight, with the share of kitchens cited', states, { long: true })}
+<p>Each state is colored by its leading problem, the one that carries the most weight there. The color does not say how common the problem is, and the states are not compared with each other: departments follow different codes, visit on different schedules and write up different things, so a higher number can mean a stricter department.${missing.length ? ` ${esc(list(missing))} had too few inspections with findings to include.` : ''}</p>
+${exhibit('Figure', stateHead, 'The leading problem in each state, with the number of places in parentheses', stateMap)}
+<details class="all"><summary>Every state in a table</summary>${exhibit('Table', 'The three leading problems in each state', 'In order of weight, with the share of kitchens cited', states, { long: true })}</details>
 <h2 id="method">Method and limits</h2>
 <h3>Which kitchens are counted</h3>
 <p>Each kitchen counts once, by its latest full inspection from January 1 to December 31, ${d.year}, and by the grade it had then. The records come from ${n0(us.departments)} state, county and city health departments and other agencies.</p>

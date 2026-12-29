@@ -55,6 +55,22 @@ assert.deepEqual(cited, [...html.matchAll(/<li id="ref-(\d)">/g)].map(m => m[1])
 assert.ok(/74% of full-service restaurants\.<sup>/.test(html.slice(0, html.indexOf('id="grades"'))));
 assert.equal(d.us.problems[0].problem, 'holding_temps');
 
+// the map shows every state and DC once, filled as the table says, and its panel holds the same shares
+const map = html.slice(html.indexOf('<svg class="us"'), html.indexOf('</svg>', html.indexOf('<svg class="us"')));
+const drawn = [...map.matchAll(/<g data-s="(\w\w)"><title>([^<]*)<\/title><path class="(\w+)"/g)];
+assert.equal(new Set(drawn.map(m => m[1])).size, 51);
+const colorOf = {};
+for (const [, code, , cls] of drawn) {
+  const s = d.states.find(x => x.state === code);
+  assert.equal(cls === 'nodata', !s, code);
+  if (s && cls !== 'm0') assert.equal(colorOf[s.top[0][0]] ||= cls, cls, code);
+}
+assert.equal(new Set(Object.values(colorOf)).size, Object.keys(colorOf).length);
+const picks = JSON.parse(html.match(/var D=(\{.*?\}),m=/)[1]);
+for (const s of d.states) assert.deepEqual(picks[s.state][2].map(t => t[1]), s.top.map(([, v]) => `${(100 * v).toFixed(0)}%`), s.state);
+const counts = [...html.slice(html.indexOf('<div class="map">'), html.indexOf('<div class="pick"')).matchAll(/\((\d+)\)<\/li>/g)].map(m => Number(m[1]));
+assert.equal(counts.reduce((x, y) => x + y, 0), 51);
+
 const files = reportCsvs(d);
 for (const [name, body] of Object.entries(files)) {
   assert.ok(html.includes(`${REPORT_PATH}${name}`), name);
