@@ -76,9 +76,37 @@ per question, read by primary key), rebuilt on Mondays by
 - ChatGPT: Settings > Apps & Connectors > Advanced > Developer mode, then
   Create, URL `https://dinescores.com/mcp`, authentication None.
 - Claude Code: `claude mcp add --transport http dinescores https://dinescores.com/mcp`.
+- Gemini: gemini.google.com > Settings > Connected Apps > Custom apps > `https://dinescores.com/mcp`.
 - Gemini CLI / Cursor / VS Code: add a remote HTTP server with the same URL.
 - A ChatGPT custom GPT can import `https://dinescores.com/api/v1/openapi.json`
   as an Action.
+
+## Google's app directory (2026-12-29)
+
+Google opened its Connected Apps Platform as a preview on 2026-10-28: one
+submission can list an app in Gemini and in Search's AI Mode. Joining is by an
+interest form and Google picks a small number of apps, so nothing below can
+start until it answers. Rules: `https://developers.google.com/connected-apps`.
+
+- **Address to submit**: `https://dinescores.com/mcp/google/v1`
+  (`functions/_lib/mcp_google.js`), not `/mcp`. Google keeps the tool list it
+  reviewed and may disable an app that changes it, so the address carries a
+  version and a test holds the list to `tests/fixtures/mcp_google_v1.json`.
+  Until it is submitted for review, an edit is stored with
+  `node tests/test_mcp_google.mjs --write`; after that, make a v2.
+- **How it differs from `/mcp`**: no `search` / `fetch` (duplicates kept for
+  ChatGPT), instructions that describe DineScores rather than name tools,
+  answers as text only (Google does not read `structuredContent`), ten places
+  by default, no fields a sentence never needs.
+- **After Google grants access**: create the app (name DineScores, category
+  Local services & reservations unless a closer one is offered, connection MCP
+  server), answer No to "requires authorization", save the domain token file as
+  `static/.well-known/google-connected-apps` and deploy it, sync the tools,
+  allow the precise location for `find_restaurants_near` only, add a tester,
+  send for review, then publish.
+- **Without a listing** anyone can add `https://dinescores.com/mcp` at
+  gemini.google.com > Settings > Connected Apps > Custom apps (adults, US,
+  English, a personal Google Account, activity history on).
 
 ## Directory listings
 
@@ -89,7 +117,7 @@ Public listings name DineScores only: no personal name and no repository link (`
 | Official MCP Registry (feeds many clients) | `registry.modelcontextprotocol.io`, name `com.dinescores/dinescores` | Nothing personal: the namespace is proven by HTTP, the Ed25519 public key in `static/.well-known/mcp-registry-auth` (served at `/.well-known/mcp-registry-auth`). Publish with `mcp-publisher login http --domain dinescores.com --private-key <hex>` then `mcp-publisher publish docs/mcp/server.json`. The private key is never committed; to publish an update, generate a new pair and replace the file. |
 | Claude Connectors Directory | claude.ai/directory/manage > Submit new > MCP connector | The owner's paid Claude account; icon `https://dinescores.com/icon-512.png`, support contact `https://dinescores.com/contact/?topic=api` (if a form asks for an email, `contact@dinescores.com` only works once Cloudflare Email Routing forwards it: check first), docs `/developers/`, privacy `/privacy/` |
 | ChatGPT app directory (now "plugins") | OpenAI Platform dashboard > Plugins | Identity verification of the publisher (verify as a business to publish as "DineScores" rather than a person), domain token at the generated well-known URL, terms URL (`/developers/#terms`), test prompts below |
-| Gemini | No consumer directory; Gemini CLI and Gemini Enterprise take the URL directly | Nothing |
+| Google Connected Apps (Gemini and Search's AI Mode) | connected.google.com/console, invitation only: the interest form is `https://connected.google.com/console/help/?apply` | The owner's Google Account to apply and to accept the terms; see "Google's app directory" below |
 | Smithery, Glama, mcp.so | Indexes; most pick up the official registry | Optional |
 
 ### Listing copy

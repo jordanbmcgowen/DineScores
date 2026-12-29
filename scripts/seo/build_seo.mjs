@@ -74,7 +74,7 @@ const LIST_ROWS = 15;
 export const PAGE_UPDATED = {
   about: '2026-12-28',
   developers: '2026-12-29',
-  privacy: '2026-12-22',
+  privacy: '2026-12-29',
   contact: '2026-12-22',
 };
 
@@ -584,14 +584,14 @@ ${CONTACT_SCRIPT}`;
 
 function developersPage(generated) {
   const title = 'DineScores API and MCP Server: Restaurant Health Grades for Apps and AI Assistants';
-  const description = 'Free, read-only access to DineScores restaurant health inspection grades: a JSON API and an MCP server for Claude, ChatGPT and other AI assistants. No key needed.';
+  const description = 'Free, read-only access to DineScores restaurant health inspection grades: a JSON API and an MCP server for Claude, ChatGPT, Gemini and other AI assistants. No key needed.';
   const body = `
 <h1>DineScores for developers and AI assistants</h1>
 <p class="mut">Updated ${esc(formatDate(PAGE_UPDATED.developers))}</p>
 <p>DineScores restaurant health inspection grades are free to use in apps and AI assistants. Two ways in, both read-only, no key, no sign-in:</p>
-<h2>MCP server (Claude, ChatGPT and other AI assistants)</h2>
+<h2>MCP server (Claude, ChatGPT, Gemini and other AI assistants)</h2>
 <p>Server URL: <code>${SITE}/mcp</code> (Streamable HTTP, no authentication).</p>
-<p><strong>Claude:</strong> Settings, Connectors, Add custom connector, paste the URL. <strong>ChatGPT:</strong> Settings, Apps and Connectors, Create (developer mode), paste the URL, authentication None. <strong>Other clients</strong> (Claude Code, Cursor, VS Code, Gemini CLI): add a remote HTTP MCP server with that URL.</p>
+<p><strong>Claude:</strong> Settings, Connectors, Add custom connector, paste the URL. <strong>ChatGPT:</strong> Settings, Apps and Connectors, Create (developer mode), paste the URL, authentication None. <strong>Gemini:</strong> on the web, Settings, Connected Apps, Custom apps, add the URL (adults in the US with a personal Google Account). <strong>Other clients</strong> (Claude Code, Cursor, VS Code, Gemini CLI): add a remote HTTP MCP server with that URL.</p>
 <table><thead><tr><th>Tool</th><th>What it answers</th></tr></thead><tbody>
 <tr><td><code>search_restaurants</code></td><td>A restaurant's grade by name, city and state</td></tr>
 <tr><td><code>get_restaurant</code></td><td>Its latest findings, inspection history and official report</td></tr>
@@ -662,7 +662,7 @@ function privacyPage(generated) {
 <li><strong>Requests to the site, the API and the MCP server.</strong> Like any website, our host (Cloudflare) receives your IP address and the page or API request. We use the IP address only for a short time, in memory, to apply rate limits. We do not build profiles.</li>
 <li><strong>Messages you send us.</strong> The <a href="/contact/">contact form</a> stores what you type (your message, the topic, the restaurant and report link if you give them, and your email address only if you choose to add one), the page you sent it from and the time, and sends a copy of the same to our own inbox by email (through Cloudflare, which hosts the site). Your IP address is used for a minute, in memory, to stop floods of messages and is not stored with the message. Messages are read only to answer you and correct the data, are never shared or used for marketing, and are deleted within a year.</li>
 <li id="alerts"><strong>Grade alerts.</strong> If you ask to be emailed when a restaurant's grade changes, we store your email address, the restaurants you follow, the grade each had when we last wrote to you, and when you confirmed. They are used only to send the email that asks you to confirm and, once you have, one email when a followed restaurant's grade changes. For the weekly email about an area, the address you type is sent once to the US Census Bureau's public geocoder to find it, and we keep only that point rounded to about a block (roughly 100 meters), the distance you picked and the name of the town, never the address itself. As you type an address, the text is passed through DineScores, with a rough region (about 100 km, from your IP address as Cloudflare sees it) so nearby matches come first, to an address search over OpenStreetMap (komoot's Photon, or Geoapify) to suggest addresses; your IP address is not sent to it and nothing is stored. A restaurant page's link to these alerts fills in that restaurant's public address and its position rounded to about a block, carried in the part of the link that never leaves your browser. If you press "Use my location", your browser's location is rounded on your device to about a block before it is sent, used to name the town (the Census Bureau's lookup) and stored like an address's point. The weekly email lists the restaurants within that distance that were closed or graded C or F. The emails are sent through Cloudflare, which hosts the site. Your browser keeps the email address you typed and, once you confirm, your alerts link, so you can follow more places without confirming again; "Forget this browser" on your alerts page clears them. Every alert links to a page where you can stop one alert, or stop them all and delete your email at once, and mail apps' one-click unsubscribe does the same. A request nobody confirms is deleted after a week. Your email is never shared, sold or used for anything else, and your IP address is used for a minute, in memory, to stop floods of requests and is not stored.</li>
-<li><strong>What an AI assistant sends.</strong> When an assistant uses the DineScores MCP server, it sends the search you asked for (a restaurant name, a city, coordinates or an address). We do not receive your conversation, your name or your account.</li>
+<li><strong>What an AI assistant sends.</strong> When an assistant such as Claude, ChatGPT or Gemini uses the DineScores MCP server, it sends the search you asked for (a restaurant name, a chain, a city, coordinates or an address). We do not receive your conversation, your name or your account, and we keep no record of who asked. To answer the same question again quickly, our host may keep an answer, filed under the search itself (with its address or coordinates, if it had any), for up to seven days. Nothing we hold is tied to you, so there is nothing on our side to change or delete. To stop an assistant using DineScores, disconnect DineScores in that assistant's settings (in Gemini: Settings, Connected Apps); to remove what you asked, delete the conversation there.</li>
 </ul>
 <h2>Opting out of analytics</h2>
 <p>If your browser sends <a href="https://globalprivacycontrol.org/">Global Privacy Control</a> or Do Not Track, DineScores does not load Google Analytics at all. You can also block it with a content blocker, clear or block cookies for dinescores.com, or install Google's <a href="https://tools.google.com/dlpage/gaoptout">opt-out browser add-on</a>. The map works the same either way.</p>

@@ -1042,6 +1042,14 @@ Cloudflare Pages builds on deploy, serves public/
   on click). Directory listings (MCP Registry, Claude, ChatGPT)
   are drafted in `docs/public-api-and-mcp.md` and are the owner's to submit.
   Tests: `node tests/test_public_api.mjs`.
+  **Google's app directory (Gemini, Search) reads its own copy at
+  `/mcp/google/v1`** (`functions/_lib/mcp_google.js`, 2026-12-29), a profile
+  over the same transport and lookups: nine tools, text-only and shorter
+  answers. Google keeps the tool list it reviewed and may disable an app that
+  changes it, so once submitted that file's names, descriptions, schemas and
+  instructions are frozen (`node tests/test_mcp_google.mjs` holds them to
+  `tests/fixtures/mcp_google_v1.json`); a change goes in a v2. A change to
+  `/mcp`'s tools does not reach it, and should be weighed for the next version.
 - **Crawlable pages (SEO / AI search)**: the map is an SPA that crawlers
   cannot read, and Pages answers every unknown path with index.html, so
   without these the site was one empty page to Google. `npm run build` runs
