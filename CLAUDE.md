@@ -1836,8 +1836,10 @@ middleware.
   are 4 MB and 30 seconds). With `grades` it exports every restaurant's row
   with the date, score and type of EVERY stored inspection and the text of
   its newest day only (`--grades`, about 900k inspections, for a re-weight
-  of stored grades). Changes go back as a committed seed, never from this
-  workflow.
+  of stored grades). With `until` (a day) beside `grades`, the text is of
+  each restaurant's newest day on or before it, so a closed period such as a
+  calendar year can be counted again once newer visits have arrived. Changes
+  go back as a committed seed, never from this workflow.
 - `geocode-backlog.yml` — cron Tuesday and Friday 12:00 UTC, plus manual
   (a dry run unless `apply`). The weekly only geocodes what it fetches
   (Census, then 150 OpenStreetMap lookups a run), so a Census miss stayed

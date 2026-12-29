@@ -103,6 +103,41 @@ class ExportTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 d1_export.export_history(os.devnull, [])
 
+    def grades(self, **more):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, 'export.jsonl.gz')
+            env = {'CLOUDFLARE_API_TOKEN': 'x', 'CLOUDFLARE_ACCOUNT_ID': 'y'}
+            with mock.patch.dict(os.environ, env), mock.patch.object(d1_export, 'query', self.fake_query), \
+                    mock.patch('builtins.print'):
+                d1_export.export_grades(out, page_size=3, pause=0, **more)
+            with gzip.open(out, 'rt') as f:
+                header, *rows = [json.loads(line) for line in f]
+        return header, {r['id']: r for r in rows}
+
+    def test_grades_mode_can_look_back_to_a_closed_period(self):
+        self.db.execute("UPDATE restaurants SET kind = 'school' WHERE id = 'r01'")
+        header, now = self.grades()
+        self.assertNotIn('until', header)
+        self.assertEqual((now['r00']['kind'], now['r01']['kind']), (None, 'school'))
+        self.assertEqual([json.loads(x['violations'])[0][2] for x in now['r00']['latest']], ['Line 0'])
+        header, then = self.grades(until='2026-06-30')
+        self.assertEqual(header['until'], '2026-06-30')
+        self.assertEqual(sorted(then), sorted(now))
+        self.assertEqual([json.loads(x['violations'])[0][2] for x in then['r00']['latest']], ['Older line'])
+        self.assertEqual({**then['r00'], 'latest': 0}, {**now['r00'], 'latest': 0}, 'only the findings change')
+        self.assertEqual(then['r03']['latest'], [])
+        self.assertEqual(self.grades(until='2026-10-02')[1], now)
+        self.assertEqual(self.grades(until='2026-01-01')[1]['r00']['latest'], [], 'nothing that early')
+        plan = ' '.join(r['detail'] for r in self.db.execute(
+            'EXPLAIN QUERY PLAN ' + d1_export.GRADES_UNTIL_SQL, ('', 3, '2026-06-30')))
+        self.assertIn('SEARCH day USING COVERING INDEX idx_inspections_restaurant', plan)
+        self.assertNotIn('SCAN i', plan)
+
+    def test_until_needs_the_grades_export_and_a_day(self):
+        for args in (['--until', '2026-12-31'], ['--grades', '--until', 'x']):
+            with self.assertRaises(SystemExit):
+                d1_export.main(args)
+
     def test_places_mode_exports_the_address_and_each_inspection_day_once(self):
         self.db.execute("UPDATE restaurants SET address = '7927 Forest Ln Ste B', zip = '75230' WHERE id = 'r00'")
         self.db.execute("INSERT INTO inspections (id, restaurant_id, inspection_date, risk_score) "
