@@ -51,6 +51,7 @@ MORE, FEWER = 1.25, 0.8    # the smallest differences worth printing
 EXPECTED_MIN = 20          # expected findings under which a comparison is not made
 SMOOTH = 20                # kitchens of the national rate mixed into a department's
 PEERS_MIN = 20             # other kitchens a department needs to be a yardstick
+WHY_NOT = ('institution', 'older', 'ungraded', 'followup')
 CHECKS = ('low',) + fsp.AREAS
 PLACE_WORDS = {'restaurant': 'Restaurant chains', 'coffee_dessert': 'Coffee, ice cream and dessert chains',
                'convenience': 'Convenience store chains', 'grocery': 'Grocery chains',
@@ -161,7 +162,27 @@ def kinds_against_others(places):
                      for kind, m in n.most_common()]}
 
 
-def report(places, today):
+def why_not(rec, since):
+    """Why a kitchen on file is not in the report ('' when it is), in the
+    order fi.compact turns places away. The method section prints the counts."""
+    from dinescores_pipeline import followup_type_class
+    if rec.get('kind'):
+        return 'institution'
+    if str(rec.get('inspection_date') or '')[:10] < since:
+        return 'older'
+    if rec.get('vetted_grade') not in ('A', 'B', 'C', 'F'):
+        return 'ungraded'
+    latest = rec.get('latest') or []
+    return 'followup' if latest and all(followup_type_class(x.get('inspection_type')) == 'f' for x in latest) else ''
+
+
+def _read(args):
+    lines, since = args
+    recs = [r for r in (json.loads(x) if isinstance(x, str) else x for x in lines) if 'id' in r]
+    return fi._compact_json((recs, since)), Counter(why_not(r, since) for r in recs)
+
+
+def report(places, today, why=None):
     since = (today - timedelta(days=DAYS)).isoformat()
     silent = fi.silent_sources(places)
     kept = [p for p in places if p['source'] not in silent and since <= p['day'] <= today.isoformat()]
@@ -185,6 +206,7 @@ def report(places, today):
     return {
         'as_of': today.isoformat(), 'days': DAYS, 'kitchens': n,
         'left_out': {'departments': len(silent), 'kitchens': sum(p['source'] in silent for p in places)},
+        'on_file': {'kitchens': sum((why or {}).values()), **{k: (why or {}).get(k, 0) for k in WHY_NOT}},
         'us': us,
         'last_90_days': {'kitchens': len(recent), 'top': [r['problem'] for r in quarter['problems'][:3]],
                          'holding_temps': next(r['share'] for r in quarter['problems'] if r['problem'] == 'holding_temps')},
@@ -220,12 +242,13 @@ def main():
     since = (today - timedelta(days=DAYS)).isoformat()
     with gzip.open(a.kinds, 'rt', encoding='utf-8') as f:
         kinds = {r['id']: r['kind'] for r in map(json.loads, f) if r.get('kind')}
-    t0, places = time.time(), []
+    t0, places, why = time.time(), [], Counter()
     with Pool(a.jobs) as pool:
-        for got in pool.imap_unordered(fi._compact_json, ((c, since) for c in fi._chunks(fi.read_files(a.files, kinds)))):
+        for got, turned_away in pool.imap_unordered(_read, ((c, since) for c in fi._chunks(fi.read_files(a.files, kinds)))):
             places += got
+            why += turned_away
     places.sort(key=lambda p: p['id'])
-    out = report(places, today)
+    out = report(places, today, why)
     path = os.path.join(HERE, '..', 'data', 'reports', f'{a.edition}.json')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:

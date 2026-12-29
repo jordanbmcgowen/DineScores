@@ -11,7 +11,9 @@
 import { SITE, esc, evAttrs, formatDate, gradeBadge, renderPage, stateName, STATE_NAMES } from '../../functions/_lib/seo.js';
 import { AREAS, PROBLEMS } from '../../functions/_lib/insight_problems.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
+import { LIGHT } from '../../src/designTokens.js';
 
+export const REPORT_NAME = '2026 Food Safety Report';
 export const REPORT_PATH = '/reports/food-safety-2026/';
 // The day the page went public, and its sitemap date.
 export const REPORT_PUBLISHED = '2026-12-29';
@@ -28,10 +30,6 @@ const SHORT = {
   plumbing: 'Leaks and plumbing', certified_manager: 'No certified manager', date_marking: 'Date labels',
 };
 const short = code => SHORT[code] || PROBLEMS[code].label;
-const AREA_WORDS = {
-  temperature: 'food temperatures', contamination: 'clean surfaces and food protection', hygiene: 'handwashing and staff hygiene',
-  pests: 'pests and the gaps that let them in', maintenance: 'building and equipment upkeep', records: 'training, labels and paperwork',
-};
 const MOSTLY = {
   hand_sinks: 'hand sinks', employee_practices: 'staff drinks, jewelry and belongings', pest_entry: 'door gaps', flies: 'flies',
   floors_walls: 'floors and walls', nonfood_surfaces: 'grease and buildup', equipment_repair: 'worn equipment', plumbing: 'plumbing',
@@ -48,22 +46,46 @@ const oneIn = v => ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', '
 const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
 const roundTo = (v, step) => n0(Math.round(v / step) * step);
 
+// A document, not a dashboard: one white sheet, a reading column beside its
+// contents, figures and tables that are numbered, captioned and sourced so
+// they can be quoted. The cover's strip is the grade mix itself, to scale.
 const CSS = `<style>
-.rep h2{margin-top:40px}.rep p,.rep li{max-width:720px}.dek{font-size:18px;line-height:28px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}.tile b{display:block;font-family:"Bricolage Grotesque Variable","Inter Variable",system-ui,sans-serif;font-size:32px;line-height:36px;font-weight:800;letter-spacing:-.02em}.tile span{display:block;margin-top:4px;font-size:14px;line-height:20px;color:var(--mut)}
-.fig{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:16px 0}.fig h3{font-size:16px;line-height:24px;margin:0 0 2px}.fig .mut{font-size:14px;line-height:20px;margin:0 0 12px}
-.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;line-height:20px;margin:0 0 12px;padding:0;list-style:none}.key li{display:inline-flex;align-items:center;gap:6px}.key i{width:12px;height:12px;border-radius:3px;flex:none}
-.mix{display:flex;gap:2px;height:28px}.mix i{display:block;border-radius:4px;min-width:4px}.mixk{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 16px;list-style:none;margin:12px 0 0;padding:0;font-size:14px;line-height:20px}.mixk li{display:flex;gap:8px;align-items:center}
-.bars{display:grid;gap:12px;list-style:none;margin:0;padding:0}.bars li{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;font-size:14px;line-height:20px}.bars .v{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}.bars .v small{font-size:12px;font-weight:400;color:var(--mut)}
-.track{grid-column:1/-1;display:flex;gap:2px;height:12px}.track i{display:block;height:12px;border-radius:0 4px 4px 0}.track i:not(:last-child){border-radius:0}
-.i-any{background:var(--ink-muted)}.i-serious{background:var(--grade-f)}.i-chain{background:var(--ink)}.i-other{background:color-mix(in srgb,var(--ink) 32%,var(--surface))}
-.pair{grid-column:1/-1;display:grid;gap:2px}.pair span{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:8px;font-size:12px;line-height:16px;font-variant-numeric:tabular-nums}.pair i{display:block;height:10px;border-radius:0 4px 4px 0}
-ol.first{padding-left:22px}ol.first li{margin:12px 0}ol.first span{display:block;color:var(--mut)}
-.scroll{overflow-x:auto}.num{font-variant-numeric:tabular-nums;white-space:nowrap}td ul{margin:0;padding:0;list-style:none}td li+li{margin-top:4px}td small{color:var(--mut);font-size:12px}
-.dl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.quote{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;overflow-wrap:anywhere}
-details.more-t>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;text-decoration:underline;text-underline-offset:3px}
-@media(max-width:640px){table.ch,table.ch tbody,table.ch tr,table.ch td{display:block}table.ch thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}table.ch tr{padding:12px 0;border-bottom:1px solid var(--line)}table.ch td{border:0;padding:2px 0}table.ch td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut);margin-top:4px}table.ch td.none{display:none}}
+body{background:var(--surface)}html.dark body{background:var(--page)}
+.cover{margin-top:-16px;padding:48px 0 0;background:var(--on-light);color:var(--on-dark);box-shadow:0 0 0 100vmax var(--on-light);clip-path:inset(0 -100vmax)}
+.cover h1{font-size:clamp(40px,7vw,60px);line-height:1.05;letter-spacing:-.03em;margin:0;text-wrap:balance}
+.cover .sub{font-size:20px;line-height:28px;margin:16px 0 0;max-width:620px;text-wrap:pretty}
+.cover .when{font-size:14px;line-height:20px;margin:24px 0 40px}
+.strip{display:flex;height:16px;margin:0 calc(50% - 50vw)}.strip i{display:block}
+.stripk{display:flex;flex-wrap:wrap;gap:8px 32px;list-style:none;margin:0;padding:16px 0 0;font-size:14px;line-height:24px}.stripk li{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.rep{display:grid;grid-template-columns:minmax(0,1fr);padding-top:32px}
+.rep .text{min-width:0}.rep p{margin:0 0 16px;line-height:26px;text-wrap:pretty}
+.rep h2{font-size:28px;line-height:32px;font-weight:800;letter-spacing:-.02em;margin:64px 0 16px;scroll-margin-top:24px;text-wrap:balance}.rep #summary{margin-top:0}.rep sup{line-height:0;font-size:12px}
+.rep h3{font-size:20px;line-height:28px;font-weight:700;margin:32px 0 8px}
+.toc{font-size:14px;line-height:20px}.toc ol{list-style:none;margin:0;padding:0}.toc a{display:block;padding:6px 0;text-decoration:none;color:var(--mut)}.toc a:hover{color:var(--fg);text-decoration:underline}
+.toc strong{display:block;margin-bottom:8px;font-size:14px}.toc-wide{display:none}
+details.toc{margin:0 0 32px;border-block:1px solid var(--line)}details.toc summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-weight:700;cursor:pointer;list-style:none}details.toc summary::-webkit-details-marker{display:none}details.toc summary::after{content:"Show";font-weight:400;color:var(--mut)}details.toc[open] summary::after{content:"Hide"}details.toc ol{padding-bottom:12px}details.toc a{padding:12px 0}
+@media(min-width:900px){.rep{grid-template-columns:184px minmax(0,1fr);gap:56px;padding-top:56px}.toc-wide{display:block}.toc-wide nav{position:sticky;top:32px}details.toc{display:none}}
+.keys{margin:24px 0 0;padding:0;list-style:none}.keys li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 24px;padding:16px 0;border-top:1px solid var(--line)}.keys li:last-child{border-bottom:1px solid var(--line)}
+.keys b{font-family:"Bricolage Grotesque Variable","Inter Variable",system-ui,sans-serif;font-size:32px;line-height:36px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.keys strong{display:block;line-height:24px}.keys span span{display:block;line-height:24px;color:var(--mut);text-wrap:pretty}
+@media(max-width:480px){.keys li{grid-template-columns:76px minmax(0,1fr);gap:0 16px}.keys b{font-size:28px}}
+figure{margin:32px 0;padding:0}figcaption{margin:0 0 16px}figcaption b,.src{display:block;font-size:14px;line-height:20px}figcaption b{font-weight:400;color:var(--mut)}figcaption strong{display:block;font-size:16px;line-height:24px}figcaption span{display:block;font-size:14px;line-height:20px;color:var(--mut);margin-top:4px}
+figure{border-top:2px solid var(--ink);padding-top:12px}.src{font-size:12px;line-height:16px;color:var(--mut);margin-top:12px}
+.rep table{font-size:14px;line-height:20px}.rep th{font-size:12px;line-height:16px;font-weight:600;vertical-align:bottom;padding:8px 12px 8px 0;border-bottom:1px solid var(--ink)}.rep td{padding:10px 12px 10px 0}.rep th:last-child,.rep td:last-child{padding-right:0}.rep tbody th{font-size:14px;line-height:20px;color:var(--fg);border-bottom:1px solid var(--line);vertical-align:top;padding:10px 12px 10px 0}
+.rep .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.rep .n+td:not(.n,.c),.rep .n+th:not(.n,.c){padding-left:12px}.rep tr.sum>*{font-weight:700;border-bottom:0}.rep tr.sum>*{border-top:1px solid var(--ink)}td .g{margin-right:8px;vertical-align:middle}
+.scroll{overflow-x:auto;position:relative}.side{display:none;font-size:12px;line-height:16px;color:var(--mut);margin-bottom:8px}@media(max-width:720px){.side{display:block}}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.key{display:flex;flex-wrap:wrap;gap:4px 24px;font-size:14px;line-height:20px;margin:0 0 12px;padding:0;list-style:none}.key li{display:inline-flex;align-items:center;gap:8px}.key i{width:12px;height:12px;flex:none}
+.bars{list-style:none;margin:0;padding:0;font-size:14px;line-height:20px}.bars li{display:grid;grid-template-columns:216px minmax(0,1fr) 52px;gap:0 12px;align-items:center;padding:6px 0}.bars.two li{grid-template-columns:216px minmax(0,1fr) 52px 52px}.bars .hd{font-size:12px;line-height:16px;color:var(--mut);border-bottom:1px solid var(--line);align-items:end}.bars .v{text-align:right;font-variant-numeric:tabular-nums}.bars .v b{font-weight:700}
+.track{display:flex;height:16px}.track i{display:block;height:16px}
+.i-any{background:color-mix(in srgb,var(--ink) 28%,var(--surface))}.i-serious{background:var(--grade-f)}.i-ink{background:var(--ink)}
+.dot{position:relative;height:20px}.dot::before{content:"";position:absolute;inset:9.5px 0 auto;height:1px;background:var(--line)}.dot u{position:absolute;top:8px;height:4px;background:color-mix(in srgb,var(--ink) 28%,var(--surface))}.dot i{position:absolute;top:3px;width:14px;height:14px;margin-left:-7px;border-radius:50%}.d-chain{background:var(--ink)}.d-other{background:var(--surface);border:3px solid var(--ink-muted)}html.dark .d-other{background:var(--page)}.key i.d-chain,.key i.d-other{width:14px;height:14px;border-radius:50%}
+@media(max-width:560px){.bars li{grid-template-columns:minmax(0,1fr) 52px;padding:8px 0}.bars.two li{grid-template-columns:minmax(0,1fr) 52px 52px}.bars .track,.bars .dot{grid-column:1/-1;grid-row:2;margin-top:4px}.bars .hd .track,.bars .hd .x{display:none}}
+.st{min-width:640px}.st td .p{display:block;color:var(--mut);font-variant-numeric:tabular-nums}.mx{min-width:640px}.mx th,.mx td{padding-inline:4px!important}.mx tr>:first-child,.st tr>:first-child{position:sticky;left:0;z-index:1;background:var(--surface)}html.dark .mx tr>:first-child,html.dark .st tr>:first-child{background:var(--page)}.mx tr>:first-child{padding-left:0!important;padding-right:12px!important;min-width:136px}.mx .c{text-align:center;font-variant-numeric:tabular-nums}.mx td{vertical-align:middle;color:var(--mut)}.mx td.c{padding-block:4px}
+.m,.l{display:inline-block;min-width:44px;padding:4px 0;border-radius:8px;text-align:center;font-weight:700;font-size:14px;line-height:20px}.m{background:var(--ink);color:var(--surface)}.l{background:color-mix(in srgb,var(--ink) 10%,var(--surface));color:var(--fg)}.key .m,.key .l{min-width:40px}
+.tests{padding-left:20px;margin:0 0 16px}.tests li{margin:4px 0;line-height:24px}
+.rep dl{margin:0}.rep dt{font-weight:700;margin-top:16px;line-height:24px}.rep dd{margin:0;line-height:24px}
+.quote{padding:16px;border-radius:16px;background:color-mix(in srgb,var(--ink) 6%,var(--surface));overflow-wrap:anywhere}.dl{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 24px}.dl button{font-family:inherit;cursor:pointer}
+.refs{padding-left:20px;font-size:14px;line-height:20px}.refs li{margin:8px 0;overflow-wrap:anywhere}
+@media print{html.dark{${Object.entries(LIGHT).map(([k, v]) => `--${k}:${v}`).join(';')};color-scheme:light}html body,html.dark body{background:none}header,footer,.toc,.dl,.side{display:none!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.rep{display:block}.rep h2,.rep h3,figcaption{break-after:avoid}figure,.keys li,tr{break-inside:avoid}figure.long{break-inside:auto}.scroll{overflow:visible}}
 </style>`;
 
 /** The differences a chain's row prints: [{area, ratio, share, mostly}]. */
@@ -73,17 +95,15 @@ export function chainSays(row, says) {
     .sort((x, y) => (says === 'more' ? y.ratio - x.ratio : x.ratio - y.ratio));
 }
 
+const COLUMNS = { low: 'C or F grades', temperature: 'Food temps', contamination: 'Clean surfaces', hygiene: 'Staff hygiene', pests: 'Pests', maintenance: 'Upkeep', records: 'Paperwork' };
+
 function chainRow(row) {
-  const low = row.checks.low;
-  const more = chainSays(row, 'more');
-  const fewer = chainSays(row, 'fewer');
-  const cell = (label, items) => `<td data-l="${label}"${items.length ? '' : ' class="none"'}>${items.length ? `<ul>${items.join('')}</ul>` : '&nbsp;'}</td>`;
-  const lowItem = low && low.says === 'fewer' ? [`<li>C or F grades <span class="num">(${times(low.ratio)} times)</span></li>`] : [];
-  const lowMore = low && low.says === 'more' ? [`<li>C or F grades <span class="num">(${times(low.ratio)} times)</span></li>`] : [];
-  return `<tr><td><strong>${esc(row.name)}</strong><br><small class="num">${n0(row.inspections)} kitchens</small></td>`
-    + cell('More often than other kitchens', [...lowMore, ...more.map(m => `<li>${esc(upper(AREA_WORDS[m.area]))} <span class="num">(${times(m.ratio)} times)</span><br><small>mostly ${esc((m.mostly || []).map(([c]) => MOSTLY[c] || PROBLEMS[c].label.toLowerCase()).join('; '))}</small></li>`)])
-    + cell('Less often than other kitchens', [...lowItem, ...fewer.map(m => `<li>${esc(upper(AREA_WORDS[m.area]))} <span class="num">(${times(m.ratio)} times)</span></li>`)])
-    + '</tr>';
+  const cell = k => {
+    const v = row.checks[k];
+    if (!v?.says) return '<td class="c"><span aria-hidden="true">&ndash;</span><span class="sr">no clear difference</span></td>';
+    return `<td class="c"><span class="${v.says === 'more' ? 'm' : 'l'}">${times(v.ratio)}<span class="sr"> times as often</span></span></td>`;
+  };
+  return `<tr class="chain"><th scope="row">${esc(row.name)}</th><td class="n">${n0(row.inspections)}</td>${Object.keys(COLUMNS).map(cell).join('')}</tr>`;
 }
 
 const problem = (d, code) => d.us.problems.find(p => p.problem === code);
@@ -95,17 +115,16 @@ export function reportPage(d) {
   const hold = problem(d, 'holding_temps');
   const wash = problem(d, 'handwashing');
   const ill = problem(d, 'employee_illness');
+  const gaps = problem(d, 'pest_entry');
   const top = us.problems.slice(0, 10);
   const max = Math.max(...top.map(p => p.share));
   const chains = d.kinds.list.find(k => k.kind === 'restaurant');
   const named = d.chains.list;
   const lowMore = named.filter(c => c.checks.low?.says === 'more');
   const lowFewer = named.filter(c => c.checks.low?.says === 'fewer');
-  const differs = c => Object.values(c.checks).some(v => v.says);
-  const same = named.filter(c => !differs(c));
-  const upkeep = named.filter(c => c.checks.maintenance?.says === 'more');
-  const paper = named.filter(c => c.checks.records?.says === 'more');
+  const same = named.filter(c => !Object.values(c.checks).some(v => v.says));
   const cooler = named.filter(c => c.checks.temperature?.says === 'fewer');
+  const over = named.flatMap(c => chainSays(c, 'more').map(m => ({ name: c.name, ...m })));
   const places = d.states.length;
   const hasDc = d.states.some(s => s.state === 'DC');
   const where = hasDc ? `${places - 1} states and Washington, DC` : `${places} states`;
@@ -113,109 +132,157 @@ export function reportPage(d) {
   const dates = `${formatDate(us.from)} to ${formatDate(us.to)}`;
   const million = (us.findings / 1e6).toFixed(1);
   const about = roundTo(n, 1000);
-  const title = `Food safety report 2026: what inspectors found at ${about} US kitchens | DineScores`;
-  const description = `The latest health inspection of ${about} US restaurants and food stores: the most common violations, what to fix first, and how 40 chains compare.`.replace('40 chains', `${named.length} chains`);
-  const areaRow = a => {
+  const file = d.on_file;
+  const onFile = file.kitchens >= 1e6 ? 'more than a million kitchens' : `${roundTo(file.kitchens, 1000)} kitchens`;
+  const title = `${REPORT_NAME}: what inspectors found at ${about} US kitchens | DineScores`;
+  const description = `The latest health inspection of ${about} US restaurants and food stores: the most common violations, what to fix first, and how ${named.length} chains compare.`;
+
+  // Figures and tables number themselves in the order they appear.
+  const count = { Figure: 0, Table: 0 };
+  const source = `<span class="src">Source: DineScores analysis of public inspection records, ${esc(dates)}.</span>`;
+  const exhibit = (kind, heading, note, inner, { long = false, src = source } = {}) => `<figure${long ? ' class="long"' : ''}><figcaption><b>${kind} ${count[kind] += 1}</b><strong>${heading}</strong>${note ? `<span>${note}</span>` : ''}</figcaption>${inner}${src}</figure>`;
+  const table = (heads, rows, { cls = '', caption }) => `${cls ? '<span class="side">Scroll the table sideways to see every column.</span>' : ''}<div class="scroll"><table${cls ? ` class="${cls}"` : ''}><caption class="sr">${caption}</caption><thead><tr>${heads.map(([h, c]) => `<th scope="col"${c ? ` class="${c}"` : ''}>${h}</th>`).join('')}</tr></thead><tbody>\n${rows.join('\n')}\n</tbody></table></div>`;
+
+  const grades = table([['Grade'], ['Kitchens', 'n'], ['Share', 'n']],
+    ['A', 'B', 'C', 'F'].map(g => `<tr><td>${gradeBadge(g)}${GRADE_LABELS[g]}</td><td class="n">${n0(us.grades[g])}</td><td class="n">${pct(us.grades[g] / n)}</td></tr>`), { caption: 'Kitchens by grade' });
+  const bars = `<ul class="key"><li><i class="i-serious"></i>With a serious finding</li><li><i class="i-any"></i>With lesser findings only</li></ul>
+<ol class="bars two"><li class="hd" aria-hidden="true"><span>Problem</span><span class="track"></span><span class="v">Cited</span><span class="v">Serious</span></li>${top.map(p => `<li><span>${esc(short(p.problem))}</span><span class="track"><i class="i-serious" style="width:${(100 * p.serious / n / max).toFixed(1)}%"></i><i class="i-any" style="width:${(100 * (p.cited - p.serious) / n / max).toFixed(1)}%"></i></span><span class="v"><b>${pct(p.share)}</b></span><span class="v">${pct(p.serious / n)}</span></li>`).join('')}</ol>`;
+  const fixes = table([['Problem'], ['What fixes it']],
+    top.slice(0, 5).map(p => `<tr><th scope="row">${esc(PROBLEMS[p.problem].label)}</th><td>${esc(PROBLEMS[p.problem].fix)}</td></tr>`), { caption: 'The five leading problems and what fixes them' });
+  const hands = `<ul class="bars">${[['Cited at routine inspections (this report)', wash.share, 1], ['Seen by FDA specialists, fast food', 0.59, 0], ['Seen by FDA specialists, full service', 0.74, 0]]
+    .map(([l, v, dp]) => `<li><span>${l}</span><span class="track"><i class="i-ink" style="width:${(100 * v).toFixed(1)}%"></i></span><span class="v"><b>${pct(v, dp)}</b></span></li>`).join('')}</ul>`;
+  const reach = Math.ceil(20 * Math.max(...Object.values(chains.checks).flatMap(c => [c.share, c.expected]))) / 20;
+  const dots = `<ul class="key"><li><i class="d-chain"></i>Restaurant chains</li><li><i class="d-other"></i>Other kitchens, same departments</li></ul>
+<ul class="bars two"><li class="hd" aria-hidden="true"><span></span><span class="track"></span><span class="v">Chains</span><span class="v">Others</span></li>${['low', ...Object.keys(AREAS)].map((a) => {
     const c = chains.checks[a];
-    return `<li><span>${esc(AREAS[a].label)}</span><span></span><span class="pair"><span><i class="i-chain" style="width:${(100 * c.share / 0.55).toFixed(1)}%"></i>${pct(c.share)}</span><span><i class="i-other" style="width:${(100 * c.expected / 0.55).toFixed(1)}%"></i>${pct(c.expected)}</span></span></li>`;
-  };
-  const body = `${CSS}<div class="rep">
-<h1>What health inspectors found in America's kitchens in 2026</h1>
-<p class="mut">By DineScores. Published ${esc(formatDate(REPORT_PUBLISHED))}. Inspections from ${esc(dates)}.</p>
-<p class="dek">DineScores read the latest health inspection of ${n0(n)} restaurants and food stores and sorted ${million} million findings by the problem behind them. Most kitchens do well. The biggest opportunity to make eating out safer is an old one: keeping cold food cold.</p>
-<div class="tiles">
-<div class="tile"><b>${pct(us.grades.A / n, 0)}</b><span>of kitchens are graded A</span></div>
-<div class="tile"><b>${pct(low / n, 0)}</b><span>are graded C or F</span></div>
-<div class="tile"><b>${pct(us.serious_any / n, 0)}</b><span>had at least one serious finding</span></div>
-<div class="tile"><b>${pct(us.none_cited / n, 0)}</b><span>had nothing cited at all</span></div>
+    const at = v => (100 * v / reach).toFixed(1);
+    return `<li><span>${a === 'low' ? 'Graded C or F' : esc(AREAS[a].label)}</span><span class="dot"><u style="left:${at(Math.min(c.share, c.expected))}%;width:${at(Math.abs(c.share - c.expected))}%"></u><i class="d-other" style="left:${at(c.expected)}%"></i><i class="d-chain" style="left:${at(c.share)}%"></i></span><span class="v"><b>${pct(c.share)}</b></span><span class="v">${pct(c.expected)}</span></li>`;
+  }).join('')}</ul>`;
+  const matrix = `<ul class="key"><li><span class="m">1.5</span>Cited more often</li><li><span class="l">0.5</span>Cited less often</li><li>&ndash; No clear difference</li></ul>`
+    + table([['Chain'], ['Kitchens', 'n'], ...Object.values(COLUMNS).map(c => [c, 'c'])], named.map(chainRow), { cls: 'mx', caption: 'Restaurant chains against other kitchens under the same departments' });
+  const overTable = table([['Chain'], ['Cited more often for'], ['Times as often', 'n'], ['Mostly']],
+    over.map(m => `<tr class="over"><th scope="row">${esc(m.name)}</th><td>${esc(AREAS[m.area].label)}</td><td class="n">${times(m.ratio)}</td><td>${esc(upper((m.mostly || []).map(([c]) => MOSTLY[c] || PROBLEMS[c].label.toLowerCase()).join('; ')))}</td></tr>`), { cls: 'st', caption: 'Where a chain was cited more often' });
+  const minus = v => `&minus;${n0(v)}`;
+  const counted = table([['Kitchens'], ['Number', 'n']], [
+    `<tr><td>On file at DineScores, ${esc(formatDate(d.as_of))}</td><td class="n">${n0(file.kitchens)}</td></tr>`,
+    ...[['Schools, child care, hospitals and care homes', file.institution],
+      ['No inspection in the 12 months covered', file.older],
+      ['No grade yet', file.ungraded],
+      ['Latest visit was a follow-up, which checks only a few items', file.followup],
+      [`Department publishes scores but not findings (${n0(d.left_out.departments)} departments)`, d.left_out.kitchens],
+    ].filter(([, v]) => v).map(([l, v]) => `<tr><td>${l}</td><td class="n">${minus(v)}</td></tr>`),
+    `<tr class="sum"><td>Counted in this report</td><td class="n">${n0(n)}</td></tr>`,
+  ], { caption: 'From kitchens on file to kitchens in this report' });
+  const states = table([['State'], ['Kitchens', 'n'], ['First'], ['Second'], ['Third']],
+    d.states.map(s => [s, s.state === 'DC' ? 'Washington, DC' : stateName(s.state)]).sort((a, b) => a[1].localeCompare(b[1]))
+      .map(([s, name]) => `<tr><th scope="row">${esc(name)}</th><td class="n">${n0(s.kitchens)}</td>${s.top.map(([c, v]) => `<td><span class="p">${pct(v, 0)}</span>${esc(short(c))}</td>`).join('')}</tr>`), { cls: 'st', caption: 'Leading problems by state' });
+
+  const contents = [['summary', 'Summary'], ['grades', 'Grades'], ['opportunity', 'Food temperatures'], ['problems', 'The ten leading problems'], ['missed', 'What inspections miss'],
+    ['pests', 'Pests'], ['chains', 'Chains and other kitchens'], ['named', `${named.length} chains compared`], ['states', 'State by state'], ['method', 'Method and limits'], ['cite', 'Citation and data']];
+  const links = `<ol>${contents.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join('')}</ol>`;
+
+  const body = `${CSS}<div class="cover">
+<h1>${REPORT_NAME}</h1>
+<p class="sub">What health inspectors found at ${n0(n)} American restaurants and food stores</p>
+<p class="when">Published by DineScores, ${esc(formatDate(REPORT_PUBLISHED))}<br>Inspections from ${esc(dates)}</p>
+<div class="strip" role="img" aria-label="Grades: ${['A', 'B', 'C', 'F'].map(g => `${g} ${pct(us.grades[g] / n)}`).join(', ')}">${['A', 'B', 'C', 'F'].map(g => `<i class="g-${g}" style="flex:${us.grades[g]} 0 0"></i>`).join('')}</div>
 </div>
-<h2 id="grades">Most kitchens do well</h2>
-<figure class="fig" style="margin-inline:0"><h3>Grades of ${n0(n)} kitchens</h3><p class="mut">DineScores grades, which put every department's inspections on one scale. <a href="/about/">How grades work</a>.</p>
-<div class="mix" role="img" aria-label="${['A', 'B', 'C', 'F'].map(g => `${g} ${pct(us.grades[g] / n)}`).join(', ')}">${['A', 'B', 'C', 'F'].map(g => `<i class="g-${g}" style="flex:${us.grades[g]} 0 0"></i>`).join('')}</div>
-<ul class="mixk">${['A', 'B', 'C', 'F'].map(g => `<li>${gradeBadge(g)}<span><strong>${GRADE_LABELS[g]}</strong> ${pct(us.grades[g] / n)}<br>${n0(us.grades[g])}</span></li>`).join('')}</ul></figure>
-<h2 id="opportunity">The biggest opportunity: food temperatures</h2>
-<p>About one kitchen in ${oneIn(hold.share)} (${pct(hold.share)}, or ${n0(hold.cited)}) was cited for cold food that was not kept cold or hot food that was not kept hot. At ${pct(hold.serious / hold.cited, 0)} of them the finding was serious. Weighed by how often it is found and how serious it is, it matters more than any other problem.</p>
-<ul>
-<li><strong>It is mostly the cooler.</strong> Where the inspector's words say which, cold food was cited at ${n0(hold.cold)} kitchens and hot food at ${n0(hold.hot)}.</li>
-<li><strong>It goes with low grades.</strong> ${pct(hold.low_share, 0)} of kitchens graded C or F were cited for it, against ${pct(hold.a_share, 0)} of kitchens graded A. Part of that is built in, since a serious finding lowers the grade.</li>
-<li><strong>It is nearly everywhere.</strong> It is the leading problem in ${d.state_first.holding_temps} of the ${places} places we could compare (${where}), and in the top three in ${hold.states_top3}.</li>
+<div class="rep"><div class="toc toc-wide"><nav aria-label="Contents"><strong>Contents</strong>${links}</nav></div>
+<div class="text"><details class="toc"><summary>Contents</summary><nav aria-label="Contents">${links}</nav></details>
+<h2 id="summary">Summary</h2>
+<p>DineScores collects the health inspections that state, county and city departments publish, and has records for ${onFile}. This report covers the ${n0(n)} restaurants and food stores that had a full inspection in the past year and whose department publishes what it found. It sorts their ${million} million findings by the problem behind them.</p>
+<p>Most kitchens do well. The biggest opportunity to make eating out safer is an old one: keeping cold food cold.</p>
+<ul class="keys">
+<li><b>${pct(us.grades.A / n, 0)}</b><span><strong>Most kitchens are graded A.</strong><span>${pct(low / n, 0)} are graded C or F, and ${pct(us.none_cited / n, 0)} had nothing cited at all.</span></span></li>
+<li><b>${pct(hold.share, 0)}</b><span><strong>Food temperature is the leading problem.</strong><span>About one kitchen in ${oneIn(hold.share)} was cited for cold food not kept cold or hot food not kept hot.</span></span></li>
+<li><b>${pct(wash.share, 0)}</b><span><strong>Poor handwashing is seldom written up.</strong><span>When FDA specialists looked for it, they found it at 59% of fast-food and 74% of full-service restaurants.</span></span></li>
+<li><b>${pct(chains.checks.low.share, 0)}</b><span><strong>Few chain restaurants are graded C or F.</strong><span>It is ${pct(chains.checks.low.expected, 0)} at other kitchens under the same departments. Chains are cited more often for upkeep.</span></span></li>
+<li><b>${pct(us.rodents_or_roaches / n, 0)}</b><span><strong>Rats, mice and roaches are uncommon.</strong><span>More than twice as many kitchens were cited for the gaps that let pests in.</span></span></li>
 </ul>
-<p>What fixes it: ${esc(PROBLEMS.holding_temps.fix.charAt(0).toLowerCase() + PROBLEMS.holding_temps.fix.slice(1))}</p>
-<h2 id="problems">The ten problems that matter most</h2>
-<figure class="fig" style="margin-inline:0"><h3>Share of kitchens cited for each problem</h3><p class="mut">In order of weight: how often a problem is found and how serious the findings are, so a rarer but riskier problem can come first.</p>
-<ul class="key"><li><i class="i-serious"></i>Kitchens with a serious finding</li><li><i class="i-any"></i>Kitchens with lesser findings only</li></ul>
-<ol class="bars">${top.map(p => `<li><span>${esc(PROBLEMS[p.problem].label)}</span><span class="v">${pct(p.share)} <small>(${pct(p.serious / n)} serious)</small></span><span class="track"><i class="i-serious" style="width:${(100 * p.serious / n / max).toFixed(1)}%"></i><i class="i-any" style="width:${(100 * (p.cited - p.serious) / n / max).toFixed(1)}%"></i></span></li>`).join('')}</ol></figure>
+<h2 id="grades">Most kitchens do well</h2>
+<p>Health departments score in different ways: some count points down from 100, some count points up, and some give only a pass or a fail. DineScores puts every inspection on one scale of A, B, C or F, explained in <a href="/about/">How grades work</a>.</p>
+<p>On that scale ${pct(us.grades.A / n, 0)} of kitchens are graded A. A good grade does not mean a clean sheet. ${pct(us.serious_any / n, 0)} of kitchens had at least one serious finding, the kind that can directly make someone sick, and ${pct(us.none_cited / n, 0)} had nothing cited at all.</p>
+${exhibit('Table', 'Kitchens by grade', '', grades)}
+<h2 id="opportunity">The biggest opportunity is food temperature</h2>
+<p>About one kitchen in ${oneIn(hold.share)} (${pct(hold.share)}, or ${n0(hold.cited)}) was cited for cold food that was not kept cold or hot food that was not kept hot. At ${pct(hold.serious / hold.cited, 0)} of them the finding was serious. Weighed by how often it is found and how serious it is, it matters more than any other problem.</p>
+<p>It is mostly a cooler problem. Where the inspector's words say which, cold food was cited at ${n0(hold.cold)} kitchens and hot food at ${n0(hold.hot)}.</p>
+<p>Temperature findings also go with low grades: ${pct(hold.low_share, 0)} of kitchens graded C or F had one, against ${pct(hold.a_share, 0)} of kitchens graded A. Part of that is built in, since a serious finding lowers the grade.</p>
+<p>The problem is national. It leads in ${d.state_first.holding_temps} of the ${places} places we could compare (${where}) and is in the top three in ${hold.states_top3}.</p>
+<h2 id="problems">The ten leading problems</h2>
+<p>The problems below are in order of weight, which combines how often a problem is found with how serious the findings are. A rarer but riskier problem can come ahead of a common one.</p>
+${exhibit('Figure', 'Food temperature has the most serious findings', 'Share of kitchens cited for each problem, in order of weight', bars)}
 <h3>What to fix first</h3>
-<ol class="first">${top.slice(0, 5).map(p => `<li><strong>${esc(PROBLEMS[p.problem].label)}</strong><span>${esc(PROBLEMS[p.problem].fix)}</span></li>`).join('')}</ol>
-<h2 id="missed">What an inspection rarely catches</h2>
-<p><strong>Handwashing.</strong> Only ${pct(wash.share)} of kitchens were cited for staff not washing their hands. When the <a href="${FDA}">FDA sent its own specialists</a> to 851 restaurants in 2017 and 2018, it found handwashing done wrong at 59% of fast-food and 74% of full-service restaurants. An inspector sees a short slice of a kitchen's week, so a clean report says little about handwashing.</p>
-<p><strong>Sick workers.</strong> ${pct(ill.share)} of kitchens were cited over staff illness, and most of the findings we checked were about paperwork: no written sick-worker policy or no plan for cleaning up vomit. Yet the <a href="${CDC_OUTBREAKS}">CDC found</a> that a sick or infectious worker played a part in about 40% of the outbreaks at restaurants and other food businesses from 2017 to 2019 where investigators could tell what went wrong.</p>
-<p>The same FDA study also found temperatures to be the most common risk, so on that point ordinary inspections and a dedicated study agree. The <a href="${CDC_FACTS}">CDC estimates</a> that 48 million Americans get sick from food each year and 3,000 die.</p>
-<h2 id="pests">Pests are rare, and the gaps that let them in are not</h2>
-<p>Inspectors cited rats, mice, roaches or their droppings at ${pct(us.rodents_or_roaches / n)} of kitchens, about one in ${n0(Math.round(n / us.rodents_or_roaches))}. More than twice as many (${pct(problem(d, 'pest_entry').share)}) were cited for the open doors, gaps and torn screens that let pests in, which cost little to fix.</p>
-<h2 id="chains">Chains grade better, and wear out more</h2>
+<p>For an operator with limited time, the first five problems are the place to start.</p>
+${exhibit('Table', 'The five leading problems and what fixes them', '', fixes, { src: '' })}
+<h2 id="missed">What inspections miss</h2>
+<p>An inspector sees a short slice of a kitchen's week. Two of the most important risks seldom show up in that time.</p>
+<p>The first is handwashing. ${pct(wash.share)} of kitchens were cited for staff not washing their hands. When the FDA sent its own specialists to 851 restaurants in 2017 and 2018, they found handwashing done wrong at most of them.<sup><a href="#ref-1">1</a></sup> A clean report says little about handwashing.</p>
+${exhibit('Figure', 'Handwashing problems are far more common than citations suggest', 'Share of kitchens where handwashing was not done properly', hands, { src: `<span class="src">Sources: DineScores analysis of public inspection records; FDA.<sup>1</sup> The two were measured differently: the FDA study was set up to observe risks such as handwashing.</span>` })}
+<p>The second is staff working while sick. ${pct(ill.share)} of kitchens were cited over staff illness, and most of the findings we checked were about paperwork: no written sick-worker policy or no plan for cleaning up vomit. Yet the CDC found that a sick or infectious worker played a part in about 40% of the outbreaks at restaurants and other food businesses from 2017 to 2019 where investigators could tell what went wrong.<sup><a href="#ref-2">2</a></sup></p>
+<p>The FDA study also found temperature to be the most common risk, so on that point ordinary inspections and a dedicated study agree. The CDC estimates that 48 million Americans get sick from food each year and 3,000 die.<sup><a href="#ref-3">3</a></sup></p>
+<h2 id="pests">Pests are uncommon, but the gaps that let them in are not</h2>
+<p>Inspectors cited rats, mice, roaches or their droppings at ${pct(us.rodents_or_roaches / n)} of kitchens, about one in ${n0(Math.round(n / us.rodents_or_roaches))}. More than twice as many (${pct(gaps.share)}) were cited for the open doors, gaps and torn screens that let pests in, which cost little to fix.</p>
+<h2 id="chains">Chains grade better but fall behind on upkeep</h2>
 <p>${pct(chains.checks.low.share)} of restaurant chain kitchens are graded C or F. At kitchens outside the chains we track, inspected by the same departments, it is ${pct(chains.checks.low.expected)}. Chains are also cited less often for food temperatures and for paperwork. The exception is upkeep: they are cited for floors, grease, leaks and worn equipment ${times(chains.checks.maintenance.ratio)} times as often.</p>
-<figure class="fig" style="margin-inline:0"><h3>Share of kitchens cited, by area</h3><p class="mut">${n0(chains.inspections)} restaurant chain kitchens, and what the same departments cite at other kitchens.</p>
-<ul class="key"><li><i class="i-chain"></i>Restaurant chains</li><li><i class="i-other"></i>Other kitchens, same departments</li></ul>
-<ul class="bars">${Object.keys(AREAS).map(areaRow).join('')}</ul></figure>
+${exhibit('Figure', 'Upkeep is the one area where chains are cited more', `Share of kitchens cited, by area. ${n0(chains.inspections)} restaurant chain kitchens, and what the same departments cite at other kitchens`, dots)}
 <p>A chain's short menu is easier to keep safe than a full-service kitchen's, so this does not show that independent restaurants are careless. "Other kitchens" are places whose name matches no chain on our list: mostly independents, with some small chains and food stores.</p>
 <h2 id="named">How ${named.length} restaurant chains compare</h2>
-<p>These are the ${named.length} restaurant chains with at least 500 recent inspections, in alphabetical order. Each is compared with every other kitchen inspected by the same departments, because departments differ widely in how much they write up. A difference is listed only when it passes every one of these tests:</p>
-<ul>
-<li>it is too large to be chance, allowing for the ${d.chains.comparisons} comparisons made here</li>
-<li>it is at least a quarter more often, or a fifth less often</li>
-<li>it holds against the other restaurant chains too, not just against all kitchens</li>
-<li>it holds with any one health department left out</li>
-</ul>
-<p>${lowMore.length ? `${esc(list(lowMore.map(c => c.name)))} had C or F grades more often than other kitchens.` : `<strong>No chain had C or F grades more often than other kitchens by enough to pass.</strong>`} ${lowFewer.length ? `${numberWord(lowFewer.length)} had them clearly less often: ${esc(list(lowFewer.map(c => c.name)))}.` : ''}</p>
-<ul>
-${cooler.length ? `<li><strong>Food temperatures:</strong> ${cooler.length} chains were cited less often, among them ${esc(list(cooler.slice().sort((a, b) => a.checks.temperature.ratio - b.checks.temperature.ratio).slice(0, 4).map(c => c.name)))}.</li>` : ''}
-${upkeep.length ? `<li><strong>Upkeep:</strong> ${esc(list(upkeep.map(c => c.name)))} were cited more often than other kitchens and other chains.</li>` : ''}
-${paper.length ? `<li><strong>Training, labels and paperwork:</strong> ${esc(list(paper.map(c => c.name)))} were cited more often.</li>` : ''}
-${same.length ? `<li><strong>No clear difference:</strong> ${esc(list(same.map(c => c.name)))}. That does not mean nothing was found there, only that they were cited about as often as others or differed too little to be sure.</li>` : ''}
-</ul>
-<div class="card scroll"><table class="ch"><thead><tr><th>Chain</th><th>Cited more often for</th><th>Cited less often for</th></tr></thead><tbody>
-${named.filter(differs).map(chainRow).join('\n')}
-</tbody></table></div>
-<p class="mut">"1.5 times" means the chain's kitchens were cited one and a half times as often as other kitchens under the same departments; "0.5 times" means half as often. Company-run and franchised locations are counted together.</p>
-<h2 id="states">The leading problems in each state</h2>
-<p>States are not ranked here. Departments follow different codes, visit on different schedules and write up different things, so a higher number can mean a stricter department.${missing.length ? ` ${esc(list(missing))} had too few inspections with findings to include.` : ''}</p>
-<details class="more-t"><summary>See the top three problems in ${where}</summary>
-<div class="card scroll"><table><thead><tr><th>State</th><th>Kitchens</th><th>Top three problems, by weight</th></tr></thead><tbody>
-${d.states.map(s => [s, s.state === 'DC' ? 'Washington, DC' : stateName(s.state)]).sort((a, b) => a[1].localeCompare(b[1])).map(([s, name]) => `<tr><td>${esc(name)}</td><td class="num">${n0(s.kitchens)}</td><td>${s.top.map(([c, v]) => `${esc(short(c))} <small class="num">${pct(v, 0)}</small>`).join(', ')}</td></tr>`).join('\n')}
-</tbody></table></div></details>
-<h2 id="method">How we counted</h2>
-<ul>
-<li><strong>One visit a kitchen.</strong> Each place counts once, by its latest full inspection in the 12 months to ${esc(formatDate(d.as_of))}. Follow-up visits are left out, and so are schools, hospitals, child care and care homes.</li>
-<li><strong>Official records only.</strong> The inspections come from ${n0(us.departments)} state, county and city health departments and other agencies that publish them. ${n0(d.left_out.departments)} more publish scores without findings, and their ${n0(d.left_out.kitchens)} kitchens are left out.</li>
-<li><strong>Sorted by software.</strong> Each finding is sorted by its wording into one of ${Object.keys(PROBLEMS).length} problems. We checked about 650 of them one at a time: roughly 85 to 90 in 100 were sorted right. ${pct(us.unsorted / us.findings)} fit no problem and are counted as other.</li>
-<li><strong>Serious</strong> means the kind of finding that can directly make someone sick, which the food code calls a priority item.</li>
-<li><strong>Weight</strong> adds 5 points for a serious finding, 2 for a moderate one and 1 for a minor one, with at most 10 for one problem at one kitchen. These are the points DineScores grades use.</li>
-<li><strong>Chains are matched by name</strong>, so a location filed under its owner's company name is missed.</li>
-</ul>
+<p>The ${named.length} chains below had at least 500 recent inspections each. Health departments differ widely in how much they write up, so each chain is compared with every other kitchen inspected by the same departments. A difference is shown only when it passes all four of these tests:</p>
+<ol class="tests">
+<li>It is too large to be chance, allowing for the ${d.chains.comparisons} comparisons made here.</li>
+<li>It is at least a quarter more often, or a fifth less often.</li>
+<li>It holds against the other restaurant chains too, not just against all kitchens.</li>
+<li>It holds with any one health department left out.</li>
+</ol>
+<p>${lowMore.length ? `${esc(list(lowMore.map(c => c.name)))} had C or F grades more often than other kitchens.` : 'No chain had C or F grades more often than other kitchens by enough to pass.'} ${lowFewer.length ? `${numberWord(lowFewer.length)} had them clearly less often: ${esc(list(lowFewer.map(c => c.name)))}.` : ''} ${cooler.length ? `Food temperatures were cited less often at ${cooler.length} chains.` : ''}</p>
+${exhibit('Table', 'How often each chain is cited, compared with other kitchens', '1.5 means one and a half times as often as other kitchens under the same departments; 0.5 means half as often. Chains are in alphabetical order', matrix, { long: true })}
+${over.length ? exhibit('Table', 'Where a chain was cited more often', 'Every difference in this direction that passed the four tests', overTable) : ''}
+<p>${same.length ? `For ${same.length} chains no column shows a clear difference. That does not mean nothing was found there, only that they were cited about as often as others or differed too little to be sure. ` : ''}Company-run and franchised locations are counted together.</p>
+<h2 id="states">State by state</h2>
+<p>States are listed by name and not compared with each other. Departments follow different codes, visit on different schedules and write up different things, so a higher number can mean a stricter department.${missing.length ? ` ${esc(list(missing))} had too few inspections with findings to include.` : ''}</p>
+${exhibit('Table', 'The three leading problems in each state', 'In order of weight, with the share of kitchens cited', states, { long: true })}
+<h2 id="method">Method and limits</h2>
+<h3>Which kitchens are counted</h3>
+<p>Each kitchen counts once, by its latest full inspection in the 12 months to ${esc(formatDate(d.as_of))}. The records come from ${n0(us.departments)} state, county and city health departments and other agencies.</p>
+${exhibit('Table', 'From kitchens on file to kitchens in this report', '', counted, { src: '' })}
+<h3>How findings are sorted</h3>
+<p>Software sorts each finding by its wording into one of ${Object.keys(PROBLEMS).length} problems. We checked about 650 of them one at a time, and roughly 85 to 90 in 100 were sorted right. ${pct(us.unsorted / us.findings)} fit no problem and are counted as other.</p>
+<h3>Terms</h3>
+<dl>
+<dt>Serious finding</dt><dd>The kind of finding that can directly make someone sick, which the food code calls a priority item.</dd>
+<dt>Weight</dt><dd>5 points for a serious finding, 2 for a moderate one and 1 for a minor one, with at most 10 for one problem at one kitchen. These are the points DineScores grades use.</dd>
+<dt>Chain</dt><dd>A kitchen whose name matches one on our list. A location filed under its owner's company name is missed.</dd>
+</dl>
 <h3>What these numbers cannot tell you</h3>
-<ul>
-<li>They count what inspectors wrote down, not how many people got sick.</li>
-<li>They cover one year, so they show no trend.</li>
-<li>They are not a sample of every US kitchen: places whose departments publish nothing online are missing.</li>
-<li>They show that a chain or a grade goes with a problem, not why.</li>
-</ul>
-<p>DineScores is independent. It is not affiliated with any health department, and no restaurant pays to be listed, graded or left out.</p>
-<h2 id="cite">Use these numbers</h2>
-<p>Free to quote and republish with a link to this page.</p>
-<p class="quote">DineScores, "What health inspectors found in America's kitchens in 2026," ${esc(formatDate(REPORT_PUBLISHED))}, ${SITE.replace('https://', '')}${REPORT_PATH}</p>
-<div class="dl">${[['problems.csv', 'Problems (CSV)'], ['chains.csv', 'Chains (CSV)'], ['states.csv', 'States (CSV)']].map(([f, t]) => `<a class="btn-2" href="${REPORT_PATH}${f}" download${evAttrs('report_download', { file: f })}>${t}</a>`).join('')}</div>
-<p>Reporters can ask for a state, a city or a chain that is not here, and a company that sees a mistake can tell us: we check it against the official record and correct this page. Use the <a href="/contact/">contact page</a> or write to contact@dinescores.com. To look up one restaurant, <a href="/">open the map</a> or <a href="/inspections/">browse by city</a>.</p>
-</div>`;
+<p>They count what inspectors wrote down, not how many people got sick. They cover one year, so they show no trend. They are not a sample of every US kitchen, because places whose departments publish nothing online are missing. And they show that a chain or a grade goes with a problem, not why.</p>
+<h3>Independence</h3>
+<p>DineScores is not affiliated with any health department, and no restaurant pays to be listed, graded or left out.</p>
+<h2 id="cite">Citation and data</h2>
+<p>These numbers are free to quote and republish with a link to this page.</p>
+<p class="quote">DineScores, "${REPORT_NAME}," ${esc(formatDate(REPORT_PUBLISHED))}, ${SITE.replace('https://', '')}${REPORT_PATH}</p>
+<div class="dl">${[['problems.csv', 'Problems (CSV)'], ['chains.csv', 'Chains (CSV)'], ['states.csv', 'States (CSV)']].map(([f, t]) => `<a class="btn-2" href="${REPORT_PATH}${f}" download${evAttrs('report_download', { file: f })}>${t}</a>`).join('')}<button type="button" class="btn-2" onclick="print()">Print or save as PDF</button></div>
+<h3>Questions and corrections</h3>
+<p>Reporters can ask for a state, a city or a chain that is not here. A company that sees a mistake can tell us: we check it against the official record and correct this page. Use the <a href="/contact/">contact page</a> or write to contact@dinescores.com. To look up one restaurant, <a href="/">open the map</a> or <a href="/inspections/">browse by city</a>.</p>
+<h3>References</h3>
+<ol class="refs">
+<li id="ref-1">US Food and Drug Administration. <a href="${FDA}">FDA Report on the Occurrence of Foodborne Illness Risk Factors in Fast-Food and Full-Service Restaurants, 2017&ndash;2018</a>. 2023.</li>
+<li id="ref-2">Centers for Disease Control and Prevention. <a href="${CDC_OUTBREAKS}">Foodborne Illness Outbreaks at Retail Food Establishments, 2017&ndash;2019</a>. MMWR Surveillance Summaries 72(6), June 2, 2023.</li>
+<li id="ref-3">Centers for Disease Control and Prevention. <a href="${CDC_FACTS}">Facts About Food Poisoning</a>.</li>
+</ol>
+</div></div>`;
   const url = SITE + REPORT_PATH;
   const org = { '@type': 'Organization', name: 'DineScores', url: `${SITE}/` };
   return renderPage({
     title, description, path: REPORT_PATH, body,
-    breadcrumbs: [{ name: 'Home', path: '/' }, { name: 'Food safety report 2026', path: REPORT_PATH }],
     structured: [
-      { '@context': 'https://schema.org', '@type': 'Report', headline: "What health inspectors found in America's kitchens in 2026", description, url, datePublished: REPORT_PUBLISHED, author: org, publisher: org },
+      // the trail for search engines; on the page the cover takes its place
       {
-        '@context': 'https://schema.org', '@type': 'Dataset', name: 'DineScores food safety report 2026: findings by problem, chain and state', description, url,
+        '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+        itemListElement: [['Home', `${SITE}/`], [REPORT_NAME, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })),
+      },
+      { '@context': 'https://schema.org', '@type': 'Report', headline: REPORT_NAME, description, url, datePublished: REPORT_PUBLISHED, author: org, publisher: org },
+      {
+        '@context': 'https://schema.org', '@type': 'Dataset', name: `DineScores ${REPORT_NAME}: findings by problem, chain and state`, description, url,
         creator: org, isAccessibleForFree: true, license: `${SITE}/developers/#terms`, temporalCoverage: `${us.from}/${us.to}`,
         distribution: ['problems', 'chains', 'states'].map(f => ({ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${url}${f}.csv` })),
       },

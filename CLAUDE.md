@@ -1050,7 +1050,7 @@ Cloudflare Pages builds on deploy, serves public/
   instructions are frozen (`node tests/test_mcp_google.mjs` holds them to
   `tests/fixtures/mcp_google_v1.json`); a change goes in a v2. A change to
   `/mcp`'s tools does not reach it, and should be weighed for the next version.
-- **The national report** (`/reports/food-safety-2026/`, Jordan's pick
+- **The national report**, "2026 Food Safety Report" (`/reports/food-safety-2026/`, Jordan's pick
   2026-12-29): a page to be quoted, so its numbers are frozen in
   `data/reports/food-safety-2026.json`, counted once by
   `scripts/food_safety_report.py` from a `--grades` export (kinds from a
@@ -1062,7 +1062,11 @@ Cloudflare Pages builds on deploy, serves public/
   between departments; 1.25 times or 0.8 times at least; against all kitchens
   AND against other chains; with any one department left out). Never hand-pick
   a chain or loosen a test for one. Never write "no chain is graded C or F
-  more often": some sit above 1 without passing. Tests: `python3 -m unittest
+  more often": some sit above 1 without passing. It is laid out as a
+  company report (Jordan, 2026-12-29: "less like it was vibe coded"): a cover,
+  a contents column, numbered and sourced figures and tables, no rounded cards,
+  no bold-lead bullets. Its method table counts down from every kitchen on file
+  (`on_file`) to the ones in the report. Tests: `python3 -m unittest
   tests.test_food_safety_report`, `node tests/test_food_safety_report.mjs`.
 - **Crawlable pages (SEO / AI search)**: the map is an SPA that crawlers
   cannot read, and Pages answers every unknown path with index.html, so

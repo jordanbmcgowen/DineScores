@@ -787,7 +787,7 @@ Grading: each inspection is scored 0 to 100 (the department's own score where pu
 - [How grades work](${SITE}/about/): method, sources, update schedule
 - [Browse by state and city](${SITE}/inspections/)
 - [Restaurant closures and low grades](${SITE}/closures/): restaurants closed or graded C or F in the last ${WINDOW_DAYS} days, by state and city
-- [Food safety report 2026](${SITE}${REPORT_PATH}): the problems inspectors cite most across the US, what to fix first, and how restaurant chains compare, with CSV files
+- [2026 Food Safety Report](${SITE}${REPORT_PATH}): the problems inspectors cite most across the US, what to fix first, and how restaurant chains compare, with CSV files
 - [Interactive map](${SITE}/): every restaurant, filterable by grade
 - [API and MCP server](${SITE}/developers/): free, read-only, no key
 - [Contact](${SITE}/contact/): questions or comments about a grade, or anything else

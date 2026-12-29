@@ -55,6 +55,18 @@ class Naming(unittest.TestCase):
         self.assertEqual([c['chain'] for c in fsr.named_chains(few)['list']], ['mcdonalds'])
 
 
+class LeftOut(unittest.TestCase):
+    def test_a_reason_is_given_exactly_when_the_counting_drops_a_kitchen(self):
+        base = {'id': '0' * 16, 'name': 'x', 'city': 'Dallas', 'state': 'TX', 'source': 'A', 'inspection_date': '2026-06-01',
+                'risk_score': 95, 'vetted_grade': 'A', 'kind': None, 'latest': [{'inspection_type': 'Routine', 'violations': None}]}
+        for change, reason in (({}, ''), ({'kind': 'school'}, 'institution'), ({'inspection_date': '2024-06-01'}, 'older'),
+                               ({'vetted_grade': None}, 'ungraded'),
+                               ({'latest': [{'inspection_type': 'Follow-up', 'violations': None}]}, 'followup')):
+            rec = {**base, **change}
+            self.assertEqual(fsr.why_not(rec, '2025-12-27'), reason)
+            self.assertEqual(fsr.fi.compact(rec, '2025-12-27') is None, bool(reason), reason)
+
+
 class Edition(unittest.TestCase):
     """The committed file holds together."""
 
@@ -70,6 +82,10 @@ class Edition(unittest.TestCase):
         self.assertLessEqual(d['us']['to'], d['as_of'])
         for p in d['us']['problems']:
             self.assertLessEqual(p['serious'], p['cited'])
+
+    def test_the_kitchens_left_out_add_up(self):
+        f = self.d['on_file']
+        self.assertEqual(f['kitchens'] - sum(f[k] for k in fsr.WHY_NOT) - self.d['left_out']['kitchens'], self.d['kitchens'])
 
     def test_every_named_difference_passes_the_printed_tests(self):
         rows = self.d['chains']['list']

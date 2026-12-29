@@ -14,18 +14,32 @@ assert.ok(html.includes(`<link rel="canonical" href="https://dinescores.com${REP
 for (const bad of [/violation/i, /\brating/i, /\bworst\b/i, /\bfilthy\b/i, /—/, /!/, /McGowen|Jordan/]) assert.ok(!bad.test(text), String(bad));
 // every number a reader could quote is the file's own
 assert.ok(text.includes(d.kitchens.toLocaleString('en-US')));
-// every chain is listed, by name, and each printed difference is one that passed
+// every chain has a row, by name, and each printed difference is one that passed
 const names = d.chains.list.map(c => c.name);
 assert.deepEqual(names, names.slice().sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())));
-const rows = html.match(/<tr><td><strong>[\s\S]*?<\/tr>/g);
-const passes = d.chains.list.filter(c => Object.values(c.checks).some(v => v.says));
-assert.equal(rows.length, passes.length);
-for (const c of d.chains.list) assert.ok(html.includes(c.name.replace(/'/g, '&#39;')), c.name);
-passes.forEach((c, i) => {
+const rows = html.match(/<tr class="chain">[\s\S]*?<\/tr>/g);
+assert.equal(rows.length, d.chains.list.length);
+let over = 0;
+d.chains.list.forEach((c, i) => {
+  assert.ok(rows[i].includes(c.name.replace(/'/g, '&#39;')), c.name);
   const passed = Object.values(c.checks).filter(v => v.says).length;
-  assert.equal((rows[i].match(/ times\)/g) || []).length, passed, c.name);
+  assert.equal((rows[i].match(/ times as often/g) || []).length, passed, c.name);
+  assert.equal((rows[i].match(/class="m"/g) || []).length, Object.values(c.checks).filter(v => v.says === 'more').length, c.name);
   assert.equal(chainSays(c, 'more').length + chainSays(c, 'fewer').length + (c.checks.low?.says ? 1 : 0), passed);
+  over += chainSays(c, 'more').length;
 });
+// and every chain cited more often is explained in the table after it
+assert.equal((html.match(/<tr class="over">/g) || []).length, over);
+// the count adds up from the kitchens on file to the kitchens in the report
+const f = d.on_file;
+assert.equal(f.kitchens - f.institution - f.older - f.ungraded - f.followup - d.left_out.kitchens, d.kitchens);
+assert.ok(text.includes(f.kitchens.toLocaleString('en-US')));
+// the contents and the footnotes lead somewhere, and exhibits count up
+for (const [, id] of html.matchAll(/href="#([\w-]+)"/g)) assert.ok(html.includes(`id="${id}"`), id);
+for (const kind of ['Figure', 'Table']) {
+  const seen = [...html.matchAll(new RegExp(`<figcaption><b>${kind} (\\d+)</b>`, 'g'))].map(m => Number(m[1]));
+  assert.deepEqual(seen, seen.map((_, i) => i + 1), kind);
+}
 // "more than twice as many" gaps as pests
 const gaps = d.us.problems.find(p => p.problem === 'pest_entry');
 assert.ok(gaps.cited > 2 * d.us.rodents_or_roaches);
