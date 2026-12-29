@@ -412,6 +412,11 @@ and New York City's school cafeterias (public, charter, private and
 parochial schools: about 2,290 kitchens; the Health Department's own school
 cafeteria file, every finding, no score published, inspections since December
 2023, since 2026-12-28)
+and Riverside County CA (Riverside, Temecula, Moreno Valley, Corona, Hemet,
+Lake Elsinore, Jurupa Valley, Indio, Palm Springs; only the inspections that
+scored under 90 and the places the county closed, each for 60 days: the
+county posts nothing about a place that passes, and every Riverside place
+carries a note saying so, since 2026-12-29)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -8511,15 +8516,18 @@ read yet. The ones worth building next:
   priority foundation (it stores no level); bringing it in step with this
   reader would change how an existing source scores and is the owner's
   call. Tests: `python3 -m unittest tests.test_nyc_schools`.
-- **Riverside County CA: the reader is built and switched off.**
-  `fetch_riverside` (`RVC_`, group 'Riverside County CA', source 'Riverside
-  County Department of Environmental Health', slugs `riverside` /
-  `riversidecounty` / `riversideca`) is on NO weekly list and nothing is
-  loaded: a source that ships failed inspections and closures only is the
-  owner's call (card of 2026-12-28, thread "Close the hardest coverage
-  gaps"). On "Add them": put `riverside` on the Sunday and Thursday lists,
-  dispatch a first load and add the county to the coverage list above.
-  What the reader does: the county's grading site and both
+- **Riverside County CA ships the county's failed inspections and
+  closures only, and says so wherever it shows.** `fetch_riverside`
+  (`RVC_`, group 'Riverside County CA', source 'Riverside County Department
+  of Environmental Health', slugs `riverside` / `riversidecounty` /
+  `riversideca`, Sundays and Thursdays since 2026-12-29). Showing a county
+  by its failures alone was the owner's call: card of 2026-12-28, answered
+  "Add them, labeled" on 2026-12-29 (over "Add closures only" and "Leave
+  Riverside off"). The label is the source note below; a Riverside place
+  must never show without it, and a new surface that lists Riverside places
+  carries it too. The reader was built and merged switched off (on no
+  weekly list) while the card was open: hold a load that way, never a
+  branch. What the reader does: the county's grading site and both
   report archives answer a bot challenge and are never read; its Power BI
   "publish to web" report ("Public - Downgrade List", the Farmers Branch
   service, read as DineScores) holds a Downgrade Table (every inspection of
