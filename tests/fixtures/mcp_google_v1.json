@@ -1,0 +1,397 @@
+{
+ "instructions": "DineScores has restaurant health inspection results from official US city, county and state health departments: over 1,000,000 restaurants and other food kitchens such as schools and hospitals, refreshed weekly. It is read-only and covers the United States only.\n\nEach place has a DineScores grade: A (90 to 100, Safe), B (80 to 89, Caution), C (70 to 79, Warning) or F (below 70, Avoid). The score blends the last three inspections, the newest counting most. Live pests, sewage, a closure or a failed inspection make the grade an F whatever the score.\n\nA grade summarizes what inspectors recorded on the days they visited. It is DineScores' own grade, not the health department's rating, a review of the food or a guarantee. An F means the department failed the visit only where the reason says so. Each record carries its inspection date, the department that inspected, a DineScores page and, where the department publishes one, its own report.\n\nCountry, city and chain comparisons are counted weekly from recent inspections. Chains are compared with other kitchens inspected by the same departments, because departments differ in how strictly they write things up.",
+ "tools": [
+  {
+   "name": "search_restaurants",
+   "title": "Search restaurants by name",
+   "description": "Finds US restaurants by name and returns each one's health inspection grade, score, latest inspection date, address and DineScores id. Matches places whose name contains every word given. With no city, only names that start with one of the words are matched, so a city gives fuller results.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Restaurant name or part of it, e.g. \"Joe's Pizza\"."
+     },
+     "city": {
+      "type": "string",
+      "description": "US city name without the state, e.g. \"Dallas\"."
+     },
+     "state": {
+      "type": "string",
+      "description": "US state as a two-letter code or full name, e.g. \"TX\" or \"Texas\"."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 25,
+      "description": "Number of restaurants returned. Default 10."
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Search restaurants by name",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "get_restaurant",
+   "title": "Get a restaurant's inspection report",
+   "description": "Returns one restaurant's inspection record: its grade and the reason for a C or an F, every finding from the latest inspection with its severity (Serious, Moderate or Minor) and the inspector's notes, earlier inspections with their dates and scores, and a link to the health department's report.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "DineScores restaurant id: 16 hexadecimal characters, the \"id\" field of any restaurant in a search, nearby or lowest-grades result."
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Get a restaurant's inspection report",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "find_restaurants_near",
+   "title": "Find restaurant grades near a location",
+   "description": "Returns restaurants around a point, nearest first, each with its health inspection grade and distance in miles. The point is either latitude and longitude together, or a US street address. Results can be narrowed to certain grades, such as C and F for low scores nearby.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "latitude": {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90,
+      "description": "Latitude in decimal degrees, e.g. 32.7767. Used together with longitude."
+     },
+     "longitude": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180,
+      "description": "Longitude in decimal degrees, negative in the US, e.g. -96.7970. Used together with latitude."
+     },
+     "address": {
+      "type": "string",
+      "description": "US street address with city and state, e.g. \"1500 Marilla St, Dallas, TX\". Used when no coordinates are given."
+     },
+     "radius_miles": {
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 10,
+      "description": "Search distance in miles. Default 1."
+     },
+     "grades": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "A",
+        "B",
+        "C",
+        "F"
+       ]
+      },
+      "description": "Grades to include, e.g. [\"C\", \"F\"]. Default: every grade."
+     },
+     "recent_only": {
+      "type": "boolean",
+      "description": "true limits results to places inspected in the last 18 months. Default false."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 25,
+      "description": "Number of restaurants returned. Default 10."
+     }
+    },
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Find restaurant grades near a location",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "lowest_scores_in_city",
+   "title": "Lowest health grades in a city",
+   "description": "Returns the restaurants with the lowest health inspection grades in one US city, or in one ZIP code of it, from inspections in the last 18 months. F grades come first, then C. Each has the reason for its grade and, where published, the health department's own score.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "city": {
+      "type": "string",
+      "description": "US city name without the state, e.g. \"Dallas\"."
+     },
+     "state": {
+      "type": "string",
+      "description": "US state as a two-letter code or full name, e.g. \"TX\" or \"Texas\". Tells apart cities that share a name."
+     },
+     "zip": {
+      "type": "string",
+      "description": "Five-digit ZIP code within the city, e.g. \"75230\"."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 25,
+      "description": "Number of restaurants returned. Default 10."
+     }
+    },
+    "required": [
+     "city"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Lowest health grades in a city",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "food_safety_priorities",
+   "title": "Biggest food safety opportunities",
+   "description": "Ranks the food safety problems inspectors cite across the United States, one state or one city by their impact. For each problem it gives the share of kitchens cited, how much more common it is at C and F kitchens than at A kitchens, and what fixes it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "type": "string",
+      "description": "US state as a two-letter code or full name, e.g. \"TX\" or \"Texas\". Default: the whole country."
+     },
+     "city": {
+      "type": "string",
+      "description": "US city name without the state, e.g. \"Dallas\". Needs state."
+     },
+     "days": {
+      "type": "integer",
+      "enum": [
+       90,
+       365
+      ],
+      "description": "Length of the period counted, in days. Default 90."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20,
+      "description": "Number of problems returned. Default 8."
+     }
+    },
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Biggest food safety opportunities",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "worst_for_problem",
+   "title": "Restaurants and chains cited most for a problem",
+   "description": "Returns the restaurants whose latest inspection carried the most findings of one kind of problem, nationwide, in a state or in a city. Nationwide answers also list the chains cited for it more often than other kitchens under the same departments.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "problem": {
+      "type": "string",
+      "description": "A problem area (temperature, contamination, hygiene, pests, maintenance or records) or something more specific in plain words, e.g. \"roaches\", \"hand sinks\", \"cold holding\" or \"broken equipment\"."
+     },
+     "state": {
+      "type": "string",
+      "description": "US state as a two-letter code or full name, e.g. \"TX\" or \"Texas\". Default: the whole country."
+     },
+     "city": {
+      "type": "string",
+      "description": "US city name without the state, e.g. \"Dallas\". Needs state."
+     },
+     "days": {
+      "type": "integer",
+      "enum": [
+       90,
+       365
+      ],
+      "description": "Length of the period counted, in days. Default 90."
+     },
+     "chain_type": {
+      "type": "string",
+      "enum": [
+       "restaurant",
+       "coffee_dessert",
+       "grocery",
+       "convenience",
+       "retail",
+       "hotel",
+       "all"
+      ],
+      "description": "Kind of chain ranked: restaurants, coffee, bakery and dessert chains, grocery stores, gas station and convenience stores, drug, dollar and big-box stores, hotels, or all of them. Default restaurant."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 25,
+      "description": "Number of restaurants and of chains returned. Default 10."
+     }
+    },
+    "required": [
+     "problem"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Restaurants and chains cited most for a problem",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "chain_food_safety_report",
+   "title": "A chain's food safety report",
+   "description": "Summarizes the recent inspections of one restaurant or store chain across all its US locations: how many hold each grade, the problems that weigh most, where the chain does worse or better than other kitchens inspected by the same departments, and its locations graded C or F. Covers about 250 national and regional chains.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "chain": {
+      "type": "string",
+      "description": "Chain name, e.g. \"McDonald's\"."
+     },
+     "state": {
+      "type": "string",
+      "description": "US state as a two-letter code or full name, e.g. \"TX\" or \"Texas\". Adds the chain's numbers in that state and lists only its locations there."
+     },
+     "days": {
+      "type": "integer",
+      "enum": [
+       90,
+       365
+      ],
+      "description": "Length of the period counted, in days. Default 365."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 25,
+      "description": "Number of locations graded C or F returned. Default 10."
+     }
+    },
+    "required": [
+     "chain"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "A chain's food safety report",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "compare_chains",
+   "title": "Compare chains on food safety",
+   "description": "Ranks US restaurant or store chains from worst to best or best to worst, on the share of their locations graded C or F or on how often one problem is cited. Each chain is measured against other kitchens inspected by the same departments.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "order": {
+      "type": "string",
+      "enum": [
+       "worst",
+       "best"
+      ],
+      "description": "Which end of the ranking comes first. Default worst."
+     },
+     "problem": {
+      "type": "string",
+      "description": "A problem area (temperature, contamination, hygiene, pests, maintenance or records) or a specific problem, e.g. \"roaches\". Default: the share of locations graded C or F."
+     },
+     "chain_type": {
+      "type": "string",
+      "enum": [
+       "restaurant",
+       "coffee_dessert",
+       "grocery",
+       "convenience",
+       "retail",
+       "hotel",
+       "all"
+      ],
+      "description": "Kind of chain ranked: restaurants, coffee, bakery and dessert chains, grocery stores, gas station and convenience stores, drug, dollar and big-box stores, hotels, or all of them. Default restaurant."
+     },
+     "days": {
+      "type": "integer",
+      "enum": [
+       90,
+       365
+      ],
+      "description": "Length of the period counted, in days. Default 365."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 25,
+      "description": "Number of chains returned. Default 10."
+     }
+    },
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Compare chains on food safety",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "get_coverage",
+   "title": "Which places DineScores covers",
+   "description": "Returns where DineScores has inspection data. With no state, every state and its number of places. With a state, its largest cities. With a state and a city, that city alone.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "type": "string",
+      "description": "US state as a two-letter code or full name, e.g. \"TX\" or \"Texas\"."
+     },
+     "city": {
+      "type": "string",
+      "description": "US city name without the state, e.g. \"Dallas\". Needs state."
+     }
+    },
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Which places DineScores covers",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  }
+ ]
+}

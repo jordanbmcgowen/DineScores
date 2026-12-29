@@ -12,6 +12,10 @@
  * `search` and `fetch` follow the shape ChatGPT's connectors and deep
  * research expect; the other tools are the descriptive ones every client
  * can use.
+ *
+ * Google's app directory reads its own copy of the server at /mcp/google/v1
+ * (functions/_lib/mcp_google.js): the same transport and lookups with its own
+ * tool list and instructions, a "profile". /mcp itself is MCP_PROFILE below.
  */
 import { handleApi } from './api/v1/[[path]].js';
 import { ATTRIBUTION, API_VERSION, normalizeState } from './_lib/public_api.js';
@@ -226,16 +230,20 @@ export const TOOLS = [
   },
 ];
 
-const TOOL_NAMES = new Set(TOOLS.map(t => t.name));
+/** What an MCP address offers: its path, words, tools and how it runs one. */
+export const MCP_PROFILE = { path: '/mcp', instructions: INSTRUCTIONS, tools: TOOLS, callTool };
 
 // ------------------------------------------------------------ HTTP entry
 
 export const onRequestOptions = () => new Response(null, { status: 204, headers: CORS });
 
-export function onRequestGet() {
+export const onRequestGet = () => notAStream(MCP_PROFILE);
+
+/** GET: no server-initiated stream, so 405 and how to connect. */
+export function notAStream(profile) {
   return new Response(JSON.stringify({
     name: 'DineScores MCP server',
-    message: 'This is a Model Context Protocol endpoint. Add https://dinescores.com/mcp to your AI assistant as a custom connector (no sign-in). It speaks Streamable HTTP over POST; there is no server-initiated stream.',
+    message: `This is a Model Context Protocol endpoint. Add ${SITE}${profile.path} to your AI assistant as a custom connector (no sign-in). It speaks Streamable HTTP over POST; there is no server-initiated stream.`,
     docs: `${SITE}/developers/`,
   }), {
     status: 405,
@@ -255,7 +263,9 @@ function reply(body, status = 200, extra = {}) {
 
 const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
-export async function onRequestPost(context) {
+export const onRequestPost = context => servePost(context, MCP_PROFILE);
+
+export async function servePost(context, profile) {
   const { request, env } = context;
   const limited = await checkRateLimit(request, env, {
     scope: 'mcp', perMinute: limitFor(env, 'MCP_RATE_PER_MIN', 300),
@@ -292,18 +302,18 @@ export async function onRequestPost(context) {
     }
     const out = [];
     for (const m of message) {
-      const answer = await handleMessage(m, context);
+      const answer = await handleMessage(m, context, profile);
       if (answer) out.push(answer);
     }
     return reply(out.length ? out : null);
   }
-  const out = await handleMessage(message, context);
+  const out = await handleMessage(message, context, profile);
   return reply(out);
 }
 
 // ------------------------------------------------------------ JSON-RPC
 
-export async function handleMessage(msg, context) {
+export async function handleMessage(msg, context, profile = MCP_PROFILE) {
   if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
     // A response or junk: nothing to answer unless it carried an id.
     return msg && msg.id !== undefined && !('result' in msg) && !('error' in msg)
@@ -323,20 +333,20 @@ export async function handleMessage(msg, context) {
           protocolVersion,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'dinescores', title: 'DineScores', version: API_VERSION, websiteUrl: SITE },
-          instructions: INSTRUCTIONS,
+          instructions: profile.instructions,
         },
       };
     }
     case 'ping':
       return { jsonrpc: '2.0', id, result: {} };
     case 'tools/list':
-      return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
+      return { jsonrpc: '2.0', id, result: { tools: profile.tools } };
     case 'tools/call': {
       const name = params && params.name;
-      if (!TOOL_NAMES.has(name)) return rpcError(id, -32602, `Unknown tool: ${name}`);
+      if (!profile.tools.some(t => t.name === name)) return rpcError(id, -32602, `Unknown tool: ${name}`);
       const args = (params.arguments && typeof params.arguments === 'object') ? params.arguments : {};
       try {
-        return { jsonrpc: '2.0', id, result: await callTool(name, args, context) };
+        return { jsonrpc: '2.0', id, result: await profile.callTool(name, args, context) };
       } catch (e) {
         console.error('mcp tool error', name, e && e.message);
         return { jsonrpc: '2.0', id, result: toolError('Something went wrong looking that up. Please try again.') };
