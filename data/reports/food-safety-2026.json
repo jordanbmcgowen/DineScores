@@ -1,501 +1,501 @@
 {
  "edition": "food-safety-2026",
- "as_of": "2026-12-27",
- "days": 365,
- "kitchens": 694766,
+ "as_of": "2026-12-29",
+ "year": 2026,
+ "kitchens": 713318,
  "left_out": {
-  "departments": 38,
-  "kitchens": 42775
+  "departments": 43,
+  "kitchens": 58031
  },
  "on_file": {
-  "kitchens": 1022076,
-  "institution": 67261,
-  "older": 171768,
+  "kitchens": 1074639,
+  "institution": 71498,
+  "older": 183959,
   "ungraded": 0,
-  "followup": 45506
+  "followup": 47833
  },
  "us": {
-  "places": 694766,
-  "departments": 468,
-  "from": "2025-12-27",
-  "to": "2026-12-26",
+  "places": 713318,
+  "departments": 480,
+  "from": "2026-01-01",
+  "to": "2026-12-27",
   "grades": {
-   "A": 569876,
-   "B": 87889,
-   "C": 18422,
-   "F": 18579
+   "A": 585904,
+   "B": 89907,
+   "C": 18836,
+   "F": 18671
   },
-  "none_cited": 202871,
+  "none_cited": 208530,
   "areas": [
    {
     "area": "contamination",
-    "cited": 299800,
-    "share": 0.432,
-    "points_share": 0.314
+    "cited": 307751,
+    "share": 0.431,
+    "points_share": 0.313
    },
    {
     "area": "maintenance",
-    "cited": 299496,
-    "share": 0.431,
-    "points_share": 0.207
+    "cited": 307849,
+    "share": 0.432,
+    "points_share": 0.208
    },
    {
     "area": "temperature",
-    "cited": 169864,
+    "cited": 174322,
     "share": 0.244,
     "points_share": 0.201
    },
    {
     "area": "hygiene",
-    "cited": 175629,
+    "cited": 180481,
     "share": 0.253,
-    "points_share": 0.145
+    "points_share": 0.144
    },
    {
     "area": "records",
-    "cited": 150381,
+    "cited": 154189,
     "share": 0.216,
     "points_share": 0.093
    },
    {
     "area": "pests",
-    "cited": 79002,
-    "share": 0.114,
+    "cited": 82196,
+    "share": 0.115,
     "points_share": 0.032
    }
   ],
   "problems": [
    {
     "problem": "holding_temps",
-    "cited": 94668,
+    "cited": 96657,
     "share": 0.136,
-    "points": 464724,
+    "points": 474650,
     "points_share": 0.113,
-    "serious": 76385,
-    "low_share": 0.425,
-    "a_share": 0.087,
-    "cold": 61874,
-    "hot": 16254,
+    "serious": 78157,
+    "low_share": 0.426,
+    "a_share": 0.086,
+    "cold": 63431,
+    "hot": 16655,
     "states_top3": 39
    },
    {
     "problem": "food_protection",
-    "cited": 113578,
-    "share": 0.163,
-    "points": 348864,
-    "points_share": 0.085,
-    "serious": 47499,
-    "low_share": 0.483,
-    "a_share": 0.109,
-    "states_top3": 23
+    "cited": 117428,
+    "share": 0.165,
+    "points": 355972,
+    "points_share": 0.084,
+    "serious": 48051,
+    "low_share": 0.484,
+    "a_share": 0.11,
+    "states_top3": 24
    },
    {
     "problem": "hand_sinks",
-    "cited": 115503,
-    "share": 0.166,
-    "points": 321454,
+    "cited": 119250,
+    "share": 0.167,
+    "points": 327085,
     "points_share": 0.078,
-    "serious": 22485,
-    "low_share": 0.46,
-    "a_share": 0.118,
+    "serious": 22328,
+    "low_share": 0.466,
+    "a_share": 0.119,
     "states_top3": 20
    },
    {
     "problem": "sanitizing",
-    "cited": 118041,
-    "share": 0.17,
-    "points": 290687,
+    "cited": 120563,
+    "share": 0.169,
+    "points": 294645,
     "points_share": 0.07,
-    "serious": 24532,
-    "low_share": 0.436,
-    "a_share": 0.125,
+    "serious": 24500,
+    "low_share": 0.439,
+    "a_share": 0.124,
     "states_top3": 26
    },
    {
     "problem": "food_contact_surfaces",
-    "cited": 84815,
+    "cited": 87323,
     "share": 0.122,
-    "points": 251571,
+    "points": 255710,
     "points_share": 0.061,
-    "serious": 30541,
-    "low_share": 0.324,
-    "a_share": 0.085,
-    "states_top3": 16
+    "serious": 30687,
+    "low_share": 0.326,
+    "a_share": 0.086,
+    "states_top3": 14
    },
    {
     "problem": "nonfood_surfaces",
-    "cited": 122750,
+    "cited": 126594,
     "share": 0.177,
-    "points": 190271,
+    "points": 194634,
     "points_share": 0.046,
-    "serious": 6730,
-    "low_share": 0.397,
-    "a_share": 0.141,
+    "serious": 6689,
+    "low_share": 0.395,
+    "a_share": 0.142,
     "states_top3": 4
    },
    {
     "problem": "equipment_repair",
-    "cited": 113390,
-    "share": 0.163,
-    "points": 186710,
+    "cited": 114748,
+    "share": 0.161,
+    "points": 188509,
     "points_share": 0.045,
-    "serious": 8547,
+    "serious": 8542,
     "low_share": 0.394,
-    "a_share": 0.126,
+    "a_share": 0.124,
     "states_top3": 1
    },
    {
     "problem": "plumbing",
-    "cited": 68366,
-    "share": 0.098,
-    "points": 173300,
-    "points_share": 0.042,
-    "serious": 20612,
-    "low_share": 0.267,
-    "a_share": 0.073,
-    "states_top3": 0
+    "cited": 71064,
+    "share": 0.1,
+    "points": 180317,
+    "points_share": 0.043,
+    "serious": 21453,
+    "low_share": 0.27,
+    "a_share": 0.074,
+    "states_top3": 1
    },
    {
     "problem": "floors_walls",
-    "cited": 120967,
-    "share": 0.174,
-    "points": 153849,
-    "points_share": 0.037,
-    "serious": 1253,
-    "low_share": 0.368,
-    "a_share": 0.144,
-    "states_top3": 6
+    "cited": 125184,
+    "share": 0.175,
+    "points": 159756,
+    "points_share": 0.038,
+    "serious": 1248,
+    "low_share": 0.374,
+    "a_share": 0.145,
+    "states_top3": 7
    },
    {
     "problem": "date_marking",
-    "cited": 45036,
-    "share": 0.065,
-    "points": 146327,
+    "cited": 45998,
+    "share": 0.064,
+    "points": 149103,
     "points_share": 0.035,
-    "serious": 16970,
-    "low_share": 0.244,
-    "a_share": 0.037,
+    "serious": 17187,
+    "low_share": 0.249,
+    "a_share": 0.036,
     "states_top3": 1
    },
    {
     "problem": "chemicals",
-    "cited": 36950,
+    "cited": 38121,
     "share": 0.053,
-    "points": 137902,
-    "points_share": 0.033,
-    "serious": 21847,
-    "low_share": 0.187,
-    "a_share": 0.032,
+    "points": 142161,
+    "points_share": 0.034,
+    "serious": 22492,
+    "low_share": 0.19,
+    "a_share": 0.033,
     "states_top3": 3
    },
    {
     "problem": "utensil_storage",
-    "cited": 87876,
-    "share": 0.126,
-    "points": 136170,
+    "cited": 90281,
+    "share": 0.127,
+    "points": 138641,
     "points_share": 0.033,
-    "serious": 5644,
-    "low_share": 0.33,
+    "serious": 5543,
+    "low_share": 0.333,
     "a_share": 0.092,
     "states_top3": 1
    },
    {
     "problem": "certified_manager",
-    "cited": 54548,
-    "share": 0.079,
-    "points": 106354,
+    "cited": 55926,
+    "share": 0.078,
+    "points": 107864,
     "points_share": 0.026,
-    "serious": 3866,
+    "serious": 3900,
     "low_share": 0.201,
-    "a_share": 0.059,
-    "states_top3": 1
+    "a_share": 0.058,
+    "states_top3": 0
    },
    {
     "problem": "labeling",
-    "cited": 48700,
+    "cited": 49696,
     "share": 0.07,
-    "points": 98388,
+    "points": 100047,
     "points_share": 0.024,
-    "serious": 8394,
-    "low_share": 0.226,
-    "a_share": 0.045,
+    "serious": 8452,
+    "low_share": 0.23,
+    "a_share": 0.044,
     "states_top3": 0
    },
    {
     "problem": "food_condition",
-    "cited": 28015,
+    "cited": 28592,
     "share": 0.04,
-    "points": 93089,
+    "points": 95848,
     "points_share": 0.023,
-    "serious": 13566,
-    "low_share": 0.144,
+    "serious": 14044,
+    "low_share": 0.145,
     "a_share": 0.025,
     "states_top3": 0
    },
    {
     "problem": "employee_practices",
-    "cited": 51679,
-    "share": 0.074,
-    "points": 89806,
-    "points_share": 0.022,
-    "serious": 6266,
-    "low_share": 0.22,
-    "a_share": 0.051,
+    "cited": 52410,
+    "share": 0.073,
+    "points": 90491,
+    "points_share": 0.021,
+    "serious": 6174,
+    "low_share": 0.221,
+    "a_share": 0.05,
     "states_top3": 0
    },
    {
     "problem": "handwashing",
-    "cited": 21125,
+    "cited": 21481,
     "share": 0.03,
-    "points": 87871,
+    "points": 89361,
     "points_share": 0.021,
-    "serious": 14912,
-    "low_share": 0.133,
+    "serious": 15158,
+    "low_share": 0.134,
     "a_share": 0.015,
     "states_top3": 0
    },
    {
     "problem": "procedures",
-    "cited": 25922,
+    "cited": 26246,
     "share": 0.037,
-    "points": 82728,
+    "points": 83506,
     "points_share": 0.02,
-    "serious": 9790,
+    "serious": 9805,
     "low_share": 0.146,
-    "a_share": 0.022,
+    "a_share": 0.021,
     "states_top3": 0
    },
    {
     "problem": "cooling",
-    "cited": 21592,
+    "cited": 22271,
     "share": 0.031,
-    "points": 79235,
-    "points_share": 0.019,
-    "serious": 10397,
-    "low_share": 0.123,
+    "points": 82440,
+    "points_share": 0.02,
+    "serious": 10959,
+    "low_share": 0.124,
     "a_share": 0.019,
     "states_top3": 0
    },
    {
     "problem": "thermometers",
-    "cited": 30872,
-    "share": 0.044,
-    "points": 64136,
+    "cited": 32445,
+    "share": 0.045,
+    "points": 65843,
     "points_share": 0.016,
-    "serious": 4504,
-    "low_share": 0.128,
+    "serious": 4407,
+    "low_share": 0.131,
     "a_share": 0.032,
     "states_top3": 1
    },
    {
-    "problem": "ventilation_lighting",
-    "cited": 44223,
-    "share": 0.064,
-    "points": 56062,
-    "points_share": 0.014,
-    "serious": 1184,
-    "low_share": 0.152,
-    "a_share": 0.049,
-    "states_top3": 0
-   },
-   {
     "problem": "employee_illness",
-    "cited": 19782,
-    "share": 0.028,
-    "points": 55955,
+    "cited": 20922,
+    "share": 0.029,
+    "points": 57950,
     "points_share": 0.014,
-    "serious": 4094,
-    "low_share": 0.097,
+    "serious": 3965,
+    "low_share": 0.102,
     "a_share": 0.018,
     "states_top3": 4
    },
    {
+    "problem": "ventilation_lighting",
+    "cited": 45763,
+    "share": 0.064,
+    "points": 57518,
+    "points_share": 0.014,
+    "serious": 1160,
+    "low_share": 0.154,
+    "a_share": 0.049,
+    "states_top3": 0
+   },
+   {
     "problem": "permits_signs",
-    "cited": 32182,
+    "cited": 32505,
     "share": 0.046,
-    "points": 51261,
+    "points": 51624,
     "points_share": 0.012,
-    "serious": 3283,
-    "low_share": 0.121,
+    "serious": 3279,
+    "low_share": 0.12,
     "a_share": 0.034,
     "states_top3": 0
    },
    {
     "problem": "staff_training",
-    "cited": 24239,
-    "share": 0.035,
-    "points": 46433,
+    "cited": 25765,
+    "share": 0.036,
+    "points": 48063,
     "points_share": 0.011,
-    "serious": 1212,
+    "serious": 1216,
     "low_share": 0.106,
-    "a_share": 0.023,
-    "states_top3": 0
-   },
-   {
-    "problem": "bare_hands",
-    "cited": 9715,
-    "share": 0.014,
-    "points": 42746,
-    "points_share": 0.01,
-    "serious": 7791,
-    "low_share": 0.062,
-    "a_share": 0.007,
+    "a_share": 0.025,
     "states_top3": 0
    },
    {
     "problem": "pest_entry",
-    "cited": 38344,
-    "share": 0.055,
-    "points": 41888,
+    "cited": 39896,
+    "share": 0.056,
+    "points": 43519,
     "points_share": 0.01,
-    "serious": 330,
-    "low_share": 0.155,
-    "a_share": 0.041,
+    "serious": 338,
+    "low_share": 0.159,
+    "a_share": 0.042,
+    "states_top3": 0
+   },
+   {
+    "problem": "bare_hands",
+    "cited": 9870,
+    "share": 0.014,
+    "points": 43420,
+    "points_share": 0.01,
+    "serious": 7909,
+    "low_share": 0.063,
+    "a_share": 0.007,
     "states_top3": 0
    },
    {
     "problem": "cooking_reheating",
-    "cited": 8854,
+    "cited": 9174,
     "share": 0.013,
-    "points": 38891,
-    "points_share": 0.009,
-    "serious": 6610,
-    "low_share": 0.054,
+    "points": 40522,
+    "points_share": 0.01,
+    "serious": 6881,
+    "low_share": 0.057,
     "a_share": 0.007,
     "states_top3": 1
    },
    {
     "problem": "ice_machine",
-    "cited": 17980,
-    "share": 0.026,
-    "points": 35673,
+    "cited": 18155,
+    "share": 0.025,
+    "points": 36341,
     "points_share": 0.009,
-    "serious": 3187,
-    "low_share": 0.071,
-    "a_share": 0.019,
+    "serious": 3300,
+    "low_share": 0.073,
+    "a_share": 0.018,
     "states_top3": 0
    },
    {
     "problem": "garbage",
-    "cited": 25380,
-    "share": 0.037,
-    "points": 34577,
+    "cited": 25900,
+    "share": 0.036,
+    "points": 35143,
     "points_share": 0.008,
-    "serious": 803,
-    "low_share": 0.112,
-    "a_share": 0.028,
+    "serious": 802,
+    "low_share": 0.114,
+    "a_share": 0.027,
     "states_top3": 0
    },
    {
     "problem": "thawing",
-    "cited": 16992,
+    "cited": 17462,
     "share": 0.024,
-    "points": 34364,
+    "points": 34862,
     "points_share": 0.008,
-    "serious": 2343,
-    "low_share": 0.088,
+    "serious": 2306,
+    "low_share": 0.089,
     "a_share": 0.015,
     "states_top3": 0
    },
    {
-    "problem": "flies",
-    "cited": 16131,
-    "share": 0.023,
-    "points": 31520,
+    "problem": "other_pests",
+    "cited": 23386,
+    "share": 0.033,
+    "points": 32511,
     "points_share": 0.008,
-    "serious": 2061,
-    "low_share": 0.073,
+    "serious": 995,
+    "low_share": 0.144,
+    "a_share": 0.021,
+    "states_top3": 0
+   },
+   {
+    "problem": "flies",
+    "cited": 16223,
+    "share": 0.023,
+    "points": 31791,
+    "points_share": 0.008,
+    "serious": 2109,
+    "low_share": 0.072,
     "a_share": 0.016,
     "states_top3": 0
    },
    {
-    "problem": "other_pests",
-    "cited": 22176,
-    "share": 0.032,
-    "points": 31444,
-    "points_share": 0.008,
-    "serious": 1039,
-    "low_share": 0.146,
-    "a_share": 0.02,
-    "states_top3": 0
-   },
-   {
     "problem": "restrooms",
-    "cited": 23819,
+    "cited": 24312,
     "share": 0.034,
-    "points": 29674,
+    "points": 30417,
     "points_share": 0.007,
-    "serious": 420,
-    "low_share": 0.08,
+    "serious": 415,
+    "low_share": 0.082,
     "a_share": 0.027,
     "states_top3": 0
    },
    {
     "problem": "rodents",
-    "cited": 8195,
-    "share": 0.012,
-    "points": 15400,
+    "cited": 8949,
+    "share": 0.013,
+    "points": 16241,
     "points_share": 0.004,
-    "serious": 686,
+    "serious": 707,
     "low_share": 0.178,
-    "a_share": 0.002,
+    "a_share": 0.003,
     "states_top3": 0
    },
    {
     "problem": "sewage",
-    "cited": 4143,
+    "cited": 4181,
     "share": 0.006,
-    "points": 14304,
+    "points": 14412,
     "points_share": 0.003,
-    "serious": 2259,
+    "serious": 2273,
     "low_share": 0.028,
     "a_share": 0.003,
     "states_top3": 0
    },
    {
     "problem": "premises",
-    "cited": 11196,
+    "cited": 11288,
     "share": 0.016,
-    "points": 13904,
+    "points": 14011,
     "points_share": 0.003,
-    "serious": 246,
-    "low_share": 0.056,
-    "a_share": 0.011,
+    "serious": 247,
+    "low_share": 0.057,
+    "a_share": 0.01,
     "states_top3": 0
    },
    {
     "problem": "roaches",
-    "cited": 6053,
+    "cited": 6112,
     "share": 0.009,
-    "points": 10477,
+    "points": 10631,
     "points_share": 0.003,
-    "serious": 478,
-    "low_share": 0.146,
+    "serious": 496,
+    "low_share": 0.145,
     "a_share": 0.001,
     "states_top3": 0
    }
   ],
-  "serious_any": 240471,
-  "risk_factor_any": 359804,
-  "rodents_or_roaches": 13888,
-  "findings": 1991402,
-  "unsorted": 26469
+  "serious_any": 244570,
+  "risk_factor_any": 369366,
+  "rodents_or_roaches": 14703,
+  "findings": 2050280,
+  "unsorted": 27257
  },
  "last_90_days": {
-  "kitchens": 265347,
+  "kitchens": 262154,
   "top": [
    "holding_temps",
    "food_protection",
    "hand_sinks"
   ],
-  "holding_temps": 0.138
+  "holding_temps": 0.137
  },
  "state_first": {
-  "holding_temps": 23,
+  "holding_temps": 24,
   "sanitizing": 9,
-  "food_contact_surfaces": 5,
   "hand_sinks": 5,
   "food_protection": 4,
+  "food_contact_surfaces": 4,
   "equipment_repair": 1,
   "nonfood_surfaces": 1,
   "utensil_storage": 1
@@ -503,12 +503,12 @@
  "states": [
   {
    "state": "AK",
-   "kitchens": 1059,
+   "kitchens": 1049,
    "departments": 2,
    "top": [
     [
      "holding_temps",
-     0.169
+     0.171
     ],
     [
      "employee_illness",
@@ -516,13 +516,13 @@
     ],
     [
      "sanitizing",
-     0.145
+     0.146
     ]
    ]
   },
   {
    "state": "AL",
-   "kitchens": 3190,
+   "kitchens": 3187,
    "departments": 1,
    "top": [
     [
@@ -541,7 +541,7 @@
   },
   {
    "state": "AR",
-   "kitchens": 14197,
+   "kitchens": 14167,
    "departments": 1,
    "top": [
     [
@@ -554,13 +554,13 @@
     ],
     [
      "hand_sinks",
-     0.157
+     0.158
     ]
    ]
   },
   {
    "state": "AZ",
-   "kitchens": 12991,
+   "kitchens": 12971,
    "departments": 6,
    "top": [
     [
@@ -579,8 +579,8 @@
   },
   {
    "state": "CA",
-   "kitchens": 76143,
-   "departments": 28,
+   "kitchens": 77015,
+   "departments": 30,
    "top": [
     [
      "holding_temps",
@@ -592,18 +592,18 @@
     ],
     [
      "food_contact_surfaces",
-     0.126
+     0.128
     ]
    ]
   },
   {
    "state": "CO",
-   "kitchens": 13892,
+   "kitchens": 13865,
    "departments": 13,
    "top": [
     [
      "holding_temps",
-     0.299
+     0.3
     ],
     [
      "sanitizing",
@@ -636,7 +636,7 @@
   },
   {
    "state": "DC",
-   "kitchens": 1423,
+   "kitchens": 1408,
    "departments": 3,
    "top": [
     [
@@ -655,7 +655,7 @@
   },
   {
    "state": "DE",
-   "kitchens": 2136,
+   "kitchens": 2125,
    "departments": 2,
    "top": [
     [
@@ -664,7 +664,7 @@
     ],
     [
      "food_protection",
-     0.178
+     0.179
     ],
     [
      "thermometers",
@@ -674,7 +674,7 @@
   },
   {
    "state": "FL",
-   "kitchens": 67519,
+   "kitchens": 67394,
    "departments": 3,
    "top": [
     [
@@ -693,7 +693,7 @@
   },
   {
    "state": "GA",
-   "kitchens": 32932,
+   "kitchens": 32917,
    "departments": 3,
    "top": [
     [
@@ -712,16 +712,16 @@
   },
   {
    "state": "HI",
-   "kitchens": 5314,
+   "kitchens": 5282,
    "departments": 1,
    "top": [
     [
      "holding_temps",
-     0.181
+     0.182
     ],
     [
      "sanitizing",
-     0.139
+     0.14
     ],
     [
      "food_protection",
@@ -731,7 +731,7 @@
   },
   {
    "state": "IA",
-   "kitchens": 5019,
+   "kitchens": 4982,
    "departments": 1,
    "top": [
     [
@@ -740,7 +740,7 @@
     ],
     [
      "food_protection",
-     0.201
+     0.202
     ],
     [
      "holding_temps",
@@ -750,7 +750,7 @@
   },
   {
    "state": "ID",
-   "kitchens": 1781,
+   "kitchens": 1776,
    "departments": 3,
    "top": [
     [
@@ -769,7 +769,7 @@
   },
   {
    "state": "IL",
-   "kitchens": 14569,
+   "kitchens": 14530,
    "departments": 35,
    "top": [
     [
@@ -788,26 +788,26 @@
   },
   {
    "state": "IN",
-   "kitchens": 5643,
-   "departments": 8,
+   "kitchens": 7060,
+   "departments": 10,
    "top": [
     [
      "sanitizing",
-     0.262
+     0.272
     ],
     [
      "hand_sinks",
-     0.287
+     0.311
     ],
     [
-     "holding_temps",
-     0.134
+     "food_protection",
+     0.164
     ]
    ]
   },
   {
    "state": "KY",
-   "kitchens": 17028,
+   "kitchens": 17009,
    "departments": 2,
    "top": [
     [
@@ -826,26 +826,26 @@
   },
   {
    "state": "LA",
-   "kitchens": 20645,
+   "kitchens": 21059,
    "departments": 1,
    "top": [
     [
      "food_protection",
-     0.21
+     0.223
     ],
     [
      "chemicals",
-     0.106
+     0.107
     ],
     [
-     "food_contact_surfaces",
-     0.101
+     "floors_walls",
+     0.388
     ]
    ]
   },
   {
    "state": "MA",
-   "kitchens": 4393,
+   "kitchens": 4390,
    "departments": 2,
    "top": [
     [
@@ -864,7 +864,7 @@
   },
   {
    "state": "MD",
-   "kitchens": 6622,
+   "kitchens": 6601,
    "departments": 8,
    "top": [
     [
@@ -883,7 +883,7 @@
   },
   {
    "state": "ME",
-   "kitchens": 2351,
+   "kitchens": 2330,
    "departments": 1,
    "top": [
     [
@@ -892,17 +892,17 @@
     ],
     [
      "food_contact_surfaces",
-     0.174
+     0.173
     ],
     [
      "sanitizing",
-     0.288
+     0.286
     ]
    ]
   },
   {
    "state": "MI",
-   "kitchens": 18602,
+   "kitchens": 18569,
    "departments": 20,
    "top": [
     [
@@ -921,12 +921,12 @@
   },
   {
    "state": "MN",
-   "kitchens": 1898,
+   "kitchens": 1889,
    "departments": 2,
    "top": [
     [
      "holding_temps",
-     0.242
+     0.241
     ],
     [
      "sanitizing",
@@ -934,7 +934,7 @@
     ],
     [
      "employee_illness",
-     0.104
+     0.103
     ]
    ]
   },
@@ -959,7 +959,7 @@
   },
   {
    "state": "MS",
-   "kitchens": 9323,
+   "kitchens": 9276,
    "departments": 1,
    "top": [
     [
@@ -968,11 +968,11 @@
     ],
     [
      "food_protection",
-     0.023
+     0.024
     ],
     [
      "holding_temps",
-     0.014
+     0.013
     ]
    ]
   },
@@ -997,7 +997,7 @@
   },
   {
    "state": "NC",
-   "kitchens": 30697,
+   "kitchens": 30680,
    "departments": 8,
    "top": [
     [
@@ -1016,7 +1016,7 @@
   },
   {
    "state": "ND",
-   "kitchens": 2835,
+   "kitchens": 2825,
    "departments": 2,
    "top": [
     [
@@ -1025,7 +1025,7 @@
     ],
     [
      "employee_illness",
-     0.131
+     0.13
     ],
     [
      "sanitizing",
@@ -1035,20 +1035,20 @@
   },
   {
    "state": "NE",
-   "kitchens": 3980,
-   "departments": 3,
+   "kitchens": 7975,
+   "departments": 4,
    "top": [
     [
-     "food_contact_surfaces",
-     0.348
-    ],
-    [
      "holding_temps",
-     0.226
+     0.19
     ],
     [
-     "certified_manager",
-     0.259
+     "food_contact_surfaces",
+     0.306
+    ],
+    [
+     "plumbing",
+     0.211
     ]
    ]
   },
@@ -1073,26 +1073,26 @@
   },
   {
    "state": "NJ",
-   "kitchens": 3014,
-   "departments": 2,
+   "kitchens": 3625,
+   "departments": 3,
    "top": [
     [
      "sanitizing",
-     0.234
+     0.211
     ],
     [
      "holding_temps",
-     0.13
+     0.118
     ],
     [
      "hand_sinks",
-     0.216
+     0.189
     ]
    ]
   },
   {
    "state": "NV",
-   "kitchens": 15496,
+   "kitchens": 15473,
    "departments": 2,
    "top": [
     [
@@ -1111,45 +1111,45 @@
   },
   {
    "state": "NY",
-   "kitchens": 30672,
-   "departments": 4,
+   "kitchens": 42731,
+   "departments": 3,
    "top": [
     [
      "food_protection",
-     0.287
+     0.264
     ],
     [
      "nonfood_surfaces",
-     0.409
+     0.362
     ],
     [
-     "food_contact_surfaces",
-     0.189
+     "holding_temps",
+     0.096
     ]
    ]
   },
   {
    "state": "OH",
-   "kitchens": 25322,
-   "departments": 64,
+   "kitchens": 25428,
+   "departments": 69,
    "top": [
     [
      "holding_temps",
-     0.181
+     0.176
     ],
     [
      "food_protection",
-     0.166
+     0.16
     ],
     [
      "food_contact_surfaces",
-     0.132
+     0.128
     ]
    ]
   },
   {
    "state": "OK",
-   "kitchens": 18558,
+   "kitchens": 18554,
    "departments": 1,
    "top": [
     [
@@ -1168,7 +1168,7 @@
   },
   {
    "state": "OR",
-   "kitchens": 11644,
+   "kitchens": 11616,
    "departments": 30,
    "top": [
     [
@@ -1187,7 +1187,7 @@
   },
   {
    "state": "PA",
-   "kitchens": 47079,
+   "kitchens": 47127,
    "departments": 8,
    "top": [
     [
@@ -1196,55 +1196,55 @@
     ],
     [
      "holding_temps",
-     0.086
+     0.085
     ],
     [
      "hand_sinks",
-     0.151
+     0.15
     ]
    ]
   },
   {
    "state": "RI",
-   "kitchens": 2092,
+   "kitchens": 2074,
    "departments": 1,
    "top": [
     [
      "food_contact_surfaces",
-     0.315
+     0.316
     ],
     [
      "holding_temps",
-     0.228
+     0.229
     ],
     [
      "food_protection",
-     0.235
+     0.237
     ]
    ]
   },
   {
    "state": "SC",
-   "kitchens": 8651,
+   "kitchens": 8402,
    "departments": 1,
    "top": [
     [
      "equipment_repair",
-     0.174
+     0.175
     ],
     [
      "floors_walls",
-     0.148
+     0.151
     ],
     [
      "sanitizing",
-     0.092
+     0.093
     ]
    ]
   },
   {
    "state": "SD",
-   "kitchens": 3768,
+   "kitchens": 3765,
    "departments": 2,
    "top": [
     [
@@ -1263,7 +1263,7 @@
   },
   {
    "state": "TN",
-   "kitchens": 21116,
+   "kitchens": 21111,
    "departments": 9,
    "top": [
     [
@@ -1282,16 +1282,16 @@
   },
   {
    "state": "TX",
-   "kitchens": 58521,
-   "departments": 44,
+   "kitchens": 58390,
+   "departments": 45,
    "top": [
     [
      "hand_sinks",
-     0.277
+     0.279
     ],
     [
      "food_protection",
-     0.222
+     0.223
     ],
     [
      "holding_temps",
@@ -1301,26 +1301,26 @@
   },
   {
    "state": "UT",
-   "kitchens": 8478,
+   "kitchens": 8324,
    "departments": 8,
    "top": [
     [
      "nonfood_surfaces",
-     0.368
+     0.373
     ],
     [
      "holding_temps",
-     0.211
+     0.215
     ],
     [
      "sanitizing",
-     0.241
+     0.244
     ]
    ]
   },
   {
    "state": "VA",
-   "kitchens": 18660,
+   "kitchens": 18659,
    "departments": 36,
    "top": [
     [
@@ -1339,16 +1339,16 @@
   },
   {
    "state": "VT",
-   "kitchens": 2421,
+   "kitchens": 2406,
    "departments": 1,
    "top": [
     [
      "hand_sinks",
-     0.238
+     0.239
     ],
     [
      "sanitizing",
-     0.317
+     0.316
     ],
     [
      "cooking_reheating",
@@ -1358,12 +1358,12 @@
   },
   {
    "state": "WA",
-   "kitchens": 18531,
+   "kitchens": 18456,
    "departments": 16,
    "top": [
     [
      "holding_temps",
-     0.132
+     0.133
     ],
     [
      "hand_sinks",
@@ -1377,20 +1377,20 @@
   },
   {
    "state": "WI",
-   "kitchens": 12419,
-   "departments": 59,
+   "kitchens": 12705,
+   "departments": 60,
    "top": [
     [
      "holding_temps",
-     0.215
+     0.213
     ],
     [
      "sanitizing",
-     0.313
+     0.311
     ],
     [
      "food_protection",
-     0.207
+     0.208
     ]
    ]
   },
@@ -1415,12 +1415,12 @@
   },
   {
    "state": "WY",
-   "kitchens": 1095,
+   "kitchens": 1094,
    "departments": 6,
    "top": [
     [
      "sanitizing",
-     0.228
+     0.229
     ],
     [
      "holding_temps",
@@ -1434,46 +1434,46 @@
   }
  ],
  "kinds": {
-  "others": 555370,
+  "others": 571461,
   "list": [
    {
     "kind": "restaurant",
     "label": "Restaurant chains",
-    "inspections": 90977,
+    "inspections": 92489,
     "checks": {
      "low": {
       "share": 0.0229,
-      "expected": 0.058,
-      "ratio": 0.4
+      "expected": 0.0579,
+      "ratio": 0.39
      },
      "temperature": {
-      "share": 0.1949,
-      "expected": 0.2746,
+      "share": 0.1952,
+      "expected": 0.2749,
       "ratio": 0.71
      },
      "contamination": {
       "share": 0.3905,
-      "expected": 0.4591,
+      "expected": 0.4594,
       "ratio": 0.85
      },
      "hygiene": {
-      "share": 0.2533,
-      "expected": 0.2717,
+      "share": 0.253,
+      "expected": 0.2725,
       "ratio": 0.93
      },
      "pests": {
-      "share": 0.1005,
-      "expected": 0.1107,
-      "ratio": 0.91
+      "share": 0.1011,
+      "expected": 0.1119,
+      "ratio": 0.9
      },
      "maintenance": {
-      "share": 0.5069,
-      "expected": 0.4222,
+      "share": 0.5073,
+      "expected": 0.4231,
       "ratio": 1.2
      },
      "records": {
-      "share": 0.1878,
-      "expected": 0.2368,
+      "share": 0.1879,
+      "expected": 0.2373,
       "ratio": 0.79
      }
     }
@@ -1481,41 +1481,41 @@
    {
     "kind": "coffee_dessert",
     "label": "Coffee, ice cream and dessert chains",
-    "inspections": 17233,
+    "inspections": 17784,
     "checks": {
      "low": {
-      "share": 0.0183,
-      "expected": 0.0666,
+      "share": 0.0176,
+      "expected": 0.0653,
       "ratio": 0.27
      },
      "temperature": {
-      "share": 0.1325,
-      "expected": 0.2731,
+      "share": 0.1324,
+      "expected": 0.271,
       "ratio": 0.49
      },
      "contamination": {
-      "share": 0.3691,
-      "expected": 0.4607,
+      "share": 0.3675,
+      "expected": 0.4587,
       "ratio": 0.8
      },
      "hygiene": {
-      "share": 0.2504,
-      "expected": 0.2596,
+      "share": 0.2498,
+      "expected": 0.2589,
       "ratio": 0.96
      },
      "pests": {
-      "share": 0.0929,
-      "expected": 0.1298,
+      "share": 0.094,
+      "expected": 0.131,
       "ratio": 0.72
      },
      "maintenance": {
-      "share": 0.4133,
-      "expected": 0.432,
-      "ratio": 0.96
+      "share": 0.4118,
+      "expected": 0.4313,
+      "ratio": 0.95
      },
      "records": {
-      "share": 0.1888,
-      "expected": 0.2312,
+      "share": 0.1876,
+      "expected": 0.2291,
       "ratio": 0.82
      }
     }
@@ -1523,41 +1523,41 @@
    {
     "kind": "grocery",
     "label": "Grocery chains",
-    "inspections": 10351,
+    "inspections": 10435,
     "checks": {
      "low": {
-      "share": 0.0166,
-      "expected": 0.0504,
-      "ratio": 0.33
+      "share": 0.0172,
+      "expected": 0.0509,
+      "ratio": 0.34
      },
      "temperature": {
-      "share": 0.2096,
-      "expected": 0.3285,
-      "ratio": 0.64
+      "share": 0.2131,
+      "expected": 0.3289,
+      "ratio": 0.65
      },
      "contamination": {
-      "share": 0.3254,
-      "expected": 0.4901,
-      "ratio": 0.66
+      "share": 0.3315,
+      "expected": 0.4912,
+      "ratio": 0.67
      },
      "hygiene": {
-      "share": 0.2121,
-      "expected": 0.2984,
-      "ratio": 0.71
+      "share": 0.2166,
+      "expected": 0.2998,
+      "ratio": 0.72
      },
      "pests": {
-      "share": 0.0808,
-      "expected": 0.1269,
-      "ratio": 0.64
+      "share": 0.0844,
+      "expected": 0.1277,
+      "ratio": 0.66
      },
      "maintenance": {
-      "share": 0.4714,
-      "expected": 0.4933,
+      "share": 0.4737,
+      "expected": 0.4939,
       "ratio": 0.96
      },
      "records": {
-      "share": 0.0952,
-      "expected": 0.2735,
+      "share": 0.0958,
+      "expected": 0.2746,
       "ratio": 0.35
      }
     }
@@ -1565,126 +1565,126 @@
    {
     "kind": "convenience",
     "label": "Convenience store chains",
-    "inspections": 9073,
+    "inspections": 9173,
     "checks": {
      "low": {
       "share": 0.0184,
-      "expected": 0.0533,
-      "ratio": 0.35
+      "expected": 0.0537,
+      "ratio": 0.34
      },
      "temperature": {
-      "share": 0.1942,
-      "expected": 0.284,
-      "ratio": 0.68
+      "share": 0.1969,
+      "expected": 0.286,
+      "ratio": 0.69
      },
      "contamination": {
-      "share": 0.3365,
-      "expected": 0.4489,
-      "ratio": 0.75
+      "share": 0.3414,
+      "expected": 0.451,
+      "ratio": 0.76
      },
      "hygiene": {
-      "share": 0.2359,
-      "expected": 0.2725,
-      "ratio": 0.87
+      "share": 0.2365,
+      "expected": 0.2745,
+      "ratio": 0.86
      },
      "pests": {
-      "share": 0.0992,
-      "expected": 0.1223,
+      "share": 0.0999,
+      "expected": 0.123,
       "ratio": 0.81
      },
      "maintenance": {
-      "share": 0.4808,
-      "expected": 0.4294,
+      "share": 0.4837,
+      "expected": 0.4312,
       "ratio": 1.12
      },
      "records": {
-      "share": 0.2036,
-      "expected": 0.2462,
-      "ratio": 0.83
+      "share": 0.2047,
+      "expected": 0.2495,
+      "ratio": 0.82
      }
     }
    },
    {
     "kind": "retail",
     "label": "Other retail chains",
-    "inspections": 6809,
+    "inspections": 6907,
     "checks": {
      "low": {
-      "share": 0.0167,
-      "expected": 0.0502,
+      "share": 0.0166,
+      "expected": 0.0511,
       "ratio": 0.33
      },
      "temperature": {
-      "share": 0.074,
-      "expected": 0.2347,
-      "ratio": 0.32
+      "share": 0.0747,
+      "expected": 0.2393,
+      "ratio": 0.31
      },
      "contamination": {
-      "share": 0.2369,
-      "expected": 0.426,
+      "share": 0.2424,
+      "expected": 0.429,
       "ratio": 0.56
      },
      "hygiene": {
-      "share": 0.1225,
-      "expected": 0.2406,
-      "ratio": 0.51
+      "share": 0.1235,
+      "expected": 0.2447,
+      "ratio": 0.5
      },
      "pests": {
-      "share": 0.1166,
-      "expected": 0.1213,
-      "ratio": 0.96
+      "share": 0.1252,
+      "expected": 0.1238,
+      "ratio": 1.01
      },
      "maintenance": {
-      "share": 0.4735,
-      "expected": 0.461,
+      "share": 0.4744,
+      "expected": 0.4624,
       "ratio": 1.03
      },
      "records": {
-      "share": 0.1179,
-      "expected": 0.2281,
-      "ratio": 0.52
+      "share": 0.1234,
+      "expected": 0.2327,
+      "ratio": 0.53
      }
     }
    },
    {
     "kind": "hotel",
     "label": "Hotel chains",
-    "inspections": 4856,
+    "inspections": 4975,
     "checks": {
      "low": {
-      "share": 0.0301,
-      "expected": 0.0545,
-      "ratio": 0.55
+      "share": 0.0285,
+      "expected": 0.054,
+      "ratio": 0.53
      },
      "temperature": {
-      "share": 0.2788,
+      "share": 0.281,
       "expected": 0.27,
-      "ratio": 1.03
+      "ratio": 1.04
      },
      "contamination": {
-      "share": 0.4279,
-      "expected": 0.4509,
+      "share": 0.4287,
+      "expected": 0.4512,
       "ratio": 0.95
      },
      "hygiene": {
-      "share": 0.2696,
-      "expected": 0.2682,
-      "ratio": 1.01
+      "share": 0.2691,
+      "expected": 0.2685,
+      "ratio": 1.0
      },
      "pests": {
-      "share": 0.0502,
-      "expected": 0.1068,
+      "share": 0.0507,
+      "expected": 0.1084,
       "ratio": 0.47
      },
      "maintenance": {
-      "share": 0.3476,
-      "expected": 0.4116,
+      "share": 0.3485,
+      "expected": 0.4133,
       "ratio": 0.84
      },
      "records": {
-      "share": 0.2426,
-      "expected": 0.2321,
-      "ratio": 1.05
+      "share": 0.242,
+      "expected": 0.2328,
+      "ratio": 1.04
      }
     }
    }
@@ -1697,122 +1697,122 @@
    {
     "chain": "applebees",
     "name": "Applebee's",
-    "inspections": 756,
-    "departments": 214,
+    "inspections": 775,
+    "departments": 219,
     "checks": {
      "low": {
-      "cited": 33,
-      "share": 0.0437,
-      "expected": 0.0478,
-      "ratio": 0.91,
+      "cited": 35,
+      "share": 0.0452,
+      "expected": 0.0482,
+      "ratio": 0.94,
       "against_chains": null,
       "says": null
      },
      "temperature": {
-      "cited": 203,
-      "share": 0.2685,
-      "expected": 0.2367,
+      "cited": 209,
+      "share": 0.2697,
+      "expected": 0.2381,
       "ratio": 1.13,
-      "against_chains": 1.47,
+      "against_chains": 1.48,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1772
+        0.1729
        ],
        [
         "cooling",
-        0.0476
+        0.0465
        ]
       ]
      },
      "contamination": {
-      "cited": 344,
-      "share": 0.455,
-      "expected": 0.4127,
-      "ratio": 1.1,
-      "against_chains": 1.23,
+      "cited": 358,
+      "share": 0.4619,
+      "expected": 0.4144,
+      "ratio": 1.11,
+      "against_chains": 1.25,
       "says": null,
       "mostly": [
        [
         "sanitizing",
-        0.1733
+        0.1755
        ],
        [
         "utensil_storage",
-        0.1561
+        0.16
        ]
       ]
      },
      "hygiene": {
-      "cited": 155,
-      "share": 0.205,
-      "expected": 0.238,
-      "ratio": 0.86,
-      "against_chains": 0.88,
+      "cited": 159,
+      "share": 0.2052,
+      "expected": 0.2411,
+      "ratio": 0.85,
+      "against_chains": 0.87,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1085
+        0.1097
        ],
        [
         "employee_practices",
-        0.0714
+        0.071
        ]
       ]
      },
      "pests": {
-      "cited": 78,
+      "cited": 80,
       "share": 0.1032,
-      "expected": 0.091,
-      "ratio": 1.13,
-      "against_chains": 1.2,
+      "expected": 0.093,
+      "ratio": 1.11,
+      "against_chains": 1.19,
       "says": null,
       "mostly": [
        [
         "flies",
-        0.0437
+        0.0426
        ],
        [
         "pest_entry",
-        0.0265
+        0.0258
        ]
       ]
      },
      "maintenance": {
-      "cited": 441,
-      "share": 0.5833,
-      "expected": 0.402,
-      "ratio": 1.45,
-      "against_chains": 1.2,
+      "cited": 456,
+      "share": 0.5884,
+      "expected": 0.4036,
+      "ratio": 1.46,
+      "against_chains": 1.21,
       "says": null,
       "mostly": [
        [
-        "nonfood_surfaces",
-        0.3042
+        "floors_walls",
+        0.3097
        ],
        [
-        "floors_walls",
-        0.3003
+        "nonfood_surfaces",
+        0.3071
        ]
       ]
      },
      "records": {
-      "cited": 73,
-      "share": 0.0966,
-      "expected": 0.191,
-      "ratio": 0.51,
+      "cited": 75,
+      "share": 0.0968,
+      "expected": 0.1939,
+      "ratio": 0.5,
       "against_chains": 0.59,
       "says": "fewer",
       "mostly": [
        [
         "labeling",
-        0.0304
+        0.031
        ],
        [
         "staff_training",
-        0.0265
+        0.0271
        ]
       ]
      }
@@ -1821,121 +1821,121 @@
    {
     "chain": "arbys",
     "name": "Arby's",
-    "inspections": 1638,
-    "departments": 280,
+    "inspections": 1683,
+    "departments": 285,
     "checks": {
      "low": {
-      "cited": 25,
-      "share": 0.0153,
-      "expected": 0.0439,
+      "cited": 27,
+      "share": 0.016,
+      "expected": 0.0453,
       "ratio": 0.35,
-      "against_chains": 0.78,
+      "against_chains": 0.8,
       "says": null
      },
      "temperature": {
-      "cited": 277,
-      "share": 0.1691,
-      "expected": 0.2476,
+      "cited": 286,
+      "share": 0.1699,
+      "expected": 0.2495,
       "ratio": 0.68,
       "against_chains": 0.86,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1172
+        0.1171
        ],
        [
         "date_marking",
-        0.0256
+        0.0255
        ]
       ]
      },
      "contamination": {
-      "cited": 577,
-      "share": 0.3523,
-      "expected": 0.417,
-      "ratio": 0.84,
-      "against_chains": 0.89,
+      "cited": 604,
+      "share": 0.3589,
+      "expected": 0.4198,
+      "ratio": 0.85,
+      "against_chains": 0.91,
       "says": null,
       "mostly": [
        [
         "food_contact_surfaces",
-        0.1172
+        0.1206
        ],
        [
         "sanitizing",
-        0.1087
+        0.1123
        ]
       ]
      },
      "hygiene": {
-      "cited": 293,
-      "share": 0.1789,
-      "expected": 0.25,
+      "cited": 308,
+      "share": 0.183,
+      "expected": 0.2535,
       "ratio": 0.72,
-      "against_chains": 0.7,
+      "against_chains": 0.72,
       "says": "fewer",
       "mostly": [
        [
         "hand_sinks",
-        0.0958
+        0.1004
        ],
        [
         "employee_practices",
-        0.0598
+        0.06
        ]
       ]
      },
      "pests": {
-      "cited": 108,
-      "share": 0.0659,
-      "expected": 0.089,
-      "ratio": 0.74,
-      "against_chains": 0.73,
+      "cited": 115,
+      "share": 0.0683,
+      "expected": 0.0908,
+      "ratio": 0.75,
+      "against_chains": 0.75,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0348
+        0.0362
        ],
        [
         "other_pests",
-        0.014
+        0.0149
        ]
       ]
      },
      "maintenance": {
-      "cited": 883,
-      "share": 0.5391,
-      "expected": 0.4124,
+      "cited": 913,
+      "share": 0.5425,
+      "expected": 0.4147,
       "ratio": 1.31,
       "against_chains": 1.07,
       "says": null,
       "mostly": [
        [
         "floors_walls",
-        0.2521
+        0.2579
        ],
        [
         "nonfood_surfaces",
-        0.2473
+        0.2484
        ]
       ]
      },
      "records": {
-      "cited": 165,
-      "share": 0.1007,
-      "expected": 0.1915,
-      "ratio": 0.53,
-      "against_chains": 0.61,
+      "cited": 168,
+      "share": 0.0998,
+      "expected": 0.1952,
+      "ratio": 0.51,
+      "against_chains": 0.6,
       "says": "fewer",
       "mostly": [
        [
         "certified_manager",
-        0.0409
+        0.0404
        ],
        [
-        "staff_training",
+        "permits_signs",
         0.0244
        ]
       ]
@@ -1951,8 +1951,8 @@
      "temperature": {
       "cited": 276,
       "share": 0.4299,
-      "expected": 0.3688,
-      "ratio": 1.17,
+      "expected": 0.3691,
+      "ratio": 1.16,
       "against_chains": 1.36,
       "says": null,
       "mostly": [
@@ -1969,7 +1969,7 @@
      "contamination": {
       "cited": 391,
       "share": 0.609,
-      "expected": 0.5397,
+      "expected": 0.5399,
       "ratio": 1.13,
       "against_chains": 1.13,
       "says": null,
@@ -1987,7 +1987,7 @@
      "hygiene": {
       "cited": 279,
       "share": 0.4346,
-      "expected": 0.3367,
+      "expected": 0.337,
       "ratio": 1.29,
       "against_chains": 1.23,
       "says": null,
@@ -2005,7 +2005,7 @@
      "pests": {
       "cited": 97,
       "share": 0.1511,
-      "expected": 0.1036,
+      "expected": 0.1038,
       "ratio": 1.46,
       "against_chains": 1.44,
       "says": null,
@@ -2023,7 +2023,7 @@
      "maintenance": {
       "cited": 475,
       "share": 0.7399,
-      "expected": 0.5504,
+      "expected": 0.5506,
       "ratio": 1.34,
       "against_chains": 1.15,
       "says": null,
@@ -2041,7 +2041,7 @@
      "records": {
       "cited": 142,
       "share": 0.2212,
-      "expected": 0.2497,
+      "expected": 0.2498,
       "ratio": 0.89,
       "against_chains": 1.07,
       "says": null,
@@ -2061,122 +2061,122 @@
    {
     "chain": "buffalo-wild-wings",
     "name": "Buffalo Wild Wings",
-    "inspections": 753,
-    "departments": 239,
+    "inspections": 778,
+    "departments": 246,
     "checks": {
      "low": {
-      "cited": 17,
-      "share": 0.0226,
-      "expected": 0.0502,
-      "ratio": 0.45,
+      "cited": 18,
+      "share": 0.0231,
+      "expected": 0.0499,
+      "ratio": 0.46,
       "against_chains": null,
       "says": null
      },
      "temperature": {
-      "cited": 152,
-      "share": 0.2019,
-      "expected": 0.2556,
-      "ratio": 0.79,
-      "against_chains": 1.02,
-      "says": null,
-      "mostly": [
-       [
-        "holding_temps",
-        0.1394
-       ],
-       [
-        "date_marking",
-        0.0359
-       ]
-      ]
-     },
-     "contamination": {
-      "cited": 384,
-      "share": 0.51,
-      "expected": 0.4352,
-      "ratio": 1.17,
-      "against_chains": 1.33,
-      "says": null,
-      "mostly": [
-       [
-        "sanitizing",
-        0.2205
-       ],
-       [
-        "food_contact_surfaces",
-        0.1846
-       ]
-      ]
-     },
-     "hygiene": {
-      "cited": 205,
-      "share": 0.2722,
-      "expected": 0.2582,
-      "ratio": 1.05,
-      "against_chains": 1.1,
-      "says": null,
-      "mostly": [
-       [
-        "hand_sinks",
-        0.1793
-       ],
-       [
-        "employee_practices",
-        0.0876
-       ]
-      ]
-     },
-     "pests": {
-      "cited": 75,
-      "share": 0.0996,
-      "expected": 0.1029,
-      "ratio": 0.97,
-      "against_chains": 1.01,
-      "says": null,
-      "mostly": [
-       [
-        "flies",
-        0.0425
-       ],
-       [
-        "pest_entry",
-        0.0412
-       ]
-      ]
-     },
-     "maintenance": {
-      "cited": 392,
-      "share": 0.5206,
-      "expected": 0.4246,
-      "ratio": 1.23,
+      "cited": 160,
+      "share": 0.2057,
+      "expected": 0.2551,
+      "ratio": 0.81,
       "against_chains": 1.05,
       "says": null,
       "mostly": [
        [
+        "holding_temps",
+        0.1427
+       ],
+       [
+        "date_marking",
+        0.036
+       ]
+      ]
+     },
+     "contamination": {
+      "cited": 391,
+      "share": 0.5026,
+      "expected": 0.4359,
+      "ratio": 1.15,
+      "against_chains": 1.31,
+      "says": null,
+      "mostly": [
+       [
+        "sanitizing",
+        0.2159
+       ],
+       [
+        "food_contact_surfaces",
+        0.1838
+       ]
+      ]
+     },
+     "hygiene": {
+      "cited": 213,
+      "share": 0.2738,
+      "expected": 0.2587,
+      "ratio": 1.06,
+      "against_chains": 1.11,
+      "says": null,
+      "mostly": [
+       [
+        "hand_sinks",
+        0.1851
+       ],
+       [
+        "employee_practices",
+        0.0848
+       ]
+      ]
+     },
+     "pests": {
+      "cited": 78,
+      "share": 0.1003,
+      "expected": 0.1045,
+      "ratio": 0.96,
+      "against_chains": 1.01,
+      "says": null,
+      "mostly": [
+       [
+        "pest_entry",
+        0.0437
+       ],
+       [
+        "flies",
+        0.0411
+       ]
+      ]
+     },
+     "maintenance": {
+      "cited": 404,
+      "share": 0.5193,
+      "expected": 0.4261,
+      "ratio": 1.22,
+      "against_chains": 1.04,
+      "says": null,
+      "mostly": [
+       [
         "floors_walls",
-        0.2125
+        0.2121
        ],
        [
         "nonfood_surfaces",
-        0.2085
+        0.2082
        ]
       ]
      },
      "records": {
-      "cited": 103,
-      "share": 0.1368,
+      "cited": 105,
+      "share": 0.135,
       "expected": 0.2157,
       "ratio": 0.63,
-      "against_chains": 0.74,
+      "against_chains": 0.73,
       "says": null,
       "mostly": [
        [
         "certified_manager",
-        0.0584
+        0.0566
        ],
        [
-        "permits_signs",
-        0.0305
+        "labeling",
+        0.0308
        ]
       ]
      }
@@ -2185,28 +2185,28 @@
    {
     "chain": "burger-king",
     "name": "Burger King",
-    "inspections": 3532,
-    "departments": 345,
+    "inspections": 3621,
+    "departments": 356,
     "checks": {
      "low": {
-      "cited": 57,
-      "share": 0.0161,
-      "expected": 0.0505,
+      "cited": 58,
+      "share": 0.016,
+      "expected": 0.0504,
       "ratio": 0.32,
       "against_chains": 0.7,
       "says": null
      },
      "temperature": {
-      "cited": 497,
-      "share": 0.1407,
-      "expected": 0.2448,
+      "cited": 509,
+      "share": 0.1406,
+      "expected": 0.245,
       "ratio": 0.57,
       "against_chains": 0.74,
       "says": "fewer",
       "mostly": [
        [
         "holding_temps",
-        0.0855
+        0.0856
        ],
        [
         "thermometers",
@@ -2215,92 +2215,92 @@
       ]
      },
      "contamination": {
-      "cited": 1175,
-      "share": 0.3327,
-      "expected": 0.4303,
-      "ratio": 0.77,
+      "cited": 1209,
+      "share": 0.3339,
+      "expected": 0.4304,
+      "ratio": 0.78,
       "against_chains": 0.86,
       "says": null,
       "mostly": [
        [
         "food_contact_surfaces",
-        0.1011
+        0.1016
        ],
        [
-        "utensil_storage",
-        0.0929
+        "food_protection",
+        0.0928
        ]
       ]
      },
      "hygiene": {
-      "cited": 790,
-      "share": 0.2237,
-      "expected": 0.258,
-      "ratio": 0.87,
-      "against_chains": 0.88,
+      "cited": 802,
+      "share": 0.2215,
+      "expected": 0.2588,
+      "ratio": 0.86,
+      "against_chains": 0.87,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1031
+        0.1036
        ],
        [
         "employee_practices",
-        0.0855
+        0.0831
        ]
       ]
      },
      "pests": {
-      "cited": 374,
-      "share": 0.1059,
-      "expected": 0.0982,
-      "ratio": 1.08,
-      "against_chains": 1.14,
+      "cited": 400,
+      "share": 0.1105,
+      "expected": 0.1001,
+      "ratio": 1.1,
+      "against_chains": 1.18,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.049
+        0.0519
        ],
        [
         "flies",
-        0.03
+        0.0301
        ]
       ]
      },
      "maintenance": {
-      "cited": 2016,
-      "share": 0.5708,
-      "expected": 0.4204,
+      "cited": 2064,
+      "share": 0.57,
+      "expected": 0.4205,
       "ratio": 1.36,
       "against_chains": 1.14,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.267
+        0.2665
        ],
        [
         "floors_walls",
-        0.2528
+        0.256
        ]
       ]
      },
      "records": {
-      "cited": 549,
-      "share": 0.1554,
-      "expected": 0.2135,
+      "cited": 562,
+      "share": 0.1552,
+      "expected": 0.2138,
       "ratio": 0.73,
       "against_chains": 0.84,
       "says": null,
       "mostly": [
        [
         "procedures",
-        0.0515
+        0.0505
        ],
        [
         "permits_signs",
-        0.0464
+        0.0458
        ]
       ]
      }
@@ -2309,20 +2309,20 @@
    {
     "chain": "chick-fil-a",
     "name": "Chick-fil-A",
-    "inspections": 2098,
-    "departments": 236,
+    "inspections": 2121,
+    "departments": 241,
     "checks": {
      "low": {
       "cited": 14,
-      "share": 0.0067,
-      "expected": 0.0488,
+      "share": 0.0066,
+      "expected": 0.0487,
       "ratio": 0.14,
       "against_chains": 0.3,
       "says": "fewer"
      },
      "temperature": {
-      "cited": 296,
-      "share": 0.1411,
+      "cited": 299,
+      "share": 0.141,
       "expected": 0.2543,
       "ratio": 0.55,
       "against_chains": 0.71,
@@ -2330,37 +2330,37 @@
       "mostly": [
        [
         "holding_temps",
-        0.0724
+        0.0717
        ],
        [
         "cooling",
-        0.0348
+        0.0349
        ]
       ]
      },
      "contamination": {
-      "cited": 562,
-      "share": 0.2679,
-      "expected": 0.4456,
+      "cited": 569,
+      "share": 0.2683,
+      "expected": 0.4457,
       "ratio": 0.6,
       "against_chains": 0.66,
       "says": "fewer",
       "mostly": [
        [
         "utensil_storage",
-        0.1082
+        0.1066
        ],
        [
         "food_contact_surfaces",
-        0.0658
+        0.0665
        ]
       ]
      },
      "hygiene": {
-      "cited": 443,
-      "share": 0.2112,
-      "expected": 0.2744,
-      "ratio": 0.77,
+      "cited": 445,
+      "share": 0.2098,
+      "expected": 0.2747,
+      "ratio": 0.76,
       "against_chains": 0.79,
       "says": null,
       "mostly": [
@@ -2370,61 +2370,61 @@
        ],
        [
         "employee_practices",
-        0.0534
+        0.0519
        ]
       ]
      },
      "pests": {
-      "cited": 128,
-      "share": 0.061,
-      "expected": 0.1057,
-      "ratio": 0.58,
+      "cited": 130,
+      "share": 0.0613,
+      "expected": 0.107,
+      "ratio": 0.57,
       "against_chains": 0.59,
       "says": "fewer",
       "mostly": [
        [
         "pest_entry",
-        0.0276
+        0.0278
        ],
        [
         "flies",
-        0.02
+        0.0198
        ]
       ]
      },
      "maintenance": {
-      "cited": 829,
-      "share": 0.3951,
-      "expected": 0.4354,
-      "ratio": 0.91,
-      "against_chains": 0.77,
+      "cited": 832,
+      "share": 0.3923,
+      "expected": 0.436,
+      "ratio": 0.9,
+      "against_chains": 0.76,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.1883
+        0.1886
        ],
        [
         "equipment_repair",
-        0.1349
+        0.1339
        ]
       ]
      },
      "records": {
-      "cited": 177,
-      "share": 0.0844,
-      "expected": 0.2279,
+      "cited": 180,
+      "share": 0.0849,
+      "expected": 0.2276,
       "ratio": 0.37,
       "against_chains": 0.43,
       "says": "fewer",
       "mostly": [
        [
         "permits_signs",
-        0.0267
+        0.0269
        ],
        [
         "certified_manager",
-        0.0248
+        0.0245
        ]
       ]
      }
@@ -2433,122 +2433,122 @@
    {
     "chain": "chilis",
     "name": "Chili's",
-    "inspections": 683,
+    "inspections": 688,
     "departments": 158,
     "checks": {
      "low": {
       "cited": 14,
-      "share": 0.0205,
-      "expected": 0.0448,
-      "ratio": 0.46,
+      "share": 0.0203,
+      "expected": 0.0449,
+      "ratio": 0.45,
       "against_chains": null,
       "says": null
      },
      "temperature": {
       "cited": 183,
-      "share": 0.2679,
-      "expected": 0.2497,
-      "ratio": 1.07,
-      "against_chains": 1.4,
+      "share": 0.266,
+      "expected": 0.2503,
+      "ratio": 1.06,
+      "against_chains": 1.38,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1801
+        0.1802
        ],
        [
         "cooling",
-        0.0556
+        0.0552
        ]
       ]
      },
      "contamination": {
-      "cited": 342,
-      "share": 0.5007,
-      "expected": 0.4412,
+      "cited": 343,
+      "share": 0.4985,
+      "expected": 0.4414,
       "ratio": 1.13,
       "against_chains": 1.27,
       "says": null,
       "mostly": [
        [
         "utensil_storage",
-        0.2416
+        0.2398
        ],
        [
         "sanitizing",
-        0.1625
+        0.1642
        ]
       ]
      },
      "hygiene": {
-      "cited": 196,
-      "share": 0.287,
-      "expected": 0.2749,
+      "cited": 198,
+      "share": 0.2878,
+      "expected": 0.2754,
       "ratio": 1.04,
       "against_chains": 1.1,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1332
+        0.1366
        ],
        [
         "employee_practices",
-        0.123
+        0.1235
        ]
       ]
      },
      "pests": {
-      "cited": 60,
-      "share": 0.0878,
-      "expected": 0.1048,
+      "cited": 61,
+      "share": 0.0887,
+      "expected": 0.106,
       "ratio": 0.84,
       "against_chains": 0.85,
       "says": null,
       "mostly": [
        [
-        "pest_entry",
-        0.0322
+        "flies",
+        0.032
        ],
        [
-        "flies",
-        0.0307
+        "pest_entry",
+        0.032
        ]
       ]
      },
      "maintenance": {
-      "cited": 338,
-      "share": 0.4949,
-      "expected": 0.4241,
-      "ratio": 1.17,
+      "cited": 339,
+      "share": 0.4927,
+      "expected": 0.4239,
+      "ratio": 1.16,
       "against_chains": 0.99,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.2299
+        0.2297
        ],
        [
         "floors_walls",
-        0.1977
+        0.1991
        ]
       ]
      },
      "records": {
-      "cited": 69,
-      "share": 0.101,
-      "expected": 0.233,
-      "ratio": 0.43,
-      "against_chains": 0.5,
+      "cited": 68,
+      "share": 0.0988,
+      "expected": 0.2336,
+      "ratio": 0.42,
+      "against_chains": 0.49,
       "says": "fewer",
       "mostly": [
        [
         "labeling",
-        0.0381
+        0.0378
        ],
        [
         "staff_training",
-        0.0322
+        0.0291
        ]
       ]
      }
@@ -2557,122 +2557,122 @@
    {
     "chain": "chipotle",
     "name": "Chipotle",
-    "inspections": 2459,
-    "departments": 270,
+    "inspections": 2512,
+    "departments": 275,
     "checks": {
      "low": {
       "cited": 24,
-      "share": 0.0098,
-      "expected": 0.0594,
+      "share": 0.0096,
+      "expected": 0.0584,
       "ratio": 0.16,
       "against_chains": 0.37,
       "says": "fewer"
      },
      "temperature": {
-      "cited": 409,
-      "share": 0.1663,
-      "expected": 0.2613,
+      "cited": 417,
+      "share": 0.166,
+      "expected": 0.2603,
       "ratio": 0.64,
-      "against_chains": 0.85,
+      "against_chains": 0.86,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1183
+        0.117
        ],
        [
         "cooling",
-        0.022
+        0.0219
        ]
       ]
      },
      "contamination": {
-      "cited": 838,
-      "share": 0.3408,
-      "expected": 0.4563,
-      "ratio": 0.75,
+      "cited": 847,
+      "share": 0.3372,
+      "expected": 0.456,
+      "ratio": 0.74,
       "against_chains": 0.87,
       "says": null,
       "mostly": [
        [
         "sanitizing",
-        0.1285
+        0.127
        ],
        [
         "utensil_storage",
-        0.1102
+        0.1095
        ]
       ]
      },
      "hygiene": {
-      "cited": 376,
-      "share": 0.1529,
-      "expected": 0.2683,
-      "ratio": 0.57,
+      "cited": 379,
+      "share": 0.1509,
+      "expected": 0.2677,
+      "ratio": 0.56,
       "against_chains": 0.61,
       "says": "fewer",
       "mostly": [
        [
         "hand_sinks",
-        0.0773
+        0.0764
        ],
        [
         "employee_practices",
-        0.046
+        0.045
        ]
       ]
      },
      "pests": {
       "cited": 193,
-      "share": 0.0785,
-      "expected": 0.1207,
-      "ratio": 0.65,
-      "against_chains": 0.73,
+      "share": 0.0768,
+      "expected": 0.1219,
+      "ratio": 0.63,
+      "against_chains": 0.71,
       "says": "fewer",
       "mostly": [
        [
         "flies",
-        0.0301
+        0.0295
        ],
        [
         "pest_entry",
-        0.0272
+        0.0267
        ]
       ]
      },
      "maintenance": {
-      "cited": 954,
-      "share": 0.388,
-      "expected": 0.4458,
+      "cited": 972,
+      "share": 0.3869,
+      "expected": 0.4465,
       "ratio": 0.87,
       "against_chains": 0.75,
       "says": null,
       "mostly": [
        [
         "floors_walls",
-        0.1419
+        0.1429
        ],
        [
         "nonfood_surfaces",
-        0.1415
+        0.1393
        ]
       ]
      },
      "records": {
-      "cited": 275,
-      "share": 0.1118,
-      "expected": 0.2361,
-      "ratio": 0.47,
-      "against_chains": 0.56,
+      "cited": 282,
+      "share": 0.1123,
+      "expected": 0.2349,
+      "ratio": 0.48,
+      "against_chains": 0.57,
       "says": "fewer",
       "mostly": [
        [
         "staff_training",
-        0.0285
+        0.0307
        ],
        [
-        "certified_manager",
-        0.0272
+        "permits_signs",
+        0.0267
        ]
       ]
      }
@@ -2681,122 +2681,122 @@
    {
     "chain": "culvers",
     "name": "Culver's",
-    "inspections": 515,
-    "departments": 139,
+    "inspections": 527,
+    "departments": 143,
     "checks": {
      "low": {
       "cited": 7,
-      "share": 0.0136,
-      "expected": 0.0586,
-      "ratio": 0.23,
+      "share": 0.0133,
+      "expected": 0.0599,
+      "ratio": 0.22,
       "against_chains": null,
       "says": null
      },
      "temperature": {
-      "cited": 96,
-      "share": 0.1864,
-      "expected": 0.2711,
-      "ratio": 0.69,
-      "against_chains": 0.94,
+      "cited": 98,
+      "share": 0.186,
+      "expected": 0.2732,
+      "ratio": 0.68,
+      "against_chains": 0.93,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1534
+        0.1518
        ],
        [
         "date_marking",
-        0.0136
+        0.0133
        ]
       ]
      },
      "contamination": {
-      "cited": 212,
-      "share": 0.4117,
-      "expected": 0.4723,
+      "cited": 218,
+      "share": 0.4137,
+      "expected": 0.4747,
       "ratio": 0.87,
       "against_chains": 0.97,
       "says": null,
       "mostly": [
        [
         "utensil_storage",
-        0.1534
+        0.1556
        ],
        [
         "sanitizing",
-        0.1456
+        0.1442
        ]
       ]
      },
      "hygiene": {
-      "cited": 102,
-      "share": 0.1981,
-      "expected": 0.2904,
-      "ratio": 0.68,
-      "against_chains": 0.72,
+      "cited": 104,
+      "share": 0.1973,
+      "expected": 0.2939,
+      "ratio": 0.67,
+      "against_chains": 0.71,
       "says": "fewer",
       "mostly": [
        [
         "hand_sinks",
-        0.1184
+        0.1176
        ],
        [
         "employee_practices",
-        0.0485
+        0.0493
        ]
       ]
      },
      "pests": {
-      "cited": 31,
-      "share": 0.0602,
-      "expected": 0.0803,
-      "ratio": 0.75,
+      "cited": 32,
+      "share": 0.0607,
+      "expected": 0.0819,
+      "ratio": 0.74,
       "against_chains": 0.75,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0311
+        0.0342
        ],
        [
         "flies",
-        0.0175
+        0.0171
        ]
       ]
      },
      "maintenance": {
-      "cited": 205,
-      "share": 0.3981,
-      "expected": 0.4265,
+      "cited": 211,
+      "share": 0.4004,
+      "expected": 0.4289,
       "ratio": 0.93,
       "against_chains": 0.77,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.1612
+        0.1575
        ],
        [
         "floors_walls",
-        0.1107
+        0.1139
        ]
       ]
      },
      "records": {
       "cited": 61,
-      "share": 0.1184,
-      "expected": 0.2332,
-      "ratio": 0.51,
-      "against_chains": 0.62,
+      "share": 0.1157,
+      "expected": 0.2372,
+      "ratio": 0.49,
+      "against_chains": 0.6,
       "says": null,
       "mostly": [
        [
         "labeling",
-        0.0544
+        0.0531
        ],
        [
         "certified_manager",
-        0.0233
+        0.0228
        ]
       ]
      }
@@ -2805,122 +2805,122 @@
    {
     "chain": "dairy-queen",
     "name": "Dairy Queen",
-    "inspections": 1604,
-    "departments": 290,
+    "inspections": 1651,
+    "departments": 296,
     "checks": {
      "low": {
-      "cited": 40,
-      "share": 0.0249,
-      "expected": 0.0459,
-      "ratio": 0.54,
-      "against_chains": 1.25,
+      "cited": 43,
+      "share": 0.026,
+      "expected": 0.0467,
+      "ratio": 0.56,
+      "against_chains": 1.28,
       "says": null
      },
      "temperature": {
-      "cited": 349,
-      "share": 0.2176,
-      "expected": 0.2419,
+      "cited": 363,
+      "share": 0.2199,
+      "expected": 0.2438,
       "ratio": 0.9,
       "against_chains": 1.17,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1178
+        0.1187
        ],
        [
         "date_marking",
-        0.0617
+        0.0636
        ]
       ]
      },
      "contamination": {
-      "cited": 681,
-      "share": 0.4246,
-      "expected": 0.4111,
+      "cited": 706,
+      "share": 0.4276,
+      "expected": 0.4143,
       "ratio": 1.03,
-      "against_chains": 1.14,
+      "against_chains": 1.13,
       "says": null,
       "mostly": [
        [
         "sanitizing",
-        0.1434
+        0.1429
        ],
        [
         "food_contact_surfaces",
-        0.1397
+        0.1417
        ]
       ]
      },
      "hygiene": {
-      "cited": 388,
-      "share": 0.2419,
-      "expected": 0.2495,
+      "cited": 402,
+      "share": 0.2435,
+      "expected": 0.252,
       "ratio": 0.97,
       "against_chains": 0.98,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1172
+        0.1211
        ],
        [
         "employee_practices",
-        0.096
+        0.0957
        ]
       ]
      },
      "pests": {
-      "cited": 161,
-      "share": 0.1004,
-      "expected": 0.0807,
-      "ratio": 1.24,
-      "against_chains": 1.28,
+      "cited": 172,
+      "share": 0.1042,
+      "expected": 0.0826,
+      "ratio": 1.26,
+      "against_chains": 1.3,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0486
+        0.0509
        ],
        [
         "flies",
-        0.0305
+        0.0309
        ]
       ]
      },
      "maintenance": {
-      "cited": 810,
-      "share": 0.505,
-      "expected": 0.388,
+      "cited": 842,
+      "share": 0.51,
+      "expected": 0.392,
       "ratio": 1.3,
       "against_chains": 1.07,
       "says": null,
       "mostly": [
        [
         "floors_walls",
-        0.2263
+        0.2265
        ],
        [
         "nonfood_surfaces",
-        0.207
+        0.2102
        ]
       ]
      },
      "records": {
-      "cited": 281,
-      "share": 0.1752,
-      "expected": 0.1926,
-      "ratio": 0.91,
-      "against_chains": 1.09,
+      "cited": 287,
+      "share": 0.1738,
+      "expected": 0.1961,
+      "ratio": 0.89,
+      "against_chains": 1.07,
       "says": null,
       "mostly": [
        [
         "certified_manager",
-        0.0742
+        0.0733
        ],
        [
         "labeling",
-        0.0542
+        0.0527
        ]
       ]
      }
@@ -2929,122 +2929,122 @@
    {
     "chain": "dennys",
     "name": "Denny's",
-    "inspections": 645,
-    "departments": 141,
+    "inspections": 648,
+    "departments": 143,
     "checks": {
      "low": {
-      "cited": 41,
-      "share": 0.0636,
-      "expected": 0.0572,
-      "ratio": 1.11,
+      "cited": 44,
+      "share": 0.0679,
+      "expected": 0.057,
+      "ratio": 1.19,
       "against_chains": null,
       "says": null
      },
      "temperature": {
-      "cited": 211,
-      "share": 0.3271,
-      "expected": 0.2523,
-      "ratio": 1.3,
-      "against_chains": 1.78,
+      "cited": 214,
+      "share": 0.3302,
+      "expected": 0.2529,
+      "ratio": 1.31,
+      "against_chains": 1.8,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.2496
+        0.25
        ],
        [
         "thermometers",
-        0.0388
+        0.0386
        ]
       ]
      },
      "contamination": {
-      "cited": 290,
-      "share": 0.4496,
-      "expected": 0.4404,
-      "ratio": 1.02,
-      "against_chains": 1.24,
+      "cited": 294,
+      "share": 0.4537,
+      "expected": 0.4413,
+      "ratio": 1.03,
+      "against_chains": 1.25,
       "says": null,
       "mostly": [
        [
         "food_contact_surfaces",
-        0.1504
+        0.1528
        ],
        [
         "food_protection",
-        0.1395
+        0.142
        ]
       ]
      },
      "hygiene": {
-      "cited": 183,
-      "share": 0.2837,
-      "expected": 0.2661,
+      "cited": 185,
+      "share": 0.2855,
+      "expected": 0.2673,
       "ratio": 1.07,
-      "against_chains": 1.19,
+      "against_chains": 1.2,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1829
+        0.1867
        ],
        [
         "employee_practices",
-        0.0744
+        0.0725
        ]
       ]
      },
      "pests": {
-      "cited": 98,
-      "share": 0.1519,
-      "expected": 0.1254,
-      "ratio": 1.21,
-      "against_chains": 1.32,
+      "cited": 100,
+      "share": 0.1543,
+      "expected": 0.126,
+      "ratio": 1.22,
+      "against_chains": 1.34,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0713
+        0.0741
        ],
        [
         "other_pests",
-        0.0496
+        0.0494
        ]
       ]
      },
      "maintenance": {
-      "cited": 413,
-      "share": 0.6403,
-      "expected": 0.4393,
+      "cited": 416,
+      "share": 0.642,
+      "expected": 0.4387,
       "ratio": 1.46,
       "against_chains": 1.28,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.3612
+        0.3627
        ],
        [
         "floors_walls",
-        0.355
+        0.3565
        ]
       ]
      },
      "records": {
       "cited": 113,
-      "share": 0.1752,
-      "expected": 0.2458,
+      "share": 0.1744,
+      "expected": 0.2466,
       "ratio": 0.71,
-      "against_chains": 0.83,
+      "against_chains": 0.82,
       "says": null,
       "mostly": [
        [
         "staff_training",
-        0.0558
+        0.054
        ],
        [
         "certified_manager",
-        0.0558
+        0.054
        ]
       ]
      }
@@ -3053,122 +3053,122 @@
    {
     "chain": "dominos",
     "name": "Domino's",
-    "inspections": 3668,
-    "departments": 346,
+    "inspections": 3747,
+    "departments": 355,
     "checks": {
      "low": {
-      "cited": 55,
-      "share": 0.015,
-      "expected": 0.0518,
-      "ratio": 0.29,
-      "against_chains": 0.64,
+      "cited": 54,
+      "share": 0.0144,
+      "expected": 0.0514,
+      "ratio": 0.28,
+      "against_chains": 0.62,
       "says": null
      },
      "temperature": {
-      "cited": 441,
-      "share": 0.1202,
-      "expected": 0.2545,
+      "cited": 452,
+      "share": 0.1206,
+      "expected": 0.2543,
       "ratio": 0.47,
       "against_chains": 0.61,
       "says": "fewer",
       "mostly": [
        [
         "holding_temps",
-        0.0769
+        0.0771
        ],
        [
         "thermometers",
-        0.033
+        0.0328
        ]
       ]
      },
      "contamination": {
-      "cited": 1071,
-      "share": 0.292,
-      "expected": 0.4396,
+      "cited": 1083,
+      "share": 0.289,
+      "expected": 0.4397,
       "ratio": 0.66,
       "against_chains": 0.74,
       "says": "fewer",
       "mostly": [
        [
         "sanitizing",
-        0.1205
+        0.119
        ],
        [
         "utensil_storage",
-        0.0725
+        0.0715
        ]
       ]
      },
      "hygiene": {
-      "cited": 963,
-      "share": 0.2625,
-      "expected": 0.2654,
-      "ratio": 0.99,
+      "cited": 972,
+      "share": 0.2594,
+      "expected": 0.2653,
+      "ratio": 0.98,
       "against_chains": 1.03,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.154
+        0.1524
        ],
        [
         "employee_practices",
-        0.0802
+        0.079
        ]
       ]
      },
      "pests": {
-      "cited": 365,
-      "share": 0.0995,
-      "expected": 0.1069,
+      "cited": 378,
+      "share": 0.1009,
+      "expected": 0.1086,
       "ratio": 0.93,
       "against_chains": 0.99,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0575
+        0.0579
        ],
        [
         "flies",
-        0.0218
+        0.0214
        ]
       ]
      },
      "maintenance": {
-      "cited": 1556,
-      "share": 0.4242,
-      "expected": 0.4312,
+      "cited": 1590,
+      "share": 0.4243,
+      "expected": 0.4321,
       "ratio": 0.98,
       "against_chains": 0.83,
       "says": null,
       "mostly": [
        [
         "floors_walls",
-        0.1543
+        0.1548
        ],
        [
         "nonfood_surfaces",
-        0.126
+        0.1262
        ]
       ]
      },
      "records": {
-      "cited": 1022,
-      "share": 0.2786,
-      "expected": 0.2222,
+      "cited": 1040,
+      "share": 0.2776,
+      "expected": 0.2218,
       "ratio": 1.25,
       "against_chains": 1.52,
       "says": null,
       "mostly": [
        [
         "certified_manager",
-        0.1439
+        0.1414
        ],
        [
         "permits_signs",
-        0.0695
+        0.0691
        ]
       ]
      }
@@ -3177,122 +3177,122 @@
    {
     "chain": "firehouse-subs",
     "name": "Firehouse Subs",
-    "inspections": 809,
-    "departments": 164,
+    "inspections": 813,
+    "departments": 166,
     "checks": {
      "low": {
       "cited": 9,
       "share": 0.0111,
-      "expected": 0.0428,
-      "ratio": 0.26,
+      "expected": 0.0435,
+      "ratio": 0.25,
       "against_chains": null,
       "says": null
      },
      "temperature": {
       "cited": 208,
-      "share": 0.2571,
-      "expected": 0.252,
-      "ratio": 1.02,
-      "against_chains": 1.3,
+      "share": 0.2558,
+      "expected": 0.2535,
+      "ratio": 1.01,
+      "against_chains": 1.28,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1805
+        0.1808
        ],
        [
         "cooling",
-        0.0396
+        0.0394
        ]
       ]
      },
      "contamination": {
-      "cited": 333,
-      "share": 0.4116,
-      "expected": 0.4461,
+      "cited": 335,
+      "share": 0.4121,
+      "expected": 0.4477,
       "ratio": 0.92,
       "against_chains": 0.99,
       "says": null,
       "mostly": [
        [
         "food_contact_surfaces",
-        0.1335
+        0.1328
        ],
        [
         "sanitizing",
-        0.1298
+        0.1304
        ]
       ]
      },
      "hygiene": {
-      "cited": 241,
-      "share": 0.2979,
-      "expected": 0.2736,
+      "cited": 245,
+      "share": 0.3014,
+      "expected": 0.2754,
       "ratio": 1.09,
-      "against_chains": 1.1,
+      "against_chains": 1.11,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1656
+        0.1685
        ],
        [
         "employee_practices",
-        0.136
+        0.1365
        ]
       ]
      },
      "pests": {
-      "cited": 74,
-      "share": 0.0915,
-      "expected": 0.0907,
-      "ratio": 1.01,
-      "against_chains": 1.01,
+      "cited": 76,
+      "share": 0.0935,
+      "expected": 0.0918,
+      "ratio": 1.02,
+      "against_chains": 1.02,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0433
+        0.0443
        ],
        [
         "flies",
-        0.0284
+        0.0283
        ]
       ]
      },
      "maintenance": {
-      "cited": 361,
-      "share": 0.4462,
-      "expected": 0.4222,
+      "cited": 366,
+      "share": 0.4502,
+      "expected": 0.4239,
       "ratio": 1.06,
       "against_chains": 0.88,
       "says": null,
       "mostly": [
        [
         "equipment_repair",
-        0.1879
+        0.1894
        ],
        [
         "nonfood_surfaces",
-        0.1656
+        0.1661
        ]
       ]
      },
      "records": {
-      "cited": 166,
-      "share": 0.2052,
-      "expected": 0.2243,
+      "cited": 167,
+      "share": 0.2054,
+      "expected": 0.2257,
       "ratio": 0.91,
       "against_chains": 1.08,
       "says": null,
       "mostly": [
        [
         "certified_manager",
-        0.0939
+        0.0947
        ],
        [
         "staff_training",
-        0.0593
+        0.059
        ]
       ]
      }
@@ -3301,122 +3301,122 @@
    {
     "chain": "five-guys",
     "name": "Five Guys",
-    "inspections": 866,
-    "departments": 194,
+    "inspections": 898,
+    "departments": 199,
     "checks": {
      "low": {
-      "cited": 3,
-      "share": 0.0035,
-      "expected": 0.0537,
-      "ratio": 0.06,
+      "cited": 4,
+      "share": 0.0045,
+      "expected": 0.0525,
+      "ratio": 0.08,
       "against_chains": null,
       "says": null
      },
      "temperature": {
       "cited": 56,
-      "share": 0.0647,
-      "expected": 0.2532,
-      "ratio": 0.26,
-      "against_chains": 0.34,
+      "share": 0.0624,
+      "expected": 0.2509,
+      "ratio": 0.25,
+      "against_chains": 0.33,
       "says": "fewer",
       "mostly": [
        [
         "holding_temps",
-        0.0485
+        0.0457
        ],
        [
         "cooling",
-        0.0115
+        0.0111
        ]
       ]
      },
      "contamination": {
-      "cited": 117,
-      "share": 0.1351,
-      "expected": 0.433,
+      "cited": 122,
+      "share": 0.1359,
+      "expected": 0.4314,
       "ratio": 0.31,
-      "against_chains": 0.35,
+      "against_chains": 0.36,
       "says": "fewer",
       "mostly": [
        [
         "sanitizing",
-        0.0427
+        0.0445
        ],
        [
         "food_protection",
-        0.0346
+        0.0367
        ]
       ]
      },
      "hygiene": {
-      "cited": 138,
-      "share": 0.1594,
-      "expected": 0.2576,
-      "ratio": 0.62,
+      "cited": 140,
+      "share": 0.1559,
+      "expected": 0.2564,
+      "ratio": 0.61,
       "against_chains": 0.65,
       "says": "fewer",
       "mostly": [
        [
         "hand_sinks",
-        0.0543
+        0.0535
        ],
        [
         "handwashing",
-        0.0485
+        0.0479
        ]
       ]
      },
      "pests": {
-      "cited": 49,
-      "share": 0.0566,
-      "expected": 0.1039,
-      "ratio": 0.54,
-      "against_chains": 0.6,
+      "cited": 50,
+      "share": 0.0557,
+      "expected": 0.1062,
+      "ratio": 0.52,
+      "against_chains": 0.58,
       "says": "fewer",
       "mostly": [
        [
         "pest_entry",
-        0.0323
+        0.0312
        ],
        [
         "other_pests",
-        0.0162
+        0.0156
        ]
       ]
      },
      "maintenance": {
-      "cited": 263,
-      "share": 0.3037,
-      "expected": 0.4169,
-      "ratio": 0.73,
-      "against_chains": 0.62,
+      "cited": 267,
+      "share": 0.2973,
+      "expected": 0.4173,
+      "ratio": 0.71,
+      "against_chains": 0.6,
       "says": "fewer",
       "mostly": [
        [
         "plumbing",
-        0.0947
+        0.0935
        ],
        [
         "floors_walls",
-        0.0855
+        0.0824
        ]
       ]
      },
      "records": {
-      "cited": 159,
-      "share": 0.1836,
-      "expected": 0.2157,
+      "cited": 162,
+      "share": 0.1804,
+      "expected": 0.2127,
       "ratio": 0.85,
-      "against_chains": 1.02,
+      "against_chains": 1.01,
       "says": null,
       "mostly": [
        [
         "staff_training",
-        0.0531
+        0.0546
        ],
        [
         "procedures",
-        0.0473
+        0.0479
        ]
       ]
      }
@@ -3425,122 +3425,122 @@
    {
     "chain": "hardees",
     "name": "Hardee's",
-    "inspections": 887,
-    "departments": 112,
+    "inspections": 890,
+    "departments": 116,
     "checks": {
      "low": {
       "cited": 27,
-      "share": 0.0304,
-      "expected": 0.0313,
+      "share": 0.0303,
+      "expected": 0.0314,
       "ratio": 0.97,
       "against_chains": null,
       "says": null
      },
      "temperature": {
-      "cited": 230,
-      "share": 0.2593,
+      "cited": 229,
+      "share": 0.2573,
       "expected": 0.2574,
-      "ratio": 1.01,
-      "against_chains": 1.19,
+      "ratio": 1.0,
+      "against_chains": 1.18,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1747
+        0.173
        ],
        [
         "thermometers",
-        0.0361
+        0.036
        ]
       ]
      },
      "contamination": {
-      "cited": 408,
-      "share": 0.46,
-      "expected": 0.4358,
+      "cited": 410,
+      "share": 0.4607,
+      "expected": 0.436,
       "ratio": 1.06,
       "against_chains": 1.05,
       "says": null,
       "mostly": [
        [
         "utensil_storage",
-        0.1714
+        0.1708
        ],
        [
         "food_protection",
-        0.1488
+        0.1483
        ]
       ]
      },
      "hygiene": {
-      "cited": 212,
-      "share": 0.239,
-      "expected": 0.2658,
+      "cited": 213,
+      "share": 0.2393,
+      "expected": 0.2662,
       "ratio": 0.9,
       "against_chains": 0.83,
       "says": null,
       "mostly": [
        [
         "employee_practices",
-        0.1206
+        0.1202
        ],
        [
         "hand_sinks",
-        0.0823
+        0.0831
        ]
       ]
      },
      "pests": {
-      "cited": 104,
-      "share": 0.1172,
-      "expected": 0.0763,
+      "cited": 105,
+      "share": 0.118,
+      "expected": 0.0766,
       "ratio": 1.54,
-      "against_chains": 1.47,
+      "against_chains": 1.48,
       "says": null,
       "mostly": [
        [
         "flies",
-        0.0552
+        0.0551
        ],
        [
         "pest_entry",
-        0.0338
+        0.0348
        ]
       ]
      },
      "maintenance": {
-      "cited": 626,
-      "share": 0.7057,
+      "cited": 629,
+      "share": 0.7067,
       "expected": 0.4372,
-      "ratio": 1.61,
+      "ratio": 1.62,
       "against_chains": 1.3,
       "says": "more",
       "mostly": [
        [
         "floors_walls",
-        0.389
+        0.3899
        ],
        [
         "nonfood_surfaces",
-        0.3675
+        0.3685
        ]
       ]
      },
      "records": {
       "cited": 130,
-      "share": 0.1466,
-      "expected": 0.1911,
-      "ratio": 0.77,
+      "share": 0.1461,
+      "expected": 0.1914,
+      "ratio": 0.76,
       "against_chains": 0.91,
       "says": null,
       "mostly": [
        [
         "labeling",
-        0.0507
+        0.0506
        ],
        [
         "certified_manager",
-        0.0428
+        0.0427
        ]
       ]
      }
@@ -3549,122 +3549,122 @@
    {
     "chain": "ihop",
     "name": "IHOP",
-    "inspections": 867,
-    "departments": 189,
+    "inspections": 873,
+    "departments": 191,
     "checks": {
      "low": {
       "cited": 63,
-      "share": 0.0727,
-      "expected": 0.0554,
+      "share": 0.0722,
+      "expected": 0.0552,
       "ratio": 1.31,
-      "against_chains": 3.07,
+      "against_chains": 3.06,
       "says": null
      },
      "temperature": {
-      "cited": 268,
-      "share": 0.3091,
-      "expected": 0.258,
-      "ratio": 1.2,
-      "against_chains": 1.59,
+      "cited": 273,
+      "share": 0.3127,
+      "expected": 0.2577,
+      "ratio": 1.21,
+      "against_chains": 1.61,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.2318
+        0.2325
        ],
        [
         "cooling",
-        0.0438
+        0.0447
        ]
       ]
      },
      "contamination": {
-      "cited": 468,
-      "share": 0.5398,
-      "expected": 0.4465,
-      "ratio": 1.21,
+      "cited": 469,
+      "share": 0.5372,
+      "expected": 0.446,
+      "ratio": 1.2,
       "against_chains": 1.39,
       "says": null,
       "mostly": [
        [
-        "food_contact_surfaces",
-        0.2018
+        "food_protection",
+        0.2005
        ],
        [
-        "food_protection",
-        0.1995
+        "food_contact_surfaces",
+        0.1993
        ]
       ]
      },
      "hygiene": {
       "cited": 259,
-      "share": 0.2987,
-      "expected": 0.2701,
-      "ratio": 1.11,
+      "share": 0.2967,
+      "expected": 0.27,
+      "ratio": 1.1,
       "against_chains": 1.18,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1407
+        0.1397
        ],
        [
         "employee_practices",
-        0.1073
+        0.1065
        ]
       ]
      },
      "pests": {
-      "cited": 125,
-      "share": 0.1442,
-      "expected": 0.1121,
+      "cited": 127,
+      "share": 0.1455,
+      "expected": 0.1127,
       "ratio": 1.29,
-      "against_chains": 1.37,
+      "against_chains": 1.38,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0577
+        0.0573
        ],
        [
         "flies",
-        0.0415
+        0.0412
        ]
       ]
      },
      "maintenance": {
-      "cited": 529,
-      "share": 0.6101,
-      "expected": 0.4227,
-      "ratio": 1.44,
-      "against_chains": 1.24,
+      "cited": 534,
+      "share": 0.6117,
+      "expected": 0.4222,
+      "ratio": 1.45,
+      "against_chains": 1.25,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.3218
+        0.323
        ],
        [
         "floors_walls",
-        0.2884
+        0.2898
        ]
       ]
      },
      "records": {
       "cited": 168,
-      "share": 0.1938,
-      "expected": 0.228,
+      "share": 0.1924,
+      "expected": 0.227,
       "ratio": 0.85,
-      "against_chains": 1.01,
+      "against_chains": 1.0,
       "says": null,
       "mostly": [
        [
         "labeling",
-        0.0577
+        0.0584
        ],
        [
         "certified_manager",
-        0.0484
+        0.047
        ]
       ]
      }
@@ -3673,122 +3673,122 @@
    {
     "chain": "jack-in-the-box",
     "name": "Jack in the Box",
-    "inspections": 1097,
-    "departments": 108,
+    "inspections": 1100,
+    "departments": 111,
     "checks": {
      "low": {
       "cited": 26,
-      "share": 0.0237,
-      "expected": 0.0587,
+      "share": 0.0236,
+      "expected": 0.0586,
       "ratio": 0.4,
       "against_chains": 0.76,
       "says": null
      },
      "temperature": {
       "cited": 155,
-      "share": 0.1413,
-      "expected": 0.2621,
-      "ratio": 0.54,
-      "against_chains": 0.76,
+      "share": 0.1409,
+      "expected": 0.2635,
+      "ratio": 0.53,
+      "against_chains": 0.75,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1012
+        0.1018
        ],
        [
         "date_marking",
-        0.0219
+        0.0209
        ]
       ]
      },
      "contamination": {
-      "cited": 333,
+      "cited": 334,
       "share": 0.3036,
-      "expected": 0.4473,
+      "expected": 0.4494,
       "ratio": 0.68,
       "against_chains": 0.89,
       "says": null,
       "mostly": [
        [
         "food_contact_surfaces",
-        0.1039
+        0.1045
        ],
        [
         "sanitizing",
-        0.0866
+        0.0855
        ]
       ]
      },
      "hygiene": {
       "cited": 204,
-      "share": 0.186,
-      "expected": 0.2649,
-      "ratio": 0.7,
+      "share": 0.1855,
+      "expected": 0.267,
+      "ratio": 0.69,
       "against_chains": 0.83,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1322
+        0.1336
        ],
        [
         "employee_practices",
-        0.041
+        0.0382
        ]
       ]
      },
      "pests": {
       "cited": 177,
-      "share": 0.1613,
-      "expected": 0.1618,
-      "ratio": 1.0,
+      "share": 0.1609,
+      "expected": 0.163,
+      "ratio": 0.99,
       "against_chains": 1.11,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0939
+        0.0945
        ],
        [
         "other_pests",
-        0.0465
+        0.0455
        ]
       ]
      },
      "maintenance": {
-      "cited": 658,
-      "share": 0.5998,
-      "expected": 0.4772,
+      "cited": 662,
+      "share": 0.6018,
+      "expected": 0.4786,
       "ratio": 1.26,
-      "against_chains": 1.17,
+      "against_chains": 1.18,
       "says": null,
       "mostly": [
        [
         "floors_walls",
-        0.3336
+        0.3382
        ],
        [
         "nonfood_surfaces",
-        0.2315
+        0.2364
        ]
       ]
      },
      "records": {
-      "cited": 268,
-      "share": 0.2443,
-      "expected": 0.2663,
+      "cited": 272,
+      "share": 0.2473,
+      "expected": 0.2682,
       "ratio": 0.92,
-      "against_chains": 1.06,
+      "against_chains": 1.08,
       "says": null,
       "mostly": [
        [
         "staff_training",
-        0.0866
+        0.0882
        ],
        [
         "certified_manager",
-        0.0802
+        0.0827
        ]
       ]
      }
@@ -3797,92 +3797,92 @@
    {
     "chain": "jersey-mikes",
     "name": "Jersey Mike's",
-    "inspections": 1903,
-    "departments": 260,
+    "inspections": 1960,
+    "departments": 265,
     "checks": {
      "low": {
       "cited": 32,
-      "share": 0.0168,
-      "expected": 0.048,
+      "share": 0.0163,
+      "expected": 0.047,
       "ratio": 0.35,
-      "against_chains": 0.79,
+      "against_chains": 0.78,
       "says": null
      },
      "temperature": {
-      "cited": 483,
-      "share": 0.2538,
-      "expected": 0.2696,
-      "ratio": 0.94,
-      "against_chains": 1.24,
+      "cited": 500,
+      "share": 0.2551,
+      "expected": 0.2673,
+      "ratio": 0.95,
+      "against_chains": 1.26,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1676
+        0.1653
        ],
        [
-        "cooling",
-        0.0426
+        "thermometers",
+        0.0464
        ]
       ]
      },
      "contamination": {
-      "cited": 806,
-      "share": 0.4235,
-      "expected": 0.4561,
+      "cited": 825,
+      "share": 0.4209,
+      "expected": 0.4545,
       "ratio": 0.93,
       "against_chains": 1.06,
       "says": null,
       "mostly": [
        [
         "sanitizing",
-        0.1634
+        0.1617
        ],
        [
         "food_protection",
-        0.1408
+        0.1418
        ]
       ]
      },
      "hygiene": {
-      "cited": 542,
-      "share": 0.2848,
-      "expected": 0.2725,
+      "cited": 555,
+      "share": 0.2832,
+      "expected": 0.2704,
       "ratio": 1.05,
-      "against_chains": 1.11,
+      "against_chains": 1.12,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.145
+        0.1464
        ],
        [
         "employee_practices",
-        0.1093
+        0.1061
        ]
       ]
      },
      "pests": {
-      "cited": 189,
-      "share": 0.0993,
-      "expected": 0.1111,
+      "cited": 197,
+      "share": 0.1005,
+      "expected": 0.1128,
       "ratio": 0.89,
       "against_chains": 0.97,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0547
+        0.0541
        ],
        [
-        "flies",
-        0.0226
+        "other_pests",
+        0.024
        ]
       ]
      },
      "maintenance": {
-      "cited": 927,
-      "share": 0.4871,
+      "cited": 952,
+      "share": 0.4857,
       "expected": 0.4547,
       "ratio": 1.07,
       "against_chains": 0.92,
@@ -3890,29 +3890,29 @@
       "mostly": [
        [
         "nonfood_surfaces",
-        0.2023
+        0.2036
        ],
        [
         "floors_walls",
-        0.1745
+        0.1765
        ]
       ]
      },
      "records": {
-      "cited": 439,
-      "share": 0.2307,
-      "expected": 0.2271,
-      "ratio": 1.02,
-      "against_chains": 1.24,
+      "cited": 445,
+      "share": 0.227,
+      "expected": 0.2245,
+      "ratio": 1.01,
+      "against_chains": 1.23,
       "says": null,
       "mostly": [
        [
         "labeling",
-        0.0841
+        0.0821
        ],
        [
         "certified_manager",
-        0.0736
+        0.0714
        ]
       ]
      }
@@ -3921,170 +3921,46 @@
    {
     "chain": "jimmy-johns",
     "name": "Jimmy John's",
-    "inspections": 1494,
-    "departments": 249,
+    "inspections": 1532,
+    "departments": 256,
     "checks": {
      "low": {
       "cited": 24,
-      "share": 0.0161,
-      "expected": 0.0581,
-      "ratio": 0.28,
-      "against_chains": 0.6,
+      "share": 0.0157,
+      "expected": 0.0582,
+      "ratio": 0.27,
+      "against_chains": 0.58,
       "says": null
      },
      "temperature": {
-      "cited": 294,
-      "share": 0.1968,
-      "expected": 0.2711,
+      "cited": 305,
+      "share": 0.1991,
+      "expected": 0.2728,
       "ratio": 0.73,
-      "against_chains": 0.95,
+      "against_chains": 0.96,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1145
+        0.1149
        ],
        [
         "cooling",
-        0.0475
+        0.047
        ]
       ]
      },
      "contamination": {
-      "cited": 572,
-      "share": 0.3829,
-      "expected": 0.4513,
+      "cited": 593,
+      "share": 0.3871,
+      "expected": 0.4541,
       "ratio": 0.85,
       "against_chains": 0.96,
       "says": null,
       "mostly": [
        [
         "food_contact_surfaces",
-        0.1419
-       ],
-       [
-        "sanitizing",
-        0.0997
-       ]
-      ]
-     },
-     "hygiene": {
-      "cited": 358,
-      "share": 0.2396,
-      "expected": 0.2767,
-      "ratio": 0.87,
-      "against_chains": 0.9,
-      "says": null,
-      "mostly": [
-       [
-        "employee_practices",
-        0.1017
-       ],
-       [
-        "hand_sinks",
-        0.093
-       ]
-      ]
-     },
-     "pests": {
-      "cited": 96,
-      "share": 0.0643,
-      "expected": 0.0959,
-      "ratio": 0.67,
-      "against_chains": 0.7,
-      "says": "fewer",
-      "mostly": [
-       [
-        "pest_entry",
-        0.0348
-       ],
-       [
-        "other_pests",
-        0.0154
-       ]
-      ]
-     },
-     "maintenance": {
-      "cited": 657,
-      "share": 0.4398,
-      "expected": 0.4269,
-      "ratio": 1.03,
-      "against_chains": 0.88,
-      "says": null,
-      "mostly": [
-       [
-        "equipment_repair",
-        0.1734
-       ],
-       [
-        "floors_walls",
-        0.1486
-       ]
-      ]
-     },
-     "records": {
-      "cited": 382,
-      "share": 0.2557,
-      "expected": 0.2253,
-      "ratio": 1.13,
-      "against_chains": 1.34,
-      "says": null,
-      "mostly": [
-       [
-        "certified_manager",
-        0.1392
-       ],
-       [
-        "staff_training",
-        0.0649
-       ]
-      ]
-     }
-    }
-   },
-   {
-    "chain": "kfc",
-    "name": "KFC",
-    "inspections": 1911,
-    "departments": 287,
-    "checks": {
-     "low": {
-      "cited": 60,
-      "share": 0.0314,
-      "expected": 0.0487,
-      "ratio": 0.64,
-      "against_chains": 1.46,
-      "says": null
-     },
-     "temperature": {
-      "cited": 275,
-      "share": 0.1439,
-      "expected": 0.2469,
-      "ratio": 0.58,
-      "against_chains": 0.75,
-      "says": "fewer",
-      "mostly": [
-       [
-        "holding_temps",
-        0.0984
-       ],
-       [
-        "thermometers",
-        0.0246
-       ]
-      ]
-     },
-     "contamination": {
-      "cited": 742,
-      "share": 0.3883,
-      "expected": 0.4334,
-      "ratio": 0.9,
-      "against_chains": 0.99,
-      "says": null,
-      "mostly": [
-       [
-        "food_contact_surfaces",
-        0.1512
+        0.1449
        ],
        [
         "sanitizing",
@@ -4093,65 +3969,189 @@
       ]
      },
      "hygiene": {
-      "cited": 494,
-      "share": 0.2585,
-      "expected": 0.2593,
-      "ratio": 1.0,
-      "against_chains": 1.03,
+      "cited": 372,
+      "share": 0.2428,
+      "expected": 0.2792,
+      "ratio": 0.87,
+      "against_chains": 0.91,
       "says": null,
       "mostly": [
        [
-        "hand_sinks",
-        0.1538
+        "employee_practices",
+        0.1038
        ],
        [
-        "employee_practices",
-        0.0853
+        "hand_sinks",
+        0.096
        ]
       ]
      },
      "pests": {
-      "cited": 264,
-      "share": 0.1381,
-      "expected": 0.1046,
-      "ratio": 1.32,
+      "cited": 100,
+      "share": 0.0653,
+      "expected": 0.0973,
+      "ratio": 0.67,
+      "against_chains": 0.7,
+      "says": "fewer",
+      "mostly": [
+       [
+        "pest_entry",
+        0.0366
+       ],
+       [
+        "other_pests",
+        0.0163
+       ]
+      ]
+     },
+     "maintenance": {
+      "cited": 677,
+      "share": 0.4419,
+      "expected": 0.4302,
+      "ratio": 1.03,
+      "against_chains": 0.88,
+      "says": null,
+      "mostly": [
+       [
+        "equipment_repair",
+        0.1717
+       ],
+       [
+        "floors_walls",
+        0.1527
+       ]
+      ]
+     },
+     "records": {
+      "cited": 388,
+      "share": 0.2533,
+      "expected": 0.2292,
+      "ratio": 1.11,
+      "against_chains": 1.32,
+      "says": null,
+      "mostly": [
+       [
+        "certified_manager",
+        0.1358
+       ],
+       [
+        "staff_training",
+        0.064
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "chain": "kfc",
+    "name": "KFC",
+    "inspections": 1949,
+    "departments": 291,
+    "checks": {
+     "low": {
+      "cited": 60,
+      "share": 0.0308,
+      "expected": 0.0484,
+      "ratio": 0.64,
+      "against_chains": 1.44,
+      "says": null
+     },
+     "temperature": {
+      "cited": 278,
+      "share": 0.1426,
+      "expected": 0.247,
+      "ratio": 0.58,
+      "against_chains": 0.74,
+      "says": "fewer",
+      "mostly": [
+       [
+        "holding_temps",
+        0.0975
+       ],
+       [
+        "thermometers",
+        0.0246
+       ]
+      ]
+     },
+     "contamination": {
+      "cited": 754,
+      "share": 0.3869,
+      "expected": 0.4338,
+      "ratio": 0.89,
+      "against_chains": 0.99,
+      "says": null,
+      "mostly": [
+       [
+        "food_contact_surfaces",
+        0.1519
+       ],
+       [
+        "sanitizing",
+        0.099
+       ]
+      ]
+     },
+     "hygiene": {
+      "cited": 498,
+      "share": 0.2555,
+      "expected": 0.2598,
+      "ratio": 0.98,
+      "against_chains": 1.02,
+      "says": null,
+      "mostly": [
+       [
+        "hand_sinks",
+        0.1524
+       ],
+       [
+        "employee_practices",
+        0.0836
+       ]
+      ]
+     },
+     "pests": {
+      "cited": 270,
+      "share": 0.1385,
+      "expected": 0.1057,
+      "ratio": 1.31,
       "against_chains": 1.4,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0832
+        0.0836
        ],
        [
         "other_pests",
-        0.0304
+        0.0308
        ]
       ]
      },
      "maintenance": {
-      "cited": 1267,
-      "share": 0.663,
-      "expected": 0.432,
-      "ratio": 1.53,
+      "cited": 1297,
+      "share": 0.6655,
+      "expected": 0.4324,
+      "ratio": 1.54,
       "against_chains": 1.3,
       "says": "more",
       "mostly": [
        [
         "floors_walls",
-        0.415
+        0.4202
        ],
        [
         "nonfood_surfaces",
-        0.3182
+        0.3186
        ]
       ]
      },
      "records": {
-      "cited": 247,
-      "share": 0.1293,
-      "expected": 0.2126,
-      "ratio": 0.61,
-      "against_chains": 0.72,
+      "cited": 257,
+      "share": 0.1319,
+      "expected": 0.2134,
+      "ratio": 0.62,
+      "against_chains": 0.73,
       "says": "fewer",
       "mostly": [
        [
@@ -4160,7 +4160,7 @@
        ],
        [
         "staff_training",
-        0.0356
+        0.0385
        ]
       ]
      }
@@ -4169,46 +4169,46 @@
    {
     "chain": "little-caesars",
     "name": "Little Caesars",
-    "inspections": 2226,
-    "departments": 291,
+    "inspections": 2252,
+    "departments": 298,
     "checks": {
      "low": {
-      "cited": 88,
-      "share": 0.0395,
-      "expected": 0.0477,
+      "cited": 90,
+      "share": 0.04,
+      "expected": 0.0481,
       "ratio": 0.83,
-      "against_chains": 1.86,
+      "against_chains": 1.87,
       "says": null
      },
      "temperature": {
-      "cited": 424,
-      "share": 0.1905,
-      "expected": 0.2478,
+      "cited": 434,
+      "share": 0.1927,
+      "expected": 0.2488,
       "ratio": 0.77,
-      "against_chains": 1.01,
+      "against_chains": 1.02,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1002
+        0.1004
        ],
        [
         "thermometers",
-        0.0638
+        0.0639
        ]
       ]
      },
      "contamination": {
-      "cited": 1080,
-      "share": 0.4852,
-      "expected": 0.4317,
-      "ratio": 1.12,
-      "against_chains": 1.28,
+      "cited": 1099,
+      "share": 0.488,
+      "expected": 0.4324,
+      "ratio": 1.13,
+      "against_chains": 1.29,
       "says": null,
       "mostly": [
        [
         "sanitizing",
-        0.1891
+        0.1887
        ],
        [
         "food_contact_surfaces",
@@ -4217,74 +4217,74 @@
       ]
      },
      "hygiene": {
-      "cited": 881,
-      "share": 0.3958,
-      "expected": 0.26,
+      "cited": 895,
+      "share": 0.3974,
+      "expected": 0.2612,
       "ratio": 1.52,
       "against_chains": 1.62,
       "says": "more",
       "mostly": [
        [
         "hand_sinks",
-        0.2246
+        0.226
        ],
        [
         "employee_practices",
-        0.1797
+        0.1794
        ]
       ]
      },
      "pests": {
-      "cited": 339,
-      "share": 0.1523,
-      "expected": 0.1049,
-      "ratio": 1.45,
-      "against_chains": 1.56,
+      "cited": 338,
+      "share": 0.1501,
+      "expected": 0.1061,
+      "ratio": 1.42,
+      "against_chains": 1.53,
       "says": "more",
       "mostly": [
        [
         "pest_entry",
-        0.0836
+        0.0821
        ],
        [
         "other_pests",
-        0.0391
+        0.0382
        ]
       ]
      },
      "maintenance": {
-      "cited": 1380,
-      "share": 0.6199,
-      "expected": 0.4287,
+      "cited": 1401,
+      "share": 0.6221,
+      "expected": 0.4295,
       "ratio": 1.45,
       "against_chains": 1.25,
       "says": null,
       "mostly": [
        [
         "floors_walls",
-        0.3172
+        0.3184
        ],
        [
         "nonfood_surfaces",
-        0.2898
+        0.2913
        ]
       ]
      },
      "records": {
-      "cited": 815,
-      "share": 0.3661,
-      "expected": 0.2192,
+      "cited": 827,
+      "share": 0.3672,
+      "expected": 0.2199,
       "ratio": 1.67,
       "against_chains": 2.01,
       "says": "more",
       "mostly": [
        [
         "certified_manager",
-        0.1635
+        0.1625
        ],
        [
         "labeling",
-        0.1074
+        0.1092
        ]
       ]
      }
@@ -4293,46 +4293,46 @@
    {
     "chain": "marcos-pizza",
     "name": "Marco's Pizza",
-    "inspections": 757,
-    "departments": 142,
+    "inspections": 765,
+    "departments": 146,
     "checks": {
      "low": {
-      "cited": 11,
-      "share": 0.0145,
-      "expected": 0.0483,
-      "ratio": 0.3,
+      "cited": 12,
+      "share": 0.0157,
+      "expected": 0.0489,
+      "ratio": 0.32,
       "against_chains": null,
       "says": null
      },
      "temperature": {
-      "cited": 155,
-      "share": 0.2048,
-      "expected": 0.2577,
+      "cited": 157,
+      "share": 0.2052,
+      "expected": 0.2586,
       "ratio": 0.79,
       "against_chains": 1.03,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1215
+        0.1203
        ],
        [
         "date_marking",
-        0.0634
+        0.0641
        ]
       ]
      },
      "contamination": {
-      "cited": 312,
-      "share": 0.4122,
-      "expected": 0.4571,
+      "cited": 314,
+      "share": 0.4105,
+      "expected": 0.4581,
       "ratio": 0.9,
       "against_chains": 0.98,
       "says": null,
       "mostly": [
        [
         "food_contact_surfaces",
-        0.1374
+        0.1373
        ],
        [
         "utensil_storage",
@@ -4341,74 +4341,74 @@
       ]
      },
      "hygiene": {
-      "cited": 269,
-      "share": 0.3554,
-      "expected": 0.29,
+      "cited": 274,
+      "share": 0.3582,
+      "expected": 0.2916,
       "ratio": 1.23,
-      "against_chains": 1.26,
+      "against_chains": 1.27,
       "says": null,
       "mostly": [
        [
         "employee_practices",
-        0.1757
+        0.1778
        ],
        [
         "hand_sinks",
-        0.148
+        0.1477
        ]
       ]
      },
      "pests": {
       "cited": 97,
-      "share": 0.1281,
-      "expected": 0.0962,
-      "ratio": 1.33,
-      "against_chains": 1.33,
+      "share": 0.1268,
+      "expected": 0.0969,
+      "ratio": 1.31,
+      "against_chains": 1.3,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0859
+        0.085
        ],
        [
         "other_pests",
-        0.0264
+        0.0261
        ]
       ]
      },
      "maintenance": {
-      "cited": 374,
+      "cited": 378,
       "share": 0.4941,
-      "expected": 0.431,
-      "ratio": 1.15,
-      "against_chains": 0.97,
+      "expected": 0.4327,
+      "ratio": 1.14,
+      "against_chains": 0.96,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.2061
+        0.2065
        ],
        [
         "equipment_repair",
-        0.1876
+        0.1856
        ]
       ]
      },
      "records": {
-      "cited": 260,
-      "share": 0.3435,
-      "expected": 0.244,
-      "ratio": 1.41,
+      "cited": 263,
+      "share": 0.3438,
+      "expected": 0.2447,
+      "ratio": 1.4,
       "against_chains": 1.63,
       "says": "more",
       "mostly": [
        [
         "certified_manager",
-        0.1506
+        0.1503
        ],
        [
         "labeling",
-        0.107
+        0.1085
        ]
       ]
      }
@@ -4417,28 +4417,28 @@
    {
     "chain": "mcdonalds",
     "name": "McDonald's",
-    "inspections": 6874,
-    "departments": 367,
+    "inspections": 6982,
+    "departments": 373,
     "checks": {
      "low": {
       "cited": 100,
-      "share": 0.0145,
-      "expected": 0.0521,
+      "share": 0.0143,
+      "expected": 0.0519,
       "ratio": 0.28,
       "against_chains": 0.61,
       "says": "fewer"
      },
      "temperature": {
-      "cited": 884,
-      "share": 0.1286,
-      "expected": 0.2526,
+      "cited": 895,
+      "share": 0.1282,
+      "expected": 0.2531,
       "ratio": 0.51,
-      "against_chains": 0.66,
+      "against_chains": 0.65,
       "says": "fewer",
       "mostly": [
        [
         "holding_temps",
-        0.0883
+        0.0881
        ],
        [
         "thermometers",
@@ -4447,92 +4447,92 @@
       ]
      },
      "contamination": {
-      "cited": 2389,
-      "share": 0.3475,
-      "expected": 0.4407,
-      "ratio": 0.79,
-      "against_chains": 0.89,
+      "cited": 2414,
+      "share": 0.3457,
+      "expected": 0.4409,
+      "ratio": 0.78,
+      "against_chains": 0.88,
       "says": null,
       "mostly": [
        [
         "sanitizing",
-        0.1218
+        0.1207
        ],
        [
         "food_contact_surfaces",
-        0.1027
+        0.1031
        ]
       ]
      },
      "hygiene": {
-      "cited": 1647,
-      "share": 0.2396,
-      "expected": 0.2629,
+      "cited": 1671,
+      "share": 0.2393,
+      "expected": 0.2639,
       "ratio": 0.91,
       "against_chains": 0.95,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1347
+        0.1355
        ],
        [
         "employee_practices",
-        0.0826
+        0.0819
        ]
       ]
      },
      "pests": {
-      "cited": 562,
-      "share": 0.0818,
-      "expected": 0.1097,
-      "ratio": 0.75,
+      "cited": 573,
+      "share": 0.0821,
+      "expected": 0.111,
+      "ratio": 0.74,
       "against_chains": 0.79,
       "says": null,
       "mostly": [
        [
-        "flies",
-        0.031
+        "pest_entry",
+        0.0312
        ],
        [
-        "pest_entry",
-        0.0304
+        "flies",
+        0.0305
        ]
       ]
      },
      "maintenance": {
-      "cited": 3395,
-      "share": 0.4939,
-      "expected": 0.4364,
+      "cited": 3454,
+      "share": 0.4947,
+      "expected": 0.4367,
       "ratio": 1.13,
       "against_chains": 0.96,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.2219
+        0.2223
        ],
        [
         "equipment_repair",
-        0.1877
+        0.1865
        ]
       ]
      },
      "records": {
-      "cited": 563,
-      "share": 0.0819,
-      "expected": 0.2218,
+      "cited": 581,
+      "share": 0.0832,
+      "expected": 0.2224,
       "ratio": 0.37,
-      "against_chains": 0.42,
+      "against_chains": 0.43,
       "says": "fewer",
       "mostly": [
        [
         "permits_signs",
-        0.0239
+        0.0243
        ],
        [
         "procedures",
-        0.0224
+        0.0226
        ]
       ]
      }
@@ -4541,122 +4541,122 @@
    {
     "chain": "olive-garden",
     "name": "Olive Garden",
-    "inspections": 591,
-    "departments": 192,
+    "inspections": 595,
+    "departments": 194,
     "checks": {
      "low": {
       "cited": 15,
-      "share": 0.0254,
-      "expected": 0.0509,
-      "ratio": 0.5,
+      "share": 0.0252,
+      "expected": 0.051,
+      "ratio": 0.49,
       "against_chains": null,
       "says": null
      },
      "temperature": {
-      "cited": 173,
-      "share": 0.2927,
-      "expected": 0.2535,
-      "ratio": 1.15,
-      "against_chains": 1.5,
+      "cited": 177,
+      "share": 0.2975,
+      "expected": 0.2539,
+      "ratio": 1.17,
+      "against_chains": 1.52,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.203
+        0.2034
        ],
        [
-        "date_marking",
-        0.0389
+        "thermometers",
+        0.042
        ]
       ]
      },
      "contamination": {
-      "cited": 258,
-      "share": 0.4365,
-      "expected": 0.437,
-      "ratio": 1.0,
-      "against_chains": 1.12,
-      "says": null,
-      "mostly": [
-       [
-        "utensil_storage",
-        0.1963
-       ],
-       [
-        "sanitizing",
-        0.1607
-       ]
-      ]
-     },
-     "hygiene": {
-      "cited": 173,
-      "share": 0.2927,
-      "expected": 0.2662,
-      "ratio": 1.1,
+      "cited": 263,
+      "share": 0.442,
+      "expected": 0.4377,
+      "ratio": 1.01,
       "against_chains": 1.14,
       "says": null,
       "mostly": [
        [
+        "utensil_storage",
+        0.1983
+       ],
+       [
+        "sanitizing",
+        0.1613
+       ]
+      ]
+     },
+     "hygiene": {
+      "cited": 175,
+      "share": 0.2941,
+      "expected": 0.2667,
+      "ratio": 1.1,
+      "against_chains": 1.15,
+      "says": null,
+      "mostly": [
+       [
         "hand_sinks",
-        0.1354
+        0.1361
        ],
        [
         "employee_practices",
-        0.1218
+        0.1227
        ]
       ]
      },
      "pests": {
-      "cited": 40,
-      "share": 0.0677,
-      "expected": 0.0987,
+      "cited": 41,
+      "share": 0.0689,
+      "expected": 0.1001,
       "ratio": 0.69,
       "against_chains": 0.7,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0305
+        0.0319
        ],
        [
         "other_pests",
-        0.022
+        0.0218
        ]
       ]
      },
      "maintenance": {
-      "cited": 284,
-      "share": 0.4805,
-      "expected": 0.4154,
+      "cited": 287,
+      "share": 0.4824,
+      "expected": 0.4166,
       "ratio": 1.16,
       "against_chains": 0.97,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.2403
+        0.242
        ],
        [
         "equipment_repair",
-        0.2098
+        0.2084
        ]
       ]
      },
      "records": {
-      "cited": 108,
-      "share": 0.1827,
-      "expected": 0.2199,
+      "cited": 109,
+      "share": 0.1832,
+      "expected": 0.2201,
       "ratio": 0.83,
       "against_chains": 0.96,
       "says": null,
       "mostly": [
        [
         "procedures",
-        0.0829
+        0.0824
        ],
        [
         "labeling",
-        0.066
+        0.0672
        ]
       ]
      }
@@ -4665,122 +4665,122 @@
    {
     "chain": "panda-express",
     "name": "Panda Express",
-    "inspections": 1389,
-    "departments": 227,
+    "inspections": 1404,
+    "departments": 231,
     "checks": {
      "low": {
-      "cited": 12,
-      "share": 0.0086,
-      "expected": 0.0537,
-      "ratio": 0.16,
-      "against_chains": 0.34,
+      "cited": 11,
+      "share": 0.0078,
+      "expected": 0.0542,
+      "ratio": 0.14,
+      "against_chains": 0.31,
       "says": "fewer"
      },
      "temperature": {
-      "cited": 215,
-      "share": 0.1548,
-      "expected": 0.2593,
-      "ratio": 0.6,
-      "against_chains": 0.8,
+      "cited": 217,
+      "share": 0.1546,
+      "expected": 0.2607,
+      "ratio": 0.59,
+      "against_chains": 0.79,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.121
+        0.1211
        ],
        [
         "thermometers",
-        0.0158
+        0.0157
        ]
       ]
      },
      "contamination": {
-      "cited": 394,
-      "share": 0.2837,
-      "expected": 0.4503,
+      "cited": 398,
+      "share": 0.2835,
+      "expected": 0.4528,
       "ratio": 0.63,
-      "against_chains": 0.75,
+      "against_chains": 0.74,
       "says": "fewer",
       "mostly": [
        [
         "sanitizing",
-        0.1051
+        0.1068
        ],
        [
         "food_contact_surfaces",
-        0.0878
+        0.0869
        ]
       ]
      },
      "hygiene": {
-      "cited": 204,
-      "share": 0.1469,
-      "expected": 0.2682,
-      "ratio": 0.55,
-      "against_chains": 0.61,
+      "cited": 212,
+      "share": 0.151,
+      "expected": 0.2707,
+      "ratio": 0.56,
+      "against_chains": 0.62,
       "says": "fewer",
       "mostly": [
        [
         "hand_sinks",
-        0.0648
+        0.067
        ],
        [
         "employee_illness",
-        0.0374
+        0.0385
        ]
       ]
      },
      "pests": {
-      "cited": 71,
-      "share": 0.0511,
-      "expected": 0.1264,
-      "ratio": 0.4,
-      "against_chains": 0.44,
+      "cited": 74,
+      "share": 0.0527,
+      "expected": 0.1278,
+      "ratio": 0.41,
+      "against_chains": 0.45,
       "says": "fewer",
       "mostly": [
        [
         "pest_entry",
-        0.0252
+        0.0264
        ],
        [
         "other_pests",
-        0.018
+        0.0185
        ]
       ]
      },
      "maintenance": {
-      "cited": 484,
-      "share": 0.3485,
-      "expected": 0.4431,
-      "ratio": 0.79,
+      "cited": 489,
+      "share": 0.3483,
+      "expected": 0.4453,
+      "ratio": 0.78,
       "against_chains": 0.69,
       "says": null,
       "mostly": [
        [
         "equipment_repair",
-        0.1296
+        0.1289
        ],
        [
         "nonfood_surfaces",
-        0.1181
+        0.1182
        ]
       ]
      },
      "records": {
-      "cited": 289,
-      "share": 0.2081,
-      "expected": 0.2393,
+      "cited": 296,
+      "share": 0.2108,
+      "expected": 0.2412,
       "ratio": 0.87,
-      "against_chains": 1.03,
+      "against_chains": 1.05,
       "says": null,
       "mostly": [
        [
         "permits_signs",
-        0.0958
+        0.0976
        ],
        [
         "certified_manager",
-        0.0648
+        0.0655
        ]
       ]
      }
@@ -4789,122 +4789,122 @@
    {
     "chain": "panera-bread",
     "name": "Panera Bread",
-    "inspections": 1231,
-    "departments": 220,
+    "inspections": 1273,
+    "departments": 225,
     "checks": {
      "low": {
-      "cited": 20,
-      "share": 0.0162,
-      "expected": 0.0541,
-      "ratio": 0.3,
-      "against_chains": 0.71,
+      "cited": 19,
+      "share": 0.0149,
+      "expected": 0.0534,
+      "ratio": 0.28,
+      "against_chains": 0.66,
       "says": null
      },
      "temperature": {
-      "cited": 269,
-      "share": 0.2185,
-      "expected": 0.2617,
+      "cited": 276,
+      "share": 0.2168,
+      "expected": 0.2597,
       "ratio": 0.83,
       "against_chains": 1.11,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1446
+        0.1414
        ],
        [
-        "date_marking",
-        0.0309
+        "thermometers",
+        0.033
        ]
       ]
      },
      "contamination": {
-      "cited": 560,
-      "share": 0.4549,
-      "expected": 0.4473,
-      "ratio": 1.02,
+      "cited": 573,
+      "share": 0.4501,
+      "expected": 0.4458,
+      "ratio": 1.01,
       "against_chains": 1.16,
       "says": null,
       "mostly": [
        [
         "sanitizing",
-        0.1657
+        0.1603
        ],
        [
         "food_contact_surfaces",
-        0.1454
+        0.1461
        ]
       ]
      },
      "hygiene": {
-      "cited": 309,
-      "share": 0.251,
-      "expected": 0.2656,
-      "ratio": 0.94,
+      "cited": 315,
+      "share": 0.2474,
+      "expected": 0.2648,
+      "ratio": 0.93,
       "against_chains": 1.0,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1365
+        0.1343
        ],
        [
         "employee_practices",
-        0.1007
+        0.0974
        ]
       ]
      },
      "pests": {
-      "cited": 123,
-      "share": 0.0999,
-      "expected": 0.1078,
-      "ratio": 0.93,
-      "against_chains": 1.03,
+      "cited": 125,
+      "share": 0.0982,
+      "expected": 0.1097,
+      "ratio": 0.89,
+      "against_chains": 1.0,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0341
+        0.0353
        ],
        [
         "flies",
-        0.0333
+        0.0322
        ]
       ]
      },
      "maintenance": {
-      "cited": 634,
-      "share": 0.515,
-      "expected": 0.4354,
-      "ratio": 1.18,
-      "against_chains": 1.01,
+      "cited": 661,
+      "share": 0.5192,
+      "expected": 0.4351,
+      "ratio": 1.19,
+      "against_chains": 1.02,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.2445
+        0.2467
        ],
        [
         "floors_walls",
-        0.2348
+        0.2341
        ]
       ]
      },
      "records": {
-      "cited": 173,
-      "share": 0.1405,
-      "expected": 0.2208,
-      "ratio": 0.64,
-      "against_chains": 0.76,
+      "cited": 183,
+      "share": 0.1438,
+      "expected": 0.219,
+      "ratio": 0.66,
+      "against_chains": 0.78,
       "says": "fewer",
       "mostly": [
        [
         "procedures",
-        0.039
+        0.0377
        ],
        [
         "labeling",
-        0.0357
+        0.0346
        ]
       ]
      }
@@ -4913,122 +4913,122 @@
    {
     "chain": "papa-johns",
     "name": "Papa Johns",
-    "inspections": 1807,
-    "departments": 255,
+    "inspections": 1831,
+    "departments": 261,
     "checks": {
      "low": {
-      "cited": 36,
-      "share": 0.0199,
-      "expected": 0.0504,
-      "ratio": 0.39,
-      "against_chains": 0.9,
+      "cited": 38,
+      "share": 0.0208,
+      "expected": 0.0506,
+      "ratio": 0.41,
+      "against_chains": 0.94,
       "says": null
      },
      "temperature": {
-      "cited": 199,
-      "share": 0.1101,
+      "cited": 204,
+      "share": 0.1114,
       "expected": 0.2524,
       "ratio": 0.44,
-      "against_chains": 0.55,
+      "against_chains": 0.56,
       "says": "fewer",
       "mostly": [
        [
         "holding_temps",
-        0.0576
+        0.0579
        ],
        [
         "thermometers",
-        0.0288
+        0.0295
        ]
       ]
      },
      "contamination": {
-      "cited": 678,
-      "share": 0.3752,
-      "expected": 0.4416,
+      "cited": 686,
+      "share": 0.3747,
+      "expected": 0.4411,
       "ratio": 0.85,
       "against_chains": 0.92,
       "says": null,
       "mostly": [
        [
         "utensil_storage",
-        0.1467
+        0.1464
        ],
        [
         "sanitizing",
-        0.1229
+        0.1212
        ]
       ]
      },
      "hygiene": {
-      "cited": 549,
-      "share": 0.3038,
-      "expected": 0.2683,
-      "ratio": 1.13,
-      "against_chains": 1.15,
+      "cited": 559,
+      "share": 0.3053,
+      "expected": 0.2688,
+      "ratio": 1.14,
+      "against_chains": 1.16,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1688
+        0.1715
        ],
        [
         "employee_practices",
-        0.0985
+        0.0967
        ]
       ]
      },
      "pests": {
-      "cited": 214,
-      "share": 0.1184,
-      "expected": 0.1011,
-      "ratio": 1.17,
-      "against_chains": 1.24,
+      "cited": 220,
+      "share": 0.1202,
+      "expected": 0.1021,
+      "ratio": 1.18,
+      "against_chains": 1.25,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0703
+        0.0715
        ],
        [
         "flies",
-        0.0271
+        0.0273
        ]
       ]
      },
      "maintenance": {
-      "cited": 888,
-      "share": 0.4914,
-      "expected": 0.4337,
-      "ratio": 1.13,
+      "cited": 901,
+      "share": 0.4921,
+      "expected": 0.4334,
+      "ratio": 1.14,
       "against_chains": 0.95,
       "says": null,
       "mostly": [
        [
         "floors_walls",
-        0.1771
+        0.1764
        ],
        [
         "nonfood_surfaces",
-        0.155
+        0.1535
        ]
       ]
      },
      "records": {
-      "cited": 569,
-      "share": 0.3149,
-      "expected": 0.2215,
+      "cited": 572,
+      "share": 0.3124,
+      "expected": 0.2206,
       "ratio": 1.42,
-      "against_chains": 1.71,
+      "against_chains": 1.7,
       "says": "more",
       "mostly": [
        [
         "certified_manager",
-        0.1555
+        0.1518
        ],
        [
         "permits_signs",
-        0.073
+        0.0715
        ]
       ]
      }
@@ -5037,122 +5037,122 @@
    {
     "chain": "pizza-hut",
     "name": "Pizza Hut",
-    "inspections": 2567,
-    "departments": 306,
+    "inspections": 2618,
+    "departments": 313,
     "checks": {
      "low": {
       "cited": 27,
-      "share": 0.0105,
-      "expected": 0.0473,
+      "share": 0.0103,
+      "expected": 0.0476,
       "ratio": 0.22,
-      "against_chains": 0.49,
+      "against_chains": 0.47,
       "says": "fewer"
      },
      "temperature": {
-      "cited": 212,
-      "share": 0.0826,
-      "expected": 0.2486,
-      "ratio": 0.33,
-      "against_chains": 0.42,
+      "cited": 221,
+      "share": 0.0844,
+      "expected": 0.2504,
+      "ratio": 0.34,
+      "against_chains": 0.43,
       "says": "fewer",
       "mostly": [
        [
         "holding_temps",
-        0.0429
+        0.0451
        ],
        [
         "date_marking",
-        0.0238
+        0.0233
        ]
       ]
      },
      "contamination": {
-      "cited": 910,
-      "share": 0.3545,
-      "expected": 0.429,
+      "cited": 939,
+      "share": 0.3587,
+      "expected": 0.4311,
       "ratio": 0.83,
       "against_chains": 0.91,
       "says": null,
       "mostly": [
        [
         "sanitizing",
-        0.1496
+        0.1539
        ],
        [
         "food_contact_surfaces",
-        0.0947
+        0.1012
        ]
       ]
      },
      "hygiene": {
-      "cited": 497,
-      "share": 0.1936,
-      "expected": 0.2626,
-      "ratio": 0.74,
-      "against_chains": 0.75,
+      "cited": 505,
+      "share": 0.1929,
+      "expected": 0.2643,
+      "ratio": 0.73,
+      "against_chains": 0.74,
       "says": "fewer",
       "mostly": [
        [
         "hand_sinks",
-        0.1021
+        0.1008
        ],
        [
         "employee_practices",
-        0.0631
+        0.0626
        ]
       ]
      },
      "pests": {
-      "cited": 217,
-      "share": 0.0845,
-      "expected": 0.1013,
+      "cited": 223,
+      "share": 0.0852,
+      "expected": 0.1027,
       "ratio": 0.83,
       "against_chains": 0.85,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0553
+        0.0561
        ],
        [
         "other_pests",
-        0.0152
+        0.0153
        ]
       ]
      },
      "maintenance": {
-      "cited": 1489,
-      "share": 0.5801,
-      "expected": 0.4211,
-      "ratio": 1.38,
+      "cited": 1523,
+      "share": 0.5817,
+      "expected": 0.4232,
+      "ratio": 1.37,
       "against_chains": 1.16,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.344
+        0.3407
        ],
        [
         "floors_walls",
-        0.3004
+        0.3052
        ]
       ]
      },
      "records": {
-      "cited": 349,
-      "share": 0.136,
-      "expected": 0.217,
+      "cited": 362,
+      "share": 0.1383,
+      "expected": 0.2199,
       "ratio": 0.63,
-      "against_chains": 0.73,
+      "against_chains": 0.74,
       "says": "fewer",
       "mostly": [
        [
         "certified_manager",
-        0.0514
+        0.0519
        ],
        [
         "permits_signs",
-        0.0436
+        0.0435
        ]
       ]
      }
@@ -5161,122 +5161,122 @@
    {
     "chain": "popeyes",
     "name": "Popeyes",
-    "inspections": 1777,
-    "departments": 210,
+    "inspections": 1801,
+    "departments": 214,
     "checks": {
      "low": {
-      "cited": 78,
-      "share": 0.0439,
-      "expected": 0.061,
-      "ratio": 0.72,
-      "against_chains": 1.68,
+      "cited": 77,
+      "share": 0.0428,
+      "expected": 0.06,
+      "ratio": 0.71,
+      "against_chains": 1.66,
       "says": null
      },
      "temperature": {
-      "cited": 440,
-      "share": 0.2476,
-      "expected": 0.2465,
+      "cited": 444,
+      "share": 0.2465,
+      "expected": 0.246,
       "ratio": 1.0,
-      "against_chains": 1.36,
+      "against_chains": 1.35,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1632
+        0.1649
        ],
        [
         "cooling",
-        0.0326
+        0.0311
        ]
       ]
      },
      "contamination": {
-      "cited": 717,
-      "share": 0.4035,
-      "expected": 0.4535,
+      "cited": 725,
+      "share": 0.4026,
+      "expected": 0.4519,
       "ratio": 0.89,
       "against_chains": 1.03,
       "says": null,
       "mostly": [
        [
         "food_contact_surfaces",
-        0.1503
+        0.1494
        ],
        [
         "utensil_storage",
-        0.1452
+        0.1466
        ]
       ]
      },
      "hygiene": {
-      "cited": 552,
-      "share": 0.3106,
-      "expected": 0.2715,
+      "cited": 556,
+      "share": 0.3087,
+      "expected": 0.2712,
       "ratio": 1.14,
       "against_chains": 1.22,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1756
+        0.1749
        ],
        [
         "employee_practices",
-        0.1221
+        0.1216
        ]
       ]
      },
      "pests": {
-      "cited": 297,
-      "share": 0.1671,
-      "expected": 0.1174,
-      "ratio": 1.42,
-      "against_chains": 1.6,
+      "cited": 296,
+      "share": 0.1644,
+      "expected": 0.1188,
+      "ratio": 1.38,
+      "against_chains": 1.56,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0754
+        0.0744
        ],
        [
         "flies",
-        0.0568
+        0.0539
        ]
       ]
      },
      "maintenance": {
-      "cited": 1062,
-      "share": 0.5976,
-      "expected": 0.4461,
+      "cited": 1073,
+      "share": 0.5958,
+      "expected": 0.4454,
       "ratio": 1.34,
       "against_chains": 1.16,
       "says": null,
       "mostly": [
        [
         "floors_walls",
-        0.3168
+        0.3159
        ],
        [
         "nonfood_surfaces",
-        0.2847
+        0.2843
        ]
       ]
      },
      "records": {
-      "cited": 364,
-      "share": 0.2048,
-      "expected": 0.2397,
-      "ratio": 0.85,
+      "cited": 368,
+      "share": 0.2043,
+      "expected": 0.238,
+      "ratio": 0.86,
       "against_chains": 1.0,
       "says": null,
       "mostly": [
        [
         "certified_manager",
-        0.076
+        0.0744
        ],
        [
         "permits_signs",
-        0.0642
+        0.0633
        ]
       ]
      }
@@ -5285,122 +5285,122 @@
    {
     "chain": "raising-canes",
     "name": "Raising Cane's",
-    "inspections": 568,
-    "departments": 146,
+    "inspections": 574,
+    "departments": 148,
     "checks": {
      "low": {
       "cited": 4,
       "share": 0.007,
-      "expected": 0.0553,
+      "expected": 0.0556,
       "ratio": 0.13,
       "against_chains": null,
       "says": null
      },
      "temperature": {
-      "cited": 63,
-      "share": 0.1109,
-      "expected": 0.2487,
+      "cited": 65,
+      "share": 0.1132,
+      "expected": 0.2514,
       "ratio": 0.45,
       "against_chains": 0.6,
       "says": "fewer",
       "mostly": [
        [
         "holding_temps",
-        0.0845
+        0.0871
        ],
        [
         "cooling",
-        0.0158
+        0.0157
        ]
       ]
      },
      "contamination": {
-      "cited": 173,
-      "share": 0.3046,
-      "expected": 0.4515,
+      "cited": 175,
+      "share": 0.3049,
+      "expected": 0.4537,
       "ratio": 0.67,
-      "against_chains": 0.79,
+      "against_chains": 0.78,
       "says": null,
       "mostly": [
        [
         "sanitizing",
-        0.0986
+        0.0941
        ],
        [
         "utensil_storage",
-        0.0845
+        0.0854
        ]
       ]
      },
      "hygiene": {
-      "cited": 137,
-      "share": 0.2412,
-      "expected": 0.2688,
+      "cited": 140,
+      "share": 0.2439,
+      "expected": 0.271,
       "ratio": 0.9,
-      "against_chains": 0.96,
+      "against_chains": 0.97,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.162
+        0.1638
        ],
        [
         "handwashing",
-        0.0546
+        0.0557
        ]
       ]
      },
      "pests": {
-      "cited": 40,
-      "share": 0.0704,
-      "expected": 0.1258,
+      "cited": 41,
+      "share": 0.0714,
+      "expected": 0.1281,
       "ratio": 0.56,
-      "against_chains": 0.61,
+      "against_chains": 0.6,
       "says": "fewer",
       "mostly": [
        [
         "pest_entry",
-        0.044
+        0.0436
        ],
        [
         "flies",
-        0.0194
+        0.0192
        ]
       ]
      },
      "maintenance": {
       "cited": 198,
-      "share": 0.3486,
-      "expected": 0.4735,
-      "ratio": 0.74,
-      "against_chains": 0.64,
+      "share": 0.3449,
+      "expected": 0.4754,
+      "ratio": 0.73,
+      "against_chains": 0.63,
       "says": "fewer",
       "mostly": [
        [
         "floors_walls",
-        0.1144
+        0.115
        ],
        [
-        "nonfood_surfaces",
-        0.1127
+        "plumbing",
+        0.1132
        ]
       ]
      },
      "records": {
-      "cited": 94,
+      "cited": 95,
       "share": 0.1655,
-      "expected": 0.2434,
-      "ratio": 0.68,
+      "expected": 0.2456,
+      "ratio": 0.67,
       "against_chains": 0.77,
       "says": null,
       "mostly": [
        [
         "permits_signs",
-        0.0581
+        0.0575
        ],
        [
         "certified_manager",
-        0.0546
+        0.054
        ]
       ]
      }
@@ -5409,122 +5409,122 @@
    {
     "chain": "smoothie-king",
     "name": "Smoothie King",
-    "inspections": 593,
-    "departments": 110,
+    "inspections": 613,
+    "departments": 114,
     "checks": {
      "low": {
       "cited": 10,
-      "share": 0.0169,
-      "expected": 0.044,
-      "ratio": 0.38,
+      "share": 0.0163,
+      "expected": 0.0451,
+      "ratio": 0.36,
       "against_chains": null,
       "says": null
      },
      "temperature": {
-      "cited": 108,
-      "share": 0.1821,
-      "expected": 0.2502,
-      "ratio": 0.73,
-      "against_chains": 0.94,
+      "cited": 114,
+      "share": 0.186,
+      "expected": 0.2513,
+      "ratio": 0.74,
+      "against_chains": 0.95,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.0877
+        0.0946
        ],
        [
         "date_marking",
-        0.0472
+        0.0457
        ]
       ]
      },
      "contamination": {
-      "cited": 299,
-      "share": 0.5042,
-      "expected": 0.4454,
+      "cited": 308,
+      "share": 0.5024,
+      "expected": 0.4452,
       "ratio": 1.13,
-      "against_chains": 1.26,
+      "against_chains": 1.27,
       "says": null,
       "mostly": [
        [
         "utensil_storage",
-        0.2361
+        0.2398
        ],
        [
         "food_contact_surfaces",
-        0.1467
+        0.1501
        ]
       ]
      },
      "hygiene": {
-      "cited": 231,
-      "share": 0.3895,
-      "expected": 0.2817,
-      "ratio": 1.38,
-      "against_chains": 1.4,
+      "cited": 236,
+      "share": 0.385,
+      "expected": 0.2828,
+      "ratio": 1.36,
+      "against_chains": 1.39,
       "says": "more",
       "mostly": [
        [
         "hand_sinks",
-        0.204
+        0.2055
        ],
        [
         "employee_practices",
-        0.1653
+        0.1599
        ]
       ]
      },
      "pests": {
-      "cited": 83,
-      "share": 0.14,
-      "expected": 0.1076,
-      "ratio": 1.3,
+      "cited": 89,
+      "share": 0.1452,
+      "expected": 0.1121,
+      "ratio": 1.29,
       "against_chains": 1.37,
       "says": null,
       "mostly": [
        [
         "flies",
-        0.054
+        0.0538
        ],
        [
         "other_pests",
-        0.0489
+        0.0522
        ]
       ]
      },
      "maintenance": {
-      "cited": 288,
-      "share": 0.4857,
-      "expected": 0.452,
+      "cited": 298,
+      "share": 0.4861,
+      "expected": 0.4536,
       "ratio": 1.07,
       "against_chains": 0.94,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.1973
+        0.1941
        ],
        [
         "floors_walls",
-        0.1889
+        0.1876
        ]
       ]
      },
      "records": {
-      "cited": 178,
-      "share": 0.3002,
-      "expected": 0.239,
-      "ratio": 1.26,
+      "cited": 182,
+      "share": 0.2969,
+      "expected": 0.2378,
+      "ratio": 1.25,
       "against_chains": 1.39,
       "says": null,
       "mostly": [
        [
         "certified_manager",
-        0.1889
+        0.1843
        ],
        [
         "permits_signs",
-        0.0877
+        0.0865
        ]
       ]
      }
@@ -5533,58 +5533,58 @@
    {
     "chain": "sonic",
     "name": "Sonic Drive-In",
-    "inspections": 1753,
-    "departments": 195,
+    "inspections": 1769,
+    "departments": 197,
     "checks": {
      "low": {
-      "cited": 37,
-      "share": 0.0211,
-      "expected": 0.0351,
-      "ratio": 0.6,
-      "against_chains": 1.28,
+      "cited": 38,
+      "share": 0.0215,
+      "expected": 0.0353,
+      "ratio": 0.61,
+      "against_chains": 1.29,
       "says": null
      },
      "temperature": {
-      "cited": 357,
-      "share": 0.2037,
-      "expected": 0.2229,
+      "cited": 360,
+      "share": 0.2035,
+      "expected": 0.2243,
       "ratio": 0.91,
-      "against_chains": 1.13,
+      "against_chains": 1.11,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1369
+        0.1374
        ],
        [
         "date_marking",
-        0.0399
+        0.0396
        ]
       ]
      },
      "contamination": {
-      "cited": 736,
-      "share": 0.4199,
-      "expected": 0.3974,
-      "ratio": 1.06,
+      "cited": 743,
+      "share": 0.42,
+      "expected": 0.3985,
+      "ratio": 1.05,
       "against_chains": 1.11,
       "says": null,
       "mostly": [
        [
         "food_protection",
-        0.1671
+        0.1707
        ],
        [
         "food_contact_surfaces",
-        0.1226
+        0.1221
        ]
       ]
      },
      "hygiene": {
-      "cited": 440,
+      "cited": 444,
       "share": 0.251,
-      "expected": 0.2515,
-      "ratio": 1.0,
+      "expected": 0.2523,
+      "ratio": 0.99,
       "against_chains": 1.01,
       "says": null,
       "mostly": [
@@ -5594,61 +5594,61 @@
        ],
        [
         "employee_practices",
-        0.0941
+        0.0944
        ]
       ]
      },
      "pests": {
-      "cited": 184,
-      "share": 0.105,
-      "expected": 0.0968,
-      "ratio": 1.08,
+      "cited": 189,
+      "share": 0.1068,
+      "expected": 0.0981,
+      "ratio": 1.09,
       "against_chains": 1.01,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0622
+        0.0627
        ],
        [
         "other_pests",
-        0.024
+        0.026
        ]
       ]
      },
      "maintenance": {
-      "cited": 1020,
-      "share": 0.5819,
-      "expected": 0.3912,
+      "cited": 1034,
+      "share": 0.5845,
+      "expected": 0.3927,
       "ratio": 1.49,
       "against_chains": 1.24,
       "says": null,
       "mostly": [
        [
         "floors_walls",
-        0.3491
+        0.3522
        ],
        [
         "nonfood_surfaces",
-        0.2904
+        0.2911
        ]
       ]
      },
      "records": {
-      "cited": 264,
-      "share": 0.1506,
-      "expected": 0.2059,
-      "ratio": 0.73,
-      "against_chains": 0.82,
+      "cited": 265,
+      "share": 0.1498,
+      "expected": 0.2068,
+      "ratio": 0.72,
+      "against_chains": 0.81,
       "says": null,
       "mostly": [
        [
         "certified_manager",
-        0.0542
+        0.0531
        ],
        [
         "labeling",
-        0.0365
+        0.0367
        ]
       ]
      }
@@ -5657,11 +5657,11 @@
    {
     "chain": "subway",
     "name": "Subway",
-    "inspections": 7617,
-    "departments": 375,
+    "inspections": 7778,
+    "departments": 383,
     "checks": {
      "low": {
-      "cited": 210,
+      "cited": 215,
       "share": 0.0276,
       "expected": 0.0535,
       "ratio": 0.52,
@@ -5669,110 +5669,110 @@
       "says": null
      },
      "temperature": {
-      "cited": 1827,
-      "share": 0.2399,
-      "expected": 0.2543,
-      "ratio": 0.94,
-      "against_chains": 1.27,
+      "cited": 1885,
+      "share": 0.2424,
+      "expected": 0.2552,
+      "ratio": 0.95,
+      "against_chains": 1.28,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1688
+        0.1695
        ],
        [
         "thermometers",
-        0.0357
+        0.0374
        ]
       ]
      },
      "contamination": {
-      "cited": 2658,
-      "share": 0.349,
-      "expected": 0.4393,
+      "cited": 2723,
+      "share": 0.3501,
+      "expected": 0.4406,
       "ratio": 0.79,
       "against_chains": 0.9,
       "says": null,
       "mostly": [
        [
         "food_contact_surfaces",
-        0.1142
+        0.1157
        ],
        [
         "sanitizing",
-        0.1126
+        0.1115
        ]
       ]
      },
      "hygiene": {
-      "cited": 2035,
-      "share": 0.2672,
-      "expected": 0.2616,
+      "cited": 2085,
+      "share": 0.2681,
+      "expected": 0.2629,
       "ratio": 1.02,
       "against_chains": 1.08,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.148
+        0.1475
        ],
        [
         "employee_practices",
-        0.0853
+        0.0849
        ]
       ]
      },
      "pests": {
-      "cited": 758,
-      "share": 0.0995,
-      "expected": 0.1109,
+      "cited": 783,
+      "share": 0.1007,
+      "expected": 0.1123,
       "ratio": 0.9,
       "against_chains": 0.96,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0521
+        0.0528
        ],
        [
         "other_pests",
-        0.024
+        0.0247
        ]
       ]
      },
      "maintenance": {
-      "cited": 3566,
-      "share": 0.4682,
-      "expected": 0.4384,
+      "cited": 3658,
+      "share": 0.4703,
+      "expected": 0.4396,
       "ratio": 1.07,
       "against_chains": 0.91,
       "says": null,
       "mostly": [
        [
         "floors_walls",
-        0.1938
+        0.1953
        ],
        [
         "equipment_repair",
-        0.1544
+        0.1534
        ]
       ]
      },
      "records": {
-      "cited": 2169,
-      "share": 0.2848,
-      "expected": 0.2224,
-      "ratio": 1.28,
-      "against_chains": 1.59,
+      "cited": 2213,
+      "share": 0.2845,
+      "expected": 0.224,
+      "ratio": 1.27,
+      "against_chains": 1.58,
       "says": null,
       "mostly": [
        [
         "certified_manager",
-        0.1701
+        0.1707
        ],
        [
         "permits_signs",
-        0.074
+        0.0733
        ]
       ]
      }
@@ -5781,38 +5781,38 @@
    {
     "chain": "taco-bell",
     "name": "Taco Bell",
-    "inspections": 4338,
-    "departments": 363,
+    "inspections": 4440,
+    "departments": 373,
     "checks": {
      "low": {
-      "cited": 21,
-      "share": 0.0048,
-      "expected": 0.0502,
+      "cited": 22,
+      "share": 0.005,
+      "expected": 0.0498,
       "ratio": 0.1,
       "against_chains": 0.21,
       "says": "fewer"
      },
      "temperature": {
-      "cited": 352,
-      "share": 0.0811,
-      "expected": 0.2516,
-      "ratio": 0.32,
+      "cited": 363,
+      "share": 0.0818,
+      "expected": 0.2513,
+      "ratio": 0.33,
       "against_chains": 0.41,
       "says": "fewer",
       "mostly": [
        [
         "holding_temps",
-        0.0514
+        0.0523
        ],
        [
         "thermometers",
-        0.0161
+        0.0155
        ]
       ]
      },
      "contamination": {
-      "cited": 1402,
-      "share": 0.3232,
+      "cited": 1427,
+      "share": 0.3214,
       "expected": 0.4343,
       "ratio": 0.74,
       "against_chains": 0.83,
@@ -5820,83 +5820,83 @@
       "mostly": [
        [
         "utensil_storage",
-        0.109
+        0.1081
        ],
        [
         "food_contact_surfaces",
-        0.1042
+        0.1045
        ]
       ]
      },
      "hygiene": {
-      "cited": 812,
-      "share": 0.1872,
+      "cited": 828,
+      "share": 0.1865,
       "expected": 0.2599,
       "ratio": 0.72,
-      "against_chains": 0.74,
+      "against_chains": 0.75,
       "says": "fewer",
       "mostly": [
        [
         "hand_sinks",
-        0.0996
+        0.0995
        ],
        [
         "employee_practices",
-        0.0509
+        0.05
        ]
       ]
      },
      "pests": {
-      "cited": 246,
-      "share": 0.0567,
-      "expected": 0.1073,
-      "ratio": 0.53,
-      "against_chains": 0.55,
+      "cited": 251,
+      "share": 0.0565,
+      "expected": 0.1089,
+      "ratio": 0.52,
+      "against_chains": 0.54,
       "says": "fewer",
       "mostly": [
        [
         "pest_entry",
-        0.033
+        0.0322
        ],
        [
         "other_pests",
-        0.0131
+        0.0137
        ]
       ]
      },
      "maintenance": {
-      "cited": 2036,
-      "share": 0.4693,
-      "expected": 0.4291,
-      "ratio": 1.09,
+      "cited": 2069,
+      "share": 0.466,
+      "expected": 0.4299,
+      "ratio": 1.08,
       "against_chains": 0.92,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.2084
+        0.2063
        ],
        [
         "floors_walls",
-        0.1876
+        0.1867
        ]
       ]
      },
      "records": {
-      "cited": 624,
-      "share": 0.1438,
-      "expected": 0.2185,
+      "cited": 635,
+      "share": 0.143,
+      "expected": 0.2179,
       "ratio": 0.66,
       "against_chains": 0.77,
       "says": null,
       "mostly": [
        [
         "permits_signs",
-        0.0512
+        0.0511
        ],
        [
         "certified_manager",
-        0.0489
+        0.0477
        ]
       ]
      }
@@ -5905,122 +5905,122 @@
    {
     "chain": "tropical-smoothie-cafe",
     "name": "Tropical Smoothie Cafe",
-    "inspections": 1014,
-    "departments": 165,
+    "inspections": 1032,
+    "departments": 167,
     "checks": {
      "low": {
-      "cited": 13,
-      "share": 0.0128,
-      "expected": 0.0467,
-      "ratio": 0.27,
+      "cited": 12,
+      "share": 0.0116,
+      "expected": 0.0462,
+      "ratio": 0.25,
       "against_chains": null,
       "says": null
      },
      "temperature": {
-      "cited": 171,
-      "share": 0.1686,
-      "expected": 0.2557,
+      "cited": 173,
+      "share": 0.1676,
+      "expected": 0.2554,
       "ratio": 0.66,
-      "against_chains": 0.85,
+      "against_chains": 0.84,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.0986
+        0.0979
        ],
        [
         "date_marking",
-        0.0345
+        0.0349
        ]
       ]
      },
      "contamination": {
-      "cited": 420,
-      "share": 0.4142,
-      "expected": 0.4396,
+      "cited": 428,
+      "share": 0.4147,
+      "expected": 0.4397,
       "ratio": 0.94,
       "against_chains": 1.03,
       "says": null,
       "mostly": [
        [
         "food_contact_surfaces",
-        0.141
+        0.1395
        ],
        [
-        "utensil_storage",
-        0.1312
+        "sanitizing",
+        0.1279
        ]
       ]
      },
      "hygiene": {
-      "cited": 259,
-      "share": 0.2554,
-      "expected": 0.2737,
+      "cited": 263,
+      "share": 0.2548,
+      "expected": 0.2732,
       "ratio": 0.93,
       "against_chains": 0.97,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1262
+        0.126
        ],
        [
         "employee_practices",
-        0.1055
+        0.1047
        ]
       ]
      },
      "pests": {
-      "cited": 99,
-      "share": 0.0976,
-      "expected": 0.0948,
-      "ratio": 1.03,
-      "against_chains": 1.06,
+      "cited": 103,
+      "share": 0.0998,
+      "expected": 0.0963,
+      "ratio": 1.04,
+      "against_chains": 1.07,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0473
+        0.0484
        ],
        [
         "flies",
-        0.0335
+        0.0329
        ]
       ]
      },
      "maintenance": {
-      "cited": 419,
-      "share": 0.4132,
-      "expected": 0.4191,
-      "ratio": 0.99,
+      "cited": 427,
+      "share": 0.4138,
+      "expected": 0.4201,
+      "ratio": 0.98,
       "against_chains": 0.83,
       "says": null,
       "mostly": [
        [
         "equipment_repair",
-        0.1765
+        0.1744
        ],
        [
         "floors_walls",
-        0.1341
+        0.1347
        ]
       ]
      },
      "records": {
-      "cited": 212,
-      "share": 0.2091,
-      "expected": 0.2182,
-      "ratio": 0.96,
-      "against_chains": 1.15,
+      "cited": 219,
+      "share": 0.2122,
+      "expected": 0.2174,
+      "ratio": 0.98,
+      "against_chains": 1.17,
       "says": null,
       "mostly": [
        [
         "certified_manager",
-        0.0819
+        0.0814
        ],
        [
         "labeling",
-        0.0789
+        0.0785
        ]
       ]
      }
@@ -6029,77 +6029,77 @@
    {
     "chain": "waffle-house",
     "name": "Waffle House",
-    "inspections": 1507,
-    "departments": 96,
+    "inspections": 1506,
+    "departments": 97,
     "checks": {
      "low": {
-      "cited": 29,
-      "share": 0.0192,
-      "expected": 0.0307,
-      "ratio": 0.63,
-      "against_chains": 1.39,
+      "cited": 28,
+      "share": 0.0186,
+      "expected": 0.0309,
+      "ratio": 0.6,
+      "against_chains": 1.33,
       "says": null
      },
      "temperature": {
       "cited": 419,
-      "share": 0.278,
-      "expected": 0.2341,
-      "ratio": 1.19,
-      "against_chains": 1.42,
+      "share": 0.2782,
+      "expected": 0.2352,
+      "ratio": 1.18,
+      "against_chains": 1.4,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.2017
+        0.2019
        ],
        [
         "date_marking",
-        0.0597
+        0.0598
        ]
       ]
      },
      "contamination": {
-      "cited": 850,
-      "share": 0.564,
-      "expected": 0.4208,
+      "cited": 849,
+      "share": 0.5637,
+      "expected": 0.4211,
       "ratio": 1.34,
       "against_chains": 1.36,
       "says": "more",
       "mostly": [
        [
         "sanitizing",
-        0.2309
+        0.2304
        ],
        [
         "food_protection",
-        0.1984
+        0.1979
        ]
       ]
      },
      "hygiene": {
-      "cited": 473,
-      "share": 0.3139,
-      "expected": 0.2547,
+      "cited": 474,
+      "share": 0.3147,
+      "expected": 0.2553,
       "ratio": 1.23,
       "against_chains": 1.17,
       "says": null,
       "mostly": [
        [
         "employee_practices",
-        0.144
+        0.1434
        ],
        [
         "hand_sinks",
-        0.136
+        0.1368
        ]
       ]
      },
      "pests": {
       "cited": 129,
-      "share": 0.0856,
-      "expected": 0.0769,
-      "ratio": 1.11,
-      "against_chains": 1.06,
+      "share": 0.0857,
+      "expected": 0.0779,
+      "ratio": 1.1,
+      "against_chains": 1.05,
       "says": null,
       "mostly": [
        [
@@ -6108,32 +6108,32 @@
        ],
        [
         "flies",
-        0.0338
+        0.0339
        ]
       ]
      },
      "maintenance": {
-      "cited": 763,
-      "share": 0.5063,
-      "expected": 0.4039,
+      "cited": 760,
+      "share": 0.5046,
+      "expected": 0.4042,
       "ratio": 1.25,
       "against_chains": 1.02,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.2661
+        0.2656
        ],
        [
         "equipment_repair",
-        0.2104
+        0.2098
        ]
       ]
      },
      "records": {
       "cited": 261,
-      "share": 0.1732,
-      "expected": 0.1926,
+      "share": 0.1733,
+      "expected": 0.1927,
       "ratio": 0.9,
       "against_chains": 1.03,
       "says": null,
@@ -6144,7 +6144,7 @@
        ],
        [
         "certified_manager",
-        0.0451
+        0.0452
        ]
       ]
      }
@@ -6153,122 +6153,122 @@
    {
     "chain": "wendys",
     "name": "Wendy's",
-    "inspections": 3186,
-    "departments": 303,
+    "inspections": 3246,
+    "departments": 310,
     "checks": {
      "low": {
-      "cited": 43,
-      "share": 0.0135,
-      "expected": 0.0509,
-      "ratio": 0.27,
-      "against_chains": 0.6,
-      "says": null
+      "cited": 42,
+      "share": 0.0129,
+      "expected": 0.0506,
+      "ratio": 0.26,
+      "against_chains": 0.59,
+      "says": "fewer"
      },
      "temperature": {
-      "cited": 533,
+      "cited": 543,
       "share": 0.1673,
-      "expected": 0.2474,
+      "expected": 0.2475,
       "ratio": 0.68,
       "against_chains": 0.87,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1196
+        0.1195
        ],
        [
         "thermometers",
-        0.0242
+        0.0237
        ]
       ]
      },
      "contamination": {
-      "cited": 1032,
-      "share": 0.3239,
-      "expected": 0.4357,
+      "cited": 1047,
+      "share": 0.3226,
+      "expected": 0.4355,
       "ratio": 0.74,
       "against_chains": 0.82,
       "says": null,
       "mostly": [
        [
         "sanitizing",
-        0.1124
+        0.1103
        ],
        [
         "food_contact_surfaces",
-        0.0907
+        0.0912
        ]
       ]
      },
      "hygiene": {
-      "cited": 668,
-      "share": 0.2097,
-      "expected": 0.2643,
+      "cited": 677,
+      "share": 0.2086,
+      "expected": 0.2645,
       "ratio": 0.79,
-      "against_chains": 0.81,
+      "against_chains": 0.8,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.0967
+        0.0964
        ],
        [
         "employee_practices",
-        0.0876
+        0.0866
        ]
       ]
      },
      "pests": {
-      "cited": 283,
-      "share": 0.0888,
-      "expected": 0.0978,
-      "ratio": 0.91,
-      "against_chains": 0.96,
+      "cited": 288,
+      "share": 0.0887,
+      "expected": 0.0994,
+      "ratio": 0.89,
+      "against_chains": 0.95,
       "says": null,
       "mostly": [
        [
         "flies",
-        0.0377
+        0.0376
        ],
        [
         "pest_entry",
-        0.033
+        0.0336
        ]
       ]
      },
      "maintenance": {
-      "cited": 1578,
-      "share": 0.4953,
-      "expected": 0.4301,
+      "cited": 1605,
+      "share": 0.4945,
+      "expected": 0.4305,
       "ratio": 1.15,
-      "against_chains": 0.97,
+      "against_chains": 0.96,
       "says": null,
       "mostly": [
        [
         "floors_walls",
-        0.2188
+        0.219
        ],
        [
         "nonfood_surfaces",
-        0.204
+        0.2036
        ]
       ]
      },
      "records": {
-      "cited": 375,
-      "share": 0.1177,
-      "expected": 0.2183,
+      "cited": 385,
+      "share": 0.1186,
+      "expected": 0.2182,
       "ratio": 0.54,
       "against_chains": 0.63,
       "says": "fewer",
       "mostly": [
        [
         "permits_signs",
-        0.0408
+        0.0407
        ],
        [
         "certified_manager",
-        0.0292
+        0.0283
        ]
       ]
      }
@@ -6277,122 +6277,122 @@
    {
     "chain": "whataburger",
     "name": "Whataburger",
-    "inspections": 624,
-    "departments": 60,
+    "inspections": 622,
+    "departments": 61,
     "checks": {
      "low": {
       "cited": 7,
-      "share": 0.0112,
-      "expected": 0.0501,
-      "ratio": 0.22,
+      "share": 0.0113,
+      "expected": 0.0493,
+      "ratio": 0.23,
       "against_chains": null,
       "says": null
      },
      "temperature": {
-      "cited": 50,
-      "share": 0.0801,
-      "expected": 0.2457,
+      "cited": 51,
+      "share": 0.082,
+      "expected": 0.2469,
       "ratio": 0.33,
-      "against_chains": 0.45,
+      "against_chains": 0.46,
       "says": "fewer",
       "mostly": [
        [
         "holding_temps",
-        0.0577
+        0.0595
        ],
        [
         "thermometers",
-        0.0128
+        0.0129
        ]
       ]
      },
      "contamination": {
-      "cited": 136,
-      "share": 0.2179,
-      "expected": 0.4514,
+      "cited": 135,
+      "share": 0.217,
+      "expected": 0.4528,
       "ratio": 0.48,
-      "against_chains": 0.55,
+      "against_chains": 0.54,
       "says": "fewer",
       "mostly": [
        [
         "utensil_storage",
-        0.1106
+        0.1109
        ],
        [
         "food_contact_surfaces",
-        0.0721
+        0.0723
        ]
       ]
      },
      "hygiene": {
-      "cited": 94,
-      "share": 0.1506,
-      "expected": 0.3007,
-      "ratio": 0.5,
+      "cited": 93,
+      "share": 0.1495,
+      "expected": 0.3022,
+      "ratio": 0.49,
       "against_chains": 0.52,
       "says": "fewer",
       "mostly": [
        [
         "hand_sinks",
-        0.0657
+        0.0659
        ],
        [
         "employee_practices",
-        0.0465
+        0.045
        ]
       ]
      },
      "pests": {
-      "cited": 64,
-      "share": 0.1026,
-      "expected": 0.1275,
-      "ratio": 0.8,
-      "against_chains": 0.78,
+      "cited": 66,
+      "share": 0.1061,
+      "expected": 0.1284,
+      "ratio": 0.83,
+      "against_chains": 0.8,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0497
+        0.0514
        ],
        [
         "other_pests",
-        0.0288
+        0.0305
        ]
       ]
      },
      "maintenance": {
-      "cited": 216,
-      "share": 0.3462,
-      "expected": 0.45,
+      "cited": 215,
+      "share": 0.3457,
+      "expected": 0.4506,
       "ratio": 0.77,
       "against_chains": 0.69,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.1763
+        0.1736
        ],
        [
         "floors_walls",
-        0.141
+        0.1415
        ]
       ]
      },
      "records": {
       "cited": 73,
-      "share": 0.117,
-      "expected": 0.2743,
+      "share": 0.1174,
+      "expected": 0.2752,
       "ratio": 0.43,
       "against_chains": 0.46,
       "says": "fewer",
       "mostly": [
        [
         "staff_training",
-        0.0433
+        0.0434
        ],
        [
         "certified_manager",
-        0.0369
+        0.0354
        ]
       ]
      }
@@ -6401,122 +6401,122 @@
    {
     "chain": "wingstop",
     "name": "Wingstop",
-    "inspections": 1530,
-    "departments": 216,
+    "inspections": 1556,
+    "departments": 223,
     "checks": {
      "low": {
-      "cited": 14,
-      "share": 0.0092,
-      "expected": 0.0588,
-      "ratio": 0.16,
-      "against_chains": 0.34,
+      "cited": 13,
+      "share": 0.0084,
+      "expected": 0.0579,
+      "ratio": 0.14,
+      "against_chains": 0.31,
       "says": "fewer"
      },
      "temperature": {
       "cited": 135,
-      "share": 0.0882,
-      "expected": 0.2643,
+      "share": 0.0868,
+      "expected": 0.2639,
       "ratio": 0.33,
-      "against_chains": 0.45,
+      "against_chains": 0.44,
       "says": "fewer",
       "mostly": [
        [
         "holding_temps",
-        0.0556
+        0.0546
        ],
        [
         "thermometers",
-        0.0183
+        0.018
        ]
       ]
      },
      "contamination": {
-      "cited": 387,
-      "share": 0.2529,
-      "expected": 0.4701,
+      "cited": 393,
+      "share": 0.2526,
+      "expected": 0.4693,
       "ratio": 0.54,
       "against_chains": 0.62,
       "says": "fewer",
       "mostly": [
        [
         "sanitizing",
-        0.0732
+        0.0726
        ],
        [
         "food_contact_surfaces",
-        0.0693
+        0.0688
        ]
       ]
      },
      "hygiene": {
-      "cited": 316,
-      "share": 0.2065,
-      "expected": 0.2811,
+      "cited": 321,
+      "share": 0.2063,
+      "expected": 0.2808,
       "ratio": 0.73,
       "against_chains": 0.79,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1072
+        0.108
        ],
        [
         "employee_practices",
-        0.0725
+        0.072
        ]
       ]
      },
      "pests": {
-      "cited": 141,
-      "share": 0.0922,
-      "expected": 0.1299,
-      "ratio": 0.71,
-      "against_chains": 0.78,
+      "cited": 139,
+      "share": 0.0893,
+      "expected": 0.1308,
+      "ratio": 0.68,
+      "against_chains": 0.75,
       "says": null,
       "mostly": [
        [
         "pest_entry",
-        0.0484
+        0.0476
        ],
        [
         "other_pests",
-        0.0255
+        0.0231
        ]
       ]
      },
      "maintenance": {
-      "cited": 687,
-      "share": 0.449,
-      "expected": 0.4696,
-      "ratio": 0.96,
+      "cited": 697,
+      "share": 0.4479,
+      "expected": 0.4694,
+      "ratio": 0.95,
       "against_chains": 0.84,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.149
+        0.1472
        ],
        [
         "floors_walls",
-        0.1431
+        0.142
        ]
       ]
      },
      "records": {
-      "cited": 313,
-      "share": 0.2046,
-      "expected": 0.2517,
-      "ratio": 0.81,
+      "cited": 319,
+      "share": 0.205,
+      "expected": 0.2505,
+      "ratio": 0.82,
       "against_chains": 0.96,
       "says": null,
       "mostly": [
        [
         "certified_manager",
-        0.0856
+        0.0835
        ],
        [
         "permits_signs",
-        0.0699
+        0.0701
        ]
       ]
      }
@@ -6525,114 +6525,114 @@
    {
     "chain": "zaxbys",
     "name": "Zaxbys",
-    "inspections": 757,
+    "inspections": 754,
     "departments": 51,
     "checks": {
      "temperature": {
-      "cited": 177,
-      "share": 0.2338,
-      "expected": 0.2381,
-      "ratio": 0.98,
+      "cited": 178,
+      "share": 0.2361,
+      "expected": 0.2389,
+      "ratio": 0.99,
       "against_chains": 1.14,
       "says": null,
       "mostly": [
        [
         "holding_temps",
-        0.1876
+        0.1897
        ],
        [
         "cooling",
-        0.0198
+        0.0199
        ]
       ]
      },
      "contamination": {
       "cited": 324,
-      "share": 0.428,
-      "expected": 0.433,
+      "share": 0.4297,
+      "expected": 0.4339,
       "ratio": 0.99,
       "against_chains": 0.97,
       "says": null,
       "mostly": [
        [
         "utensil_storage",
-        0.148
+        0.1485
        ],
        [
         "food_contact_surfaces",
-        0.1387
+        0.1406
        ]
       ]
      },
      "hygiene": {
       "cited": 195,
-      "share": 0.2576,
-      "expected": 0.2576,
+      "share": 0.2586,
+      "expected": 0.2583,
       "ratio": 1.0,
       "against_chains": 0.92,
       "says": null,
       "mostly": [
        [
         "hand_sinks",
-        0.1374
+        0.1379
        ],
        [
         "employee_practices",
-        0.1057
+        0.1061
        ]
       ]
      },
      "pests": {
-      "cited": 68,
-      "share": 0.0898,
-      "expected": 0.0729,
-      "ratio": 1.23,
-      "against_chains": 1.13,
+      "cited": 69,
+      "share": 0.0915,
+      "expected": 0.0733,
+      "ratio": 1.25,
+      "against_chains": 1.15,
       "says": null,
       "mostly": [
        [
         "flies",
-        0.0515
+        0.0531
        ],
        [
         "other_pests",
-        0.0251
+        0.0252
        ]
       ]
      },
      "maintenance": {
-      "cited": 406,
-      "share": 0.5363,
-      "expected": 0.4095,
+      "cited": 405,
+      "share": 0.5371,
+      "expected": 0.4107,
       "ratio": 1.31,
       "against_chains": 1.05,
       "says": null,
       "mostly": [
        [
         "nonfood_surfaces",
-        0.2695
+        0.2706
        ],
        [
         "floors_walls",
-        0.2616
+        0.2639
        ]
       ]
      },
      "records": {
       "cited": 92,
-      "share": 0.1215,
-      "expected": 0.1886,
-      "ratio": 0.64,
+      "share": 0.122,
+      "expected": 0.1892,
+      "ratio": 0.65,
       "against_chains": 0.74,
       "says": null,
       "mostly": [
        [
         "labeling",
-        0.0357
+        0.0358
        ],
        [
         "staff_training",
-        0.0343
+        0.0345
        ]
       ]
      }

@@ -47,7 +47,7 @@ import {
 import { ALERTS_PAGE_BODY } from '../../functions/_lib/alerts_ui.js';
 import { contactFormHtml, CONTACT_SCRIPT } from '../../functions/_lib/contact.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
-import { REPORT_PATH, REPORT_PUBLISHED, reportCsvs, reportPage } from './food_safety_report.mjs';
+import { REPORT_PATH, reportCsvs, reportPage } from './food_safety_report.mjs';
 
 // A town with fewer restaurants than this still answers at its address (a
 // URL Google already found resolves) but noindex, left out of the sitemap
@@ -754,10 +754,10 @@ ${maps.map(p => `<sitemap><loc>${SITE}${p}</loc><lastmod>${generated}</lastmod><
 `;
 }
 
-function pagesSitemap(states, generated) {
+function pagesSitemap(states, generated, reportDay) {
   // A page's date is the day what it shows last changed: the fixed pages'
   // words (PAGE_UPDATED), a state's or a city's newest inspection.
-  const urls = [['/', generated], ['/about/', PAGE_UPDATED.about], ['/developers/', PAGE_UPDATED.developers], ['/privacy/', PAGE_UPDATED.privacy], ['/contact/', PAGE_UPDATED.contact], [REPORT_PATH, REPORT_PUBLISHED], ['/inspections/', generated]];
+  const urls = [['/', generated], ['/about/', PAGE_UPDATED.about], ['/developers/', PAGE_UPDATED.developers], ['/privacy/', PAGE_UPDATED.privacy], ['/contact/', PAGE_UPDATED.contact], [REPORT_PATH, reportDay], ['/inspections/', generated]];
   for (const [st, cities] of states) {
     urls.push([statePath(st), stateLatest(cities) || generated]);
     for (const c of cities.values()) if (c.indexed) urls.push([cityPath(st, c.slug), c.latest || generated]);
@@ -868,7 +868,7 @@ export function buildSeo({ dataFile, out, sizesFile, aliasesFile }) {
   write(out, '404.html', notFoundPage());
   write(out, 'robots.txt', robotsTxt());
   write(out, 'sitemap.xml', sitemapIndex(generated));
-  write(out, 'sitemap-pages.xml', pagesSitemap(states, generated));
+  write(out, 'sitemap-pages.xml', pagesSitemap(states, generated, report.as_of));
   write(out, 'llms.txt', llmsTxt(states, generated, total, dbTotal));
   const redirects = cityRedirects(states, aliases);
   write(out, '_redirects', redirectsFile(redirects));

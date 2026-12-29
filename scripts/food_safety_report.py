@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
-"""The numbers behind a published food safety report, frozen in one file.
+"""The numbers behind a published food safety report, kept in one file.
 
-/reports/food-safety-2026/ is a page people quote, so its numbers must not
-move under them: this script counts them once from a full export and writes
+/reports/food-safety-2026/ covers one calendar year: each kitchen's latest
+full inspection from January 1 to December 31. Departments post late, so the
+year is counted again every week, and the page carries the day it was last
+updated. This script counts it from a full export and writes
 data/reports/<edition>.json, which scripts/seo/build_seo.mjs turns into the
 page and its CSV files. The weekly job (scripts/food_safety_insights.py)
 keeps the live API and MCP answers current; this one borrows its counting, so
 the two agree.
 
     python3 scripts/food_safety_report.py --edition food-safety-2026 \\
-        --today 2026-12-29 --kinds places.jsonl.gz grades.jsonl.gz
+        --year 2026 --today 2027-01-08 grades.jsonl.gz
+
+The export is export-d1.yml with `grades` and `until` = December 31 of the
+year. A kitchen inspected again after New Year stays in the report with its
+last visit of the year: that visit's findings, and the grade it had then
+(`at_year_end`). Without --today the export's own day is used.
 
 Naming a chain on a public page asks more of a number than the live tool
 does. A chain is compared only with NAMED_MIN recent inspections, and a
@@ -45,7 +52,6 @@ import food_safety_chains as fsc            # noqa: E402
 import food_safety_insights as fi           # noqa: E402
 import food_safety_problems as fsp          # noqa: E402
 
-DAYS = 365
 NAMED_MIN = 500            # recent inspections a chain needs to be named
 MORE, FEWER = 1.25, 0.8    # the smallest differences worth printing
 EXPECTED_MIN = 20          # expected findings under which a comparison is not made
@@ -176,16 +182,77 @@ def why_not(rec, since):
     return 'followup' if latest and all(followup_type_class(x.get('inspection_type')) == 'f' for x in latest) else ''
 
 
+def grade_then(rec, visits, judgments):
+    """The letter a kitchen showed when `visits` (newest first) were all its
+    visits, by the refresh's own rules: the blend with follow-ups held down
+    (dp.history_grade), then the cap from the newest day's findings, which
+    `latest` holds (scripts/d1_reweight.py)."""
+    import d1_reweight as rw
+    import followup_regrade as fr
+    if not any(v[1] is not None for v in visits):
+        return None
+    entries = fr.flagged_history({**rec, 'visits': visits})
+    _, letter, _ = rw.dp.history_grade(entries)
+    if letter == 'F' or rw.dp._h_is_reopening(rw.dp.followup_effective(entries)[0]):
+        return letter                          # nothing lower, or a reopening's own C
+    return rw.dp.cap_grade(letter, rw.day_cap(rec, judgments)[0])
+
+
+def _cached_judgments(recs):
+    """The stored readings of these kitchens' findings (data/jev_judgments)."""
+    import d1_reweight as rw
+    need = {rw.jr.normalize_text(str(v[2])) for r in recs for x in r.get('latest') or [] for v in rw._report_lines(x) or []}
+    cache = rw.jr.JudgmentCache(os.path.join(rw.REPO, 'data', 'jev_judgments')).load(
+        only={rw.jr.judgment_key(t) for t in need}) if need else {}
+    got = {t: cache.get(rw.jr.judgment_key(t)) for t in need}
+    return {t: j for t, j in ((t, rw.jr.judgment_from_record(c)) for t, c in got.items() if c) if j}
+
+
+def at_year_end(rec, end, judgments):
+    """A kitchen inspected again after `end`, as it stood on that day."""
+    visits = [v for v in rec['visits'] if v[0] <= end]
+    day = max((v[0] for v in visits), default='')
+    scores = [v[1] for v in visits if v[0] == day and v[1] is not None]
+    return {**rec, 'inspection_date': day, 'risk_score': min(scores, default=None),
+            'vetted_grade': grade_then(rec, visits, judgments)}
+
+
+def read_year(paths, kinds, end, later):
+    """The kitchens whose latest visit is in or before the year. One that was
+    inspected again since goes on `later`, for `at_year_end`."""
+    until = None
+    for line in fi.read_files(paths, kinds):
+        rec = json.loads(line) if isinstance(line, str) else line
+        if 'id' not in rec:
+            until = rec.get('until')
+        elif str(rec.get('inspection_date') or '')[:10] <= end:
+            yield rec
+        elif until != end:
+            raise SystemExit(f"{rec['id']} was inspected after {end}: export with grades and until={end}")
+        else:
+            later.append(rec)
+
+
+def _keep_judgments(judgments):
+    global JUDGMENTS
+    JUDGMENTS = judgments
+
+
+def _read_later(args):
+    recs, since, end = args
+    return _read(([at_year_end(r, end, JUDGMENTS) for r in recs], since))
+
+
 def _read(args):
     lines, since = args
     recs = [r for r in (json.loads(x) if isinstance(x, str) else x for x in lines) if 'id' in r]
     return fi._compact_json((recs, since)), Counter(why_not(r, since) for r in recs)
 
 
-def report(places, today, why=None):
-    since = (today - timedelta(days=DAYS)).isoformat()
+def report(places, year, today, why=None):
+    since, end = f'{year}-01-01', min(today, date(year, 12, 31))
     silent = fi.silent_sources(places)
-    kept = [p for p in places if p['source'] not in silent and since <= p['day'] <= today.isoformat()]
+    kept = [p for p in places if p['source'] not in silent and since <= p['day'] <= end.isoformat()]
     by_state = defaultdict(list)
     for p in kept:
         if p['state']:
@@ -196,7 +263,7 @@ def report(places, today, why=None):
     us = fi.overview(kept, top3)
     n = len(kept)
     risk = {c for c in fi.CODES if c in RISK}
-    recent = [p for p in kept if p['day'] >= (today - timedelta(days=90)).isoformat()]
+    recent = [p for p in kept if p['day'] >= (end - timedelta(days=90)).isoformat()]
     quarter = fi.overview(recent)
     us['serious_any'] = sum(1 for p in kept if any(p['serious'].values()))
     us['risk_factor_any'] = sum(1 for p in kept if risk & set(p['points']))
@@ -204,7 +271,7 @@ def report(places, today, why=None):
     us['findings'] = sum(p['lines'] for p in kept)
     us['unsorted'] = sum(p['count'].get(fsp.OTHER, 0) for p in kept)
     return {
-        'as_of': today.isoformat(), 'days': DAYS, 'kitchens': n,
+        'as_of': today.isoformat(), 'year': year, 'kitchens': n,
         'left_out': {'departments': len(silent), 'kitchens': sum(p['source'] in silent for p in places)},
         'on_file': {'kitchens': sum((why or {}).values()), **{k: (why or {}).get(k, 0) for k in WHY_NOT}},
         'us': us,
@@ -233,22 +300,31 @@ RISK = risk_codes()
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('files', nargs='+', help='d1_export.py --grades files')
-    ap.add_argument('--kinds', required=True, help='a d1_export.py --places file (schools, hospitals and care homes)')
+    ap.add_argument('--kinds', help='a d1_export.py --places file, for an older export without the kind column')
     ap.add_argument('--edition', required=True)
-    ap.add_argument('--today', required=True, help='YYYY-MM-DD')
+    ap.add_argument('--year', type=int, required=True)
+    ap.add_argument('--today', help='YYYY-MM-DD, the day the export was made (default: read from it)')
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 2)
     a = ap.parse_args()
-    today = date.fromisoformat(a.today)
-    since = (today - timedelta(days=DAYS)).isoformat()
-    with gzip.open(a.kinds, 'rt', encoding='utf-8') as f:
-        kinds = {r['id']: r['kind'] for r in map(json.loads, f) if r.get('kind')}
-    t0, places, why = time.time(), [], Counter()
+    with gzip.open(a.files[0], 'rt', encoding='utf-8') as f:
+        today = date.fromisoformat(a.today or json.loads(f.readline())['exported_at'][:10])
+    since, end, kinds = f'{a.year}-01-01', f'{a.year}-12-31', {}
+    if a.kinds:
+        with gzip.open(a.kinds, 'rt', encoding='utf-8') as f:
+            kinds = {r['id']: r['kind'] for r in map(json.loads, f) if r.get('kind')}
+    t0, places, why, later = time.time(), [], Counter(), []
     with Pool(a.jobs) as pool:
-        for got, turned_away in pool.imap_unordered(_read, ((c, since) for c in fi._chunks(fi.read_files(a.files, kinds)))):
+        for got, turned_away in pool.imap_unordered(_read, ((c, since) for c in fi._chunks(read_year(a.files, kinds, end, later)))):
             places += got
             why += turned_away
+    if later:
+        print(f'{len(later)} kitchens inspected again after {end}', flush=True)
+        with Pool(a.jobs, _keep_judgments, (_cached_judgments(later),)) as pool:
+            for got, turned_away in pool.imap_unordered(_read_later, ((c, since, end) for c in fi._chunks(later, 500))):
+                places += got
+                why += turned_away
     places.sort(key=lambda p: p['id'])
-    out = report(places, today, why)
+    out = report(places, a.year, today, why)
     path = os.path.join(HERE, '..', 'data', 'reports', f'{a.edition}.json')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:

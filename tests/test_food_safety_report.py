@@ -5,7 +5,7 @@ import os
 import re
 import sys
 import unittest
-from datetime import date
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
@@ -13,8 +13,6 @@ sys.path.insert(0, ROOT)
 
 import food_safety_problems as fsp          # noqa: E402
 import food_safety_report as fsr            # noqa: E402
-
-DAY = date(2026, 12, 27)
 
 
 def place(i, chain=None, source='A', grade='A', codes=()):
@@ -67,6 +65,46 @@ class LeftOut(unittest.TestCase):
             self.assertEqual(fsr.fi.compact(rec, '2025-12-27') is None, bool(reason), reason)
 
 
+class YearEnd(unittest.TestCase):
+    """A kitchen inspected again after New Year counts as it stood on December 31."""
+    BASE = {'id': '0' * 16, 'name': 'x', 'city': 'Dallas', 'state': 'TX', 'source': 'A', 'kind': None,
+            'inspection_date': '2027-01-20', 'risk_score': 100, 'vetted_grade': 'A',
+            'visits': [['2027-01-20', 100, 'Routine'], ['2026-11-02', 72, 'Routine'], ['2025-05-01', 90, 'Routine']],
+            'latest': [{'inspection_type': 'Routine', 'violations': '[["cooler", "core", "Floor is dirty"]]'}]}
+
+    def test_the_last_visit_of_the_year_is_counted(self):
+        rec = fsr.at_year_end(self.BASE, '2026-12-31', {})
+        self.assertEqual((rec['inspection_date'], rec['risk_score'], rec['vetted_grade']), ('2026-11-02', 72, 'C'))
+        self.assertEqual(fsr.why_not(rec, '2026-01-01'), '')
+        self.assertEqual(fsr.fi.compact(rec, '2026-01-01')['day'], '2026-11-02')
+
+    def test_a_follow_up_does_not_lift_that_grade(self):
+        visits = [['2026-11-20', 100, 'Follow-up'], ['2026-11-02', 60, 'Routine']]
+        self.assertEqual(fsr.at_year_end({**self.BASE, 'visits': visits}, '2026-12-31', {})['vetted_grade'], 'C')
+
+    def test_live_pests_still_cap_it(self):
+        roach = [{'inspection_type': 'Routine', 'violations': '[["pest_control", "critical", "Live roaches observed in the kitchen"]]'}]
+        visits = [['2026-11-02', 95, 'Routine']]
+        self.assertEqual(fsr.at_year_end({**self.BASE, 'visits': visits, 'latest': roach}, '2026-12-31', {})['vetted_grade'], 'F')
+
+    def test_a_kitchen_first_inspected_in_the_new_year_is_not_in_it(self):
+        rec = fsr.at_year_end({**self.BASE, 'visits': self.BASE['visits'][:1], 'latest': []}, '2026-12-31', {})
+        self.assertEqual(fsr.why_not(rec, '2026-01-01'), 'older')
+
+    def test_reading_sets_the_later_ones_aside_and_needs_the_right_export(self):
+        early = {**self.BASE, 'id': '1' * 16, 'inspection_date': '2026-11-02'}
+        for until in ('2026-12-31', None):
+            later = []
+            lines = [json.dumps({'grades': True, 'until': until}), json.dumps(early), json.dumps(self.BASE)]
+            with mock.patch.object(fsr.fi, 'read_files', return_value=iter(lines)):
+                read = fsr.read_year(['x'], {}, '2026-12-31', later)
+                if until:
+                    self.assertEqual([r['id'] for r in read], [early['id']])
+                    self.assertEqual([r['id'] for r in later], [self.BASE['id']])
+                else:
+                    self.assertRaises(SystemExit, list, read)
+
+
 class Edition(unittest.TestCase):
     """The committed file holds together."""
 
@@ -80,6 +118,8 @@ class Edition(unittest.TestCase):
         self.assertEqual(sum(d['us']['grades'].values()), d['kitchens'])
         self.assertLessEqual(sum(s['kitchens'] for s in d['states']), d['kitchens'])
         self.assertLessEqual(d['us']['to'], d['as_of'])
+        self.assertEqual(d['year'], 2026)
+        self.assertTrue('2026-01-01' <= d['us']['from'] <= d['us']['to'] <= '2026-12-31')
         for p in d['us']['problems']:
             self.assertLessEqual(p['serious'], p['cited'])
 
