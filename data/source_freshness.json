@@ -1937,6 +1937,19 @@
    },
    "latest": "2026-12-21"
   },
+  "Riverside County CA": {
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-29",
+    "backfill": true,
+    "detail": "",
+    "latest": "2026-12-24",
+    "records": 119,
+    "run": "52463784250",
+    "status": "ok"
+   },
+   "latest": "2026-12-24"
+  },
   "Rockwall TX": {
    "last_run": {
     "at": "2026-12-27",
@@ -2591,8 +2604,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261229T051824Z_weekly.jsonl.gz",
-  "counted_notes": 68,
+  "cache_file": "jev_20261229T062832Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2603,52 +2615,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1838,
-    "regex": 11463
+    "jev": 14,
+    "regex": 9
    },
    "summary": {
-    "jev": 11429,
-    "regex": 1872
+    "jev": 16,
+    "regex": 7
    }
   },
-  "distinct_texts": 11692,
-  "elapsed_s": 155.6,
+  "distinct_texts": 6,
+  "elapsed_s": 318.6,
   "f_vs_regex": {
-   "agree": 2392,
-   "jev_only": 4,
-   "regex_only": 5
+   "agree": 11,
+   "jev_only": 11,
+   "regex_only": 0
   },
-  "lines": 13301,
-  "lines_with_judgment": 13301,
+  "lines": 23,
+  "lines_with_judgment": 23,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 11,
-   "hazard_not_asked": 9074,
-   "hazard_verified_alone": 140,
-   "input_tokens": 14516765,
-   "latency_max": 0.3480393886566162,
-   "latency_total": 114.14680790901184,
-   "lines_asked": 11065,
-   "lines_cached": 627,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 2,
+   "hazard_verified_alone": 3,
+   "input_tokens": 16857,
+   "latency_max": 0.2697453498840332,
+   "latency_total": 0.5368366241455078,
+   "lines_asked": 6,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 11065,
+   "lines_judged": 6,
    "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 3996841,
+   "output_tokens": 3667,
    "questions_asked": {
     "category": 0,
-    "hazard": 1991,
-    "summary": 11065
+    "hazard": 4,
+    "summary": 6
    },
    "request_failures": 0,
-   "requests": 1063
+   "requests": 4
   },
   "record_errors": 0,
-  "records": 2499,
-  "records_with_violations": 2401,
+  "records": 119,
+  "records_with_violations": 22,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8670,6 +8682,10 @@
   "Richland County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-23"
+  },
+  "Riverside County Department of Environmental Health": {
+   "group": "Riverside County CA",
+   "latest": "2026-12-24"
   },
   "Rock County Public Health (WI)": {
    "given_up": [
