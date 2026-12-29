@@ -8838,7 +8838,29 @@ read yet. The ones worth building next:
   departments in `docs/coverage-dead-ends.md` could be read, but only a
   PRINTED form that prints something to check the read against: Grant
   County IN and Naugatuck Valley CT, sampled 2026-12-28, fill their
-  forms in by hand and cannot be read this way. Tests:
+  forms in by hand and cannot be read this way. **The state's document
+  server can run out of disk, and the reader stops when it says so**
+  (2026-12-29): two history loads (July 2023 to June 2024) each had 849
+  reports answer HTTP 500 and were cut by the deadline half read, the
+  days before 2023-07-24 and before 2024-02-26 not read at all. Asked by
+  hand, the server answered `{"Message":"There is not enough space on the
+  disk."}` for about four documents in ten, in every period sampled, the
+  same documents each time. Four healthy runs before it (about 12,000
+  reports) had no download failure at all, and our own bulk loads (some
+  17,000 documents in two days) may have filled it. So: that answer is
+  never tried again (`NDA_DISK_FULL_RE` in `_nda_call`; any other 5xx
+  keeps its four tries), and `fetch_nebraska_ag` watches the last
+  `NDA_FAIL_WINDOW` (40) downloads as its workers finish them: one
+  refusal, `NDA_DISK_FULL_MAX` (3) full-disk answers or
+  `NDA_SERVER_FAIL_MAX` (10) reports the server failed (a 5xx after its
+  tries, a timeout, a dropped connection; `_nda_download_failure`) and
+  nothing more is asked that run. What was read ships, the rest is held
+  without a count, and the group reports 'error' ('blocked' for a
+  refusal) with "stopped asking". A missing document or one that is not
+  a PDF is its own problem and stops nothing. **Before any history load,
+  open a handful of documents of that window by hand; never re-run a
+  window while the server answers that its disk is full, and load one
+  half year at a time with a day between, not six in a row.** Tests:
   `tests/test_nebraska_ag.py` (made-up places; the image tests draw a
   three-page report and need Pillow, which `pipeline-tests.yml` installs).
 - **Kitsap County WA posts every inspection on a public page per

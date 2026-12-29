@@ -83318,6 +83318,11 @@ def fetch_alaska_dec(since_date=None, limit=None):
 # is why the counts are checked against the table and why the card links the
 # state's viewer. `metro` ''. Every run re-reads `NDA_REREAD_DAYS`; history
 # from `NDA_HISTORY_START`.
+# The viewer's document server can run out of disk (2026-12-29: HTTP 500,
+# "There is not enough space on the disk", about four documents in ten): that
+# answer is never tried again, and a run stops asking once the last
+# NDA_FAIL_WINDOW downloads hold one refusal, NDA_DISK_FULL_MAX such answers
+# or NDA_SERVER_FAIL_MAX server failures. What was read ships.
 NDA_URL = 'https://ecmp.nebraska.gov/agr-fspav/'
 NDA_API = NDA_URL + 'api'
 NDA_GROUP = 'Nebraska Dept of Agriculture'
@@ -83335,6 +83340,11 @@ NDA_TRIES = 4
 NDA_TEST_DAYS = 24
 NDA_TEST_REPORTS = 25
 NDA_UNREAD_ERROR_MIN = 20
+NDA_FAIL_WINDOW = 40                    # the last downloads the stop rule looks at
+NDA_SERVER_FAIL_MAX = 10                # of them the server failed: stop asking
+NDA_DISK_FULL_MAX = 3                   # of them it answered that its disk is full: stop asking
+NDA_DISK_FULL_RE = re.compile(r'not enough space on the disk', re.I)
+NDA_DISK_FULL_WHY = 'the server is out of disk space'
 NDA_PAGE_W = 1700                       # the page image the measurements below are for (200 ppi letter)
 NDA_BAND_MIN = 20                       # rows: a one-line finding box is about 60, a heading 40
 NDA_MARK_OFFSETS = (0, 56, 121, 184)    # Y, N, N/O, N/A: the four answer columns, left to right
@@ -84091,7 +84101,8 @@ def _nda_session():
 
 def _nda_call(session, url, body=None, binary=False):
     """A JSON answer of the viewer's API, or a document's bytes; RAISES
-    _NdaUnread. A refusal is never tried again."""
+    _NdaUnread. A refusal is never tried again, and neither is the server
+    saying its disk is full."""
     last = ''
     for attempt in range(NDA_TRIES):
         if attempt and _past_deadline():
@@ -84113,12 +84124,28 @@ def _nda_call(session, url, body=None, binary=False):
                         last = 'not JSON'
             elif r.status_code in (401, 403, 429):
                 raise _NdaUnread(f'HTTP {r.status_code} (refused)')
+            elif r.status_code >= 500 and NDA_DISK_FULL_RE.search(r.text[:2000] or ''):
+                raise _NdaUnread(f'HTTP {r.status_code} ({NDA_DISK_FULL_WHY})')
             else:
                 last = f'HTTP {r.status_code}'
         except requests.RequestException as e:
             last = type(e).__name__
         time.sleep(3 * (attempt + 1))
     raise _NdaUnread(last or 'no answer')
+
+
+def _nda_download_failure(why):
+    """'refused' / 'disk' / 'server' / '' for the reason a report did not
+    download: what the stop rule counts. A document that is missing or is
+    not a PDF is that document's own problem and stops nothing."""
+    why = str(why or '')
+    if 'refused' in why:
+        return 'refused'
+    if NDA_DISK_FULL_WHY in why:
+        return 'disk'
+    if re.match(r'HTTP 5\d\d', why) or not why.startswith(('HTTP', 'not ')):
+        return 'server'                    # a 5xx after every try, a timeout, a dropped connection
+    return ''
 
 
 def _nda_rows(ans):
@@ -84214,7 +84241,30 @@ def fetch_nebraska_ag(since_date=None, limit=None):
     session = _nda_session()
     results, skipped, unread = [], collections_Counter(), collections_Counter()
     failed, hold_days, cut = [], [], False
-    listed = reports = 0
+    listed = reports = not_asked = 0
+    # The stop rule (see the CLAUDE.md invariant): the last NDA_FAIL_WINDOW
+    # downloads, as the workers finish them. Once the server refused one,
+    # said its disk is full NDA_DISK_FULL_MAX times or failed
+    # NDA_SERVER_FAIL_MAX of them, nothing more is asked this run.
+    stop, stop_lock, recent, stopped = threading.Event(), threading.Lock(), collections_deque(maxlen=NDA_FAIL_WINDOW), []
+
+    def note_download(kind):
+        with stop_lock:
+            recent.append(kind)
+            if stop.is_set():
+                return
+            disk = sum(1 for k in recent if k == 'disk')
+            bad = sum(1 for k in recent if k)
+            if kind == 'refused':
+                stopped.append(('blocked', 'the state refused a report'))
+            elif disk >= NDA_DISK_FULL_MAX:
+                stopped.append(('error', f"the state's document server answered that its disk is full "
+                                         f"{disk} times in {len(recent)} reports"))
+            elif bad >= NDA_SERVER_FAIL_MAX:
+                stopped.append(('error', f"the state's document server failed {bad} of the last {len(recent)} reports"))
+            else:
+                return
+            stop.set()
     pending = _nda_chunks_of(start, until) if start <= until else []
     with ThreadPoolExecutor(max_workers=NDA_WORKERS) as pool:
         while pending:
@@ -84226,7 +84276,7 @@ def fetch_nebraska_ag(since_date=None, limit=None):
                 rows = _nda_search(session, a, b)
             except _NdaUnread as e:
                 failed.append(f'{a}..{b}: {e}')
-                if 'refused' in str(e):
+                if _nda_download_failure(e) in ('refused', 'disk'):
                     break
                 continue
             if rows is None:
@@ -84249,12 +84299,20 @@ def fetch_nebraska_ag(since_date=None, limit=None):
                 todo = todo[:max(0, NDA_TEST_REPORTS - reports)]
 
             def one(row):
+                if stop.is_set():
+                    return row, 'stopped', ''
                 if _past_deadline():
                     return row, 'cut', ''
-                return (row,) + _nda_visit(session, row)
+                what, got = _nda_visit(session, row)
+                note_download(_nda_download_failure(got) if what == 'download' else '')
+                return row, what, got
             for row, what, got in pool.map(one, todo):
                 if what == 'cut':
                     cut = True
+                    continue
+                if what == 'stopped':
+                    not_asked += 1
+                    hold_days.append(row['day'])
                     continue
                 reports += 1
                 if what == 'record':
@@ -84266,6 +84324,10 @@ def fetch_nebraska_ag(since_date=None, limit=None):
                     hold_days.append(row['day'])
                 else:
                     unread[got] += 1
+            if stop.is_set():
+                log.warning(f"{NDA_GROUP}: {stopped[0][1]}: stopped asking in {a}..{b} ({not_asked} of its reports "
+                            f"not asked); the days before {a} were not read")
+                break
             if cut:
                 log.warning(f"{NDA_GROUP}: cut by the deadline in {a}..{b}; the days before {a} were not read")
                 break
@@ -84279,15 +84341,22 @@ def fetch_nebraska_ag(since_date=None, limit=None):
     results = unique
     n_unread = sum(unread.values())
     log.info(f"{NDA_GROUP}: {listed} reports listed, {reports} opened, {len(results)} shipped, "
-             f"{n_unread} unread, {len(failed)} searches failed")
+             f"{n_unread} unread, {len(failed)} searches failed" + (f", {not_asked} not asked" if not_asked else ''))
     if skipped:
         log.info(f"{NDA_GROUP}: not shipped: " + '; '.join(f'{n} {why}' for why, n in skipped.most_common(10)))
     if unread:
         log.warning(f"{NDA_GROUP}: unread reports: " + '; '.join(f'{n} {why}' for why, n in unread.most_common(8)))
     for day in sorted(set(hold_days)):
-        _hold_freshness(NDA_SOURCE, day)   # a report that did not download is read again next run
+        # a report that did not download is read again next run; a server that
+        # was failing is no count against the report
+        _hold_freshness(NDA_SOURCE, day, counted=not stopped)
     if failed:
         log.warning(f"{NDA_GROUP}: searches that did not read: " + '; '.join(failed[:5]))
+    if stopped:
+        _hold_freshness(NDA_SOURCE, start, counted=False)
+        _set_group_status(NDA_GROUP, stopped[0][0],
+                          f'{stopped[0][1]}: stopped asking; {reports} opened, {len(results)} shipped')
+    elif failed:
         _hold_freshness(NDA_SOURCE, start, counted=False)
         _set_group_status(NDA_GROUP, 'error', f'{len(failed)} searches did not read ({failed[0]})')
     elif n_unread >= NDA_UNREAD_ERROR_MIN and n_unread * 5 > reports:
