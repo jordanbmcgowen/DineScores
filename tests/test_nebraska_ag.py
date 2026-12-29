@@ -362,6 +362,40 @@ class SearchTest(unittest.TestCase):
         self.assertEqual([(k['Value'], k['KeywordOperator']) for k in sent['body']['Keywords']],
                          [('11/09/2026', '>='), ('11/15/2026', '<=')])
 
+    def _session(self, status, text, asked):
+        class Answer:
+            status_code = status
+            content = text.encode()
+
+            def json(self):
+                raise ValueError('not JSON')
+        Answer.text = text
+
+        class Session:
+            def get(self, url, timeout=None):
+                asked.append(url)
+                return Answer()
+        return Session()
+
+    def test_a_full_disk_is_not_asked_again(self):
+        asked = []
+        session = self._session(500, '{"Message":"There is not enough space on the disk.\\r\\n"}', asked)
+        with mock.patch.object(dp.time, 'sleep', side_effect=AssertionError('waited to try again')), \
+                self.assertRaises(dp._NdaUnread) as e:
+            dp._nda_call(session, dp.NDA_API + '/Document/x/', binary=True)
+        self.assertEqual(len(asked), 1)
+        self.assertIn(dp.NDA_DISK_FULL_WHY, str(e.exception))
+        self.assertEqual(dp._nda_download_failure(e.exception), 'disk')
+
+    def test_another_server_error_is_tried_again(self):
+        asked = []
+        session = self._session(500, 'An error has occurred.', asked)
+        with mock.patch.object(dp.time, 'sleep'), mock.patch.object(dp, '_past_deadline', return_value=False), \
+                self.assertRaises(dp._NdaUnread) as e:
+            dp._nda_call(session, dp.NDA_API + '/Document/x/', binary=True)
+        self.assertEqual(len(asked), dp.NDA_TRIES)
+        self.assertEqual(str(e.exception), 'HTTP 500')
+
     def test_weeks_newest_first(self):
         self.assertEqual(dp._nda_chunks_of('2026-11-01', '2026-11-16'),
                          [('2026-11-10', '2026-11-16'), ('2026-11-03', '2026-11-09'), ('2026-11-01', '2026-11-02')])
@@ -447,6 +481,108 @@ class FetchTest(unittest.TestCase):
         rows = [_row(id=str(i), name=f'PLACE {i}') for i in range(30)]
         self._run(lambda s, row: ('unread', 'another count of answer marks, not a form the reader knows'), rows=rows)
         self.assertEqual(dp._GROUP_STATUS[dp.NDA_GROUP][0], 'error')
+
+    # ---- the stop rule: a document server that is failing is not asked all day ----
+    def _many(self, n=90):
+        return [_row(id=str(i), name=f'PLACE {i}') for i in range(n)]
+
+    def _stopped_run(self, why, rows=None):
+        opened = []
+
+        def visit(session, row):
+            opened.append(row['id'])
+            return 'download', why(row) if callable(why) else why
+        _, asked = self._run(visit, rows=rows if rows is not None else self._many())
+        return opened, asked
+
+    def test_a_server_that_says_its_disk_is_full_is_not_asked_all_day(self):
+        opened, asked = self._stopped_run(f'HTTP 500 ({dp.NDA_DISK_FULL_WHY})')
+        # three such answers, plus what the other workers had already begun
+        self.assertLessEqual(len(opened), dp.NDA_DISK_FULL_MAX + dp.NDA_WORKERS)
+        self.assertEqual(asked[-1], ('2026-11-10', '2026-11-16'))            # no older week is searched
+        status, why = dp._GROUP_STATUS[dp.NDA_GROUP][:2]
+        self.assertEqual(status, 'error')
+        self.assertIn('disk is full', why)
+        self.assertIn('stopped asking', why)
+
+    def test_a_server_that_fails_report_after_report_stops_the_run(self):
+        for why in ('HTTP 500', 'HTTP 502', 'ReadTimeout', 'ConnectionError'):
+            with self.subTest(why=why):
+                dp._GROUP_STATUS.pop(dp.NDA_GROUP, None)
+                opened, _ = self._stopped_run(why)
+                self.assertLessEqual(len(opened), dp.NDA_SERVER_FAIL_MAX + dp.NDA_WORKERS)
+                self.assertEqual(dp._GROUP_STATUS[dp.NDA_GROUP][0], 'error')
+                self.assertIn('document server failed', dp._GROUP_STATUS[dp.NDA_GROUP][1])
+
+    def test_a_server_that_fails_one_report_in_three_stops_the_run(self):
+        rep = dp._nda_parse(_scan())
+        opened = []
+
+        def visit(session, row):
+            opened.append(row['id'])
+            if int(row['id']) % 3 == 0:
+                return 'download', 'HTTP 500'
+            return 'record', dict(dp._nda_record(row, rep)[0], source_id=row['id'])
+        got, _ = self._run(visit, rows=self._many())
+        self.assertLess(len(opened), 50)                                     # of 90: the tenth failure of forty
+        self.assertGreater(len(got), 10)                                     # what was read before the stop ships
+        self.assertEqual(dp._GROUP_STATUS[dp.NDA_GROUP][0], 'error')
+
+    def test_a_refused_report_stops_the_run_at_once(self):
+        opened, _ = self._stopped_run('HTTP 403 (refused)')
+        self.assertLessEqual(len(opened), dp.NDA_WORKERS)
+        status, why = dp._GROUP_STATUS[dp.NDA_GROUP][:2]
+        self.assertEqual(status, 'blocked')
+        self.assertIn('refused', why)
+
+    def test_scattered_failures_stop_nothing(self):
+        rep = dp._nda_parse(_scan())
+        opened = []
+
+        def visit(session, row):
+            opened.append(row['id'])
+            if int(row['id']) % 9 == 0:                                      # ten of ninety, never ten in forty
+                return 'download', 'HTTP 500'
+            return 'record', dict(dp._nda_record(row, rep)[0], source_id=row['id'])
+        got, asked = self._run(visit, rows=self._many())
+        self.assertEqual(len(opened), 90)
+        self.assertEqual(len(got), 80)
+        self.assertEqual(asked[-1][0], '2026-11-01')                         # every week searched
+        self.assertNotIn(dp.NDA_GROUP, dp._GROUP_STATUS)
+
+    def test_a_document_that_is_missing_stops_nothing(self):
+        for why in ('HTTP 404', 'not a PDF'):
+            with self.subTest(why=why):
+                opened, asked = self._stopped_run(why, rows=self._many(30))
+                self.assertEqual(len(opened), 30)                            # each document's own problem
+                self.assertEqual(asked[-1][0], '2026-11-01')
+
+    def test_a_stopped_weekly_run_holds_without_counting(self):
+        day = (dp.datetime.now() - dp.timedelta(days=3)).strftime('%Y-%m-%d')
+        rows = [_row(id=str(i), name=f'PLACE {i}', day=day) for i in range(40)]
+        with mock.patch.object(dp, '_nda_tools_missing', return_value=''), \
+                mock.patch.object(dp, '_nda_search', lambda s, a, b: rows if a <= day <= b else []), \
+                mock.patch.object(dp, '_nda_visit',
+                                  lambda s, row: ('download', f'HTTP 500 ({dp.NDA_DISK_FULL_WHY})')), \
+                mock.patch.object(dp, '_past_deadline', return_value=False), \
+                mock.patch.dict(os.environ, {k: v for k, v in os.environ.items() if not k.endswith('_UNTIL_DATE')},
+                                clear=True):
+            self.assertEqual(dp.fetch_nebraska_ag(), [])
+        holds = dp._FRESHNESS_HOLDS.get(dp.NDA_SOURCE) or {}
+        self.assertIn(day, repr(holds))                                      # read again next run
+        self.assertTrue(holds)
+        self.assertFalse(any(counted for counted, _ in holds.values()))      # and no count against the reports
+        self.assertEqual(dp._GROUP_STATUS[dp.NDA_GROUP][0], 'error')
+
+    def test_what_the_stop_rule_counts(self):
+        kind = dp._nda_download_failure
+        self.assertEqual(kind('HTTP 403 (refused)'), 'refused')
+        self.assertEqual(kind(f'HTTP 500 ({dp.NDA_DISK_FULL_WHY})'), 'disk')
+        self.assertEqual(kind(dp._NdaUnread(f'HTTP 500 ({dp.NDA_DISK_FULL_WHY})')), 'disk')
+        for why in ('HTTP 500', 'HTTP 503', 'ReadTimeout', 'ConnectionError', 'no answer'):
+            self.assertEqual(kind(why), 'server', why)
+        for why in ('HTTP 404', 'HTTP 400', 'not a PDF', 'not JSON'):
+            self.assertEqual(kind(why), '', why)
 
     def test_registered(self):
         with open(os.path.join(os.path.dirname(__file__), '..', 'dinescores_pipeline.py'), encoding='utf-8') as f:
