@@ -173,7 +173,9 @@ export function reportPage(d) {
   const hasDc = d.states.some(s => s.state === 'DC');
   const where = hasDc ? `${places - 1} states and Washington, DC` : `${places} states`;
   const missing = Object.keys(STATE_NAMES).filter(s => s !== 'DC' && !d.states.some(x => x.state === s)).map(stateName);
-  const dates = `Jan 1 to Dec 31, ${d.year}`;
+  // until the year is over the page names the newest inspection it counts
+  const through = d.as_of < `${d.year}-12-31` ? d.us.to : `${d.year}-12-31`;
+  const dates = `Jan 1 to ${formatDate(through)}`;
   const updated = esc(formatDate(d.as_of));
   const million = (us.findings / 1e6).toFixed(1);
   const about = roundTo(n, 1000);
@@ -262,7 +264,7 @@ addEventListener('beforeprint',function(){document.querySelector('details.all').
   const body = `${CSS}<div class="cover">
 <h1>${REPORT_NAME}</h1>
 <p class="sub">What health inspectors found at ${n0(n)} American restaurants and food stores</p>
-<p class="when">Published by DineScores<br>Inspections from ${esc(dates)}<br>Last updated ${updated}, with the reports received by then</p>
+<p class="when">Published by DineScores<br>Inspections from ${esc(dates)}<br>Last updated ${updated}, with the reports received by then${through < `${d.year}-12-31` ? `. The full year follows in January ${d.year + 1}.` : ''}</p>
 <div class="strip" role="img" aria-label="Grades: ${['A', 'B', 'C', 'F'].map(g => `${g} ${pct(us.grades[g] / n)}`).join(', ')}">${['A', 'B', 'C', 'F'].map(g => `<i class="g-${g}" style="flex:${us.grades[g]} 0 0"></i>`).join('')}</div>
 </div>
 <div class="rep"><div class="toc toc-wide"><nav aria-label="Contents"><strong>Contents</strong>${links}</nav></div>
@@ -368,7 +370,7 @@ ${exhibit('Table', 'From kitchens on file to kitchens in this report', '', count
       { '@context': 'https://schema.org', '@type': 'Report', headline: REPORT_NAME, description, url, datePublished: REPORT_PUBLISHED, dateModified: d.as_of, author: org, publisher: org },
       {
         '@context': 'https://schema.org', '@type': 'Dataset', name: `DineScores ${REPORT_NAME}: findings by problem, chain and state`, description, url,
-        creator: org, isAccessibleForFree: true, license: `${SITE}/developers/#terms`, temporalCoverage: `${d.year}-01-01/${d.year}-12-31`,
+        creator: org, isAccessibleForFree: true, license: `${SITE}/developers/#terms`, temporalCoverage: `${d.year}-01-01/${through}`,
         distribution: ['problems', 'chains', 'states'].map(f => ({ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${url}${f}.csv` })),
       },
     ],

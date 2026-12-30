@@ -47,7 +47,12 @@ const gaps = d.us.problems.find(p => p.problem === 'pest_entry');
 assert.ok(text.includes(`${timesAsMany(gaps.cited / d.us.rodents_or_roaches)} as common`));
 for (const [v, words] of [[2, 'about twice'], [2.4, 'more than twice'], [2.65, 'more than twice'], [2.76, 'nearly three times'], [2.97, 'about three times'], [3.04, 'about three times'], [3.3, 'more than three times']]) assert.equal(timesAsMany(v), words);
 // one calendar year, and the day it was last counted
-assert.ok(text.includes(`Inspections from Jan 1 to Dec 31, ${d.year} Last updated`));
+const whole = d.as_of >= `${d.year}-12-31`;
+assert.equal(text.includes(`Inspections from Jan 1 to Dec 31, ${d.year} Last updated`), whole);
+if (!whole) assert.ok(text.includes('Inspections from Jan 1 to Dec') && !text.includes('to Dec 31,'));
+assert.equal(text.includes(`The full year follows in January ${d.year + 1}.`), !whole);
+const late = reportPage({ ...d, as_of: `${d.year + 1}-01-08` }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+assert.ok(late.includes(`Inspections from Jan 1 to Dec 31, ${d.year} Last updated Jan 8, ${d.year + 1}`) && !/full year follows/.test(late));
 assert.ok(!/12 months|past year/i.test(text));
 // every source is cited, in the order it is first used
 const cited = [...new Set([...html.matchAll(/<sup><a href="#ref-(\d)">/g)].map(m => m[1]))];
