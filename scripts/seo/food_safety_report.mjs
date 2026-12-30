@@ -25,6 +25,9 @@ const ADOPTION = 'https://www.fda.gov/media/195946/download';
 const FDA_DELIS = 'https://www.fda.gov/media/194826/download';
 const FDA_RESTAURANTS = 'https://www.fda.gov/media/169390/download';
 const CDC_OUTBREAKS = 'https://www.cdc.gov/mmwr/volumes/72/ss/ss7206a1.htm';
+// The page that says "1 in 6"; CDC_FACTS still gives the same 48 million. The
+// CDC's 2025 study (9.9 million) counts six germs and does not replace the total.
+const CDC_BURDEN = 'https://archive.cdc.gov/www_cdc_gov/foodborneburden/2011-foodborne-estimates.html';
 const CDC_FACTS = 'https://www.cdc.gov/food-safety/data-research/facts-stats/index.html';
 
 // Two or three words for a table cell; the full wording is PROBLEMS[code].label.
@@ -270,13 +273,14 @@ addEventListener('beforeprint',function(){document.querySelector('details.all').
 <div class="rep"><div class="toc toc-wide"><nav aria-label="Contents"><strong>Contents</strong>${links}</nav></div>
 <div class="text"><details class="toc"><summary>Contents</summary><nav aria-label="Contents">${links}</nav></details>
 <h2 id="summary">Summary</h2>
+<p>About 1 in 6 Americans, or 48 million people, get sick from food each year, and 3,000 die, the CDC estimates.<sup><a href="#ref-1">1</a>, <a href="#ref-2">2</a></sup> That counts all the food Americans eat, at home and out, not only restaurant meals. For restaurants and food stores, inspections are how the public can see who is guarding against it.</p>
 <p>DineScores collects the health inspections that state, county and city departments publish, and has records for ${onFile}. This report covers the ${n0(n)} restaurants and food stores that had a full inspection in ${d.year} and whose department publishes what it found. It sorts their ${million} million findings by the problem behind them.</p>
-<p>There is no national restaurant grade. Each health department scores in its own way: some take points off 100, some add them up, and some only say pass or fail. DineScores puts them all on one scale from 0 to 100, so a kitchen in one city can be read beside one in another. How serious a finding is follows the three tiers of the FDA Food Code,<sup><a href="#ref-1">1</a></sup> the model rules that nearly every state has adopted in some edition.<sup><a href="#ref-2">2</a></sup> The points and the letter grades are our own, because the FDA sets none. Departments still differ in how strict they are, so chains are compared only with other kitchens under the same departments.</p>
+<p>There is no national restaurant grade. Each health department scores in its own way: some take points off 100, some add them up, and some only say pass or fail. DineScores puts them all on one scale from 0 to 100, so a kitchen in one city can be read beside one in another. How serious a finding is follows the three tiers of the FDA Food Code,<sup><a href="#ref-3">3</a></sup> the model rules that nearly every state has adopted in some edition.<sup><a href="#ref-4">4</a></sup> The points and the letter grades are our own, because the FDA sets none. Departments still differ in how strict they are, so chains are compared only with other kitchens under the same departments.</p>
 <p>Most kitchens do well. The biggest opportunity to make eating out safer is an old one: keeping cold food cold.</p>
 <ul class="keys">
 <li><b>${pct(us.grades.A / n, 0)}</b><span><strong>Most kitchens are graded A.</strong><span>${pct(low / n, 0)} are graded C or F, and ${pct(us.none_cited / n, 0)} had nothing cited at all.</span></span></li>
 <li><b>${pct(hold.share, 0)}</b><span><strong>Food temperature is the leading problem.</strong><span>About one kitchen in ${oneIn(hold.share)} was cited for cold food not kept cold or hot food not kept hot.</span></span></li>
-<li><b>${pct(wash.share, 0)}</b><span><strong>Poor handwashing is seldom written up.</strong><span>FDA specialists found it at 62% of grocery store delis in 2019 to 2022.<sup><a href="#ref-3">3</a></sup> In their latest restaurant study, from 2017 and 2018, it was 59% of fast-food and 74% of full-service restaurants.<sup><a href="#ref-4">4</a></sup></span></span></li>
+<li><b>${pct(wash.share, 0)}</b><span><strong>Poor handwashing is seldom written up.</strong><span>FDA specialists found it at 62% of grocery store delis in 2019 to 2022.<sup><a href="#ref-5">5</a></sup> In their latest restaurant study, from 2017 and 2018, it was 59% of fast-food and 74% of full-service restaurants.<sup><a href="#ref-6">6</a></sup></span></span></li>
 <li><b>${pct(chains.checks.low.share, 0)}</b><span><strong>Few chain restaurants are graded C or F.</strong><span>It is ${pct(chains.checks.low.expected, 0)} at other kitchens under the same departments. Chains are cited more often for upkeep.</span></span></li>
 <li><b>${pct(us.rodents_or_roaches / n, 0)}</b><span><strong>Rats, mice and roaches are uncommon, but the gaps that let them in are ${timesAsMany(gaps.cited / us.rodents_or_roaches)} as common.</strong><span>Open doors, gaps and torn screens were cited at ${pct(gaps.share)} of kitchens, against ${pct(us.rodents_or_roaches / n)} for the pests.</span></span></li>
 </ul>
@@ -297,10 +301,10 @@ ${exhibit('Figure', 'Food temperature has the most serious findings', 'Share of 
 ${exhibit('Table', 'The five leading problems and what fixes them', '', fixes, { src: '' })}
 <h2 id="missed">What inspections miss</h2>
 <p>An inspector sees a short slice of a kitchen's week. Two of the most important risks seldom show up in that time.</p>
-<p>The first is handwashing. ${pct(wash.share)} of kitchens were cited for staff not washing their hands. The FDA sends its own specialists to watch, and they see far more. In its newest study, released in September 2026, they found handwashing done wrong at 62% of 438 grocery store delis visited from 2019 to 2022.<sup><a href="#ref-3">3</a></sup> Its latest restaurant study, of 851 restaurants in 2017 and 2018, found the same at 59% of fast-food and 74% of full-service restaurants.<sup><a href="#ref-4">4</a></sup> A clean report says little about handwashing.</p>
-${exhibit('Figure', 'Handwashing problems are far more common than citations suggest', 'Share of kitchens where handwashing was not done properly', hands, { src: `<span class="src">Sources: DineScores analysis of public inspection records; FDA.<sup>3, 4</sup> They were measured differently: the FDA studies were set up to observe risks such as handwashing. The deli and restaurant studies were separate, and the FDA advises against comparing one with the other.</span>` })}
-<p>The second is staff working while sick. ${pct(ill.share)} of kitchens were cited over staff illness, and most of the findings we checked were about paperwork: no written sick-worker policy or no plan for cleaning up vomit. Yet the CDC found that a sick or infectious worker played a part in about 40% of the outbreaks at restaurants and other food businesses from 2017 to 2019 where investigators could tell what went wrong.<sup><a href="#ref-5">5</a></sup></p>
-<p>Both FDA studies found temperature to be the most common risk, so on that point they agree with ordinary inspections. The CDC estimates that 48 million Americans get sick from food each year and 3,000 die.<sup><a href="#ref-6">6</a></sup></p>
+<p>The first is handwashing. ${pct(wash.share)} of kitchens were cited for staff not washing their hands. The FDA sends its own specialists to watch, and they see far more. In its newest study, released in September 2026, they found handwashing done wrong at 62% of 438 grocery store delis visited from 2019 to 2022.<sup><a href="#ref-5">5</a></sup> Its latest restaurant study, of 851 restaurants in 2017 and 2018, found the same at 59% of fast-food and 74% of full-service restaurants.<sup><a href="#ref-6">6</a></sup> A clean report says little about handwashing.</p>
+${exhibit('Figure', 'Handwashing problems are far more common than citations suggest', 'Share of kitchens where handwashing was not done properly', hands, { src: `<span class="src">Sources: DineScores analysis of public inspection records; FDA.<sup>5, 6</sup> They were measured differently: the FDA studies were set up to observe risks such as handwashing. The deli and restaurant studies were separate, and the FDA advises against comparing one with the other.</span>` })}
+<p>The second is staff working while sick. ${pct(ill.share)} of kitchens were cited over staff illness, and most of the findings we checked were about paperwork: no written sick-worker policy or no plan for cleaning up vomit. Yet the CDC found that a sick or infectious worker played a part in about 40% of the outbreaks at restaurants and other food businesses from 2017 to 2019 where investigators could tell what went wrong.<sup><a href="#ref-7">7</a></sup></p>
+<p>Both FDA studies found temperature to be the most common risk, so on that point they agree with ordinary inspections.</p>
 <h2 id="pests">Pests are uncommon, but the gaps that let them in are not</h2>
 <p>Inspectors cited rats, mice, roaches or their droppings at ${pct(us.rodents_or_roaches / n)} of kitchens, about one in ${n0(Math.round(n / us.rodents_or_roaches))}. ${upper(timesAsMany(gaps.cited / us.rodents_or_roaches))} as many (${pct(gaps.share)}) were cited for the open doors, gaps and torn screens that let pests in, which cost little to fix.</p>
 <h2 id="chains">Chains grade better but fall behind on upkeep</h2>
@@ -349,12 +353,13 @@ ${exhibit('Table', 'From kitchens on file to kitchens in this report', '', count
 <p>Reporters can ask for a state, a city or a chain that is not here. A company that sees a mistake can tell us: we check it against the official record and correct this page. Use the <a href="/contact/">contact page</a> or write to contact@dinescores.com. To look up one restaurant, <a href="/">open the map</a> or <a href="/inspections/">browse by city</a>.</p>
 <h3>References</h3>
 <ol class="refs">
-<li id="ref-1">US Food and Drug Administration. <a href="${FOOD_CODE}">Food Code 2026</a>, definitions of priority, priority foundation and core items. September 2026.</li>
-<li id="ref-2">US Food and Drug Administration. <a href="${ADOPTION}">Food Code Adoption Status Annual Report 2025</a>. September 2026.</li>
-<li id="ref-3">US Food and Drug Administration. <a href="${FDA_DELIS}">FDA Report on the Occurrence of Foodborne Illness Risk Factors in Retail Food Store Delis, 2019&ndash;2022</a>. August 2026.</li>
-<li id="ref-4">US Food and Drug Administration. <a href="${FDA_RESTAURANTS}">FDA Report on the Occurrence of Foodborne Illness Risk Factors in Fast-Food and Full-Service Restaurants, 2017&ndash;2018</a>. 2023.</li>
-<li id="ref-5">Centers for Disease Control and Prevention. <a href="${CDC_OUTBREAKS}">Foodborne Illness Outbreaks at Retail Food Establishments, 2017&ndash;2019</a>. MMWR Surveillance Summaries 72(6), June 2, 2023.</li>
-<li id="ref-6">Centers for Disease Control and Prevention. <a href="${CDC_FACTS}">Facts About Food Poisoning</a>.</li>
+<li id="ref-1">Centers for Disease Control and Prevention. <a href="${CDC_BURDEN}">Burden of Foodborne Illness: Findings</a>. 2011 estimates, the CDC's only total for all causes (archived page).</li>
+<li id="ref-2">Centers for Disease Control and Prevention. <a href="${CDC_FACTS}">Facts About Food Poisoning</a>. November 2025.</li>
+<li id="ref-3">US Food and Drug Administration. <a href="${FOOD_CODE}">Food Code 2026</a>, definitions of priority, priority foundation and core items. September 2026.</li>
+<li id="ref-4">US Food and Drug Administration. <a href="${ADOPTION}">Food Code Adoption Status Annual Report 2025</a>. September 2026.</li>
+<li id="ref-5">US Food and Drug Administration. <a href="${FDA_DELIS}">FDA Report on the Occurrence of Foodborne Illness Risk Factors in Retail Food Store Delis, 2019&ndash;2022</a>. August 2026.</li>
+<li id="ref-6">US Food and Drug Administration. <a href="${FDA_RESTAURANTS}">FDA Report on the Occurrence of Foodborne Illness Risk Factors in Fast-Food and Full-Service Restaurants, 2017&ndash;2018</a>. 2023.</li>
+<li id="ref-7">Centers for Disease Control and Prevention. <a href="${CDC_OUTBREAKS}">Foodborne Illness Outbreaks at Retail Food Establishments, 2017&ndash;2019</a>. MMWR Surveillance Summaries 72(6), June 2, 2023.</li>
 </ol>
 </div></div>`;
   const url = SITE + REPORT_PATH;

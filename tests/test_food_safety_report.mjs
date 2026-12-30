@@ -55,7 +55,7 @@ const late = reportPage({ ...d, as_of: `${d.year + 1}-01-08` }).replace(/<[^>]+>
 assert.ok(late.includes(`Inspections from Jan 1 to Dec 31, ${d.year} Last updated Jan 8, ${d.year + 1}`) && !/full year follows/.test(late));
 assert.ok(!/12 months|past year/i.test(text));
 // every source is cited, in the order it is first used
-const cited = [...new Set([...html.matchAll(/<sup><a href="#ref-(\d)">/g)].map(m => m[1]))];
+const cited = [...new Set([...html.matchAll(/<sup>.*?<\/sup>/g)].flatMap(m => [...m[0].matchAll(/#ref-(\d)/g)]).map(m => m[1]))];
 assert.deepEqual(cited, [...html.matchAll(/<li id="ref-(\d)">/g)].map(m => m[1]));
 assert.ok(/74% of full-service restaurants\.<sup>/.test(html.slice(0, html.indexOf('id="grades"'))));
 assert.equal(d.us.problems[0].problem, 'holding_temps');
@@ -75,6 +75,12 @@ const picks = JSON.parse(html.match(/var D=(\{.*?\}),m=/)[1]);
 for (const s of d.states) assert.deepEqual(picks[s.state][2].map(t => t[1]), s.top.map(([, v]) => `${(100 * v).toFixed(0)}%`), s.state);
 const counts = [...html.slice(html.indexOf('<div class="map">'), html.indexOf('<div class="pick"')).matchAll(/\((\d+)\)<\/li>/g)].map(m => Number(m[1]));
 assert.equal(counts.reduce((x, y) => x + y, 0), 51);
+
+// the page opens on the CDC's total for all food, and says it is not only restaurants
+assert.ok(/id="summary">[^<]*<\/h2>\s*<p>About 1 in 6 Americans, or 48 million people/.test(html) && text.includes('not only restaurant meals'));
+assert.equal(text.split('48 million').length, 2);
+// a figure's plain footnote numbers name the FDA studies it draws on
+assert.deepEqual([html.match(/analysis of public inspection records; FDA\.<sup>(\d), (\d)<\/sup>/)].flatMap(m => [m[1], m[2]]).map(n => html.match(new RegExp(`id="ref-${n}">([^<]*)`))[1].trim()), Array(2).fill('US Food and Drug Administration.'));
 
 const files = reportCsvs(d);
 for (const [name, body] of Object.entries(files)) {
