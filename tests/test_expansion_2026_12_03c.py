@@ -132,7 +132,9 @@ class VermontTest(unittest.TestCase):
         # an empty grid with no count: it read as a failure and the whole
         # window was lost.
         full = _load('vermont', 'results_page1.html').replace('Page$', 'NoPage$')
-        full = full.replace('72 record(s) found', '15 record(s) found')
+        # the visits are only counted here: on 2026-12-30 "40 days ago" fell on
+        # the page's own 11/20/2026 and the test tried to read their reports
+        full = full.replace('72 record(s) found', '15 record(s) found').replace('/2026', '/2016')
         empty = _load('vermont', 'results_empty.html')
         self.assertIsNone(dp.VT_FOUND_RE.search(empty))
         self.assertEqual(dp._vt_rows(empty), [])

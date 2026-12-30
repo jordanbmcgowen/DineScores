@@ -18,6 +18,8 @@
  *   /inspections/<st>/spellings.json  the small towns with no built page, a
  *                                  town's other spellings and old
  *                                  addresses, read by the city pages
+ *   /reports/food-safety-2026/     the national report and its CSV files, from
+ *                                  data/reports/ (food_safety_report.mjs)
  *   /robots.txt, /sitemap.xml, /sitemap-pages.xml, /llms.txt
  *   /_redirects (old city page addresses, read by Cloudflare Pages)
  *
@@ -45,6 +47,7 @@ import {
 import { ALERTS_PAGE_BODY } from '../../functions/_lib/alerts_ui.js';
 import { contactFormHtml, CONTACT_SCRIPT } from '../../functions/_lib/contact.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
+import { REPORT_PATH, reportCsvs, reportPage } from './food_safety_report.mjs';
 
 // A town with fewer restaurants than this still answers at its address (a
 // URL Google already found resolves) but noindex, left out of the sitemap
@@ -751,10 +754,10 @@ ${maps.map(p => `<sitemap><loc>${SITE}${p}</loc><lastmod>${generated}</lastmod><
 `;
 }
 
-function pagesSitemap(states, generated) {
+function pagesSitemap(states, generated, reportDay) {
   // A page's date is the day what it shows last changed: the fixed pages'
   // words (PAGE_UPDATED), a state's or a city's newest inspection.
-  const urls = [['/', generated], ['/about/', PAGE_UPDATED.about], ['/developers/', PAGE_UPDATED.developers], ['/privacy/', PAGE_UPDATED.privacy], ['/contact/', PAGE_UPDATED.contact], ['/inspections/', generated]];
+  const urls = [['/', generated], ['/about/', PAGE_UPDATED.about], ['/developers/', PAGE_UPDATED.developers], ['/privacy/', PAGE_UPDATED.privacy], ['/contact/', PAGE_UPDATED.contact], [REPORT_PATH, reportDay], ['/inspections/', generated]];
   for (const [st, cities] of states) {
     urls.push([statePath(st), stateLatest(cities) || generated]);
     for (const c of cities.values()) if (c.indexed) urls.push([cityPath(st, c.slug), c.latest || generated]);
@@ -784,6 +787,7 @@ Grading: each inspection is scored 0 to 100 (the department's own score where pu
 - [How grades work](${SITE}/about/): method, sources, update schedule
 - [Browse by state and city](${SITE}/inspections/)
 - [Restaurant closures and low grades](${SITE}/closures/): restaurants closed or graded C or F in the last ${WINDOW_DAYS} days, by state and city
+- [2026 Food Safety Report](${SITE}${REPORT_PATH}): the problems inspectors cite most across the US, what to fix first, and how restaurant chains compare, with CSV files
 - [Interactive map](${SITE}/): every restaurant, filterable by grade
 - [API and MCP server](${SITE}/developers/): free, read-only, no key
 - [Contact](${SITE}/contact/): questions or comments about a grade, or anything else
@@ -819,6 +823,8 @@ const NO_ANALYTICS = new Set(['alerts/index.html']);
 export const PAGES_FILE_LIMIT = 20000;
 export const PAGES_FILE_WARN = 17000;
 let filesWritten = 0;
+
+const REPORT_DATA = new URL('../../data/reports/food-safety-2026.json', import.meta.url);
 
 function write(out, rel, content) {
   filesWritten += 1;
@@ -856,10 +862,13 @@ export function buildSeo({ dataFile, out, sizesFile, aliasesFile }) {
   write(out, 'privacy/index.html', privacyPage(generated));
   write(out, 'contact/index.html', contactPage(generated));
   write(out, 'alerts/index.html', alertsPage());
+  const report = JSON.parse(fs.readFileSync(REPORT_DATA, 'utf8'));
+  write(out, `${REPORT_PATH}index.html`, reportPage(report));
+  for (const [file, text] of Object.entries(reportCsvs(report))) write(out, REPORT_PATH + file, text);
   write(out, '404.html', notFoundPage());
   write(out, 'robots.txt', robotsTxt());
   write(out, 'sitemap.xml', sitemapIndex(generated));
-  write(out, 'sitemap-pages.xml', pagesSitemap(states, generated));
+  write(out, 'sitemap-pages.xml', pagesSitemap(states, generated, report.as_of));
   write(out, 'llms.txt', llmsTxt(states, generated, total, dbTotal));
   const redirects = cityRedirects(states, aliases);
   write(out, '_redirects', redirectsFile(redirects));

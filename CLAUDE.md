@@ -1050,6 +1050,39 @@ Cloudflare Pages builds on deploy, serves public/
   instructions are frozen (`node tests/test_mcp_google.mjs` holds them to
   `tests/fixtures/mcp_google_v1.json`); a change goes in a v2. A change to
   `/mcp`'s tools does not reach it, and should be weighed for the next version.
+- **The national report**, "2026 Food Safety Report" (`/reports/food-safety-2026/`, Jordan's pick
+  2026-12-29): a page to be quoted, with its numbers in
+  `data/reports/food-safety-2026.json`, counted by
+  `scripts/food_safety_report.py --year 2026` with the insights job's own
+  counting. **It covers January 1 to December 31, 2026 and is counted again on
+  January 1 and every week after** (Jordan, 2026-12-29: departments post
+  late), from `export-d1.yml` run with `grades` and `until=2026-12-31`: a
+  kitchen inspected again in 2027 stays in with its last 2026 visit's findings
+  and the grade it had then (`grade_then`, 99.8% the stored letter when
+  measured on kitchens as they stand). The build renders the
+  page and its CSV files (`scripts/seo/food_safety_report.mjs`); every sentence
+  reads its number from the file, so a recount needs no rewriting; the page shows the day it was last updated.
+  The chain table is the one place where green and red mean something other than
+  a grade (owner, 2026-12-29): green where a chain is cited less often than other
+  kitchens under the same departments, red where more, and only for a difference
+  that passed the four tests. The states are a map (owner, 2026-12-29), filled by
+  each state's leading problem, never by a rate (departments differ in how strict
+  they are); its fills (`MAP_COLORS`, one per problem, checked for color-blind
+  readers) are identity, not a grade, and stay clear of the grade colors, and the
+  whole table sits folded under it. Outlines: `scripts/seo/us_states.mjs`.
+  Never write that the FDA sets our scale: severity
+  follows its Food Code's three tiers, the points and letters are ours.
+  A chain whose claim changed in a recount is told to the owner. **A chain is named only when a difference passes four
+  tests** (500+ inspections; clears chance over all the comparisons, measured
+  between departments; 1.25 times or 0.8 times at least; against all kitchens
+  AND against other chains; with any one department left out). Never hand-pick
+  a chain or loosen a test for one. Never write "no chain is graded C or F
+  more often": some sit above 1 without passing. It is laid out as a
+  company report (Jordan, 2026-12-29: "less like it was vibe coded"): a cover,
+  a contents column, numbered and sourced figures and tables, no rounded cards,
+  no bold-lead bullets. Its method table counts down from every kitchen on file
+  (`on_file`) to the ones in the report. Tests: `python3 -m unittest
+  tests.test_food_safety_report`, `node tests/test_food_safety_report.mjs`.
 - **Crawlable pages (SEO / AI search)**: the map is an SPA that crawlers
   cannot read, and Pages answers every unknown path with index.html, so
   without these the site was one empty page to Google. `npm run build` runs
