@@ -1638,13 +1638,13 @@
    "fail_streak": 1,
    "last_run": {
     "alert": false,
-    "at": "2026-12-30",
-    "detail": "1 searches did not read (2026-12-24..2026-12-30: the search columns changed)",
-    "fail_streak": 1,
-    "latest": "2026-12-22",
-    "records": 163,
-    "run": "52798806219",
-    "status": "error"
+    "at": "2026-12-31",
+    "backfill": true,
+    "detail": "",
+    "latest": "2024-06-30",
+    "records": 2536,
+    "run": "52986981076",
+    "status": "ok"
    },
    "latest": "2026-12-08"
   },
@@ -2598,8 +2598,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261230T224648Z_weekly.jsonl.gz",
-  "counted_notes": 20,
+  "cache_file": "jev_20261231T162951Z_weekly.jsonl.gz",
+  "counted_notes": 88,
   "decide": [
    "hazard",
    "summary"
@@ -2610,52 +2610,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 4717,
-    "regex": 9410
+    "jev": 2242,
+    "regex": 11661
    },
    "summary": {
-    "jev": 12213,
-    "regex": 1914
+    "jev": 12172,
+    "regex": 1731
    }
   },
-  "distinct_texts": 11200,
-  "elapsed_s": 157.6,
+  "distinct_texts": 11859,
+  "elapsed_s": 153.8,
   "f_vs_regex": {
-   "agree": 2973,
-   "jev_only": 11,
-   "regex_only": 8
+   "agree": 2433,
+   "jev_only": 6,
+   "regex_only": 10
   },
-  "lines": 14127,
-  "lines_with_judgment": 14127,
+  "lines": 13903,
+  "lines_with_judgment": 13903,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 4,
-   "hazard_not_asked": 2569,
-   "hazard_verified_alone": 117,
-   "input_tokens": 5248893,
-   "latency_max": 0.5190834999084473,
-   "latency_total": 69.8242404460907,
-   "lines_asked": 3516,
-   "lines_cached": 7684,
+   "hazard_changed_on_verify": 18,
+   "hazard_not_asked": 6790,
+   "hazard_verified_alone": 182,
+   "input_tokens": 12121315,
+   "latency_max": 0.45480823516845703,
+   "latency_total": 118.67852306365967,
+   "lines_asked": 8791,
+   "lines_cached": 3068,
    "lines_fallback": 0,
-   "lines_judged": 3516,
-   "lines_unnamed_alias": 12,
+   "lines_judged": 8791,
+   "lines_unnamed_alias": 0,
    "mode": "decide",
-   "output_tokens": 1327023,
+   "output_tokens": 3239429,
    "questions_asked": {
     "category": 0,
-    "hazard": 947,
-    "summary": 3516
+    "hazard": 2001,
+    "summary": 8791
    },
    "request_failures": 0,
-   "requests": 410
+   "requests": 915
   },
   "record_errors": 0,
-  "records": 4300,
-  "records_with_violations": 2992,
+  "records": 2536,
+  "records_with_violations": 2449,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -8479,5 +8479,5 @@
    "latest": "2026-12-18"
   }
  },
- "updated": "2026-12-30"
+ "updated": "2026-12-31"
 }
