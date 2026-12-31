@@ -176,13 +176,14 @@
   },
   "Baltimore City MD": {
    "last_run": {
-    "at": "2026-12-24",
+    "at": "2026-12-31",
     "detail": "",
-    "latest": "2026-12-15",
-    "records": 293,
+    "latest": "2026-12-30",
+    "records": 269,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Barry-Eaton District MI": {
    "last_run": {
@@ -240,16 +241,13 @@
    "latest": "2026-12-13"
   },
   "Boone County IN": {
-   "fail_streak": 0,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-28",
-    "backfill": true,
-    "detail": "321 names or reports cut by the deadline",
-    "latest": "2026-07-16",
-    "records": 567,
-    "run": "52215878855",
-    "status": "skipped"
+    "at": "2026-12-31",
+    "detail": "",
+    "latest": "2026-12-17",
+    "records": 7,
+    "run": "53005561921",
+    "status": "ok"
    },
    "latest": "2026-12-17"
   },
@@ -299,13 +297,14 @@
   },
   "Buncombe County NC": {
    "last_run": {
-    "at": "2026-12-24",
+    "at": "2026-12-31",
     "detail": "",
-    "latest": "2026-12-23",
-    "records": 181,
+    "latest": "2026-12-31",
+    "records": 187,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-23"
+   "latest": "2026-12-31"
   },
   "Burleson TX": {
    "fail_streak": 4,
@@ -391,13 +390,14 @@
   },
   "Champaign County IL": {
    "last_run": {
-    "at": "2026-12-24",
+    "at": "2026-12-31",
     "detail": "",
     "latest": "2026-12-19",
-    "records": 116,
+    "records": 100,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-19"
+   "latest": "2026-12-01"
   },
   "Chicago": {
    "last_run": {
@@ -529,13 +529,14 @@
   },
   "Delaware County PA": {
    "last_run": {
-    "at": "2026-12-24",
+    "at": "2026-12-31",
     "detail": "",
-    "latest": "2026-12-23",
-    "records": 227,
+    "latest": "2026-12-30",
+    "records": 216,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Denton": {
    "last_run": {
@@ -867,18 +868,15 @@
    "latest": "2026-12-16"
   },
   "HealthSpace Wisconsin": {
-   "fail_streak": 8,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-28",
-    "backfill": true,
+    "at": "2026-12-31",
     "detail": "",
-    "latest": "2026-12-16",
-    "records": 436,
-    "run": "52226464211",
+    "latest": "2026-12-29",
+    "records": 450,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-21"
+   "latest": "2026-12-29"
   },
   "Hendricks County IN": {
    "fail_streak": 3,
@@ -920,13 +918,14 @@
   },
   "Illinois counties (CDP)": {
    "last_run": {
-    "at": "2026-12-24",
+    "at": "2026-12-31",
     "detail": "",
-    "latest": "2026-12-24",
-    "records": 988,
+    "latest": "2026-12-30",
+    "records": 995,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-24"
+   "latest": "2026-12-30"
   },
   "InstantInspector TX": {
    "last_run": {
@@ -1183,13 +1182,14 @@
   },
   "MHD Ohio counties": {
    "last_run": {
-    "at": "2026-12-24",
+    "at": "2026-12-31",
     "detail": "",
-    "latest": "2026-12-24",
-    "records": 757,
+    "latest": "2026-12-31",
+    "records": 479,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-24"
+   "latest": "2026-12-31"
   },
   "MHD Oregon counties": {
    "last_run": {
@@ -1204,13 +1204,14 @@
   },
   "MHD West Virginia counties": {
    "last_run": {
-    "at": "2026-12-24",
+    "at": "2026-12-31",
     "detail": "",
-    "latest": "2026-12-23",
-    "records": 251,
+    "latest": "2026-12-30",
+    "records": 132,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "MHD metros": {
    "last_run": {
@@ -1227,13 +1228,14 @@
   },
   "MHD metros (Thursday)": {
    "last_run": {
-    "at": "2026-12-24",
+    "at": "2026-12-31",
     "detail": "",
-    "latest": "2026-12-24",
-    "records": 686,
+    "latest": "2026-12-30",
+    "records": 365,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-24"
+   "latest": "2026-12-30"
   },
   "MHD metros (midweek)": {
    "last_run": {
@@ -1248,14 +1250,14 @@
   },
   "MHD permit lists": {
    "last_run": {
-    "at": "2026-12-27",
+    "at": "2026-12-31",
     "detail": "",
-    "latest": "2026-12-22",
-    "records": 23,
-    "run": "52135390252",
+    "latest": "2026-12-30",
+    "records": 52,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Macomb County MI": {
    "last_run": {
@@ -1341,13 +1343,14 @@
   },
   "McHenry County IL": {
    "last_run": {
-    "at": "2026-12-24",
+    "at": "2026-12-31",
     "detail": "",
-    "latest": "2026-12-24",
-    "records": 186,
+    "latest": "2026-12-30",
+    "records": 107,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-24"
+   "latest": "2026-12-30"
   },
   "McKinney": {
    "last_run": {
@@ -1933,16 +1936,14 @@
   },
   "Riverside County CA": {
    "last_run": {
-    "alert": false,
-    "at": "2026-12-29",
-    "backfill": true,
+    "at": "2026-12-31",
     "detail": "",
-    "latest": "2026-12-24",
-    "records": 119,
-    "run": "52463784250",
+    "latest": "2026-12-30",
+    "records": 127,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-24"
+   "latest": "2026-12-30"
   },
   "Rockwall TX": {
    "last_run": {
@@ -2156,14 +2157,14 @@
   },
   "Solano County CA": {
    "last_run": {
-    "at": "2026-12-27",
-    "detail": "459 of 1930 facilities reached this run (a full round takes about two weeks of runs)",
-    "latest": "2026-12-18",
-    "records": 40,
-    "run": "52135390252",
+    "at": "2026-12-31",
+    "detail": "585 of 1930 facilities reached this run (a full round takes about two weeks of runs)",
+    "latest": "2026-12-22",
+    "records": 74,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-18"
+   "latest": "2026-12-22"
   },
   "Sonoma County": {
    "last_run": {
@@ -2250,14 +2251,14 @@
   },
   "Springfield-Greene County MO": {
    "last_run": {
-    "at": "2026-12-27",
-    "detail": "window starts 2026-12-19; the feed reaches back to 2026-12-20 only, so earlier days are not available",
-    "latest": "2026-12-23",
-    "records": 5,
-    "run": "52135390252",
+    "at": "2026-12-31",
+    "detail": "window starts 2026-12-22; the feed reaches back to 2026-12-24 only, so earlier days are not available",
+    "latest": "2026-12-31",
+    "records": 7,
+    "run": "53005561921",
     "status": "ok"
    },
-   "latest": "2026-12-23"
+   "latest": "2026-12-31"
   },
   "Stanislaus County CA": {
    "last_run": {
@@ -2332,18 +2333,15 @@
    "latest": "2026-12-21"
   },
   "Tacoma-Pierce County WA": {
-   "fail_streak": 4,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-26",
-    "backfill": true,
-    "detail": "0 permits not opened, 21 reports not downloaded",
-    "latest": "2026-12-22",
-    "records": 1527,
-    "run": "51881613363",
-    "status": "error"
+    "at": "2026-12-31",
+    "detail": "2933 of 3264 facilities reached this run; the next run starts with the rest",
+    "latest": "2026-12-31",
+    "records": 322,
+    "run": "53005561921",
+    "status": "ok"
    },
-   "latest": "2026-12-23"
+   "latest": "2026-12-31"
   },
   "Thurston County WA": {
    "last_run": {
@@ -2598,8 +2596,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261231T193626Z_weekly.jsonl.gz",
-  "counted_notes": 108,
+  "cache_file": "jev_20261231T203401Z_weekly.jsonl.gz",
+  "counted_notes": 54,
   "decide": [
    "hazard",
    "summary"
@@ -2610,52 +2608,52 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1882,
-    "regex": 11039
+    "jev": 2895,
+    "regex": 10329
    },
    "summary": {
-    "jev": 11169,
-    "regex": 1752
+    "jev": 11847,
+    "regex": 1377
    }
   },
-  "distinct_texts": 11235,
+  "distinct_texts": 12066,
   "elapsed_s": 168.1,
   "f_vs_regex": {
-   "agree": 2093,
-   "jev_only": 11,
+   "agree": 2970,
+   "jev_only": 22,
    "regex_only": 12
   },
-  "lines": 12921,
-  "lines_with_judgment": 12921,
+  "lines": 13224,
+  "lines_with_judgment": 13224,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 25,
-   "hazard_not_asked": 6337,
-   "hazard_verified_alone": 162,
-   "input_tokens": 10751477,
-   "latency_max": 0.3871581554412842,
-   "latency_total": 85.54061031341553,
-   "lines_asked": 7949,
-   "lines_cached": 3286,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 2610,
+   "hazard_verified_alone": 84,
+   "input_tokens": 4507637,
+   "latency_max": 0.2485063076019287,
+   "latency_total": 36.9677472114563,
+   "lines_asked": 3274,
+   "lines_cached": 8792,
    "lines_fallback": 0,
-   "lines_judged": 7949,
-   "lines_unnamed_alias": 0,
+   "lines_judged": 3274,
+   "lines_unnamed_alias": 12,
    "mode": "decide",
-   "output_tokens": 2912913,
+   "output_tokens": 1207345,
    "questions_asked": {
     "category": 0,
-    "hazard": 1612,
-    "summary": 7949
+    "hazard": 664,
+    "summary": 3274
    },
    "request_failures": 0,
-   "requests": 825
+   "requests": 357
   },
   "record_errors": 0,
-  "records": 2194,
-  "records_with_violations": 2116,
+  "records": 3889,
+  "records_with_violations": 3004,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2689,7 +2687,7 @@
   },
   "Adams County WA Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-11-23"
+   "latest": "2026-12-30"
   },
   "Alabama Department of Public Health": {
    "group": "Alabama",
@@ -2717,7 +2715,7 @@
   },
   "Allen County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-21"
+   "latest": "2026-12-30"
   },
   "Amarillo Health Dept": {
    "group": "MHD metros (midweek)",
@@ -2757,7 +2755,7 @@
   },
   "Athens County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Auglaize County Health Department (OH)": {
    "group": "Auglaize and Shelby counties OH",
@@ -3166,11 +3164,11 @@
     "2026-11-17|THE BEE GEE'S LOUNGE|4528 HARFORD RD|2026-11-17"
    ],
    "group": "Baltimore City MD",
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Barron County Department of Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-21"
   },
   "Barry-Eaton District Health Department (MI)": {
    "given_up": [
@@ -3185,11 +3183,11 @@
   },
   "Bear River UT Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-18"
+   "latest": "2026-12-30"
   },
   "Beckley-Raleigh WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Bell County Public Health District": {
    "group": "Bell County TX",
@@ -3201,11 +3199,11 @@
   },
   "Benton-Franklin WA Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Berkeley County WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Boone County Health Department (IN)": {
    "group": "Boone County IN",
@@ -3244,27 +3242,27 @@
   },
   "Brown County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-20"
+   "latest": "2026-12-21"
   },
   "Buffalo County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-10"
+   "latest": "2026-12-22"
   },
   "Buncombe County Environmental Health": {
    "group": "Buncombe County NC",
-   "latest": "2026-12-23"
+   "latest": "2026-12-31"
   },
   "Bureau County IL Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-16"
+   "latest": "2026-12-29"
   },
   "Butler County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Cabell-Huntington WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-22"
+   "latest": "2026-12-28"
   },
   "Calhoun County Public Health Department (MI)": {
    "group": "Calhoun County MI",
@@ -3289,7 +3287,7 @@
   },
   "Canton OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Carroll County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3431,11 +3429,21 @@
     "2026-10-20|RO-1873-2026"
    ],
    "group": "Champaign County IL",
-   "latest": "2026-12-19"
+   "hold": {
+    "date": "2026-12-02",
+    "failures": {
+     "2026-12-02|RO-0482-2026": 1,
+     "2026-12-07|RO-0258-2026": 1,
+     "2026-12-09|RO-0669-2026": 1,
+     "2026-12-09|RO-0814-2026": 1,
+     "2026-12-17|RO-0895-2026": 1
+    }
+   },
+   "latest": "2026-12-01"
   },
   "Chatham District CT Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-21"
+   "latest": "2026-12-30"
   },
   "Cheyenne-Laramie County Health Dept": {
    "group": "MHD metros (midweek)",
@@ -3453,7 +3461,7 @@
   },
   "Chippewa County Department of Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-18"
   },
   "Christian County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
@@ -3461,7 +3469,7 @@
   },
   "Christian County MO Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-22"
+   "latest": "2026-12-29"
   },
   "Cincinnati Open Data": {
    "group": "Cincinnati",
@@ -3575,7 +3583,7 @@
     "2026-11-18|EC714FFB6D404DFF86258EB300724C00"
    ],
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-23"
   },
   "City of Mount Pleasant Health Inspections": {
    "group": "Mount Pleasant TX",
@@ -3603,7 +3611,7 @@
   },
   "City of Racine Public Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-18"
+   "latest": "2026-12-23"
   },
   "City of Rockwall Health Services": {
    "group": "Rockwall TX",
@@ -3647,7 +3655,7 @@
   },
   "Clallam County WA Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-18"
+   "latest": "2026-12-30"
   },
   "Clark County Combined Health District (OH)": {
    "group": "Ohio districts (Accela)",
@@ -3669,7 +3677,7 @@
   },
   "Clark County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-16"
+   "latest": "2026-12-22"
   },
   "Clark County WA Health Dept": {
    "group": "MHD metros",
@@ -3685,19 +3693,19 @@
   },
   "Clermont County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-24"
+   "latest": "2026-12-30"
   },
   "Cleveland OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-31"
   },
   "Clinton County IL Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-21"
+   "latest": "2026-12-23"
   },
   "Clinton County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Colorado CDPHE Health Dept": {
    "group": "MHD metros (midweek)",
@@ -3806,11 +3814,11 @@
   },
   "Delaware County Health Department (PA)": {
    "group": "Delaware County PA",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Delaware County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Delaware Open Data": {
    "group": "Delaware",
@@ -3875,7 +3883,7 @@
   },
   "Eau Claire City-County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-16"
+   "latest": "2026-12-22"
   },
   "El Paso County CO Health Dept": {
    "group": "MHD metros",
@@ -3999,7 +4007,7 @@
   },
   "Fairfield County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-31"
   },
   "Fannin County Health Inspections": {
    "group": "InstantInspector TX",
@@ -4011,7 +4019,7 @@
   },
   "Fayette County WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-18"
+   "latest": "2026-12-30"
   },
   "First District ND Health Dept": {
    "group": "MHD metros (midweek)",
@@ -4079,7 +4087,7 @@
   },
   "Fond du Lac County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-16"
+   "latest": "2026-12-23"
   },
   "Fort Bend County Health Dept": {
    "group": "MHD metros",
@@ -4300,7 +4308,7 @@
   },
   "Galion OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Gallatin City-County Health Department": {
    "group": "Gallatin County",
@@ -4316,7 +4324,7 @@
   },
   "Geauga County OH Health Dept": {
    "group": "MHD permit lists",
-   "latest": "2026-12-22"
+   "latest": "2026-12-29"
   },
   "Georgia DPH": {
    "given_up": [
@@ -4348,7 +4356,7 @@
   },
   "Grant County WA Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Greenbrier County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -4372,7 +4380,7 @@
   },
   "Grundy County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Grundy County Health Department (MO)": {
    "group": "Grundy County MO",
@@ -4392,7 +4400,7 @@
   },
   "Hamilton County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-24"
+   "latest": "2026-12-31"
   },
   "Hancock County IL Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -4400,11 +4408,11 @@
   },
   "Hancock County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Hancock County WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-29"
   },
   "Hardin County Health Services": {
    "group": "Hardin County TX",
@@ -4457,11 +4465,11 @@
   },
   "Harrison County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-22"
+   "latest": "2026-12-28"
   },
   "Harrison-Clarksburg WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-29"
   },
   "Hawaii Health Dept": {
    "group": "MHD metros (midweek)",
@@ -4480,15 +4488,15 @@
   },
   "Henry County IL Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-11"
+   "latest": "2026-12-21"
   },
   "Henry County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-21"
+   "latest": "2026-12-30"
   },
   "Highland County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-16"
+   "latest": "2026-12-22"
   },
   "Hocking County Health Department (OH)": {
    "group": "YourFoodSafety Ohio counties",
@@ -4508,7 +4516,7 @@
   },
   "Huron County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Iowa Department of Inspections, Appeals, and Licensing": {
    "group": "Iowa SAFHER",
@@ -4520,7 +4528,7 @@
   },
   "Iroquois County Public Health Department (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-24"
+   "latest": "2026-12-30"
   },
   "Island County WA Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -4532,7 +4540,7 @@
   },
   "Jackson County IL Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Jackson County MO Health Dept": {
    "group": "MHD metros (midweek)",
@@ -4540,7 +4548,7 @@
   },
   "Jackson County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-21"
+   "latest": "2026-12-30"
   },
   "Jackson County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -4548,7 +4556,7 @@
   },
   "Jackson County WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-21"
+   "latest": "2026-12-30"
   },
   "Jasper-Newton TX Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -4564,7 +4572,7 @@
   },
   "Jefferson County Environmental Public Health Consortium (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-16"
+   "latest": "2026-12-22"
   },
   "Jefferson County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -4580,7 +4588,7 @@
   },
   "Johnson County MO Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Joplin MO Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -4596,7 +4604,7 @@
   },
   "Kanawha-Charleston WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Kankakee County IL Health Department": {
    "given_up": [
@@ -4616,7 +4624,7 @@
   },
   "Kankakee County IL Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Kansas City MO Health Department": {
    "group": "Kansas City",
@@ -4624,7 +4632,7 @@
   },
   "Kenosha County Division of Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-18"
+   "latest": "2026-12-22"
   },
   "Kent County Health Department (MI)": {
    "given_up": [
@@ -4673,7 +4681,7 @@
   },
   "Knox County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-22"
+   "latest": "2026-12-31"
   },
   "LA County Open Data": {
    "group": "LA County",
@@ -4681,7 +4689,7 @@
   },
   "La Crosse County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-23"
   },
   "Laclede County Health Department (MO)": {
    "group": "Laclede County MO",
@@ -4717,7 +4725,7 @@
   },
   "Lake County OH Health Dept": {
    "group": "MHD permit lists",
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Lane County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -4725,7 +4733,7 @@
   },
   "Langlade County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-15"
+   "latest": "2026-12-21"
   },
   "Larimer County Health Dept": {
    "group": "MHD metros",
@@ -4733,19 +4741,19 @@
   },
   "Lawrence County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-22"
+   "latest": "2026-12-29"
   },
   "Ledge Light Health District CT Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-16"
+   "latest": "2026-12-29"
   },
   "Lee County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Lenawee County MI Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-10"
+   "latest": "2026-12-17"
   },
   "Lewis County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -4757,7 +4765,7 @@
   },
   "Licking County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Lincoln County Health Department (MO)": {
    "group": "Lincoln County MO",
@@ -4765,7 +4773,7 @@
   },
   "Lincoln County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-11-02"
+   "latest": "2026-12-22"
   },
   "Lincoln County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -4799,11 +4807,11 @@
   },
   "Logan County Department of Public Health (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-21"
+   "latest": "2026-12-28"
   },
   "Lorain County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Louisiana LDH": {
    "given_up": [
@@ -4841,7 +4849,7 @@
   },
   "Madison County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Madison County IN Health Department": {
    "group": "Madison County IN",
@@ -4849,7 +4857,7 @@
   },
   "Madison County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-16"
+   "latest": "2026-12-29"
   },
   "Mahoning County Public Health (OH)": {
    "group": "YourFoodSafety Ohio counties",
@@ -4872,11 +4880,11 @@
   },
   "Manitowoc County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-18"
+   "latest": "2026-12-22"
   },
   "Marathon County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-21"
+   "latest": "2026-12-29"
   },
   "Maricopa County Environmental Services": {
    "group": "Maricopa County",
@@ -6461,7 +6469,7 @@
   },
   "Marietta and Belpre OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-17"
+   "latest": "2026-12-30"
   },
   "Marin County Environmental Health Services": {
    "group": "Marin County",
@@ -6469,7 +6477,7 @@
   },
   "Marion County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Marion County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -6499,7 +6507,7 @@
   },
   "Marion County WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Marquette County Health Department": {
    "group": "Michigan counties",
@@ -6515,7 +6523,7 @@
   },
   "McHenry County Department of Health (IL)": {
    "group": "McHenry County IL",
-   "latest": "2026-12-24"
+   "latest": "2026-12-30"
   },
   "McKinney Health Inspections": {
    "group": "McKinney",
@@ -6523,11 +6531,11 @@
   },
   "McLean County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Medina County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-31"
   },
   "Menard County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
@@ -6563,7 +6571,7 @@
   },
   "Miami County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Michigan Department of Agriculture and Rural Development": {
    "group": "Michigan Agriculture (MDARD)",
@@ -6571,11 +6579,11 @@
   },
   "Mid-Ohio Valley WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-21"
+   "latest": "2026-12-30"
   },
   "Middletown OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-29"
   },
   "Midland Health Department": {
    "given_up": [
@@ -6704,7 +6712,7 @@
   },
   "Monongalia County WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Monroe County Health Department (IN)": {
    "group": "Monroe County IN",
@@ -6716,7 +6724,7 @@
   },
   "Monroe County WI Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-29"
   },
   "Monroe County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -6737,7 +6745,7 @@
   },
   "Montgomery County IL Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-20"
+   "latest": "2026-12-28"
   },
   "Montgomery County Office of Public Health": {
    "given_up": [
@@ -6759,7 +6767,7 @@
   },
   "Morgan County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-29"
   },
   "Morgan County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -6767,7 +6775,7 @@
   },
   "Morrow County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-10"
+   "latest": "2026-12-22"
   },
   "Multnomah County Health Dept": {
    "group": "MHD metros",
@@ -6775,7 +6783,7 @@
   },
   "Muskingum County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-15"
+   "latest": "2026-12-29"
   },
   "NH DHHS Food Protection": {
    "group": "New Hampshire",
@@ -6800,7 +6808,7 @@
   },
   "Navajo County AZ Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-16"
+   "latest": "2026-12-21"
   },
   "Nebraska Department of Agriculture": {
    "group": "Nebraska Dept of Agriculture",
@@ -6907,7 +6915,7 @@
   },
   "Oak Creek Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-11"
+   "latest": "2026-12-23"
   },
   "Oak Park IL Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -6919,7 +6927,7 @@
   },
   "Okanogan County WA Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-29"
   },
   "Oklahoma State Department of Health": {
    "group": "Oklahoma",
@@ -7264,7 +7272,7 @@
   },
   "Outagamie County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-18"
+   "latest": "2026-12-23"
   },
   "Pasadena Public Health Department": {
    "group": "Pasadena CA",
@@ -7295,11 +7303,11 @@
   },
   "Pickaway County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-31"
   },
   "Pierce County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-15"
+   "latest": "2026-12-21"
   },
   "Pike County IL Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -7558,7 +7566,7 @@
   },
   "Polk County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-22"
   },
   "Polk County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -7566,11 +7574,11 @@
   },
   "Portage County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-21"
   },
   "Portage County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Porter County Health Department (IN)": {
    "group": "Porter County IN",
@@ -7578,7 +7586,7 @@
   },
   "Portsmouth OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Public Health Madison & Dane County (WI)": {
    "group": "Madison / Dane County WI",
@@ -7594,11 +7602,11 @@
   },
   "Putnam County WV Health Dept": {
    "group": "MHD West Virginia counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-28"
   },
   "Racine County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-18"
+   "latest": "2026-12-23"
   },
   "Rhode Island Department of Health": {
    "given_up": [
@@ -7690,32 +7698,26 @@
   },
   "Richland County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Riverside County Department of Environmental Health": {
    "group": "Riverside County CA",
-   "latest": "2026-12-24"
+   "latest": "2026-12-30"
   },
   "Rock County Public Health (WI)": {
    "given_up": [
     "2026-11-18|D4915AB0533208C086258EB3005C40AD"
    ],
    "group": "HealthSpace Wisconsin",
-   "hold": {
-    "date": "2026-12-09",
-    "failures": {
-     "2026-12-09|66AE2D759F03409C86258EC800643AF8": 2
-    }
-   },
-   "latest": "2026-12-18"
+   "latest": "2026-12-22"
   },
   "Ross County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Rural Environmental Health Alliance (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-14"
+   "latest": "2026-12-18"
   },
   "Rusk County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -7806,7 +7808,7 @@
   },
   "San Luis Obispo County Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-24"
+   "latest": "2026-12-30"
   },
   "San Mateo County Environmental Health": {
    "group": "San Mateo County CA",
@@ -7822,7 +7824,7 @@
   },
   "Sangamon County Department of Public Health (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Santa Clara County Open Data": {
    "group": "Santa Clara County",
@@ -7846,7 +7848,7 @@
   },
   "Sheboygan County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-18"
+   "latest": "2026-12-21"
   },
   "Sidney-Shelby County Health Department (OH)": {
    "group": "Auglaize and Shelby counties OH",
@@ -7866,12 +7868,12 @@
   },
   "Solano County Environmental Health": {
    "group": "Solano County CA",
-   "latest": "2026-12-18",
-   "round_at": "200117-16F-1"
+   "latest": "2026-12-22",
+   "round_at": "500098-16F-1"
   },
   "Somerset County NJ Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Sonoma County Environmental Health": {
    "group": "Sonoma County",
@@ -7883,7 +7885,7 @@
   },
   "South Plains TX Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Southeast Utah Health Department": {
    "group": "Southeast Utah",
@@ -7908,7 +7910,7 @@
   },
   "Southern Seven Health Department (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-21"
+   "latest": "2026-12-30"
   },
   "Southwest District Health (ID)": {
    "given_up": [
@@ -7924,15 +7926,15 @@
   },
   "Springfield-Greene County Health Department": {
    "group": "Springfield-Greene County MO",
-   "latest": "2026-12-23"
+   "latest": "2026-12-31"
   },
   "St. Clair County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "St. Clair County MI Health Dept": {
    "group": "MHD permit lists",
-   "latest": "2026-12-18"
+   "latest": "2026-12-29"
   },
   "St. Croix County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -7948,7 +7950,7 @@
   },
   "Stark County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Stone County Health Department (MO)": {
    "group": "Stone County MO",
@@ -7981,18 +7983,12 @@
   },
   "Tacoma-Pierce County Health Department": {
    "group": "Tacoma-Pierce County WA",
-   "hold": {
-    "date": "2026-11-26",
-    "failures": {
-     "2026-11-26|permit:PR0000258": 1
-    }
-   },
-   "latest": "2026-12-23",
-   "round_at": "PR0027415"
+   "latest": "2026-12-31",
+   "round_at": "PR0020034"
   },
   "Taney County MO Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-21"
+   "latest": "2026-12-30"
   },
   "Tarrant County Health Dept": {
    "group": "DFW",
@@ -8004,11 +8000,11 @@
   },
   "Tazewell County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-10"
+   "latest": "2026-12-29"
   },
   "Tehama County CA Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-22"
+   "latest": "2026-12-29"
   },
   "Tennessee DOH (Chattanooga) Health Dept": {
    "group": "MHD metros",
@@ -8028,7 +8024,7 @@
   },
   "Tennessee DOH (statewide) Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Teton County WY Health Dept": {
    "given_up": [
@@ -8056,7 +8052,7 @@
   },
   "Toledo-Lucas County OH Health Dept": {
    "group": "MHD permit lists",
-   "latest": "2026-12-23"
+   "latest": "2026-12-29"
   },
   "Tooele County Health Department (UT)": {
    "given_up": [
@@ -8079,11 +8075,11 @@
   },
   "Trempealeau County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-22"
   },
   "Tuscarawas County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Umatilla County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -8091,15 +8087,15 @@
   },
   "Uncas Health District CT Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-22"
+   "latest": "2026-12-29"
   },
   "Union County NC Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-18"
+   "latest": "2026-12-30"
   },
   "Union County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-22"
+   "latest": "2026-12-30"
   },
   "Union County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -8261,7 +8257,7 @@
   },
   "Van Wert County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-16"
+   "latest": "2026-12-21"
   },
   "Vanderburgh County Health Department (IN)": {
    "group": "Vanderburgh County IN",
@@ -8273,7 +8269,7 @@
   },
   "Vermilion County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-22"
+   "latest": "2026-12-29"
   },
   "Vermont Department of Health": {
    "group": "Vermont",
@@ -8302,7 +8298,7 @@
   },
   "Walla Walla County WA Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-14"
+   "latest": "2026-12-30"
   },
   "Warren County Health District (OH)": {
    "group": "Ohio districts (Accela)",
@@ -8362,7 +8358,7 @@
   },
   "Washington Ozaukee Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-17"
+   "latest": "2026-12-22"
   },
   "Washtenaw County Health Department": {
    "group": "Michigan counties",
@@ -8370,11 +8366,11 @@
   },
   "Waukesha County Environmental Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-18"
+   "latest": "2026-12-23"
   },
   "Waupaca County Health Services (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-18"
+   "latest": "2026-12-22"
   },
   "Waushara County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -8413,7 +8409,7 @@
   },
   "Whiteside County Health Department (IL)": {
    "group": "Illinois counties (CDP)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Wichita Falls Environmental Health": {
    "given_up": [
@@ -8440,23 +8436,23 @@
   },
   "Winnebago County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-18"
+   "latest": "2026-12-21"
   },
   "Wisconsin DATCP Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Wood County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-15"
+   "latest": "2026-12-22"
   },
   "Wood County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-23"
+   "latest": "2026-12-30"
   },
   "Wyandot County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "latest": "2026-12-17"
+   "latest": "2026-12-29"
   },
   "Wyoming Department of Agriculture": {
    "group": "Wyoming Dept of Agriculture",
@@ -8468,7 +8464,7 @@
   },
   "Yavapai County Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-23"
+   "latest": "2026-12-29"
   },
   "Yolo County Health Dept": {
    "group": "MHD metros",
