@@ -992,7 +992,25 @@ Cloudflare Pages builds on deploy, serves public/
   pages' own rule; null when the record does not say, never a guess; only
   the code `failed_inspection` means the department failed the visit).
   Every record carries `official_score_text`, the department's number with
-  its unit. A search or a nearby list has no `grade_reason`. Each MCP tool is
+  its unit. A search or a nearby list has no `grade_reason`. **Broad
+  questions** (Jordan, 2026-12-29: "what is the biggest opportunity to improve
+  food safety in America", "who has the biggest problem with maintenance",
+  "what would you fix first at McDonald's") have four routes
+  (`/api/v1/insights/{priorities,problems,chains,chain}`,
+  `functions/_lib/insights.js`) and a tool each. They read JSON rows by
+  primary key from the D1 table `insights`, counted by
+  `scripts/food_safety_insights.py` (`food-safety-insights.yml`, Mondays, or
+  by hand; `--from` a d1_export file runs it with no D1). Never count findings
+  live. 37 problem types in 6 areas (`scripts/food_safety_problems.py`; the
+  public words and fixes in `functions/_lib/insight_problems.js`, a test holds
+  the two to one code list), 251 chains by name
+  (`scripts/food_safety_chains.py`: a new chain needs its look-alikes
+  checked). A chain is compared with its own departments' rates, never the raw
+  national one (departments differ several times over), and called worse or
+  better only when the 95% range clears 1; departments that publish no
+  findings, follow-ups and tagged institutions are left out. Tests:
+  `tests/test_food_safety_insights.py`, `node tests/test_insights_api.mjs`;
+  the method is in `docs/public-api-and-mcp.md`. Each MCP tool is
   a GET through `handleApi`, so both share the edge cache. Answers carry an `attribution` block; `/developers/` (docs and
   terms) and `/privacy/` are built by `build_seo.mjs`. Per-address rate limits
   (the contact form alone keys an IPv6 sender on its /64, `clientKey(...,
@@ -1024,6 +1042,47 @@ Cloudflare Pages builds on deploy, serves public/
   on click). Directory listings (MCP Registry, Claude, ChatGPT)
   are drafted in `docs/public-api-and-mcp.md` and are the owner's to submit.
   Tests: `node tests/test_public_api.mjs`.
+  **Google's app directory (Gemini, Search) reads its own copy at
+  `/mcp/google/v1`** (`functions/_lib/mcp_google.js`, 2026-12-29), a profile
+  over the same transport and lookups: nine tools, text-only and shorter
+  answers. Google keeps the tool list it reviewed and may disable an app that
+  changes it, so once submitted that file's names, descriptions, schemas and
+  instructions are frozen (`node tests/test_mcp_google.mjs` holds them to
+  `tests/fixtures/mcp_google_v1.json`); a change goes in a v2. A change to
+  `/mcp`'s tools does not reach it, and should be weighed for the next version.
+- **The national report**, "2026 Food Safety Report" (`/reports/food-safety-2026/`, Jordan's pick
+  2026-12-29): a page to be quoted, with its numbers in
+  `data/reports/food-safety-2026.json`, counted by
+  `scripts/food_safety_report.py --year 2026` with the insights job's own
+  counting. **It covers January 1 to December 31, 2026 and is counted again on
+  January 1 and every week after** (Jordan, 2026-12-29: departments post
+  late), from `export-d1.yml` run with `grades` and `until=2026-12-31`: a
+  kitchen inspected again in 2027 stays in with its last 2026 visit's findings
+  and the grade it had then (`grade_then`, 99.8% the stored letter when
+  measured on kitchens as they stand). The build renders the
+  page and its CSV files (`scripts/seo/food_safety_report.mjs`); every sentence
+  reads its number from the file, so a recount needs no rewriting; the page shows the day it was last updated.
+  The chain table is the one place where green and red mean something other than
+  a grade (owner, 2026-12-29): green where a chain is cited less often than other
+  kitchens under the same departments, red where more, and only for a difference
+  that passed the four tests. The states are a map (owner, 2026-12-29), filled by
+  each state's leading problem, never by a rate (departments differ in how strict
+  they are); its fills (`MAP_COLORS`, one per problem, checked for color-blind
+  readers) are identity, not a grade, and stay clear of the grade colors, and the
+  whole table sits folded under it. Outlines: `scripts/seo/us_states.mjs`.
+  Never write that the FDA sets our scale: severity
+  follows its Food Code's three tiers, the points and letters are ours.
+  A chain whose claim changed in a recount is told to the owner. **A chain is named only when a difference passes four
+  tests** (500+ inspections; clears chance over all the comparisons, measured
+  between departments; 1.25 times or 0.8 times at least; against all kitchens
+  AND against other chains; with any one department left out). Never hand-pick
+  a chain or loosen a test for one. Never write "no chain is graded C or F
+  more often": some sit above 1 without passing. It is laid out as a
+  company report (Jordan, 2026-12-29: "less like it was vibe coded"): a cover,
+  a contents column, numbered and sourced figures and tables, no rounded cards,
+  no bold-lead bullets. Its method table counts down from every kitchen on file
+  (`on_file`) to the ones in the report. Tests: `python3 -m unittest
+  tests.test_food_safety_report`, `node tests/test_food_safety_report.mjs`.
 - **Crawlable pages (SEO / AI search)**: the map is an SPA that crawlers
   cannot read, and Pages answers every unknown path with index.html, so
   without these the site was one empty page to Google. `npm run build` runs
@@ -1810,8 +1869,10 @@ middleware.
   are 4 MB and 30 seconds). With `grades` it exports every restaurant's row
   with the date, score and type of EVERY stored inspection and the text of
   its newest day only (`--grades`, about 900k inspections, for a re-weight
-  of stored grades). Changes go back as a committed seed, never from this
-  workflow.
+  of stored grades). With `until` (a day) beside `grades`, the text is of
+  each restaurant's newest day on or before it, so a closed period such as a
+  calendar year can be counted again once newer visits have arrived. Changes
+  go back as a committed seed, never from this workflow.
 - `geocode-backlog.yml` — cron Tuesday and Friday 12:00 UTC, plus manual
   (a dry run unless `apply`). The weekly only geocodes what it fetches
   (Census, then 150 OpenStreetMap lookups a run), so a Census miss stayed
@@ -6905,6 +6966,21 @@ read yet. The ones worth building next:
   overlaps. First read (2026-12-12): 2,775 facilities, 2,396 inspections,
   none unread: A 2,066, B 252, C 67, F 11 (all by score); 162 places with no
   inspection on file, 229 school kitchens. Tests: `tests/test_macomb.py`.
+  **The facility's block is the one under the page's title and
+  introduction** (2026-12-29): the title block ('Macomb County Health
+  Department') closes with an unmatched `<P>`, so the header match ran from
+  it through the introduction ('The following is a listing of the
+  "priority" and ...') into the facility's block, and every stored name
+  (2,395) began with both; an ALL-CAPS name was never title-cased, the
+  senior sites shipped as '... MCSCNP' and one camp kitchen the rules leave
+  out shipped. `_MCMB_HEAD_RE` may not cross another `<font>` or `<p>`, a
+  name holding the introduction leaves the page unread, and the test pages
+  carry the title and introduction. `scripts/macomb_names.py` healed the
+  stored names in place from each place's page (seed
+  `data/d1_seed_2026-12-29_macomb_names.sql.gz`, guarded on the old name;
+  2,388 aliases in `data/place_aliases.json` from the fixed reader's id to
+  the stored one, so ids, pins, page links and followers stayed; the camp
+  kitchen was renamed, not deleted). Tests: `tests/test_macomb_names.py`.
 - **Jefferson County CO is a portal that opens one establishment or one
   inspection per token; its date search lists every place with a visit in
   range.** `fetch_jeffco` (`JFC_`, group 'Jefferson County CO', slugs

@@ -53,7 +53,21 @@ def facility(name='BLUE HERON DINER', street='123 MAPLE RD.', place='Warren, MI 
                  '<td width="33%"><u><b><font size="1" face="Verdana">Description</font></b></u></td>'
                  '<td width="34%"><u><b><font size="1" face="Verdana">Violation Corrected*</font></b></u></td>'
                  f'</tr>{body}</table></div>')
-    return f'<html><body><table><tr><td>{head}</td></tr><tr><td>{table}</td></tr></table></body></html>'
+    return (f'<html><body><table>{PREAMBLE}<tr><td width="634" height="5" valign="top"><P>{head}</td></tr>'
+            f'<tr><td>{table}</td></tr></table></body></html>')
+
+
+# The title block and introduction the site prints above every facility's
+# block, as on the live pages (2026-12-29): the title closes with an unmatched
+# <P>, and until then the header match ran on into the facility's name.
+PREAMBLE = (
+    '<tr><td width="634" height="3" valign="top">\n'
+    '<p align="center"><B><font face="Verdana" color="#000000" size="2">Macomb County Health Department</font></B><P>\n'
+    '</td></tr>\n<tr>\n'
+    '<td width="634" height="1" valign="top"><b><font face="Verdana" color="#000000" size="2"><p>The following is a '
+    'listing of the "priority" and "priority foundation" violations <u>only</u> which were cited during the most '
+    'recent Routine inspection. An expanded description of the code violation may be viewed by selecting the '
+    'reference number.</p></font></b></td>\n</tr>\n')
 
 
 def zip_page(zips):
@@ -111,6 +125,17 @@ class PageTests(unittest.TestCase):
         self.assertEqual(page['place'], 'Warren, MI 48089')
         self.assertEqual(page['date'], '2026-11-05')
         self.assertEqual(page['rows'], [('3-501.16P', RULE, False), ('6-301.12Pf', RULE, True)])
+
+    def test_the_title_and_introduction_stay_out_of_the_name(self):
+        # Every live page carries them; until 2026-12-29 the name began with both.
+        page = dp._mcmb_page(facility(name='Abe &amp; I'))
+        self.assertEqual(page['name'], 'Abe & I')
+        self.assertNotIn('following is a listing', facility()[facility().index('BLUE HERON'):])
+
+    def test_a_name_that_carries_the_introduction_does_not_read(self):
+        page = facility(name='The following is a listing of the violations. BLUE HERON DINER')
+        with self.assertRaisesRegex(ValueError, 'header does not read'):
+            dp._mcmb_page(page)
 
     def test_a_dated_page_with_no_table_cited_nothing(self):
         page = dp._mcmb_page(facility(rows=None))

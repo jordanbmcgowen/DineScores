@@ -8,6 +8,10 @@
  *   GET /api/v1/restaurants/lowest?city=&state=&zip=&limit=
  *   GET /api/v1/restaurants/<id>             grade, violations, history
  *   GET /api/v1/coverage?state=
+ *   GET /api/v1/insights/priorities?state=&city=&days=&limit=
+ *   GET /api/v1/insights/problems?problem=&state=&city=&days=&chain_type=&limit=
+ *   GET /api/v1/insights/chains?problem=&chain_type=&order=&days=&limit=
+ *   GET /api/v1/insights/chain?chain=&state=&days=&limit=
  *   GET /api/v1/openapi.json
  *
  * Every answer carries an `attribution` block (source, disclaimer, terms).
@@ -21,6 +25,7 @@ import {
   ATTRIBUTION, API_VERSION, ApiError, getRestaurant, searchRestaurants,
   restaurantsNear, lowestInCity, coverageFrom, geocodeAddress,
 } from '../../_lib/public_api.js';
+import { foodSafetyPriorities, worstForProblem, compareChains, chainReport } from '../../_lib/insights.js';
 import { openApiSpec } from '../../_lib/openapi.js';
 import { checkRateLimit, limitFor } from '../../_lib/rate_limit.js';
 import { SITE } from '../../_lib/seo.js';
@@ -52,7 +57,7 @@ export async function onRequestGet(context) {
 
 /** Edge-cached API handler without the rate limit (the MCP server's entry). */
 // Every parameter any /api/v1 route reads; the cache key keeps these alone.
-export const CACHE_PARAMS = ['address', 'city', 'grade', 'lat', 'limit', 'lng', 'name', 'q', 'radius_miles', 'since_months', 'state', 'zip'];
+export const CACHE_PARAMS = ['address', 'chain', 'chain_type', 'city', 'days', 'grade', 'lat', 'limit', 'lng', 'name', 'order', 'problem', 'q', 'radius_miles', 'since_months', 'state', 'zip'];
 export const handleApi = context => edgeCached(context, route, { params: CACHE_PARAMS });
 
 const ok = payload => jsonResponse({ ...payload, attribution: ATTRIBUTION });
@@ -85,6 +90,10 @@ export async function route(context) {
           lowest: '/api/v1/restaurants/lowest?city=&state=&zip=',
           restaurant: '/api/v1/restaurants/{id}',
           coverage: '/api/v1/coverage?state=',
+          priorities: '/api/v1/insights/priorities?state=&city=&days=',
+          problems: '/api/v1/insights/problems?problem=&state=&city=&days=&chain_type=',
+          chains: '/api/v1/insights/chains?problem=&chain_type=&order=&days=',
+          chain: '/api/v1/insights/chain?chain=&state=&days=',
         },
       });
     }
@@ -96,6 +105,19 @@ export async function route(context) {
       const res = await citiesGet({ ...context, request: new Request(`${origin}/api/cities`) });
       if (!res.ok) return dbUnavailable();
       return ok(coverageFrom(await res.json(), { state: p.get('state') }));
+    }
+    if (parts[0] === 'insights' && parts.length === 2) {
+      if (!env.DB) return dbUnavailable();
+      const db = readDb(env);
+      const asked = { state: p.get('state'), city: p.get('city'), days: p.get('days'), limit: p.get('limit') };
+      const more = { ...asked, problem: p.get('problem'), chainType: p.get('chain_type') };
+      switch (parts[1]) {
+        case 'priorities': return ok(await foodSafetyPriorities(db, asked));
+        case 'problems': return ok(await worstForProblem(db, more));
+        case 'chains': return ok(await compareChains(db, { ...more, order: p.get('order') }));
+        case 'chain': return ok(await chainReport(db, { ...asked, chain: p.get('chain') }));
+        default: return fail(404, 'unknown_endpoint', 'See /api/v1 for the list of endpoints.');
+      }
     }
     if (parts[0] !== 'restaurants' || parts.length !== 2) {
       return fail(404, 'unknown_endpoint', 'See /api/v1 for the list of endpoints.');

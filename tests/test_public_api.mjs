@@ -449,6 +449,7 @@ await test('openapi: every documented path answers', async () => {
   };
   for (const p of Object.keys(spec.paths)) {
     if (p === '/api/v1/coverage') continue; // needs the cities index; covered above
+    if (p.startsWith('/api/v1/insights/')) continue; // need the insights table: tests/test_insights_api.mjs
     const path = p.replace('{id}', 'aaaaaaaaaaaaaaa1') + samples[p];
     const res = await route(ctx(path));
     assert.equal(res.status, 200, path);
@@ -495,7 +496,7 @@ await test('mcp: notifications get 202, unknown methods -32601, bad JSON -32700'
 await test('mcp: tools are listed read-only with valid schemas', async () => {
   const { body } = await rpc({ jsonrpc: '2.0', id: 6, method: 'tools/list' });
   const names = body.result.tools.map(t => t.name);
-  assert.deepEqual(names, ['search_restaurants', 'get_restaurant', 'find_restaurants_near', 'lowest_scores_in_city', 'get_coverage', 'search', 'fetch']);
+  assert.deepEqual(names, ['search_restaurants', 'get_restaurant', 'find_restaurants_near', 'lowest_scores_in_city', 'food_safety_priorities', 'worst_for_problem', 'chain_food_safety_report', 'compare_chains', 'get_coverage', 'search', 'fetch']);
   for (const t of TOOLS) {
     assert.equal(t.inputSchema.type, 'object');
     assert.equal(t.annotations.readOnlyHint, true);

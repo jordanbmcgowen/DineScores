@@ -18,6 +18,8 @@
  *   /inspections/<st>/spellings.json  the small towns with no built page, a
  *                                  town's other spellings and old
  *                                  addresses, read by the city pages
+ *   /reports/food-safety-2026/     the national report and its CSV files, from
+ *                                  data/reports/ (food_safety_report.mjs)
  *   /robots.txt, /sitemap.xml, /sitemap-pages.xml, /llms.txt
  *   /_redirects (old city page addresses, read by Cloudflare Pages)
  *
@@ -45,6 +47,7 @@ import {
 import { ALERTS_PAGE_BODY } from '../../functions/_lib/alerts_ui.js';
 import { contactFormHtml, CONTACT_SCRIPT } from '../../functions/_lib/contact.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
+import { REPORT_PATH, reportCsvs, reportPage } from './food_safety_report.mjs';
 
 // A town with fewer restaurants than this still answers at its address (a
 // URL Google already found resolves) but noindex, left out of the sitemap
@@ -73,8 +76,8 @@ const LIST_ROWS = 15;
 // sitemap's dates only while they are true.
 export const PAGE_UPDATED = {
   about: '2026-12-28',
-  developers: '2026-12-25',
-  privacy: '2026-12-22',
+  developers: '2026-12-29',
+  privacy: '2026-12-29',
   contact: '2026-12-22',
 };
 
@@ -584,19 +587,23 @@ ${CONTACT_SCRIPT}`;
 
 function developersPage(generated) {
   const title = 'DineScores API and MCP Server: Restaurant Health Grades for Apps and AI Assistants';
-  const description = 'Free, read-only access to DineScores restaurant health inspection grades: a JSON API and an MCP server for Claude, ChatGPT and other AI assistants. No key needed.';
+  const description = 'Free, read-only access to DineScores restaurant health inspection grades: a JSON API and an MCP server for Claude, ChatGPT, Gemini and other AI assistants. No key needed.';
   const body = `
 <h1>DineScores for developers and AI assistants</h1>
 <p class="mut">Updated ${esc(formatDate(PAGE_UPDATED.developers))}</p>
 <p>DineScores restaurant health inspection grades are free to use in apps and AI assistants. Two ways in, both read-only, no key, no sign-in:</p>
-<h2>MCP server (Claude, ChatGPT and other AI assistants)</h2>
+<h2>MCP server (Claude, ChatGPT, Gemini and other AI assistants)</h2>
 <p>Server URL: <code>${SITE}/mcp</code> (Streamable HTTP, no authentication).</p>
-<p><strong>Claude:</strong> Settings, Connectors, Add custom connector, paste the URL. <strong>ChatGPT:</strong> Settings, Apps and Connectors, Create (developer mode), paste the URL, authentication None. <strong>Other clients</strong> (Claude Code, Cursor, VS Code, Gemini CLI): add a remote HTTP MCP server with that URL.</p>
+<p><strong>Claude:</strong> Settings, Connectors, Add custom connector, paste the URL. <strong>ChatGPT:</strong> Settings, Apps and Connectors, Create (developer mode), paste the URL, authentication None. <strong>Gemini:</strong> on the web, Settings, Connected Apps, Custom apps, add the URL (adults in the US with a personal Google Account). <strong>Other clients</strong> (Claude Code, Cursor, VS Code, Gemini CLI): add a remote HTTP MCP server with that URL.</p>
 <table><thead><tr><th>Tool</th><th>What it answers</th></tr></thead><tbody>
 <tr><td><code>search_restaurants</code></td><td>A restaurant's grade by name, city and state</td></tr>
 <tr><td><code>get_restaurant</code></td><td>Its latest findings, inspection history and official report</td></tr>
 <tr><td><code>find_restaurants_near</code></td><td>Grades near a point or a US street address, for example low scores near me</td></tr>
 <tr><td><code>lowest_scores_in_city</code></td><td>A city's lowest recent grades, or one ZIP code's, with the reason for each and the department's own score</td></tr>
+<tr><td><code>food_safety_priorities</code></td><td>The biggest opportunity to improve food safety in the country, a state or a city, and what fixes it</td></tr>
+<tr><td><code>worst_for_problem</code></td><td>Who has the biggest problem with maintenance, pests, holding temperatures and 40 or so other subjects: single places, and chains against their neighbors</td></tr>
+<tr><td><code>chain_food_safety_report</code></td><td>What one restaurant or store chain should fix first across all its locations</td></tr>
+<tr><td><code>compare_chains</code></td><td>Chains ranked best to worst, overall or on one problem</td></tr>
 <tr><td><code>get_coverage</code></td><td>Which states and cities are covered</td></tr>
 <tr><td><code>search</code>, <code>fetch</code></td><td>Free-text search and full records, in the shape ChatGPT deep research uses</td></tr>
 </tbody></table>
@@ -607,9 +614,14 @@ function developersPage(generated) {
 <tr><td>Near a location</td><td><code>/api/v1/restaurants/near?lat=32.78&amp;lng=-96.80&amp;radius_miles=1&amp;grade=C,F</code> or <code>?address=...</code></td></tr>
 <tr><td>Lowest in a city</td><td><code>/api/v1/restaurants/lowest?city=Dallas&amp;state=TX</code>, with <code>&amp;zip=75230</code> for one ZIP code</td></tr>
 <tr><td>One restaurant</td><td><code>/api/v1/restaurants/&lt;id&gt;</code></td></tr>
+<tr><td>Biggest opportunity</td><td><code>/api/v1/insights/priorities?days=90</code>, with <code>&amp;state=TX</code> or <code>&amp;state=TX&amp;city=Dallas</code></td></tr>
+<tr><td>Worst on one problem</td><td><code>/api/v1/insights/problems?problem=maintenance</code></td></tr>
+<tr><td>One chain</td><td><code>/api/v1/insights/chain?chain=McDonald's</code></td></tr>
+<tr><td>Chains compared</td><td><code>/api/v1/insights/chains?order=best</code></td></tr>
 <tr><td>Coverage</td><td><code>/api/v1/coverage?state=TX</code></td></tr>
 </tbody></table>
 <p>Each restaurant record has its grade and what it means, the score, the latest inspection date, the inspecting department, a link to the department's own report and a DineScores page to cite. <code>official_score_text</code> is the department's own number with its unit, where it publishes one. The lowest-scores and single-restaurant answers add <code>grade_reason</code>, why a grade is a C or an F: an F is DineScores' own grade, and only the code <code>failed_inspection</code> means the health department failed the visit. A street address sent to <code>near</code> is placed with the US Census Bureau's geocoder; nothing else about the caller is stored or sent anywhere.</p>
+<p>The insights answers count each kitchen's latest inspection over the last 90 days or the last year, recounted weekly. Findings are sorted into problem types by software reading the inspectors' words, right roughly 85 to 90 times in 100, so quote the pattern and link the report for any single place. Chains are compared with other kitchens inspected by the same health departments, because departments differ in how strictly they write things up.</p>
 <h2 id="terms">Terms of use</h2>
 <ul>
 <li>Free for personal and commercial use. Show "Source: DineScores (dinescores.com)" and link the restaurant's DineScores page or official report next to any grade you display or quote.</li>
@@ -653,7 +665,7 @@ function privacyPage(generated) {
 <li><strong>Requests to the site, the API and the MCP server.</strong> Like any website, our host (Cloudflare) receives your IP address and the page or API request. We use the IP address only for a short time, in memory, to apply rate limits. We do not build profiles.</li>
 <li><strong>Messages you send us.</strong> The <a href="/contact/">contact form</a> stores what you type (your message, the topic, the restaurant and report link if you give them, and your email address only if you choose to add one), the page you sent it from and the time, and sends a copy of the same to our own inbox by email (through Cloudflare, which hosts the site). Your IP address is used for a minute, in memory, to stop floods of messages and is not stored with the message. Messages are read only to answer you and correct the data, are never shared or used for marketing, and are deleted within a year.</li>
 <li id="alerts"><strong>Grade alerts.</strong> If you ask to be emailed when a restaurant's grade changes, we store your email address, the restaurants you follow, the grade each had when we last wrote to you, and when you confirmed. They are used only to send the email that asks you to confirm and, once you have, one email when a followed restaurant's grade changes. For the weekly email about an area, the address you type is sent once to the US Census Bureau's public geocoder to find it, and we keep only that point rounded to about a block (roughly 100 meters), the distance you picked and the name of the town, never the address itself. As you type an address, the text is passed through DineScores, with a rough region (about 100 km, from your IP address as Cloudflare sees it) so nearby matches come first, to an address search over OpenStreetMap (komoot's Photon, or Geoapify) to suggest addresses; your IP address is not sent to it and nothing is stored. A restaurant page's link to these alerts fills in that restaurant's public address and its position rounded to about a block, carried in the part of the link that never leaves your browser. If you press "Use my location", your browser's location is rounded on your device to about a block before it is sent, used to name the town (the Census Bureau's lookup) and stored like an address's point. The weekly email lists the restaurants within that distance that were closed or graded C or F. The emails are sent through Cloudflare, which hosts the site. Your browser keeps the email address you typed and, once you confirm, your alerts link, so you can follow more places without confirming again; "Forget this browser" on your alerts page clears them. Every alert links to a page where you can stop one alert, or stop them all and delete your email at once, and mail apps' one-click unsubscribe does the same. A request nobody confirms is deleted after a week. Your email is never shared, sold or used for anything else, and your IP address is used for a minute, in memory, to stop floods of requests and is not stored.</li>
-<li><strong>What an AI assistant sends.</strong> When an assistant uses the DineScores MCP server, it sends the search you asked for (a restaurant name, a city, coordinates or an address). We do not receive your conversation, your name or your account.</li>
+<li><strong>What an AI assistant sends.</strong> When an assistant such as Claude, ChatGPT or Gemini uses the DineScores MCP server, it sends the search you asked for (a restaurant name, a chain, a city, coordinates or an address). We do not receive your conversation, your name or your account, and we keep no record of who asked. To answer the same question again quickly, our host may keep an answer, filed under the search itself (with its address or coordinates, if it had any), for up to seven days. Nothing we hold is tied to you, so there is nothing on our side to change or delete. To stop an assistant using DineScores, disconnect DineScores in that assistant's settings (in Gemini: Settings, Connected Apps); to remove what you asked, delete the conversation there.</li>
 </ul>
 <h2>Opting out of analytics</h2>
 <p>If your browser sends <a href="https://globalprivacycontrol.org/">Global Privacy Control</a> or Do Not Track, DineScores does not load Google Analytics at all. You can also block it with a content blocker, clear or block cookies for dinescores.com, or install Google's <a href="https://tools.google.com/dlpage/gaoptout">opt-out browser add-on</a>. The map works the same either way.</p>
@@ -742,10 +754,10 @@ ${maps.map(p => `<sitemap><loc>${SITE}${p}</loc><lastmod>${generated}</lastmod><
 `;
 }
 
-function pagesSitemap(states, generated) {
+function pagesSitemap(states, generated, reportDay) {
   // A page's date is the day what it shows last changed: the fixed pages'
   // words (PAGE_UPDATED), a state's or a city's newest inspection.
-  const urls = [['/', generated], ['/about/', PAGE_UPDATED.about], ['/developers/', PAGE_UPDATED.developers], ['/privacy/', PAGE_UPDATED.privacy], ['/contact/', PAGE_UPDATED.contact], ['/inspections/', generated]];
+  const urls = [['/', generated], ['/about/', PAGE_UPDATED.about], ['/developers/', PAGE_UPDATED.developers], ['/privacy/', PAGE_UPDATED.privacy], ['/contact/', PAGE_UPDATED.contact], [REPORT_PATH, reportDay], ['/inspections/', generated]];
   for (const [st, cities] of states) {
     urls.push([statePath(st), stateLatest(cities) || generated]);
     for (const c of cities.values()) if (c.indexed) urls.push([cityPath(st, c.slug), c.latest || generated]);
@@ -775,6 +787,7 @@ Grading: each inspection is scored 0 to 100 (the department's own score where pu
 - [How grades work](${SITE}/about/): method, sources, update schedule
 - [Browse by state and city](${SITE}/inspections/)
 - [Restaurant closures and low grades](${SITE}/closures/): restaurants closed or graded C or F in the last ${WINDOW_DAYS} days, by state and city
+- [2026 Food Safety Report](${SITE}${REPORT_PATH}): the problems inspectors cite most across the US, what to fix first, and how restaurant chains compare, with CSV files
 - [Interactive map](${SITE}/): every restaurant, filterable by grade
 - [API and MCP server](${SITE}/developers/): free, read-only, no key
 - [Contact](${SITE}/contact/): questions or comments about a grade, or anything else
@@ -783,9 +796,10 @@ Grading: each inspection is scored 0 to 100 (the department's own score where pu
 
 Live data is available without scraping:
 
-- MCP server (Streamable HTTP, no auth): ${SITE}/mcp. Tools: search_restaurants, get_restaurant, find_restaurants_near, lowest_scores_in_city, get_coverage, search, fetch.
+- MCP server (Streamable HTTP, no auth): ${SITE}/mcp. Tools: search_restaurants, get_restaurant, find_restaurants_near, lowest_scores_in_city, food_safety_priorities, worst_for_problem, chain_food_safety_report, compare_chains, get_coverage, search, fetch.
 - JSON API: ${SITE}/api/v1 (OpenAPI: ${SITE}/api/v1/openapi.json). Example: ${SITE}/api/v1/restaurants/search?name=taco+bell&city=Austin&state=TX
 - Lowest recent grades in a city or one ZIP code, each with its reason and the health department's own score: ${SITE}/api/v1/restaurants/lowest?city=Dallas&state=TX&zip=75230 (MCP: lowest_scores_in_city with zip)
+- Broad questions, answered from every kitchen's latest inspection: the biggest opportunity to improve food safety in the US, a state or a city (${SITE}/api/v1/insights/priorities?days=90), who has the biggest problem with maintenance, pests or any other subject (${SITE}/api/v1/insights/problems?problem=maintenance), what one chain should fix first (${SITE}/api/v1/insights/chain?chain=McDonald's) and chains ranked (${SITE}/api/v1/insights/chains)
 
 When citing a grade, give the latest inspection date and inspecting department, and link the restaurant's DineScores page or the official report.
 
@@ -809,6 +823,8 @@ const NO_ANALYTICS = new Set(['alerts/index.html']);
 export const PAGES_FILE_LIMIT = 20000;
 export const PAGES_FILE_WARN = 17000;
 let filesWritten = 0;
+
+const REPORT_DATA = new URL('../../data/reports/food-safety-2026.json', import.meta.url);
 
 function write(out, rel, content) {
   filesWritten += 1;
@@ -846,10 +862,13 @@ export function buildSeo({ dataFile, out, sizesFile, aliasesFile }) {
   write(out, 'privacy/index.html', privacyPage(generated));
   write(out, 'contact/index.html', contactPage(generated));
   write(out, 'alerts/index.html', alertsPage());
+  const report = JSON.parse(fs.readFileSync(REPORT_DATA, 'utf8'));
+  write(out, `${REPORT_PATH}index.html`, reportPage(report));
+  for (const [file, text] of Object.entries(reportCsvs(report))) write(out, REPORT_PATH + file, text);
   write(out, '404.html', notFoundPage());
   write(out, 'robots.txt', robotsTxt());
   write(out, 'sitemap.xml', sitemapIndex(generated));
-  write(out, 'sitemap-pages.xml', pagesSitemap(states, generated));
+  write(out, 'sitemap-pages.xml', pagesSitemap(states, generated, report.as_of));
   write(out, 'llms.txt', llmsTxt(states, generated, total, dbTotal));
   const redirects = cityRedirects(states, aliases);
   write(out, '_redirects', redirectsFile(redirects));
