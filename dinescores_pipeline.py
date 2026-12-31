@@ -83324,6 +83324,9 @@ def fetch_alaska_dec(since_date=None, limit=None):
 # is why the counts are checked against the table and why the card links the
 # state's viewer. `metro` ''. Every run re-reads `NDA_REREAD_DAYS`; history
 # from `NDA_HISTORY_START`.
+# A week with nothing posted yet (the newest one, most weeks) answers no rows
+# AND no column headings: that is an empty week, not a changed search; a
+# whole window that lists nothing is reported as an error instead.
 # The viewer's document server can run out of disk (2026-12-29: HTTP 500,
 # "There is not enough space on the disk", about four documents in ten): that
 # answer is never tried again, and a run stops asking once the last
@@ -83346,6 +83349,7 @@ NDA_TRIES = 4
 NDA_TEST_DAYS = 24
 NDA_TEST_REPORTS = 25
 NDA_UNREAD_ERROR_MIN = 20
+NDA_EMPTY_ERROR_DAYS = 14               # a window this long that lists nothing: the search, not a quiet week
 NDA_FAIL_WINDOW = 40                    # the last downloads the stop rule looks at
 NDA_SERVER_FAIL_MAX = 10                # of them the server failed: stop asking
 NDA_DISK_FULL_MAX = 3                   # of them it answered that its disk is full: stop asking
@@ -84159,6 +84163,8 @@ def _nda_rows(ans):
     owner column is never read. RAISES _NdaUnread."""
     if not isinstance(ans, dict) or not isinstance(ans.get('Data'), list):
         raise _NdaUnread('a search answer that does not read')
+    if not ans['Data'] and not ans.get('DisplayColumns'):
+        return []                          # nothing dated then: no rows and no headings (a week not posted yet)
     heads = [str(c.get('Heading') or '') for c in ans.get('DisplayColumns') or []]
     try:
         at = [heads.index(h) for h in NDA_COLUMNS]
@@ -84244,6 +84250,7 @@ def fetch_nebraska_ag(since_date=None, limit=None):
         _set_group_status(NDA_GROUP, 'skipped', f'{missing} is not installed (the reports are images)')
         return []
     log.info(f"{NDA_GROUP}: fetching (inspections {start}..{until}, limit={limit})")
+    span_days = (datetime.strptime(until, fmt) - datetime.strptime(start, fmt)).days + 1 if start <= until else 0
     session = _nda_session()
     results, skipped, unread = [], collections_Counter(), collections_Counter()
     failed, hold_days, cut = [], [], False
@@ -84365,6 +84372,9 @@ def fetch_nebraska_ag(since_date=None, limit=None):
     elif failed:
         _hold_freshness(NDA_SOURCE, start, counted=False)
         _set_group_status(NDA_GROUP, 'error', f'{len(failed)} searches did not read ({failed[0]})')
+    elif not listed and not cut and span_days >= NDA_EMPTY_ERROR_DAYS:
+        # one empty week is the newest week, not posted yet; a whole window with nothing is the search itself
+        _set_group_status(NDA_GROUP, 'error', f'no report listed in {span_days} days (has the search changed?)')
     elif n_unread >= NDA_UNREAD_ERROR_MIN and n_unread * 5 > reports:
         _set_group_status(NDA_GROUP, 'error', f'{n_unread} of {reports} reports did not read')
     elif cut and not limit:
