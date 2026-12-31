@@ -350,6 +350,19 @@ class SearchTest(unittest.TestCase):
         with self.assertRaises(dp._NdaUnread):
             dp._nda_rows({'Message': 'error'})
 
+    def test_a_week_with_nothing_posted_is_empty_not_changed(self):
+        # what the viewer answers for a week no report is dated in yet: no rows and no headings
+        empty = {'Data': [], 'Truncated': False, 'DisplayColumns': None}
+        self.assertEqual(dp._nda_rows(empty), [])
+        with mock.patch.object(dp, '_nda_call', lambda session, url, body=None, binary=False: dict(empty)):
+            self.assertEqual(dp._nda_search(None, '2026-12-24', '2026-12-30'), [])
+        # headings that came and are not the ones read are still a changed search
+        with self.assertRaises(dp._NdaUnread):
+            dp._nda_rows({'Data': [], 'DisplayColumns': [{'Heading': 'Inspection Date'}, {'Heading': 'Firm'}]})
+        # and rows without headings do not read
+        with self.assertRaises(dp._NdaUnread):
+            dp._nda_rows(dict(self.ANSWER, DisplayColumns=None))
+
     def test_search_asks_by_inspection_date(self):
         sent = {}
 
@@ -476,6 +489,14 @@ class FetchTest(unittest.TestCase):
                 mock.patch.object(dp, '_past_deadline', return_value=False):
             self.assertEqual(dp.fetch_nebraska_ag(), [])
         self.assertEqual(dp._GROUP_STATUS[dp.NDA_GROUP][0], 'error')
+
+    def test_a_window_that_lists_nothing_is_an_error(self):
+        got, asked = self._run(lambda s, row: self.fail('opened a report'), rows=[])
+        self.assertEqual(got, [])
+        self.assertEqual(asked[-1][0], '2026-11-01')                         # every week was searched
+        status, why = dp._GROUP_STATUS[dp.NDA_GROUP][:2]
+        self.assertEqual(status, 'error')
+        self.assertIn('no report listed in 30 days', why)
 
     def test_many_unread_reports_are_an_error(self):
         rows = [_row(id=str(i), name=f'PLACE {i}') for i in range(30)]

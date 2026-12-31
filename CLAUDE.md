@@ -8936,7 +8936,17 @@ read yet. The ones worth building next:
   a PDF is its own problem and stops nothing. **Before any history load,
   open a handful of documents of that window by hand; never re-run a
   window while the server answers that its disk is full, and load one
-  half year at a time with a day between, not six in a row.** Tests:
+  half year at a time with a day between, not six in a row.** By
+  2026-12-30 it answered again: the Wednesday run read 164 reports with
+  no failure. **A week with nothing posted yet answers no rows and no
+  column headings** (`{'Data': [], 'DisplayColumns': None}`): the newest
+  week, most weeks, since reports reach the viewer one to two weeks
+  late. Until 2026-12-31 that read as "the search columns changed" and
+  the first scheduled run (2026-12-30) reported Nebraska as an error
+  with 163 inspections shipped. `_nda_rows` now reads it as an empty
+  week (headings that came and are not the ones read are still a changed
+  search), and a window of `NDA_EMPTY_ERROR_DAYS` (14) or more that lists
+  nothing at all is the error instead. Tests:
   `tests/test_nebraska_ag.py` (made-up places; the image tests draw a
   three-page report and need Pillow, which `pipeline-tests.yml` installs).
 - **Kitsap County WA posts every inspection on a public page per
