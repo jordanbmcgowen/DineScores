@@ -74,6 +74,9 @@ test('Global Privacy Control and Do Not Track opt out', () => {
   assert.equal(optedOut({ doNotTrack: '0', globalPrivacyControl: false }), false);
   assert.equal(optedOut({}), false);
   assert.equal(optedOut(undefined), false);
+  // Automated browsers (headless crawlers that run the tag) are not counted
+  assert.equal(optedOut({ webdriver: true }), true);
+  assert.equal(optedOut({ webdriver: false }), false);
   assert.match(withAnalytics('<head></head>'), /globalPrivacyControl===true\|\|n\.doNotTrack==='1'/);
 });
 
@@ -154,6 +157,7 @@ test('event attributes refuse bad names and keep only short public values', () =
 test('no listener where the tag does not run (preview host, GPC)', () => {
   assert.equal(runTag(withAnalytics('<head></head>'), { hostname: 'abc.dinescores.pages.dev' }).listeners.length, 0);
   assert.equal(runTag(withAnalytics('<head></head>'), { nav: { globalPrivacyControl: true } }).listeners.length, 0);
+  assert.equal(runTag(withAnalytics('<head></head>'), { nav: { webdriver: true } }).listeners.length, 0);
 });
 
 test('a map deep link says where it came from', () => {

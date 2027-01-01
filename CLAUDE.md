@@ -1297,7 +1297,9 @@ Cloudflare Pages builds on deploy, serves public/
   Restaurant events carry only the public name, grade, city and state. Never send the user's coordinates or
   distances. Google signals and ad personalisation are off, and a browser sending
   Global Privacy Control or Do Not Track loads nothing (`optedOut`, and the
-  same check in the static tag). `/privacy/` (`privacyPage` in
+  same check in the static tag), and neither does a browser driven by
+  automation (`navigator.webdriver`; a script-running crawler made 141K GA4
+  sessions the week of Dec 25, 2026). `/privacy/` (`privacyPage` in
   `build_seo.mjs`) describes all of this: change it with the events. The
   map links to it from the end of the results list (`siteLinks`). Tests:
   `node tests/test_analytics.mjs`.

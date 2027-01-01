@@ -77726,7 +77726,12 @@ def fetch_monmouth(since_date=None, limit=None):
     if truncated:
         records = records[-limit:]
     elif until >= today and not cut_short:
+        # The lag note must not replace the note on reports that did not
+        # download: both go in the run summary.
+        prior = _GROUP_NOTES.get(MONM_GROUP)
         _note_source_lag(MONM_GROUP, newest)
+        if prior and _GROUP_NOTES.get(MONM_GROUP) != prior:
+            _GROUP_NOTES[MONM_GROUP] = f'{prior}; {_GROUP_NOTES[MONM_GROUP]}'
     log.info(f"{MONM_GROUP}: {len(records)} visits (list newest {newest or 'n/a'})")
     return records
 
