@@ -33,10 +33,14 @@ export function isLiveHost(hostname) {
   return LIVE_HOSTS.includes(String(hostname || '').toLowerCase());
 }
 
-// A browser that sends Global Privacy Control or Do Not Track is not tracked
+// A browser that sends Global Privacy Control or Do Not Track is not tracked,
+// nor one driven by automation (navigator.webdriver): from Dec 27, 2026 a
+// script-running crawler in Singapore made 141K GA4 "direct" sessions a week at
+// 0.08% engagement, against 250 engaged sessions from people.
 export function optedOut(nav) {
   if (!nav) return false;
-  return nav.globalPrivacyControl === true || nav.doNotTrack === '1' || nav.doNotTrack === 'yes';
+  return nav.globalPrivacyControl === true || nav.doNotTrack === '1' || nav.doNotTrack === 'yes'
+    || nav.webdriver === true;
 }
 
 export function analyticsEnabled() {
