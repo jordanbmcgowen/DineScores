@@ -12,9 +12,15 @@
  * `search` and `fetch` follow the shape ChatGPT's connectors and deep
  * research expect; the other tools are the descriptive ones every client
  * can use.
+ *
+ * Google's app directory reads its own copy of the server at /mcp/google/v1
+ * (functions/_lib/mcp_google.js): the same transport and lookups with its own
+ * tool list and instructions, a "profile". /mcp itself is MCP_PROFILE below.
  */
 import { handleApi } from './api/v1/[[path]].js';
 import { ATTRIBUTION, API_VERSION, normalizeState } from './_lib/public_api.js';
+import { CHAIN_KINDS } from './_lib/insights.js';
+import { AREAS } from './_lib/insight_problems.js';
 import { checkRateLimit, limitFor } from './_lib/rate_limit.js';
 import { SITE } from './_lib/seo.js';
 import { GRADE_LABELS } from '../src/gradeLabels.js';
@@ -37,16 +43,19 @@ const CORS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const INSTRUCTIONS = `DineScores has restaurant health inspection grades from official US city, county and state health department records (over 750,000 restaurants and other food kitchens such as schools and hospitals, refreshed weekly).
+const INSTRUCTIONS = `DineScores has restaurant health inspection grades from official US city, county and state health department records (over 1,000,000 restaurants and other food kitchens such as schools and hospitals, refreshed weekly).
 
-Grades: A 90-100 (${GRADE_LABELS.A}: few or minor violations), B 80-89 (${GRADE_LABELS.B}), C 70-79 (${GRADE_LABELS.C}), F below 70 (${GRADE_LABELS.F}). Live pests, sewage, a closure, a failed inspection or a latest inspection under 70 make it an F whatever the score. The score blends the last three inspections 60/30/10; a follow-up or re-inspection can lower it but never raise it.
+Grades: A 90-100 (${GRADE_LABELS.A}: few or minor findings), B 80-89 (${GRADE_LABELS.B}), C 70-79 (${GRADE_LABELS.C}), F below 70 (${GRADE_LABELS.F}). Live pests, sewage, a closure, a failed inspection or a latest inspection under 70 make it an F whatever the score. The score blends the last three inspections 60/30/10; a follow-up or re-inspection can lower it but never raise it.
 
 How to use: find a restaurant with search_restaurants (name plus city or state), then get_restaurant for its findings and history. find_restaurants_near takes coordinates or a US street address; pass grades ["C","F"] for low scores nearby. lowest_scores_in_city lists a city's worst recent grades, with the reason for each; add zip for one ZIP code. get_coverage says which places are covered; if a city is missing, say DineScores does not cover it rather than guessing.
+
+Broad questions have their own tools, counted weekly from every recent inspection. "What is the biggest food safety opportunity in America, Texas or Dallas?": food_safety_priorities. "Which restaurants have the biggest problem with maintenance, pests or temperatures?": worst_for_problem, which names both places and chains. "What should McDonald's fix first?": chain_food_safety_report. "Which chains have the best or worst grades?": compare_chains. Never build such an answer from a few single restaurants. Their numbers compare a chain with other kitchens inspected by the same departments, so quote times_expected and likely_range, not the raw share alone; say how many inspections and which dates the answer covers. Recommend from fix_first and worse_than_neighbors with their what_fixes_it, and make clear which part is the inspection record and which is your own advice. They count what inspectors wrote, not illness, and do not show why a problem happens.
 
 When answering: give the grade, the latest inspection date and the inspecting department, link the dinescores_url (and official_report_url when present), and say grades summarise what inspectors recorded on the days they visited; they are not an official rating or a review of the food. An F is DineScores' grade: say an inspection was failed only when grade_reason.code is failed_inspection. official_score_text is the department's own number.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
+const CHAIN_TYPE = { type: 'string', enum: [...Object.keys(CHAIN_KINDS), 'all'], description: 'Kind of chain to rank (default restaurant)' };
 const GRADE_ENUM = { type: 'string', enum: ['A', 'B', 'C', 'F'] };
 
 export const TOOLS = [
@@ -116,6 +125,75 @@ export const TOOLS = [
     annotations: { title: 'Lowest health grades in a city', ...READ_ONLY },
   },
   {
+    name: 'food_safety_priorities',
+    title: 'Biggest food safety opportunities',
+    description: 'What inspectors cite most, and what matters most, across the United States, a state or a city over the last 90 or 365 days: problems ranked by impact, the share of kitchens cited, how much more common each is at C and F kitchens than at A kitchens, and what fixes it. Use for "what is the biggest opportunity to improve food safety in America / Texas / Dallas".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        state: { type: 'string', description: 'US state name or two-letter code; leave out for the whole country' },
+        city: { type: 'string', description: 'City (needs state)' },
+        days: { type: 'integer', enum: [90, 365], description: 'Inspections of the last 90 (default) or 365 days' },
+        limit: { type: 'integer', minimum: 1, maximum: 20, description: 'How many problems (default 8)' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: 'Biggest food safety opportunities', ...READ_ONLY },
+  },
+  {
+    name: 'worst_for_problem',
+    title: 'Who has the biggest problem with something',
+    description: `The restaurants and the chains cited hardest for one kind of problem, nationwide or in a state or city. problem is an area (${Object.keys(AREAS).join(', ')}) or something specific such as "roaches", "rodents", "hand sinks", "cold holding", "dirty floors" or "broken equipment". Use for "which restaurants have the biggest problem with maintenance".`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        problem: { type: 'string', description: 'Area or problem, e.g. "maintenance"' },
+        state: { type: 'string', description: 'US state name or two-letter code; leave out for the whole country' },
+        city: { type: 'string', description: 'City (needs state)' },
+        days: { type: 'integer', enum: [90, 365], description: 'Inspections of the last 90 (default) or 365 days' },
+        chain_type: CHAIN_TYPE,
+        limit: { type: 'integer', minimum: 1, maximum: 25, description: 'Max places and chains (default 10)' },
+      },
+      required: ['problem'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Who has the biggest problem with something', ...READ_ONLY },
+  },
+  {
+    name: 'chain_food_safety_report',
+    title: 'A chain\'s food safety report',
+    description: 'One chain across all its inspected locations: grade mix, what to fix first, where it does worse or better than other kitchens under the same inspectors, the states furthest above their neighbors and its C and F locations. Covers about 250 national and regional chains. Use for "what would you recommend first to help McDonald\'s improve food safety across all units".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chain: { type: 'string', description: 'Chain name, e.g. "McDonald\'s"' },
+        state: { type: 'string', description: 'Only list C and F locations in this state, with the state\'s own numbers' },
+        days: { type: 'integer', enum: [90, 365], description: 'Inspections of the last 365 (default) or 90 days' },
+        limit: { type: 'integer', minimum: 1, maximum: 40, description: 'Max C and F locations (default 10)' },
+      },
+      required: ['chain'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'A chain\'s food safety report', ...READ_ONLY },
+  },
+  {
+    name: 'compare_chains',
+    title: 'Compare chains',
+    description: 'Chains ranked best or worst against other kitchens inspected by the same departments, on the share of locations graded C or F or on one problem.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        order: { type: 'string', enum: ['worst', 'best'], description: 'Default worst' },
+        problem: { type: 'string', description: 'Rank on one area or problem, e.g. "pests"; leave out to rank on C and F grades' },
+        chain_type: CHAIN_TYPE,
+        days: { type: 'integer', enum: [90, 365], description: 'Inspections of the last 365 (default) or 90 days' },
+        limit: { type: 'integer', minimum: 1, maximum: 50, description: 'Max chains (default 10)' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: 'Compare chains', ...READ_ONLY },
+  },
+  {
     name: 'get_coverage',
     title: 'Which places DineScores covers',
     description: 'States and cities DineScores has inspection data for, with restaurant counts and the latest inspection date. Pass a state for every city in it.',
@@ -152,16 +230,20 @@ export const TOOLS = [
   },
 ];
 
-const TOOL_NAMES = new Set(TOOLS.map(t => t.name));
+/** What an MCP address offers: its path, words, tools and how it runs one. */
+export const MCP_PROFILE = { path: '/mcp', instructions: INSTRUCTIONS, tools: TOOLS, callTool };
 
 // ------------------------------------------------------------ HTTP entry
 
 export const onRequestOptions = () => new Response(null, { status: 204, headers: CORS });
 
-export function onRequestGet() {
+export const onRequestGet = () => notAStream(MCP_PROFILE);
+
+/** GET: no server-initiated stream, so 405 and how to connect. */
+export function notAStream(profile) {
   return new Response(JSON.stringify({
     name: 'DineScores MCP server',
-    message: 'This is a Model Context Protocol endpoint. Add https://dinescores.com/mcp to your AI assistant as a custom connector (no sign-in). It speaks Streamable HTTP over POST; there is no server-initiated stream.',
+    message: `This is a Model Context Protocol endpoint. Add ${SITE}${profile.path} to your AI assistant as a custom connector (no sign-in). It speaks Streamable HTTP over POST; there is no server-initiated stream.`,
     docs: `${SITE}/developers/`,
   }), {
     status: 405,
@@ -181,7 +263,9 @@ function reply(body, status = 200, extra = {}) {
 
 const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
-export async function onRequestPost(context) {
+export const onRequestPost = context => servePost(context, MCP_PROFILE);
+
+export async function servePost(context, profile) {
   const { request, env } = context;
   const limited = await checkRateLimit(request, env, {
     scope: 'mcp', perMinute: limitFor(env, 'MCP_RATE_PER_MIN', 300),
@@ -218,18 +302,18 @@ export async function onRequestPost(context) {
     }
     const out = [];
     for (const m of message) {
-      const answer = await handleMessage(m, context);
+      const answer = await handleMessage(m, context, profile);
       if (answer) out.push(answer);
     }
     return reply(out.length ? out : null);
   }
-  const out = await handleMessage(message, context);
+  const out = await handleMessage(message, context, profile);
   return reply(out);
 }
 
 // ------------------------------------------------------------ JSON-RPC
 
-export async function handleMessage(msg, context) {
+export async function handleMessage(msg, context, profile = MCP_PROFILE) {
   if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
     // A response or junk: nothing to answer unless it carried an id.
     return msg && msg.id !== undefined && !('result' in msg) && !('error' in msg)
@@ -249,20 +333,20 @@ export async function handleMessage(msg, context) {
           protocolVersion,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'dinescores', title: 'DineScores', version: API_VERSION, websiteUrl: SITE },
-          instructions: INSTRUCTIONS,
+          instructions: profile.instructions,
         },
       };
     }
     case 'ping':
       return { jsonrpc: '2.0', id, result: {} };
     case 'tools/list':
-      return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
+      return { jsonrpc: '2.0', id, result: { tools: profile.tools } };
     case 'tools/call': {
       const name = params && params.name;
-      if (!TOOL_NAMES.has(name)) return rpcError(id, -32602, `Unknown tool: ${name}`);
+      if (!profile.tools.some(t => t.name === name)) return rpcError(id, -32602, `Unknown tool: ${name}`);
       const args = (params.arguments && typeof params.arguments === 'object') ? params.arguments : {};
       try {
-        return { jsonrpc: '2.0', id, result: await callTool(name, args, context) };
+        return { jsonrpc: '2.0', id, result: await profile.callTool(name, args, context) };
       } catch (e) {
         console.error('mcp tool error', name, e && e.message);
         return { jsonrpc: '2.0', id, result: toolError('Something went wrong looking that up. Please try again.') };
@@ -341,6 +425,15 @@ export async function callTool(name, args, context) {
       const r = await apiGet(context, '/api/v1/restaurants/lowest', {
         city: args.city, state: args.state, zip: args.zip, limit: args.limit,
       });
+      return r.status === 200 ? toolResult(r.body) : toolError(failText(r));
+    }
+    case 'food_safety_priorities':
+    case 'worst_for_problem':
+    case 'compare_chains':
+    case 'chain_food_safety_report': {
+      const route = { food_safety_priorities: 'priorities', worst_for_problem: 'problems', compare_chains: 'chains', chain_food_safety_report: 'chain' }[name];
+      const { problem, chain, state, city, days, chain_type, order, limit } = args;
+      const r = await apiGet(context, `/api/v1/insights/${route}`, { problem, chain, state, city, days, chain_type, order, limit });
       return r.status === 200 ? toolResult(r.body) : toolError(failText(r));
     }
     case 'get_coverage': {

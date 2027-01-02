@@ -260,7 +260,7 @@ export function restaurantEvParams(r) {
 export function withAnalytics(html, id = DEFAULT_GA_ID) {
   const ga = String(id || DEFAULT_GA_ID).trim();
   if (!/^G-[A-Z0-9]{4,}$/.test(ga)) return html;
-  const tag = `<script>(function(){if(${JSON.stringify(LIVE_HOSTS)}.indexOf(location.hostname)<0)return;var n=navigator;if(n.globalPrivacyControl===true||n.doNotTrack==='1'||n.doNotTrack==='yes')return;window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};gtag('js',new Date());gtag('config','${ga}',{allow_google_signals:false,allow_ad_personalization_signals:false});var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${ga}';document.head.appendChild(s);document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[data-ev]'):null;if(!a)return;var v=a.getAttribute('data-ev');if(!/^[a-z_]{1,40}$/.test(v))return;var p={};try{p=JSON.parse(a.getAttribute('data-evp')||'{}')||{};}catch(x){}gtag('event',v,p);},true);document.addEventListener('toggle',function(e){var d=e.target;if(!d||!d.open||!d.getAttribute)return;var v=d.getAttribute('data-ev');if(!v||!/^[a-z_]{1,40}$/.test(v))return;var p={};try{p=JSON.parse(d.getAttribute('data-evp')||'{}')||{};}catch(x){}gtag('event',v,p);},true);})();</script>
+  const tag = `<script>(function(){if(${JSON.stringify(LIVE_HOSTS)}.indexOf(location.hostname)<0)return;var n=navigator;if(n.globalPrivacyControl===true||n.doNotTrack==='1'||n.doNotTrack==='yes'||n.webdriver===true)return;window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};gtag('js',new Date());gtag('config','${ga}',{allow_google_signals:false,allow_ad_personalization_signals:false});var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${ga}';document.head.appendChild(s);document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[data-ev]'):null;if(!a)return;var v=a.getAttribute('data-ev');if(!/^[a-z_]{1,40}$/.test(v))return;var p={};try{p=JSON.parse(a.getAttribute('data-evp')||'{}')||{};}catch(x){}gtag('event',v,p);},true);document.addEventListener('toggle',function(e){var d=e.target;if(!d||!d.open||!d.getAttribute)return;var v=d.getAttribute('data-ev');if(!v||!/^[a-z_]{1,40}$/.test(v))return;var p={};try{p=JSON.parse(d.getAttribute('data-evp')||'{}')||{};}catch(x){}gtag('event',v,p);},true);})();</script>
 `;
   return html.replace('</head>', `${tag}</head>`);
 }
@@ -331,7 +331,7 @@ ${body}
 </main>
 <footer>
 <p>DineScores shows restaurant health inspection results from official city, county and state health department records, with a simple A, B, C or F grade. Not affiliated with any health department; always check the official report for the full record.</p>
-<p><a href="/">Map</a> &middot; <a href="/inspections/">Browse by state and city</a> &middot; <a href="/about/">How grades work</a> &middot; <a href="/developers/">API and AI assistants</a> &middot; <a href="/alerts/">Alerts</a> &middot; <a href="/privacy/">Privacy</a> &middot; <a href="/contact/">Contact</a></p>
+<p><a href="/">Map</a> &middot; <a href="/inspections/">Browse by state and city</a> &middot; <a href="/about/">How grades work</a> &middot; <a href="/reports/food-safety-2026/">2026 Food Safety Report</a> &middot; <a href="/developers/">API and AI assistants</a> &middot; <a href="/alerts/">Alerts</a> &middot; <a href="/privacy/">Privacy</a> &middot; <a href="/contact/">Contact</a></p>
 </footer>
 </body>
 </html>

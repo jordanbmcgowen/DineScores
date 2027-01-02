@@ -28,6 +28,7 @@ export const SEARCH_PAGES = new Set([
   'https://data.cityofnewyork.us/resource/43nn-pn8j.json',
   'https://health.data.ny.gov/Health/Food-Service-Establishment-Last-Inspection/cnih-y5dw',
   'https://health.data.ny.gov/resource/cnih-y5dw.json',
+  'https://health.data.ny.gov/resource/2hcc-shji.json',
   'https://www.phin.state.ok.us/inspections',
   'https://foodscores.state.al.us',
   'https://www.rowletttx.gov/164/Food-Establishment-Health-Scores',
@@ -35,6 +36,10 @@ export const SEARCH_PAGES = new Set([
   'https://www.flowermound.gov/380/Food-Inspections',
   // Farmers Branch's public score report (Power BI): every place, no deep link
   'https://app.powerbigov.us/view?r=eyJrIjoiODY4OTA4NDMtMzhjNy00MzM1LWEzMjYtYTIwMGU1NWE0NzBlIiwidCI6IjkzNzA4MjNmLTM0MzYtNDg0OS04OWMyLWI0ZTU2NTNmODY4OCJ9',
+  // Southeast Utah's grade map page: the link of a visit with no report file
+  'https://seuhealth.gov/environmental-data',
+  // Riverside County's public 60-day downgrade and closure lists (Power BI): no deep link
+  'https://app.powerbigov.us/view?r=eyJrIjoiNWU5NGFjYWUtMTUyNy00NmY3LWI0MzQtZmRlYjFhMWFjYzY1IiwidCI6ImQ3ZjAzNDEwLWUwYTgtNDE1OS1iMzAwLTU0OTgwZWY2MDVkMCJ9',
   // San Angelo's monthly grade list PDF: every place, no deep link
   'https://www.sanangelo.gov/326/Health-Inspections',
   // Longview's monthly and weekly grade lists (Laserfiche archive): no deep link
@@ -144,10 +149,13 @@ export const SEARCH_PAGES = new Set([
   'https://eriecountypa.gov/food-facility-inspection-reports',
   // Michigan Agriculture (MiSafe): a corrected follow-up links the search page; graded visits link their report PDF
   'https://www2.mda.state.mi.us/MiSafe/Default',
-  // YourFoodSafety (Mahoning, Greene, Sandusky counties OH): one search page per county, no page per inspection
+  // YourFoodSafety (Mahoning, Greene, Sandusky, Mercer, Ashland, Hocking counties OH): one search page per county, no page per inspection
   'https://www.yourfoodsafety.com/mahoning',
   'https://www.yourfoodsafety.com/greene',
   'https://www.yourfoodsafety.com/sandusky',
+  'https://www.yourfoodsafety.com/merceroh',
+  'https://www.yourfoodsafety.com/ashland',
+  'https://www.yourfoodsafety.com/hchd',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',
@@ -167,6 +175,8 @@ export const SEARCH_PREFIXES = [
   'https://fvhd.org/environmental-health/food/food-ratings/',
   // Stanislaus County CA: the county's page opens on a search for the place and day
   'https://secure.stancounty.com/foodinspections',
+  // Pasadena CA: the city's inspection site is a search by the place's name
+  'https://healthinspectionreports.cityofpasadena.net',
   // Weatherford TX: the permit site's license search, by the place's street
   'https://permits.weatherfordtx.gov/ActivitySearchTool',
   // Pearland TX: the city's results list, searched for the place's name

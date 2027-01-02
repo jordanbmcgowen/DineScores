@@ -68,6 +68,39 @@ SAME_LEADING = {'north': 'n', 'south': 's', 'east': 'e', 'west': 'w'}
 SAME_TRAILING = {'beach': 'bch', 'heights': 'hts', 'springs': 'spgs',
                  'township': 'twp', 'junction': 'jct'}
 
+# Folds whose letters differ under the rule above, each checked by hand; the
+# table keeps them like any other entry. New York's state file shortens town
+# names its own way (2026-12-28): 'No.' and 'So.' for North and South, 'Gr.',
+# 'Cr.', 'Val.', 'Lk.' for Grove, Creek, Valley, Lake, 'Ger. Flats' for the
+# Town of German Flatts, 'E. Chester' for Eastchester, and 'N. Hempstead V'
+# (once typed with a run of spaces before the V) is North Hempstead with the
+# file's village mark. Widening the word lists instead folds towns elsewhere
+# ('Lake View' and 'Lakeview' AL are two places).
+HAND_FOLDS = {
+    'NY': {
+        'Blooming Gr.': 'Blooming Grove',
+        'E. Chester': 'Eastchester',
+        'French Cr.': 'French Creek',
+        'Ger. Flats': 'German Flatts',
+        'Little Val.': 'Little Valley',
+        'Lk. Pleasant': 'Lake Pleasant',
+        'N. Hempstead                 V': 'North Hempstead',
+        'N. Hempstead V': 'North Hempstead',
+        'No. Castle': 'North Castle',
+        'No. Dansville': 'North Dansville',
+        'No. Elba': 'North Elba',
+        'No. Greenbush': 'North Greenbush',
+        'No. Harmony': 'North Harmony',
+        'No. Hudson': 'North Hudson',
+        'No. Norwich': 'North Norwich',
+        'No. Salem': 'North Salem',
+        'No. Tonawanda': 'North Tonawanda',
+        'So. Bristol': 'South Bristol',
+        'So. Valley': 'South Valley',
+    },
+}
+
+
 ABOUT = ("One spelling per town. Keys are the spellings sources type, values the "
          "spelling the town is shown under (dinescores_pipeline.canonical_city). "
          "Built by scripts/city_spellings.py; ids are not affected.")

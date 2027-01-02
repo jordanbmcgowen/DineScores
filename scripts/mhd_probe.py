@@ -79,8 +79,10 @@ def top(counter, n=12):
 def probe_slug(session, slug, days, end_offset, row_ids=False):
     out = {'slug': slug, 'days': {}, 'rows': 0, 'errors': []}
     if row_ids:
-        # [inspectionID, date, purpose] of every row: no names, enough to tell
-        # a stored report's visit kind (scripts/hawaii_followups.py)
+        # [inspectionID, date, purpose, programName, permitType] of every row:
+        # no names, enough to tell a stored report's visit kind
+        # (scripts/hawaii_followups.py) and its program (a county that files
+        # its stormwater and pool reports beside its food ones: Sacramento)
         out['row_ids'] = []
     counts = {k: collections.Counter() for k in COUNTED}
     purposes, cities, scores, extra = (collections.Counter() for _ in range(4))
@@ -133,7 +135,8 @@ def probe_slug(session, slug, days, end_offset, row_ids=False):
             row_date = dp._mhd_row_date(r)
             if row_ids:
                 out['row_ids'].append([str(r.get('inspectionID') or ''), row_date or key,
-                                       dp._mhd_row_purpose(r)[:40]])
+                                       dp._mhd_row_purpose(r)[:40], str(r.get('programName') or '')[:60],
+                                       str(r.get('permitType') or '')[:60]])
             if row_date and row_date != key:
                 out.setdefault('date_mismatch', 0)
                 out['date_mismatch'] += 1
@@ -491,6 +494,61 @@ def probe_permit_list(session, slug, terms, check_terms=()):
     return out
 
 
+# Words on a report that name a person (the inspector, whoever received the
+# report, a signature): such a row is never printed by --keys.
+PERSON_ROW_RE = re.compile(r'received|inspector|specialist|signature|signed|person in charge|\bREHS\b|\bPIC\b|'
+                           r'owner|operator|manager|e-?mail|phone|consent|name/title|food cert|assisted|'
+                           r'spoke|present|@', re.I)
+# ... and the row under such a label holds the name itself (Sacramento's
+# 'Est Name  Consent Name' header, its 'Name/Title' signature block).
+PERSON_LABEL_RE = re.compile(r'consent|name/title|received by|signature|food cert|certified', re.I)
+
+
+def probe_keys(session, slug, keys, keep_rows=14):
+    """Named reports by inspection id (the pKey of a county's printable link,
+    e.g. the open layer's Inspection_Report): how many lines the detail page
+    lists and the head of the printable's first page (its form title and
+    program), to tell what kind of report each is. Only the head is kept: a
+    report's body names people (whoever received it, the certified food
+    handler, the inspector), and this repository's logs are public. Rows that
+    name a person are left out of the head too."""
+    out = []
+    for key in keys:
+        entry = {'key': key}
+        lines = dp._mhd_fetch_inspection_detail(session, slug, key)
+        entry['lines'] = None if lines is None else len(lines)
+        pdf = dp._mhd_fetch_printable(session, slug, key)
+        if pdf is None:
+            # the layer links the printable with the id once, the detail page twice
+            try:
+                r = session.get(f'{dp.MHD_BASE_URL}{slug}/print/',
+                                params={'task': 'getPrintable', 'path': slug, 'pKey': key}, timeout=60)
+                pdf = r.content if r.status_code == 200 and r.content.lstrip()[:5].startswith(b'%PDF') else None
+                entry['single_key_status'] = r.status_code
+            except Exception as e:  # noqa: BLE001 - diagnostic only
+                entry['single_key_error'] = str(e)[:200]
+        entry['printable_bytes'] = len(pdf or b'')
+        rows, after_label = [], False
+        for page in (dp._oc_pdf_text_rows(pdf) if pdf else []):
+            for row in page:
+                text = ' '.join(str(run[3]).strip() for run in row if str(run[3]).strip())
+                if not text:
+                    continue
+                skip = after_label or PERSON_ROW_RE.search(text)
+                after_label = bool(PERSON_LABEL_RE.search(text))
+                if not skip:
+                    rows.append(text[:200])
+        entry['rows'] = rows[:keep_rows]
+        entry['row_count'] = len(rows)
+        print(f"{slug} {key}: detail lines {None if lines is None else len(lines)}, "
+              f"printable {entry['printable_bytes']} bytes, {len(rows)} rows", flush=True)
+        for t in entry['rows']:
+            print(f"    {t}", flush=True)
+        out.append(entry)
+        time.sleep(dp.MHD_DELAY)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--slugs', required=True, help='comma or space separated portal slugs')
@@ -527,10 +585,18 @@ def main(argv=None):
                          'rows are looked for in the listing')
     ap.add_argument('--null-details', action='store_true',
                     help='read the --details pages from food rows published with no score')
+    ap.add_argument('--keys', default='',
+                    help='inspection ids (space separated) whose detail page and printable to read '
+                         'on the first slug, to tell what kind of report each is')
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
     session = dp._mhd_session()
+    if args.keys.strip():
+        res = {'slug': slugs[0], 'keys': probe_keys(session, slugs[0], args.keys.split())}
+        with open(args.out, 'w', encoding='utf-8') as f:
+            json.dump(res, f, indent=1)
+        return 0
     if args.permit_list.strip():
         terms = []
         for t in args.permit_list.split():

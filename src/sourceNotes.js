@@ -25,6 +25,17 @@
  * gives it; hot and cold holding, which the form scores two ways, count in
  * full. The file is replaced about once a year.
  *
+ * Riverside County CA (2026-12-28): the county's record sites turn robots
+ * away; what it posts openly is a 60-day list of the inspections that
+ * scored under 90 and of the places it closed. A place that passes is never
+ * on it, so every place of this source is a B, a C or an F, and a later
+ * passing inspection is not seen.
+ *
+ * New York Agriculture and Markets (2026-12-28): the state's file lists
+ * what an inspection found only when it found a critical deficiency (its B
+ * and C letters). An A lists nothing, so its general deficiencies never
+ * reach DineScores.
+ *
  * Matched on the record's source label (`src` in data.js and the API,
  * `source` in D1). Pure. Tests: node tests/test_source_notes.mjs
  */
@@ -44,6 +55,14 @@ export const SOURCE_NOTES = {
     'Spokane Regional Health District posts one report about once a year. It lists the items each inspection cited, without points '
     + "or the inspector's words, so DineScores counts each item at the points Washington's inspection form gives it. "
     + 'Inspections here can be up to a year old.',
+  'Riverside County Department of Environmental Health':
+    'Riverside County posts only the inspections that scored under 90 and the places it closed, each for 60 days. '
+    + 'A place that passes is never listed, so every Riverside County place on DineScores has a B, a C or an F, '
+    + 'and a later passing inspection does not show here. The county usually inspects a place again within a week.',
+  'New York State Department of Agriculture and Markets':
+    "New York's Department of Agriculture and Markets inspects grocery stores, delis and bakeries, and gives each "
+    + 'inspection a letter: A for no critical deficiency, B when every critical one was fixed during the inspection, '
+    + 'C when one was not. It lists what it found only for a B or a C, so an A here shows no findings.',
 };
 
 /** The note for a record's health department, or null. */

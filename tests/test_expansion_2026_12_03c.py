@@ -126,6 +126,41 @@ class VermontTest(unittest.TestCase):
                 dp.fetch_vermont(since_date='2099-01-01')
         self.assertEqual(searches, [16, 16])
 
+    def test_empty_chunk_is_zero_not_an_error(self):
+        # A range in which no place's latest visit falls (the Source QA
+        # re-read's last chunk over Christmas week, 2026-12-24..27) answers
+        # an empty grid with no count: it read as a failure and the whole
+        # window was lost.
+        full = _load('vermont', 'results_page1.html').replace('Page$', 'NoPage$')
+        # the visits are only counted here: on 2026-12-30 "40 days ago" fell on
+        # the page's own 11/20/2026 and the test tried to read their reports
+        full = full.replace('72 record(s) found', '15 record(s) found').replace('/2026', '/2016')
+        empty = _load('vermont', 'results_empty.html')
+        self.assertIsNone(dp.VT_FOUND_RE.search(empty))
+        self.assertEqual(dp._vt_rows(empty), [])
+        answers = []
+
+        def post(s, data, binary=False, url=None):
+            if data is None and url is None:
+                return empty
+            if data and data.get(dp.VT_FIELD_PREFIX + 'btnSearch'):
+                answers.append(data[dp.VT_FIELD_PREFIX + 'dteInspectionBeginDate$txtDate'])
+                return full if len(answers) == 1 else empty
+            return ''
+        since = (dp.datetime.now() - dp.timedelta(days=40)).strftime('%Y-%m-%d')
+        with mock.patch.dict(os.environ, {'BACKFILL_UNTIL_DATE': since, 'VT_UNTIL_DATE': ''}), \
+                mock.patch.object(dp, '_vt_post', post), mock.patch.object(dp, '_hold_freshness'), \
+                mock.patch.object(dp, '_set_group_status') as status, mock.patch.object(dp.time, 'sleep'):
+            dp.fetch_vermont(since_date=since)
+        self.assertEqual(len(answers), 2)            # two chunks, the second one empty
+        self.assertFalse([c for c in status.call_args_list if c.args[1] == 'error'])
+        # a page that is not a results page at all still fails
+        with mock.patch.object(dp, '_vt_post', lambda s, d, binary=False, url=None:
+                               empty if d is None else '<html>busy</html>'), \
+                mock.patch.object(dp, '_hold_freshness'), mock.patch.object(dp.time, 'sleep'):
+            with self.assertRaisesRegex(RuntimeError, 'no result count'):
+                dp.fetch_vermont(since_date='2099-01-01')
+
     def test_result_rows_with_past_inspections(self):
         rows = dp._vt_rows(_load('vermont', 'results_page1.html'))
         self.assertEqual(len(rows), 15)

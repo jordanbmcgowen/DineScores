@@ -38,6 +38,20 @@ test('Spokane says its report lists items without points and can be a year old',
   assert.doesNotMatch(note, /violation|rating/i);
 });
 
+test('Riverside County says it posts only failed inspections and closures', () => {
+  const note = sourceNote({ src: 'Riverside County Department of Environmental Health' });
+  assert.match(note, /only the inspections that scored under 90 and the places it closed/);
+  assert.match(note, /a later passing inspection does not show here/);
+  assert.doesNotMatch(note, /violation|rating/i);
+});
+
+test('New York Agriculture and Markets says an A lists no findings', () => {
+  const note = sourceNote({ src: 'New York State Department of Agriculture and Markets' });
+  assert.match(note, /grocery stores, delis and bakeries/);
+  assert.match(note, /only for a B or a C, so an A here shows no findings/);
+  assert.doesNotMatch(note, /violation|rating/i);
+});
+
 test('other sources, and nothing, have no note', () => {
   assert.equal(sourceNote({ src: 'NYC Open Data' }), null);
   assert.equal(sourceNote({ src: 'toString' }), null);

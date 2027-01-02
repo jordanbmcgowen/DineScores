@@ -217,13 +217,62 @@ class RecordTest(unittest.TestCase):
         # towns that are also first names, and words that only look like one
         for said in ('A new one can be obtained by calling the Lincoln office.',
                      'There is a course being offered in Columbus on September 15th.',
-                     'Wilber has a new water tower.',
                      'Mark the containers with the date.',
                      'Firm has rebuilt the clubhouse.',
                      'Certificate expires 2028.',
                      'License number 1234567 posted.',
                      '81-2,272.01 Maintain foods at 41 degrees F or below.'):
             self.assertEqual(dp._nda_words(said), said)
+
+    def test_a_capitalised_word_the_reader_does_not_know_is_marked(self):
+        # made-up names the Census lists do not hold
+        for said, ships in (
+                ('Store Manager Zorvana Quibblex has the food manager certificate.',
+                 ('Store Manager has the food manager certificate.',
+                  'Store Manager [name] has the food manager certificate.')),
+                ('At the end of the inspection they got ahold of Zorvana.',
+                 ('At the end of the inspection they got ahold of [name].',)),
+                ('Phone conversation with Quibblex regarding the ice machine.',
+                 ('Phone conversation with [name] regarding the ice machine.',))):
+            self.assertIn(dp._nda_words(said), ships)
+        # the image reader's slips, shouted words and a misspelt pest stay
+        for said in ('Qbserved mold in the ice machine. Asink was blocked by boxes.',
+                     'Eoods in the cooler need a date. Miake sure the Miop sink is clear.',
+                     'Food shall be Bonstructed of safe materials. UNPACKAGED food was DISCADED.',
+                     'Observed Cockaroaches behind the Kearney store cooler.',
+                     'Per the Nebraska Pure Food Act the permit is posted.'):
+            self.assertEqual(dp._nda_words(said), said)
+        # the firm's own name and town are public already
+        self.assertEqual(dp._nda_words('Initial inspection for Zorvana taco truck in Quibblex.',
+                                       frozenset({'zorvana', 'quibblex'})),
+                         'Initial inspection for Zorvana taco truck in Quibblex.')
+
+    def test_a_bar_named_for_its_owner_does_not_let_the_owner_through(self):
+        own = frozenset({'pat', 'placeholder', 'tavern'})
+        # the firm's name as it is written stays
+        for said in ("Initial inspection for Pat's Tavern.", 'The Pat Placeholder Tavern sign is posted.'):
+            self.assertEqual(dp._nda_words(said, own), said)
+        # the first name alone is a person
+        self.assertNotIn('Pat', dp._nda_words('The cooler was fixed and Pat will call the office.', own))
+
+    def test_a_town_that_is_a_first_name_stays_only_as_a_town(self):
+        for said in ('The course is offered in Wayne on August 12.', 'Call the Wayne office to schedule.',
+                     'Licensed in Thomas County.', 'A sister store in Gordon, NE holds the records.',
+                     'The Lincoln office has the plans.', 'The Kearney store ships the meat.'):
+            self.assertEqual(dp._nda_words(said), said)
+        for said in ('The cooler was fixed and Wayne will call the office.',
+                     'Left a copy with Gordon at the front counter.'):
+            out = dp._nda_words(said)
+            self.assertNotIn('Wayne', out)
+            self.assertNotIn('Gordon', out)
+
+    def test_a_name_typed_in_capitals_is_marked(self):
+        out = dp._nda_words('THIS INSPECTION WAS DONE OVER THE PHONE TALKING TO PAT ZORVANA')
+        self.assertNotIn('PAT', out.split())
+        self.assertNotIn('ZORVANA', out)
+        self.assertIn('[name]', out)
+        said = 'THE PVB MUST BE INSTALLED. UNPACKAGED FOOD WAS DISCADED.'
+        self.assertEqual(dp._nda_words(said), said)
 
     def test_the_food_codes_non_sewage_sentence_is_no_sewage_finding(self):
         boxes = [{'after': 50, 'text': ('5-403.12 Condensate drainage and other non-sewage liquids shall be drained from '
@@ -236,6 +285,19 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(rec['risk_score'], 99)
         self.assertIn('non-sewage liquids', rec['violations'][0][2])
         self.assertIsNone(dp.regex_text_cap(dp.build_violation_text([tuple(v) for v in rec['violations']])))
+
+    def test_a_stray_mark_read_after_a_tier_is_no_finding(self):
+        # the image reader sometimes reads the box's edge as a brace after the tag
+        boxes = [{'after': 49, 'text': '5-202.11 The three compartment sink needs an indirect waste line. - (P)}\n'},
+                 {'after': 51, 'text': '5-501.17 The toilet room trash can needs a lid. - (Core) |\n'}]
+        tail = ('Person in Charge Sample Person\nViolations Corrected On Site Repeat Violations\n'
+                'Priority Item 1 0 0\nPriority Foundation Item 0 0 0\nCore Item 1 0 0\nTotal Violations 2 0 0\n')
+        rep = dp._nda_parse(_scan(boxes=boxes, tail=tail, gap=''))
+        self.assertEqual([(f['item'], f['tier']) for f in rep['findings']], [(49, 'priority'), (51, 'core')])
+        # words with no tier are still a finding the totals table has to settle
+        boxes.append({'after': 53, 'text': 'The floor under the fryer is greasy\n'})
+        with self.assertRaises(dp._NdaUnread):
+            dp._nda_parse(_scan(boxes=boxes, tail=tail, gap=''))
 
     def test_a_clean_visit(self):
         tail = ('Person in Charge\nPriority Item 0 0 0\nPriority Foundation Item 0 0 0\nCore Item 0 0 0\n'
@@ -288,6 +350,19 @@ class SearchTest(unittest.TestCase):
         with self.assertRaises(dp._NdaUnread):
             dp._nda_rows({'Message': 'error'})
 
+    def test_a_week_with_nothing_posted_is_empty_not_changed(self):
+        # what the viewer answers for a week no report is dated in yet: no rows and no headings
+        empty = {'Data': [], 'Truncated': False, 'DisplayColumns': None}
+        self.assertEqual(dp._nda_rows(empty), [])
+        with mock.patch.object(dp, '_nda_call', lambda session, url, body=None, binary=False: dict(empty)):
+            self.assertEqual(dp._nda_search(None, '2026-12-24', '2026-12-30'), [])
+        # headings that came and are not the ones read are still a changed search
+        with self.assertRaises(dp._NdaUnread):
+            dp._nda_rows({'Data': [], 'DisplayColumns': [{'Heading': 'Inspection Date'}, {'Heading': 'Firm'}]})
+        # and rows without headings do not read
+        with self.assertRaises(dp._NdaUnread):
+            dp._nda_rows(dict(self.ANSWER, DisplayColumns=None))
+
     def test_search_asks_by_inspection_date(self):
         sent = {}
 
@@ -299,6 +374,40 @@ class SearchTest(unittest.TestCase):
         self.assertTrue(sent['url'].endswith('/CustomQuery/KeywordSearch'))
         self.assertEqual([(k['Value'], k['KeywordOperator']) for k in sent['body']['Keywords']],
                          [('11/09/2026', '>='), ('11/15/2026', '<=')])
+
+    def _session(self, status, text, asked):
+        class Answer:
+            status_code = status
+            content = text.encode()
+
+            def json(self):
+                raise ValueError('not JSON')
+        Answer.text = text
+
+        class Session:
+            def get(self, url, timeout=None):
+                asked.append(url)
+                return Answer()
+        return Session()
+
+    def test_a_full_disk_is_not_asked_again(self):
+        asked = []
+        session = self._session(500, '{"Message":"There is not enough space on the disk.\\r\\n"}', asked)
+        with mock.patch.object(dp.time, 'sleep', side_effect=AssertionError('waited to try again')), \
+                self.assertRaises(dp._NdaUnread) as e:
+            dp._nda_call(session, dp.NDA_API + '/Document/x/', binary=True)
+        self.assertEqual(len(asked), 1)
+        self.assertIn(dp.NDA_DISK_FULL_WHY, str(e.exception))
+        self.assertEqual(dp._nda_download_failure(e.exception), 'disk')
+
+    def test_another_server_error_is_tried_again(self):
+        asked = []
+        session = self._session(500, 'An error has occurred.', asked)
+        with mock.patch.object(dp.time, 'sleep'), mock.patch.object(dp, '_past_deadline', return_value=False), \
+                self.assertRaises(dp._NdaUnread) as e:
+            dp._nda_call(session, dp.NDA_API + '/Document/x/', binary=True)
+        self.assertEqual(len(asked), dp.NDA_TRIES)
+        self.assertEqual(str(e.exception), 'HTTP 500')
 
     def test_weeks_newest_first(self):
         self.assertEqual(dp._nda_chunks_of('2026-11-01', '2026-11-16'),
@@ -381,10 +490,120 @@ class FetchTest(unittest.TestCase):
             self.assertEqual(dp.fetch_nebraska_ag(), [])
         self.assertEqual(dp._GROUP_STATUS[dp.NDA_GROUP][0], 'error')
 
+    def test_a_window_that_lists_nothing_is_an_error(self):
+        got, asked = self._run(lambda s, row: self.fail('opened a report'), rows=[])
+        self.assertEqual(got, [])
+        self.assertEqual(asked[-1][0], '2026-11-01')                         # every week was searched
+        status, why = dp._GROUP_STATUS[dp.NDA_GROUP][:2]
+        self.assertEqual(status, 'error')
+        self.assertIn('no report listed in 30 days', why)
+
     def test_many_unread_reports_are_an_error(self):
         rows = [_row(id=str(i), name=f'PLACE {i}') for i in range(30)]
         self._run(lambda s, row: ('unread', 'another count of answer marks, not a form the reader knows'), rows=rows)
         self.assertEqual(dp._GROUP_STATUS[dp.NDA_GROUP][0], 'error')
+
+    # ---- the stop rule: a document server that is failing is not asked all day ----
+    def _many(self, n=90):
+        return [_row(id=str(i), name=f'PLACE {i}') for i in range(n)]
+
+    def _stopped_run(self, why, rows=None):
+        opened = []
+
+        def visit(session, row):
+            opened.append(row['id'])
+            return 'download', why(row) if callable(why) else why
+        _, asked = self._run(visit, rows=rows if rows is not None else self._many())
+        return opened, asked
+
+    def test_a_server_that_says_its_disk_is_full_is_not_asked_all_day(self):
+        opened, asked = self._stopped_run(f'HTTP 500 ({dp.NDA_DISK_FULL_WHY})')
+        # three such answers, plus what the other workers had already begun
+        self.assertLessEqual(len(opened), dp.NDA_DISK_FULL_MAX + dp.NDA_WORKERS)
+        self.assertEqual(asked[-1], ('2026-11-10', '2026-11-16'))            # no older week is searched
+        status, why = dp._GROUP_STATUS[dp.NDA_GROUP][:2]
+        self.assertEqual(status, 'error')
+        self.assertIn('disk is full', why)
+        self.assertIn('stopped asking', why)
+
+    def test_a_server_that_fails_report_after_report_stops_the_run(self):
+        for why in ('HTTP 500', 'HTTP 502', 'ReadTimeout', 'ConnectionError'):
+            with self.subTest(why=why):
+                dp._GROUP_STATUS.pop(dp.NDA_GROUP, None)
+                opened, _ = self._stopped_run(why)
+                self.assertLessEqual(len(opened), dp.NDA_SERVER_FAIL_MAX + dp.NDA_WORKERS)
+                self.assertEqual(dp._GROUP_STATUS[dp.NDA_GROUP][0], 'error')
+                self.assertIn('document server failed', dp._GROUP_STATUS[dp.NDA_GROUP][1])
+
+    def test_a_server_that_fails_one_report_in_three_stops_the_run(self):
+        rep = dp._nda_parse(_scan())
+        opened = []
+
+        def visit(session, row):
+            opened.append(row['id'])
+            if int(row['id']) % 3 == 0:
+                return 'download', 'HTTP 500'
+            return 'record', dict(dp._nda_record(row, rep)[0], source_id=row['id'])
+        got, _ = self._run(visit, rows=self._many())
+        self.assertLess(len(opened), 50)                                     # of 90: the tenth failure of forty
+        self.assertGreater(len(got), 10)                                     # what was read before the stop ships
+        self.assertEqual(dp._GROUP_STATUS[dp.NDA_GROUP][0], 'error')
+
+    def test_a_refused_report_stops_the_run_at_once(self):
+        opened, _ = self._stopped_run('HTTP 403 (refused)')
+        self.assertLessEqual(len(opened), dp.NDA_WORKERS)
+        status, why = dp._GROUP_STATUS[dp.NDA_GROUP][:2]
+        self.assertEqual(status, 'blocked')
+        self.assertIn('refused', why)
+
+    def test_scattered_failures_stop_nothing(self):
+        rep = dp._nda_parse(_scan())
+        opened = []
+
+        def visit(session, row):
+            opened.append(row['id'])
+            if int(row['id']) % 9 == 0:                                      # ten of ninety, never ten in forty
+                return 'download', 'HTTP 500'
+            return 'record', dict(dp._nda_record(row, rep)[0], source_id=row['id'])
+        got, asked = self._run(visit, rows=self._many())
+        self.assertEqual(len(opened), 90)
+        self.assertEqual(len(got), 80)
+        self.assertEqual(asked[-1][0], '2026-11-01')                         # every week searched
+        self.assertNotIn(dp.NDA_GROUP, dp._GROUP_STATUS)
+
+    def test_a_document_that_is_missing_stops_nothing(self):
+        for why in ('HTTP 404', 'not a PDF'):
+            with self.subTest(why=why):
+                opened, asked = self._stopped_run(why, rows=self._many(30))
+                self.assertEqual(len(opened), 30)                            # each document's own problem
+                self.assertEqual(asked[-1][0], '2026-11-01')
+
+    def test_a_stopped_weekly_run_holds_without_counting(self):
+        day = (dp.datetime.now() - dp.timedelta(days=3)).strftime('%Y-%m-%d')
+        rows = [_row(id=str(i), name=f'PLACE {i}', day=day) for i in range(40)]
+        with mock.patch.object(dp, '_nda_tools_missing', return_value=''), \
+                mock.patch.object(dp, '_nda_search', lambda s, a, b: rows if a <= day <= b else []), \
+                mock.patch.object(dp, '_nda_visit',
+                                  lambda s, row: ('download', f'HTTP 500 ({dp.NDA_DISK_FULL_WHY})')), \
+                mock.patch.object(dp, '_past_deadline', return_value=False), \
+                mock.patch.dict(os.environ, {k: v for k, v in os.environ.items() if not k.endswith('_UNTIL_DATE')},
+                                clear=True):
+            self.assertEqual(dp.fetch_nebraska_ag(), [])
+        holds = dp._FRESHNESS_HOLDS.get(dp.NDA_SOURCE) or {}
+        self.assertIn(day, repr(holds))                                      # read again next run
+        self.assertTrue(holds)
+        self.assertFalse(any(counted for counted, _ in holds.values()))      # and no count against the reports
+        self.assertEqual(dp._GROUP_STATUS[dp.NDA_GROUP][0], 'error')
+
+    def test_what_the_stop_rule_counts(self):
+        kind = dp._nda_download_failure
+        self.assertEqual(kind('HTTP 403 (refused)'), 'refused')
+        self.assertEqual(kind(f'HTTP 500 ({dp.NDA_DISK_FULL_WHY})'), 'disk')
+        self.assertEqual(kind(dp._NdaUnread(f'HTTP 500 ({dp.NDA_DISK_FULL_WHY})')), 'disk')
+        for why in ('HTTP 500', 'HTTP 503', 'ReadTimeout', 'ConnectionError', 'no answer'):
+            self.assertEqual(kind(why), 'server', why)
+        for why in ('HTTP 404', 'HTTP 400', 'not a PDF', 'not JSON'):
+            self.assertEqual(kind(why), '', why)
 
     def test_registered(self):
         with open(os.path.join(os.path.dirname(__file__), '..', 'dinescores_pipeline.py'), encoding='utf-8') as f:

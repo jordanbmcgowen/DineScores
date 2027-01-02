@@ -321,7 +321,27 @@ class GwinnettTests(unittest.TestCase):
     def test_tourist_would_pass_the_generic_food_check(self):
         # Documents why the programs allowlist exists.
         self.assertTrue(dp._mhd_is_food_record(_row('T1', program='Tourist', state='GA')))
-        self.assertTrue(dp._mhd_is_food_record(_row('X', program='Tattoo Studios')))
+
+    def test_a_tattoo_campground_hotel_or_pool_type_is_not_a_kitchen(self):
+        # the types the 2026-12-27 grades export held at places listed as
+        # restaurants, under a food programName or none
+        for itype in ('Body Art Inspection (2025 Code)', 'Body Art Inspection (2025 Code) (Follow-up)',
+                      'Body Art Routine Inspection', 'Tattoo Studios Inspection',
+                      'Organized Campgrounds Inspection', 'Hotels Motels Inspection', 'HotelReport',
+                      'Tourist/Lodging Pool'):
+            row = _row('X', program='Food Service Establishment')
+            row['inspectionType'] = itype
+            self.assertFalse(dp._mhd_is_food_record(row), itype)
+        # a type that names food is a kitchen, whatever else it names
+        for itype in ('Child Care Food Service', 'Summer Camp Food Service (Follow-Up)',
+                      'Hotel Restaurant Routine', 'Food Service Establishment Inspection'):
+            row = _row('X')
+            row['inspectionType'] = itype
+            self.assertTrue(dp._mhd_is_food_record(row), itype)
+        # the programName alone still decides nothing here (the allowlist does)
+        row = _row('X', program='Tattoo Studios')
+        row['inspectionType'] = 'Routine'
+        self.assertTrue(dp._mhd_is_food_record(row))
 
 
 class DetailPathTests(unittest.TestCase):

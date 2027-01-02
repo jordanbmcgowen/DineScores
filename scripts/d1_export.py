@@ -36,7 +36,7 @@ rows dated on its latest inspection day:
 
     {"id", "name", "city", "state", "metro", "source", "inspection_date",
      "risk_score", "weighted_score", "vetted_grade", "summaries",
-     "inspection_count", "updated_at",
+     "inspection_count", "updated_at", "kind",
      "visits": [[date, risk_score, inspection_type], ...],
      "latest": [{"risk_score", "inspection_type", "violations"}, ...]}
 
@@ -44,6 +44,11 @@ That is what scripts/d1_reweight.py reads to re-weight every stored grade
 from the whole history (the weekly SQL re-weights only the places a run
 touches). Pages are paused between so the live site's reads are not queued
 behind the export.
+
+With --grades --until DAY, `latest` holds the reports of each restaurant's
+newest inspection day on or before DAY instead ("until" in the header). That
+is how a closed period, such as a calendar year, is counted again after newer
+visits have arrived. The row's own columns and `visits` are as they stand.
 
 With --places every restaurant is exported with where it is and the days it
 was inspected, and no finding text (the lightest read of the four: the days
@@ -121,13 +126,25 @@ SELECT r.id, r.name, r.city, r.state, r.metro, r.source, r.inspection_date,
        r.inspection_count, r.updated_at,
        i.inspection_date AS insp_date, i.risk_score AS insp_risk_score,
        i.inspection_type AS insp_type,
-       CASE WHEN i.inspection_date = r.inspection_date THEN i.violations END AS insp_violations
+       CASE WHEN i.inspection_date = r.inspection_date THEN i.violations END AS insp_violations,
+       r.kind, r.inspection_date AS shown_day
 FROM (SELECT id, name, city, state, metro, source, inspection_date, risk_score,
-             weighted_score, vetted_grade, summaries, inspection_count, updated_at
+             weighted_score, vetted_grade, summaries, inspection_count, updated_at, kind
         FROM restaurants WHERE id > ?1 ORDER BY id LIMIT ?2) AS r
 LEFT JOIN inspections AS i ON i.restaurant_id = r.id
 ORDER BY r.id, i.inspection_date DESC
 """
+
+# --grades --until: the same, with the violations of the newest day on or
+# before ?3. The day is looked up once a restaurant, in
+# idx_inspections_restaurant (restaurant_id, inspection_date).
+GRADES_UNTIL_SQL = (GRADES_SQL
+                    .replace('i.inspection_date = r.inspection_date THEN', 'i.inspection_date = r.shown_day THEN')
+                    .replace('r.inspection_date AS shown_day', 'r.shown_day')
+                    .replace('updated_at, kind\n', 'updated_at, kind,\n'
+                             '             (SELECT MAX(day.inspection_date) FROM inspections AS day\n'
+                             '               WHERE day.restaurant_id = restaurants.id\n'
+                             '                 AND day.inspection_date <= ?3) AS shown_day\n'))
 
 # --places: every restaurant, its place and its inspection days. The days are
 # read from idx_inspections_restaurant alone (restaurant_id, inspection_date).
@@ -142,7 +159,7 @@ FROM restaurants AS r WHERE r.id > ?1 ORDER BY r.id LIMIT ?2
 
 GRADE_COLS = ('id', 'name', 'city', 'state', 'metro', 'source', 'inspection_date',
               'risk_score', 'weighted_score', 'vetted_grade', 'summaries',
-              'inspection_count', 'updated_at')
+              'inspection_count', 'updated_at', 'kind')
 
 REST_COLS = ('id', 'name', 'city', 'state', 'metro', 'source', 'inspection_date',
              'original_score', 'risk_score', 'weighted_score', 'vetted_grade',
@@ -320,14 +337,14 @@ def group_grade_rows(rows):
         if row.get('insp_date') is None:
             continue
         rec['visits'].append([row['insp_date'], row.get('insp_risk_score'), row.get('insp_type')])
-        if row['insp_date'] == rec['inspection_date']:
+        if row['insp_date'] == row['shown_day']:
             rec['latest'].append({'risk_score': row.get('insp_risk_score'),
                                   'inspection_type': row.get('insp_type'),
                                   'violations': row.get('insp_violations')})
     return grouped
 
 
-def export_grades(out, page_size=1000, summary=None, pause=0.25):
+def export_grades(out, page_size=1000, summary=None, pause=0.25, until=None):
     """Every restaurant with its stored visits (see the module docstring)."""
     token = os.environ.get('CLOUDFLARE_API_TOKEN', '')
     account = os.environ.get('CLOUDFLARE_ACCOUNT_ID', '')
@@ -339,9 +356,11 @@ def export_grades(out, page_size=1000, summary=None, pause=0.25):
     last = ''
     t0 = time.time()
     with gzip.open(out, 'wt', encoding='utf-8') as f:
-        f.write(json.dumps({'exported_at': started, 'page_size': page_size, 'grades': True}) + '\n')
+        f.write(json.dumps({'exported_at': started, 'page_size': page_size, 'grades': True,
+                            **({'until': until} if until else {})}) + '\n')
         while True:
-            rows = query(url, token, GRADES_SQL, [last, page_size])
+            rows = (query(url, token, GRADES_UNTIL_SQL, [last, page_size, until]) if until
+                    else query(url, token, GRADES_SQL, [last, page_size]))
             if not rows:
                 break
             grouped = group_grade_rows(rows)
@@ -422,11 +441,15 @@ def main(argv=None):
     ap.add_argument('--grades', action='store_true',
                     help='every restaurant with its stored visits and latest-day violations, '
                          'for scripts/d1_reweight.py (see the module docstring)')
+    ap.add_argument('--until', default='',
+                    help='with --grades: YYYY-MM-DD, the violations of the newest day on or before it')
     ap.add_argument('--places', action='store_true',
                     help='every restaurant with its address and inspection days, for '
                          'scripts/duplicate_places.py (see the module docstring)')
     args = ap.parse_args(argv)
     sources = [s.strip() for s in args.sources.split('|') if s.strip()]
+    if args.until and not (args.grades and re.fullmatch(r'\d{4}-\d\d-\d\d', args.until)):
+        raise SystemExit('--until goes with --grades and is a YYYY-MM-DD day')
     if args.places:
         if sources or args.grades:
             raise SystemExit('--places exports every restaurant; leave --sources and --grades out')
@@ -434,7 +457,7 @@ def main(argv=None):
     elif args.grades:
         if sources:
             raise SystemExit('--grades exports every restaurant; leave --sources out')
-        export_grades(args.out, args.page_size or 1000, args.summary)
+        export_grades(args.out, args.page_size or 1000, args.summary, **({'until': args.until} if args.until else {}))
     elif sources:
         export_history(args.out, sources, args.page_size or 500, args.summary)
     else:

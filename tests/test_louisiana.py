@@ -621,6 +621,88 @@ class NoticeTests(LouisianaTestCase):
         self.assertNotIn('Louisiana', dp._GROUP_STATUS)
 
 
+class StoredNoticeTests(LouisianaTestCase):
+    """LA_NOTICES_FILE: a notice an earlier run read and stored is neither
+    read nor shipped again, so an unread re-ship can no longer put item
+    titles over the inspector's words (the weekly run of 2026-12-27 sent
+    2,742 such inspections back on their titles)."""
+
+    def setUp(self):
+        super().setUp()
+        import tempfile
+        self._dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self._dir.name, 'louisiana_notices.json')
+        self._patch = mock.patch.object(dp, 'LA_NOTICES_FILE', self.path)
+        self._patch.start()
+        self._saved_notices = dp._LA_NOTICES
+        dp._LA_NOTICES = None
+
+    def tearDown(self):
+        dp._LA_NOTICES = self._saved_notices
+        self._patch.stop()
+        self._dir.cleanup()
+        super().tearDown()
+
+    def _write(self, entries):
+        with open(self.path, 'w') as f:
+            json.dump(entries, f)
+
+    def _file(self):
+        with open(self.path) as f:
+            return json.load(f)
+
+    def test_a_stored_notice_is_neither_read_nor_shipped_and_new_reads_are_kept(self):
+        stale = _days_before(TODAY, dp.LA_NOTICES_KEEP_DAYS + 1)
+        self._write({'lald_151712897': DAY, f'lald_{MEAT_RT}': ROUTINE_DAY, 'lald_1': stale})
+        portal = _portal()
+        records = _fetch(portal, since=DAY)
+        ids = set(_by_id(records))
+        self.assertNotIn('lald_151712897', ids)                 # stored: not shipped again...
+        self.assertNotIn(f'lald_{MEAT_RT}', ids)
+        notices = [u for u in portal.calls if '/paper/' in u]
+        self.assertNotIn(PRINTABLE.format(151712897), notices)  # ...and not read again
+        self.assertNotIn(PRINTABLE.format(MEAT_RT), notices)
+        self.assertIn(PRINTABLE.format(DELI_RT), notices)
+        self.assertEqual(len(records), 5)
+        saved = self._file()
+        self.assertEqual(saved[f'lald_{DELI_RT}'], ROUTINE_DAY)  # read now: kept for the next run
+        self.assertEqual(saved[f'lald_{GROCERY_FU}'], DAY)
+        self.assertEqual(saved['lald_151712897'], DAY)
+        self.assertEqual(saved[f'lald_{MEAT_RT}'], ROUTINE_DAY)
+        self.assertNotIn('lald_1', saved)                        # past LA_NOTICES_KEEP_DAYS
+        self.assertNotIn('lald_151712900', saved)                # its notice failed: read again next run
+        with open(self.path) as f:
+            self.assertEqual(f.read(), json.dumps(saved, indent=1, sort_keys=True) + '\n')
+
+    def test_an_unread_notice_ships_on_its_titles_and_is_not_kept(self):
+        self._write({'lald_151712897': DAY})
+        portal = _portal()
+        with mock.patch.object(dp, 'LA_PRINTABLE_MAX_MINUTES', 0), self.assertLogs('dinescores', level='WARNING'):
+            records = _fetch(portal, since=DAY)
+        self.assertEqual(len(records), 6)
+        self.assertFalse(any('/paper/' in u for u in portal.calls))
+        self.assertEqual(self._file(), {'lald_151712897': DAY})    # nothing read: nothing added
+
+    def test_another_day_under_the_same_id_is_read_again(self):
+        self._write({'lald_151712897': _days_before(DAY, 1)})
+        portal = _portal()
+        records = _fetch(portal, since=DAY)
+        self.assertIn('lald_151712897', _by_id(records))
+        self.assertIn(PRINTABLE.format(151712897), [u for u in portal.calls if '/paper/' in u])
+
+    def test_a_file_that_is_not_an_object_is_an_error(self):
+        self._write(['lald_151712897'])
+        with self.assertRaises(ValueError):
+            dp._la_notices_known()
+
+    def test_no_file_kept_reads_every_notice_as_before(self):
+        with mock.patch.object(dp, 'LA_NOTICES_FILE', ''):
+            portal = _portal()
+            records = _fetch(portal, since=DAY)
+        self.assertEqual(len(records), 7)
+        self.assertFalse(os.path.exists(self.path))
+
+
 class FailureTests(LouisianaTestCase):
     def test_an_unreadable_list_page_raises(self):
         portal = _portal(day=YESTERDAY)

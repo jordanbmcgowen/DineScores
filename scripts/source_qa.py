@@ -91,7 +91,11 @@ HEAVY = {'maricopa': 60, 'oklahoma': 60, 'saltlake': 50, 'baltimore': 25,
          'kentucky': 20, 'alabama': 20, 'northcarolina': 30, 'louisiana': 40,
          'georgia': 30, 'healthspacewi': 45, 'kankakee': 10, 'houston': 30,
          'florida': 25, 'pennsylvania': 20, 'snohomish': 15, 'anchorage': 15,
-         'ventura': 20, 'newhampshire': 10, 'michigan': 20, 'oregoncounties': 20}
+         'ventura': 20, 'newhampshire': 10, 'michigan': 20, 'oregoncounties': 20,
+         'allencounty': 15, 'boonein': 75,
+         # ~900 facility pages whatever the window: 0.6 s each on a good day,
+         # 10 s on 2026-12-27, when the 20-minute default read 448 of 890
+         'fresno': 30}
 WINDOW_DAYS = 3                 # fewest days read per unit, ending at its latest shipped day
 MAX_WINDOW_DAYS = 28            # a small town is read back this far for a sample
 INSPECTIONS_PER_PLACE_DAY = 0.005   # about two inspections a place a year
@@ -155,8 +159,10 @@ initial follow notes note'''.split())
 STATED_COUNT_RES = (
     # 'Violations: 3', not 'violations: 39. CONTAMINATION ...' (an item number),
     # nor 'VIOLATION 7-38-005' (Chicago's city code); '#' never counts:
-    # 'SEE VIOLATION #29' is the item numbered 29
-    re.compile(r'\b(?:total\s+)?violations?\s*(?:\(s\))?\s*:\s*(\d{1,2})\b(?!\.\s*[A-Za-z])(?!\s*-\s*\d)', re.I),
+    # 'SEE VIOLATION #29' is the item numbered 29; nor a date after the
+    # colon: Pennsylvania's popup heads its list 'Inspection Violations:
+    # 12/14/2026', which read as 12 violations (2026-12-26 run)
+    re.compile(r'\b(?:total\s+)?violations?\s*(?:\(s\))?\s*:\s*(\d{1,2})\b(?!\.\s*[A-Za-z])(?!\s*[-/]\s*\d)(?!\.\d)', re.I),
     # '4 violations', on one line ('0\nViolation 46: 1' is a CSV's item columns)
     re.compile(r'\b(\d{1,2})[ \t]+(?:total[ \t]+)?violations?\b(?!\s*(?:of|in|at))', re.I),
 )
@@ -707,6 +713,11 @@ class _Text(HTMLParser):
             a = dict(attrs)
             if (a.get('type') or '').lower() in ('checkbox', 'radio') and 'checked' in a:
                 self.parts.append(' [x] ')
+        for _, value in attrs:
+            if value and 'detailRolloverPopup(' in value:
+                items = rollover_items(value)
+                if items:
+                    self.parts.append('\n' + '\n'.join(items) + '\n')
 
     def handle_endtag(self, tag):
         if tag in ('script', 'style', 'noscript', 'svg', 'head'):
@@ -717,6 +728,27 @@ class _Text(HTMLParser):
     def handle_data(self, data):
         if not self.skip:
             self.parts.append(data)
+
+
+_ROLLOVER_RE = re.compile(
+    r"detailRolloverPopup\(\s*'(?:[^'\\]|\\.)*',\s*'(?:[^'\\]|\\.)*',\s*'((?:[^'\\]|\\.)*)'", re.S)
+
+
+def rollover_items(value):
+    """The items a CDP list page (Kentucky's county lists) shows only
+    on hover: `onmouseover="detailRolloverPopup('NAME', '',
+    '<ul><li>item</li>...</ul>', ...)"`. The page's text never holds them,
+    so until 2026-12-28 every Kentucky line read as not in the source."""
+    m = _ROLLOVER_RE.search(value)
+    if not m:
+        return []
+    inner = re.sub(r"\\(.)", r'\1', m.group(1))
+    out = []
+    for item in re.split(r'(?i)<\s*/?\s*(?:li|br|p|div|ul|ol)\b[^>]*>', inner):
+        item = ' '.join(html_lib.unescape(re.sub(r'<[^>]*>', ' ', item)).split())
+        if item:
+            out.append(item)
+    return out
 
 
 def html_text(raw):
@@ -1062,6 +1094,16 @@ def id_needles(source_id):
     return out
 
 
+_SESSION_SEG_RE = re.compile(r'/\((?:[A-Za-z]\([^()/]*\))+\)(?=/)')
+
+
+def session_free(url):
+    """An address without an ASP.NET cookieless session segment
+    ('/KYEnvPBL/(S(abc123))/VW_...' -> '/KYEnvPBL/VW_...'): the pipeline
+    stores the page's plain address, the capture the one it was served at."""
+    return _SESSION_SEG_RE.sub('', str(url or ''))
+
+
 def _url_parts(url):
     try:
         parts = urllib.parse.urlsplit(str(url or ''))
@@ -1092,7 +1134,9 @@ def _day_part(doc, day):
 
 
 LINES_LINK_MAX_BYTES = 200_000     # an HTML page past this lists many records
+URL_NEEDLE_MAX_DOCS = 3            # a URL value held by more documents is the site's, not the record's
 LINES_LINK_MAX_TOKENS = 1500       # a document with more distinct words holds anyone's lines
+JSON_WHOLE_MAX = 30000             # a JSON document named by the record's id in its URL
 
 
 class NameIndex:
@@ -1200,9 +1244,15 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
     day = record.get('inspection_date')
     src = str(record.get('source_url') or '').split('#')[0]
     own_url = bool(src) and url_counts.get(src, 0) <= 2
+    src_free = session_free(src)
+
+    def at_src(d):
+        """The document is at the record's own address (shared or not)."""
+        return bool(src_free) and src_free in (session_free(d.url), session_free(d.final_url))
     src_path, src_q = _url_parts(src) if own_url else ('', set())
     # the ids in the record's own URL (a visit id, a permit number)
-    needles += [v for _, v in sorted(src_q) if len(v) >= 5 and re.search(r'\d', v) and v not in needles]
+    url_vals = [v for _, v in sorted(src_q) if len(v) >= 5 and re.search(r'\d', v) and v not in needles]
+    needles += url_vals
 
     def sibling(d):
         """A page at the record's own address, with the same parameters set
@@ -1214,7 +1264,7 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
         return path == src_path and {k for k, _ in q} == {k for k, _ in src_q} and q != src_q
     cands = []                         # (kind rank, doc, needles for the excerpt)
     if own_url:
-        cands += [(0, d, needles) for d in docs if src in (d.url, d.final_url)]
+        cands += [(0, d, needles) for d in docs if src in (d.url, d.final_url) or at_src(d)]
         if src_q:
             for d in docs:
                 path, q = _url_parts(d.url)
@@ -1224,13 +1274,22 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
     # not already hold its lines.
     if not any(_grounding(lines, excerpt(d, nd, day=day, lines=lines, dates=dates)) >= 0.95 for _, d, nd in cands):
         for needle in needles:
+            hits = []
             for d in docs:
                 if sibling(d):
                     continue
                 if has_id(d.url, needle):
-                    cands.append((2, d, needles))
+                    hits.append((2, d, needles))
                 elif doc_has_id(d, needle):
-                    cands.append((3, d, needles))
+                    hits.append((3, d, needles))
+            # a value of the record's URL that most documents hold is the
+            # site's, not the record's: the report template or the database
+            # in every inspection link ('rtype=food_2015', 'dsn=DHD_87'), on
+            # which Georgia's clean visits all tied and the smallest facility
+            # history won (2026-12-26 run)
+            if needle in url_vals and len(hits) > max(URL_NEEDLE_MAX_DOCS, len(docs) // 10):
+                continue
+            cands += hits
     how_by_rank = {0: 'url', 1: 'url', 2: 'id', 3: 'id', 4: 'name+date', 5: 'address+date', 6: 'lines+date'}
     if not cands:
         # the place's name, else its street address (a report can print the
@@ -1295,10 +1354,12 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
                 text = excerpt(d, nd, day=day, lines=lines, dates=dates)
                 scored.append((rank, d, text, _grounding(lines, text)))
     # the best kind that holds the lines; else whatever holds most of them
+    # Of a kind, the page at the record's own address first: a statewide
+    # list's county page (Kentucky) prints another county's namesake too.
     good = [c for c in scored if c[3] >= 0.8]
     pool = good or scored
-    best = min(pool, key=lambda c: (c[0], -c[3], c[1].size)) if good else \
-        max(pool, key=lambda c: (c[3], -c[0], -c[1].size))
+    best = min(pool, key=lambda c: (c[0], not at_src(c[1]), -c[3], c[1].size)) if good else \
+        max(pool, key=lambda c: (c[3], -c[0], at_src(c[1]), -c[1].size))
     picked, texts = [best], [best[2]]
     while len(picked) < max_docs + PAGE_DOCS_EXTRA and lines:
         have = _grounding(lines, '\n'.join(texts))
@@ -1479,6 +1540,13 @@ def excerpt(doc, needles, name=None, day=None, lines=None, row=None, dates=None)
             return '\n'.join(f'{k}: {v}' for n in nodes for k, v in flatten(n))
         if other_day:
             return ''
+        # A document whose own address names the record and whose body never
+        # repeats the id is all the record's: a Hedgerow checklist
+        # (.../inspectionResults/<inspection id>) is a bare list of items.
+        # Until 2026-12-28 it gave nothing, and every line of Alameda,
+        # Lubbock and Kent County MI read as not in the source.
+        if any(has_id(doc.url, n) or has_id(doc.final_url, n) for n in needles):
+            return doc.text[:JSON_WHOLE_MAX]
     if doc.kind == 'csv' and needles:
         rows = doc.raw.splitlines()
         found = []
@@ -1746,8 +1814,11 @@ def drop_fields(text, unit, allow):
     for line in str(text or '').splitlines():
         m = FIELD_LINE_RE.match(line)
         if m:
-            field = re.sub(r'\[\d+\]', '', m.group(1)).split('.')[-1]
-            if any(rx.search(field) for rx in rxs):
+            # the field's own name, or its path ('cannedComments.description':
+            # a Hedgerow item's quoted Food Code paragraph, not its title)
+            path = re.sub(r'\[\d+\]', '', m.group(1)).strip('.')
+            field = path.split('.')[-1]
+            if any(rx.search(field) or rx.search(path) for rx in rxs):
                 continue
         keep.append(line)
     return '\n'.join(keep)
@@ -1802,13 +1873,70 @@ def expected_site_lines(record, dp):
     return [str(v[2]) if len(v) > 2 else '' for v in dp._d1_violation_lines(record.get('violations'))]
 
 
-def compare_site(record, history, dp, settled):
+def _report_match(row, record):
+    """How well a stored row holds this report: (same score, shared lines,
+    -score gap), larger is better."""
+    rs, site_rs = record.get('risk_score'), row.get('rs')
+    gap = abs(float(rs or 0) - float(site_rs or 0))
+    lines = Counter(line_text(v) for v in record.get('violations') or [])
+    shared = sum((lines & Counter(line_text(v) for v in row.get('v') or [])).values())
+    return (rs is not None and site_rs is not None and round(float(rs)) == round(float(site_rs)), shared, -gap)
+
+
+def own_rows(record, rows, dp, rid, siblings=()):
+    """The site's rows of a record's day that can hold this report, by D1's
+    report identity (`_d1_report_identity`): its own row if stored, else the
+    day's rows no other report of the day owns. A day stored before
+    2026-12-08 has one row under the bare day id for every report of the day
+    (D1 kept one report a place and day then): it holds the report it
+    matches best, and the others are missing. Returns (rows, reason), reason
+    set when the report is not on the site at all."""
+    if not rid or not any(h.get('id') for h in rows):
+        return rows, None
+    own_id, day_id, _ = dp._d1_report_identity(rid, record)
+    own = [h for h in rows if h.get('id') == own_id]
+    if own:
+        return own, None
+    others = {}
+    for s in siblings:
+        sid = dp._d1_report_identity(rid, s)[0]
+        if sid != own_id:
+            others[sid] = s
+    left = [h for h in rows if h.get('id') not in others]
+    if not left:
+        return [], (f'the site has {len(rows)} report(s) on this day, each another report of it; '
+                    f'not this {record.get("inspection_type") or "visit"}')
+    legacy = [h for h in left if h.get('id') == day_id]
+    unstored = [s for sid, s in others.items() if not any(h.get('id') == sid for h in rows)]
+    if legacy and len(left) == len(legacy) and unstored:
+        row = legacy[0]
+        best = max([record] + unstored, key=lambda s: _report_match(row, s))
+        if best is not record and _report_match(row, best) > _report_match(row, record):
+            return [], (f'the source has {len(unstored) + 1} reports this day and the site keeps one '
+                        f'(score {row.get("rs")}), stored before 2026-12-08 when D1 kept one report a '
+                        f'place and day; a re-read of the day adds this one')
+    return left, None
+
+
+def compare_site(record, history, dp, settled, rid=None, siblings=()):
     """Flags for one record against the site's rows of its day. `settled` is
     the first day the next refresh reads again: a record before it that the
-    site lacks is missing for good."""
+    site lacks is missing for good. `rid` and the read's other reports of the
+    place and day (`siblings`) let it pick this report's own row (own_rows)
+    rather than compare it with another report's."""
     flags = []
     day = str(record.get('inspection_date', ''))[:10]
     rows = [h for h in (history or []) if str(h.get('date', ''))[:10] == day]
+    if rows:
+        rows, reason = own_rows(record, rows, dp, rid,
+                                [s for s in siblings if s is not record
+                                 and str(s.get('inspection_date', ''))[:10] == day])
+        if reason:
+            if settled and day < settled:
+                flags.append(('fail', 'report_missing_on_site', f'{day}: {reason}'))
+            else:
+                flags.append(('info', 'not_shipped_yet', f'{day}: the next refresh reads this day again'))
+            return flags, None
     if not rows:
         if settled and day < settled:
             flags.append(('fail', 'missing_on_site',
@@ -1824,7 +1952,14 @@ def compare_site(record, history, dp, settled):
         or min(rows, key=lambda h: abs((h.get('rs') or 0) - (record.get('risk_score') or 0)))
     rs, site_rs = record.get('risk_score'), row.get('rs')
     if rs is not None and site_rs is not None and round(float(rs)) != round(float(site_rs)):
-        flags.append(('fail', 'score_differs', f'source reads {rs}, the site shows {site_rs}'))
+        counted = counted_note_points(record, row, dp)
+        if counted and round(max(0.0, float(rs) - counted[1])) == round(float(site_rs)):
+            flags.append(('info', 'notes_counted',
+                          f'source reads {rs}; the site counts {counted[0]} inspector\'s note(s) as findings '
+                          f'(-{counted[1]}) and shows {site_rs}'))
+        else:
+            flags.append(('fail', 'score_differs', f'source reads {rs}, the site shows {site_rs}'
+                          + (f' ({counted[0]} note(s) counted, -{counted[1]})' if counted else '')))
     os_, site_os = record.get('original_score'), row.get('os')
     if os_ not in (None, '') and site_os not in (None, '') and str(os_) != str(site_os):
         try:
@@ -1879,6 +2014,67 @@ def compare_site(record, history, dp, settled):
     for extra in remaining:
         flags.append(('fail', 'line_not_in_source', f'the site shows a line this read does not produce: "{extra[:120]}"'))
     return flags, row
+
+
+# Jev reads an inspector's note that records a problem no cited item names
+# as a finding and takes its tier's points off the score
+# (jev_reader.count_problem_notes): the site's row carries the note as
+# 'note-<tier>' and a lower score. The audit re-reads with Jev off, so its
+# note is a plain 'note' and its score is the department's.
+NOTE_POINTS = {'priority': 5, 'priority_foundation': 2, 'core': 1}
+
+
+def counted_note_points(record, row, dp):
+    """(notes, points) the site counts against this report: its row's
+    'note-<tier>' lines that this read ships as plain notes. None if none."""
+    plain = Counter(line_text(v) for v in record.get('violations') or []
+                    if isinstance(v, (list, tuple)) and len(v) > 2 and v[1] == dp.NOTE_TIER)
+    n = points = 0
+    for v in row.get('v') or []:
+        tier = dp.note_tier_points(v[1]) if isinstance(v, (list, tuple)) and len(v) > 2 else None
+        text = line_text(v)
+        if tier and plain[text] > 0:
+            plain[text] -= 1
+            n, points = n + 1, points + NOTE_POINTS.get(tier, 1)
+    return (n, points) if n else None
+
+
+def merged_report_flags(record, kept, row, flags, dp, settled):
+    """Flags for a report that shares its D1 identity with another report of
+    the read (`kept`, the one write_d1_sql keeps: the worse of the day). The
+    source gives the two one key (San Francisco's permit and day, Arlington's
+    place and day), so D1 stores one row for both by design. Compared as
+    `kept` against that row; a line only this report has is a review."""
+    if row is None:
+        return flags
+    out, _ = compare_site(kept, [row], dp, settled)
+    on_site = Counter(line_text(v) for v in row.get('v') or [])
+    in_kept = Counter(line_text(v) for v in kept.get('violations') or [])
+    out.append(('info', 'same_key_report',
+                f'the source gives this report (score {record.get("risk_score")}) the key of another report of '
+                f'the day (score {kept.get("risk_score")}); the site stores the worse under that key'))
+    for text in (line_text(v) for v in record.get('violations') or []):
+        if on_site[text] > 0 or in_kept[text] > 0:
+            continue
+        out.append(('review', 'same_key_line_dropped', f'only in the report the store merges away: "{text[:120]}"'))
+    return out
+
+
+def same_key_merges(by_rest, dp):
+    """{id(record): the record write_d1_sql keeps in its place}, for the
+    reports of a place that share one D1 report identity (the worst of them
+    by _same_day_rank is stored)."""
+    out = {}
+    for rid, recs in by_rest.items():
+        groups = defaultdict(list)
+        for r in recs:
+            if r.get('inspection_date') and not r.get('followup_status'):
+                groups[dp._d1_report_identity(rid, r)[0]].append(r)
+        for group in groups.values():
+            if len(group) > 1:
+                kept = max(group, key=dp._same_day_rank)
+                out.update({id(r): kept for r in group if r is not kept})
+    return out
 
 
 # ─── the check ───────────────────────────────────────────────────────────────
@@ -1964,6 +2160,7 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
     for r in records:
         rid = r.get('_id') or dp.make_restaurant_id(r['name'], r['address'], r['city'])
         by_rest[rid].append(r)
+    merged_into = same_key_merges(by_rest, dp)
 
     # Which records go to the site: the most lines, the clean ones, the
     # follow-ups, the longest lines, then a random few.
@@ -2013,7 +2210,8 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
             if isinstance(history, Exception):
                 flags.append(('info', 'site_unreachable', str(history)[:120]))
             else:
-                site_flags, site_row = compare_site(r, history, dp, record_settled(r, settled))
+                site_flags, site_row = compare_site(r, history, dp, record_settled(r, settled),
+                                                    rid=rid, siblings=by_rest.get(rid, ()))
                 if not history and fetch_search:
                     # the place may be on the site under another id: the agency
                     # re-spelled its name or address and the id hashes both
@@ -2021,6 +2219,9 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
                         site_flags.append(('fail', 'filed_under_another_id',
                                            f"the site has {other.get('i')} \"{other.get('a')}\" (latest {other.get('d')}); "
                                            f"this read makes {rid} \"{r.get('address')}\": the next refresh adds a second place"))
+                if id(r) in merged_into:
+                    site_flags = merged_report_flags(r, merged_into[id(r)], site_row, site_flags, dp,
+                                                     record_settled(r, settled))
                 if mode == 'branch':
                     site_flags = [('info', f'changes_site:{k}', m) if lvl == 'fail' else (lvl, k, m)
                                   for lvl, k, m in site_flags]
@@ -2123,6 +2324,10 @@ def write_packets(check, out_dir, n=PACKETS_PER_UNIT):
     for x in ranked[:n]:
         r = x['record']
         slug = re.sub(r'[^a-z0-9]+', '-', f"{r.get('inspection_date', '')[:10]}-{r.get('name', '')}".lower())[:70]
+        # two reports of one place and day (a stadium's stands) are two packets
+        base, k = slug, 2
+        while os.path.join(out_dir, f'{slug}.md') in written:
+            slug, k = f'{base}-{k}', k + 1
         lines = [line_text(v) for v in r.get('violations') or []]
         site = [line_text(v) for v in (x['site_row'] or {}).get('v') or []]
         md = [f"# {r.get('name')} ({r.get('city')}, {r.get('state')}), {str(r.get('inspection_date'))[:10]}",
@@ -2282,6 +2487,27 @@ def run_unit(unit, out_dir, days=WINDOW_DAYS, minutes=20, freshness=None, end=No
             'records_path': records, 'capture': capture, 'records': recs, 'log': log_path}
 
 
+FETCH_FAILED = ('error', 'skipped', 'blocked')
+
+
+def fetch_outcome(unit, before, out_dir):
+    """The outcome ({status, detail, ...}) the re-read recorded for the
+    unit's fetch group in its scratch freshness file, or None when it
+    recorded none of its own. A fetcher that fails returns no records and
+    says why only there: until 2026-12-28 an unreachable site (Marion
+    County's 502), a reader cut by the deadline (Fresno) or one that
+    raised on a quiet week (Vermont) read as an empty window."""
+    group = unit.get('group')
+    if not group:
+        return None
+    after = load_json(os.path.join(out_dir, 'freshness.json'), {})
+    got = ((after.get('groups') or {}).get(group) or {}).get('last_run')
+    had = (((before or {}).get('groups') or {}).get(group) or {}).get('last_run')
+    if not isinstance(got, dict) or got == had:
+        return None
+    return got
+
+
 def audit_unit(unit, out_root, dp, freshness, allow, days=None, minutes=None, site=SITE, mode='live',
                keep_capture=False):
     out_dir = os.path.join(out_root, re.sub(r'[^A-Za-z0-9_.-]+', '_', unit['unit']))
@@ -2292,9 +2518,16 @@ def audit_unit(unit, out_root, dp, freshness, allow, days=None, minutes=None, si
     run = run_unit(unit, out_dir, days=days, minutes=minutes, freshness=freshness, end=window_end(settled))
     docs = load_capture(run['capture'], dp)
     check = check_unit(unit, run['records'], docs, dp, allow=allow, site=site, mode=mode, settled=settled)
-    if run['exit'] not in (0, None) and not run['records']:
+    outcome = fetch_outcome(unit, freshness, out_dir) or {}
+    failed = outcome.get('status') in FETCH_FAILED
+    said = f"fetch {outcome.get('status')}: {outcome.get('detail') or '-'}" if failed else ''
+    if not run['records'] and (run['exit'] not in (0, None) or failed):
+        # nothing read because the reader failed is not an empty window
         check['verdict'] = 'error'
-        check['note'] = f"pipeline exit {run['exit']}; see pipeline.log"
+        why = [f"pipeline exit {run['exit']}" if run['exit'] not in (0, None) else '', said]
+        check['note'] = '; '.join(w for w in why if w) + '; see pipeline.log'
+    elif failed:
+        check['note'] = '; '.join(w for w in (check.get('note'), f'partial read ({said})') if w)
     packets = write_packets(check, os.path.join(out_dir, 'packets'))
     if not keep_capture:
         shutil.rmtree(run['capture'], ignore_errors=True)

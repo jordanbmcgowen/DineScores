@@ -1899,6 +1899,9 @@ def summarize_violations(texts_or_joined, judgments=None, floors=None, use=None)
 SCORE_FROM_TIERS_SOURCES = frozenset({
     'Chicago Open Data', 'NYC Open Data', 'DataSF', 'Houston Health Dept',
     'Cincinnati Open Data', 'Delaware Open Data', 'Montgomery County Open Data',
+    # New York City's school cafeterias (2026-12-28): the same department,
+    # codes and sentences as its restaurant file, and no score published.
+    'NYC Health Department (school cafeterias)',
 })
 # Computed from tiers the SOURCE stated (levels, demerit bands): the score is
 # a function of the stored tiers, but Jev's category must not move them.
@@ -1974,6 +1977,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # each form item and section once at its most severe, 100 - 5P - 2PF - C.
     'Floyd County Health Department (IN)',
     'Morgan County Health Department (IN)',
+    # Allen County IN (2026-12-27): no score published; each cited form item
+    # takes its usual tier (as Floyd's 2025 reports), once, 100 - 5P - 2PF - C.
+    'Allen County Department of Health (IN)',
+    'Boone County Health Department (IN)',
     # Adair County MO (2026-12-21): no score published; the department's
     # Critical / Non-Critical heading on each line (priority / core), each
     # Food Code section once, 100 - 5P - C.
@@ -1997,6 +2004,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Mahoning County Public Health (OH)',
     'Greene County Public Health (OH)',
     'Sandusky County Health Department (OH)',
+    'Mercer County Health District (OH)',
+    'Ashland County Health Department (OH)',
+    'Hocking County Health Department (OH)',
     # Iowa (2026-12-14): the state's old site (frozen 2026-10-14) publishes
     # no score; the P / PF / C each report prints on each cited provision,
     # each item and section once at its most severe, 100 - 5P - 2PF - C.
@@ -2104,6 +2114,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Baltimore City MD (2026-12-06): no score; the report's critical items
     # (priority) and good retail items (core), each item once.
     'Baltimore City Health Department',
+    # New York Agriculture and Markets (2026-12-28): no score; the form's
+    # critical items 01-08 (priority) and general items 09-16 (core), each
+    # item once, capped by the state's letter.
+    'New York State Department of Agriculture and Markets',
     # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
     # 3 minor).
     'Ventura County Environmental Health Division',
@@ -2114,6 +2128,12 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
     # by the county's Evaluation.
     'Camden County NJ Department of Health',
+    # Sussex County, NJ (2026-12-28): the same New Jersey form, read as
+    # Camden's.
+    'Sussex County NJ Department of Environmental and Public Health Services',
+    # Burlington County, NJ (2026-12-28): the same form items from the
+    # county's own report PDFs, graded as Camden's.
+    'Burlington County NJ Health Department',
     # Fairfax County VA (2026-12-10): no score; each report lists its cited
     # provisions under the department's Priority / Priority Foundation /
     # Core headings, each form item once (_ffx_fill).
@@ -2127,6 +2147,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Richardson Health Dept', 'NYS Department of Health',
     # Orange County's printable tags every item MAJ / MIN / OUT (OC_TAG_SEVERITY).
     'Orange County Health Care Agency',
+    # Pasadena CA (2026-12-28): the city's own 0-100 score and the MAJ / MIN /
+    # OUT mark its report prints on each item: never re-tiered or re-scored.
+    'Pasadena Public Health Department',
     # Omaha: the inspector's own P/PF/C totals score the inspection. Its name
     # ends in MHD_SOURCE_SUFFIX but it is not a MyHealthDepartment county, so
     # without this entry score_policy would let a re-tier re-score it.
@@ -2356,6 +2379,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # citation of its report PDF: never re-tiered or re-scored.
     'Floyd County Health Department (IN)',
     'Morgan County Health Department (IN)',
+    # Allen County IN (2026-12-27): each form item's usual tier, in the
+    # fetcher: never re-tiered or re-scored.
+    'Allen County Department of Health (IN)',
+    'Boone County Health Department (IN)',
     # Adair County MO (2026-12-21): the department's Critical /
     # Non-Critical heading: never re-tiered or re-scored.
     'Adair County MO Health Department',
@@ -2378,6 +2405,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Mahoning County Public Health (OH)',
     'Greene County Public Health (OH)',
     'Sandusky County Health Department (OH)',
+    'Mercer County Health District (OH)',
+    'Ashland County Health Department (OH)',
+    'Hocking County Health Department (OH)',
     # Iowa (2026-12-14): each report prints P / PF / C on each cited
     # provision: never re-tiered or re-scored.
     'Iowa Department of Inspections, Appeals, and Licensing',
@@ -2488,6 +2518,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # Baltimore City MD (2026-12-06): no score; the report's critical items
     # (priority) and good retail items (core), each item once.
     'Baltimore City Health Department',
+    # New York Agriculture and Markets (2026-12-28): no score; the form's
+    # critical items 01-08 (priority) and general items 09-16 (core), each
+    # item once, capped by the state's letter.
+    'New York State Department of Agriculture and Markets',
     # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
     # 3 minor).
     'Ventura County Environmental Health Division',
@@ -2504,6 +2538,12 @@ SOURCE_TIER_SOURCES = frozenset({
     # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
     # by the county's Evaluation.
     'Camden County NJ Department of Health',
+    # Sussex County, NJ (2026-12-28): the same New Jersey form, read as
+    # Camden's.
+    'Sussex County NJ Department of Environmental and Public Health Services',
+    # Burlington County, NJ (2026-12-28): the same form items from the
+    # county's own report PDFs, graded as Camden's.
+    'Burlington County NJ Health Department',
     # 2026-12-07: the three statewide sources that publish each inspection's
     # cited lines beside the official score: North Carolina (the county's
     # (P) / (Pf) / (C) and demerits per item), Florida (High Priority /
@@ -2521,7 +2561,12 @@ SOURCE_TIER_SOURCES = frozenset({
 # Sources whose tier was bounded by a per-item rule the stored row no longer
 # carries (Chicago's item number, NYC's critical flag): a stored core line
 # stays core and a stored non-core line never drops below priority_foundation.
-BOUNDED_TIER_SOURCES = frozenset({'Chicago Open Data', 'NYC Open Data'})
+BOUNDED_TIER_SOURCES = frozenset({
+    'Chicago Open Data', 'NYC Open Data',
+    # the department's Level per row: critical never below priority
+    # foundation, general and administrative rows core
+    'NYC Health Department (school cafeterias)',
+})
 MHD_SOURCE_SUFFIX = ' Health Dept'
 _TIER_RANK = {'core': 0, 'priority_foundation': 1, 'core_': 0, 'priority': 2}
 _MHD_DEMERIT = None
@@ -2565,13 +2610,14 @@ def _mhd_form_tier_jurisdictions():
 def _healthspace_source(source):
     """The Wisconsin HealthSpace departments (one source label each, from
     the pipeline's HSP_CLIENTS), the Illinois departments and Delaware County
-    PA on CDP's site (ILC_DEPTS, DCPA_SOURCE) and the Ohio districts on the
-    state's Accela site (OHA_AGENCIES): no score published, risk computed
+    PA on CDP's site (ILC_DEPTS, DCPA_SOURCE), the Ohio districts on the
+    state's Accela site (OHA_AGENCIES) and Auglaize and Shelby counties OH, which file
+    the same Ohio form (AGZ_SOURCES): no score published, risk computed
     from the tier each line carries (the department's own, the Food Code
     section's or the form item's), so never re-tiered."""
     dp = _pipeline()
     return (source in dp.HSP_SOURCES or source in dp.ILC_SOURCES or source == dp.DCPA_SOURCE
-            or source in dp.OHA_SOURCES)
+            or source in dp.OHA_SOURCES or source in dp.AGZ_SOURCES)
 
 
 def score_policy(source, original_score=None):

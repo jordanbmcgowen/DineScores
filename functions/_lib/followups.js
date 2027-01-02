@@ -21,10 +21,15 @@ const DATASET_URLS = new Set([
   'https://lfweb.sjgov.org/EHD/CustomSearch.aspx?SearchName=FacilitySearch',
   // Stanislaus County CA: a corrected reinspection or a reopening links the county's inspection page
   'https://secure.stancounty.com/foodinspections/',
+  // Pasadena CA: a reinstated permit or a corrected reinspection links the city's inspection site
+  'https://healthinspectionreports.cityofpasadena.net/',
   'https://eriecountypa.gov/food-facility-inspection-reports/',
   'https://www.yourfoodsafety.com/mahoning/',
   'https://www.yourfoodsafety.com/greene/',
   'https://www.yourfoodsafety.com/sandusky/',
+  'https://www.yourfoodsafety.com/merceroh/',
+  'https://www.yourfoodsafety.com/ashland/',
+  'https://www.yourfoodsafety.com/hchd/',
   'https://col-eco-prod.envisionconnect.com/#/pa1/search',
   'https://col-eco-prod.envisionconnect.com/#/pa2/search',
   'https://www.healthspace.com/Clients/NewYork/Erie/Erie_Live_Web.nsf/Food-List-ByName?OpenView',
@@ -39,6 +44,8 @@ const DATASET_URLS = new Set([
   // Sacramento County CA: a reopening on the day of the closure (one report on the portal), and the
   // reopenings of visits read from the county's open layer before 2026-12-24, link the county's page
   'https://inspections.myhealthdepartment.com/sacramento',
+  // Riverside County CA: a reopening or a corrected re-inspection links the county's public 60-day lists
+  'https://app.powerbigov.us/view?r=eyJrIjoiNWU5NGFjYWUtMTUyNy00NmY3LWI0MzQtZmRlYjFhMWFjYzY1IiwidCI6ImQ3ZjAzNDEwLWUwYTgtNDE1OS1iMzAwLTU0OTgwZWY2MDVkMCJ9',
   // Spokane County WA: a corrected re-inspection links the district's page (one report file, no page per visit)
   'https://srhd.org/programs-and-services/foodsafety/food-establishment-inspections',
 ]);

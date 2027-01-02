@@ -88,6 +88,12 @@ on:
           whose rows are looked for in the listing. '@names' in
           mhd_permit_list stands for every letter and digit.
         default: ''
+      mhd_keys:
+        description: >-
+          Inspection ids (space separated) to read on the first mhd_slugs
+          tenant: each one's detail page and printable, rows naming a person
+          left out (what kind of report it is)
+        default: ''
       oc_sweep:
         description: >-
           Orange County ZIPs to try the permit sweep on (space separated; set
@@ -153,6 +159,7 @@ jobs:
       PERMIT_LIST: ${{ inputs.mhd_permit_list }}
       PERMIT_CHECK: ${{ inputs.mhd_permit_check }}
       OC_SWEEP: ${{ inputs.oc_sweep }}
+      KEYS: ${{ inputs.mhd_keys }}
       OC_SWEEP_PRINTABLES: ${{ inputs.oc_sweep_printables }}
     steps:
       - uses: actions/checkout@v5
@@ -162,7 +169,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install requests
       - name: Sample the tenants
-        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --end-offset "${END_OFFSET:-4}" $( [ "$ROW_IDS" = true ] && echo --row-ids ) $( [ "$NULL_DETAILS" = true ] && echo --null-details ) --find "${FIND:-}" --find-from "${FIND_FROM:-2024-01-01}" --find-purpose "${FIND_PURPOSE:-}" --find-sort "${FIND_SORT:-}" --permit-list "${PERMIT_LIST:-}" --permit-check "${PERMIT_CHECK:-}" --oc-sweep "${OC_SWEEP:-}" --oc-sweep-printables "${OC_SWEEP_PRINTABLES:-6}" --out mhd_probe.json
+        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --end-offset "${END_OFFSET:-4}" $( [ "$ROW_IDS" = true ] && echo --row-ids ) $( [ "$NULL_DETAILS" = true ] && echo --null-details ) --find "${FIND:-}" --find-from "${FIND_FROM:-2024-01-01}" --find-purpose "${FIND_PURPOSE:-}" --find-sort "${FIND_SORT:-}" --permit-list "${PERMIT_LIST:-}" --permit-check "${PERMIT_CHECK:-}" --oc-sweep "${OC_SWEEP:-}" --oc-sweep-printables "${OC_SWEEP_PRINTABLES:-6}" --keys "${KEYS:-}" --out mhd_probe.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -392,7 +399,7 @@ jobs:
           probe "SNHD list (Las Vegas)" 'https://www.southernnevadahealthdistrict.org/wp-json/snhd-eh-restaurants/v1/restaurants?per_page=1&page=1'
           probe "King County (r878-4sxa)" 'https://data.kingcounty.gov/resource/r878-4sxa.json?$limit=1'
           probe "Austin Socrata" 'https://datahub.austintexas.gov/resource/ecmv-9xxi.json?$limit=1'
-          probe "NY State Socrata" 'https://health.data.ny.gov/resource/cnih-y5dw.json?$limit=1'
+          probe "NY State Socrata" 'https://health.data.ny.gov/resource/2hcc-shji.json?$limit=1'
           probe "Houston Tyler portal" 'https://houston-tx.healthinspections.us/'
           # Sources added 2026-11. Probed only from a cloud container before
           # shipping; this is where GitHub-runner reachability gets settled.
@@ -406,7 +413,7 @@ jobs:
           probe "Pima County Hedgerow portal" 'https://healthinspect.pima.gov/portal/'
           probe "Lubbock Hedgerow portal" 'https://clhd-portal.hedgerowsoftware.com/'
           probe "Mesquite Hedgerow portal" 'https://mesquite.hedgerowsoftware.com/'
-          probe "WCCHD inspection zip" 'https://storage.googleapis.com/ehyelp/WCCHD%20Food%20Inspections.zip' -r 0-200
+          probe "WCCHD inspections export (Quickbase)" 'https://wcchd.quickbase.com/db/bv7giszuf?a=q&qid=1&dlta=xs~' -L -c probe_cookies.txt -b probe_cookies.txt
           probe "MHD Fort Bend page" 'https://inspections.myhealthdepartment.com/fbceh'
           probe "MHD Cuyahoga page" 'https://inspections.myhealthdepartment.com/ccbh'
           probe "MHD VDH Richmond page" 'https://inspections.myhealthdepartment.com/va-richmond'

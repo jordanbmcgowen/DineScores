@@ -31,8 +31,8 @@ import { apiReason, readReasonFacts } from './grade_reason.js';
 import { mergedInto } from './place_links.js';
 
 // 1.1.0 (2026-12-25): zip on the lowest scores, grade_reason,
-// official_score_text. Additions only.
-export const API_VERSION = '1.1.0';
+// official_score_text. 1.2.0 (2026-12-29): /insights/*. Additions only.
+export const API_VERSION = '1.2.0';
 
 export const ATTRIBUTION = {
   source: 'DineScores (https://dinescores.com), compiled from official city, county and state health department inspection records.',
