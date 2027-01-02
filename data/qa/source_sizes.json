@@ -1,6 +1,6 @@
 {
 "note": "Restaurants per source label and state in D1 (python3 scripts/source_qa.py sizes refreshes it). Rows of a label under 3 in a state are left out.",
-"as_of": "2026-12-27",
+"as_of": "2027-01-02",
 "labels": {
 "Abilene Environmental Health": {
 "TX": 500
@@ -18,7 +18,7 @@
 "WI": 83
 },
 "Adams County WA Health Dept": {
-"WA": 46
+"WA": 48
 },
 "Alabama Department of Public Health": {
 "AL": 18545
@@ -33,13 +33,16 @@
 "MI": 37
 },
 "Allegheny County Health Department": {
-"PA": 4474
+"PA": 4485
+},
+"Allen County Department of Health (IN)": {
+"IN": 1525
 },
 "Allen County OH Health Dept": {
-"OH": 320
+"OH": 327
 },
 "Amarillo Health Dept": {
-"TX": 1462
+"TX": 1468
 },
 "Anchorage Health Department": {
 "AK": 1082
@@ -48,7 +51,7 @@
 "MD": 2246
 },
 "Appleton Health Department (WI)": {
-"WI": 244
+"WI": 247
 },
 "Arapahoe County Health Dept": {
 "CO": 981
@@ -59,26 +62,32 @@
 "Arlington Open Data": {
 "TX": 2175
 },
+"Ashland County Health Department (OH)": {
+"OH": 233
+},
 "Ashland County Health and Human Services (WI)": {
 "WI": 69
 },
 "Athens County OH Health Dept": {
-"OH": 174
+"OH": 175
+},
+"Auglaize County Health Department (OH)": {
+"OH": 151
 },
 "Austin Open Data": {
-"TX": 1089
+"TX": 630
 },
 "Austin-Travis County Health Dept": {
-"TX": 5415
+"TX": 5909
 },
 "Baker County OR Health Dept": {
-"OR": 18
+"OR": 23
 },
 "Baltimore City Health Department": {
-"MD": 2499
+"MD": 2501
 },
 "Barron County Department of Health and Human Services (WI)": {
-"WI": 150
+"WI": 152
 },
 "Barry-Eaton District Health Department (MI)": {
 "MI": 466
@@ -87,22 +96,25 @@
 "WI": 95
 },
 "Bear River UT Health Dept": {
-"UT": 552
+"UT": 554
 },
 "Beckley-Raleigh WV Health Dept": {
-"WV": 253
+"WV": 266
 },
 "Bell County Public Health District": {
 "TX": 1845
 },
 "Benton County OR Health Dept": {
-"OR": 168
+"OR": 185
 },
 "Benton-Franklin WA Health Dept": {
-"WA": 556
+"WA": 591
 },
 "Berkeley County WV Health Dept": {
-"WV": 289
+"WV": 299
+},
+"Boone County Health Department (IN)": {
+"IN": 494
 },
 "Boone County WV Health Dept": {
 "WV": 32
@@ -120,28 +132,28 @@
 "TX": 1251
 },
 "Broomfield Health Dept": {
-"CO": 47
+"CO": 49
 },
 "Brown County Health Department (IL)": {
 "IL": 29
 },
 "Brown County Public Health (WI)": {
-"WI": 685
+"WI": 702
 },
 "Buffalo County Health Department (WI)": {
 "WI": 51
 },
 "Buncombe County Environmental Health": {
-"NC": 1202
+"NC": 1204
 },
 "Bureau County IL Health Dept": {
-"IL": 110
+"IL": 111
 },
 "Butler County OH Health Dept": {
-"OH": 738
+"OH": 748
 },
 "Cabell-Huntington WV Health Dept": {
-"WV": 417
+"WV": 420
 },
 "Calhoun County Public Health Department (MI)": {
 "MI": 362
@@ -159,7 +171,7 @@
 "OH": 19
 },
 "Casper-Natrona County Health Dept": {
-"WY": 162
+"WY": 169
 },
 "Central District Health Department (NE)": {
 "NE": 545
@@ -171,25 +183,25 @@
 "IL": 1046
 },
 "Chatham District CT Health Dept": {
-"CT": 73
+"CT": 80
 },
 "Cheyenne-Laramie County Health Dept": {
-"WY": 242
+"WY": 244
 },
 "Chicago Open Data": {
 "IL": 13570
 },
 "Chippewa County Department of Public Health (WI)": {
-"WI": 184
+"WI": 185
 },
 "Christian County Health Department (IL)": {
 "IL": 179
 },
 "Christian County MO Health Dept": {
-"MO": 122
+"MO": 125
 },
 "Cincinnati Open Data": {
-"OH": 3099
+"OH": 3101
 },
 "City of Albuquerque Environmental Health Department": {
 "NM": 1792
@@ -214,6 +226,9 @@
 },
 "City of Corinth Health Inspections": {
 "TX": 47
+},
+"City of Dover Health Inspection (NH)": {
+"NH": 172
 },
 "City of El Paso Public Health": {
 "TX": 4963
@@ -240,7 +255,7 @@
 "TX": 155
 },
 "City of Milwaukee Health Department (WI)": {
-"WI": 1547
+"WI": 1616
 },
 "City of Mount Pleasant Health Inspections": {
 "TX": 161
@@ -251,6 +266,9 @@
 "City of New Braunfels Health & Food Safety": {
 "TX": 577
 },
+"City of Pearland Health Services": {
+"TX": 472
+},
 "City of Pilot Point Health Inspections": {
 "TX": 45
 },
@@ -258,7 +276,7 @@
 "TX": 84
 },
 "City of Racine Public Health Department (WI)": {
-"WI": 225
+"WI": 228
 },
 "City of Rockwall Health Services": {
 "TX": 195
@@ -284,11 +302,14 @@
 "City of Sugar Land Environmental Health": {
 "TX": 758
 },
+"City of Weatherford Health Inspections": {
+"TX": 293
+},
 "Clackamas County Health Dept": {
 "OR": 1591
 },
 "Clallam County WA Health Dept": {
-"WA": 148
+"WA": 151
 },
 "Clark County Combined Health District (OH)": {
 "OH": 236
@@ -301,25 +322,25 @@
 "WA": 1758
 },
 "Clatsop County OR Health Dept": {
-"OR": 145
+"OR": 158
 },
 "Clay County Public Health Center": {
 "MO": 744
 },
 "Clermont County OH Health Dept": {
-"OH": 452
+"OH": 459
 },
 "Cleveland OH Health Dept": {
-"OH": 750
+"OH": 772
 },
 "Clinton County IL Health Dept": {
-"IL": 81
+"IL": 83
 },
 "Clinton County OH Health Dept": {
-"OH": 59
+"OH": 67
 },
 "Colorado CDPHE Health Dept": {
-"CO": 1219
+"CO": 1259
 },
 "Columbia County OR Health Dept": {
 "OR": 74
@@ -331,10 +352,10 @@
 "OH": 4890
 },
 "Contra Costa Environmental Health": {
-"CA": 2832
+"CA": 2836
 },
 "Coos County OR Health Dept": {
-"OR": 122
+"OR": 126
 },
 "Corpus Christi-Nueces County Public Health District": {
 "TX": 1221
@@ -342,14 +363,17 @@
 "Coshocton County OH Health Dept": {
 "OH": 56
 },
+"Crawford County Public Health (OH)": {
+"OH": 3
+},
 "Crook County OR Health Dept": {
-"OR": 22
+"OR": 24
 },
 "Curry County OR Health Dept": {
-"OR": 72
+"OR": 74
 },
 "Cuyahoga County Health Dept": {
-"OH": 2575
+"OH": 2615
 },
 "DC Health": {
 "DC": 4503
@@ -373,10 +397,10 @@
 "IL": 176
 },
 "Delaware County Health Department (PA)": {
-"PA": 1583
+"PA": 1586
 },
 "Delaware County OH Health Dept": {
-"OH": 434
+"OH": 443
 },
 "Delaware Open Data": {
 "DE": 3899
@@ -385,10 +409,10 @@
 "TX": 630
 },
 "Denver Department of Public Health & Environment": {
-"CO": 3155
+"CO": 3171
 },
 "Deschutes County OR Health Dept": {
-"OR": 375
+"OR": 412
 },
 "Detroit Open Data": {
 "MI": 2815
@@ -409,7 +433,7 @@
 "NE": 2757
 },
 "Douglas County OR Health Dept": {
-"OR": 169
+"OR": 183
 },
 "Dunn County Health Department (WI)": {
 "WI": 120
@@ -436,7 +460,7 @@
 "VA": 3990
 },
 "Fairfield County OH Health Dept": {
-"OH": 164
+"OH": 179
 },
 "Fannin County Health Inspections": {
 "TX": 86
@@ -445,10 +469,10 @@
 "CT": 487
 },
 "Fayette County WV Health Dept": {
-"WV": 87
+"WV": 91
 },
 "First District ND Health Dept": {
-"ND": 156
+"ND": 160
 },
 "Flathead City-County Health Department": {
 "MT": 391
@@ -457,7 +481,7 @@
 "WI": 25
 },
 "Florida DBPR": {
-"FL": 96445
+"FL": 96441
 },
 "Florida Department of Agriculture and Consumer Services": {
 "FL": 882
@@ -466,7 +490,7 @@
 "IN": 247
 },
 "Fond du Lac County Health Department (WI)": {
-"WI": 230
+"WI": 237
 },
 "Fort Bend County Health Dept": {
 "TX": 1005
@@ -475,7 +499,7 @@
 "TX": 4223
 },
 "Franklin County Public Health (OH)": {
-"OH": 1971
+"OH": 1975
 },
 "Fresno County Department of Public Health": {
 "CA": 1683
@@ -484,7 +508,7 @@
 "TX": 1432
 },
 "Galion OH Health Dept": {
-"OH": 51
+"OH": 55
 },
 "Gallatin City-County Health Department": {
 "MT": 235
@@ -496,10 +520,10 @@
 "TX": 1130
 },
 "Geauga County OH Health Dept": {
-"OH": 40
+"OH": 44
 },
 "Georgia DPH": {
-"GA": 35766
+"GA": 35792
 },
 "Gillespie County Health Division": {
 "TX": 326
@@ -511,7 +535,7 @@
 "MI": 203
 },
 "Grant County WA Health Dept": {
-"WA": 245
+"WA": 251
 },
 "Greenbrier County WV Health Dept": {
 "WV": 176
@@ -526,16 +550,16 @@
 "OH": 656
 },
 "Greenfield Health Department (WI)": {
-"WI": 63
+"WI": 65
 },
 "Grundy County Health Department (IL)": {
-"IL": 224
+"IL": 225
 },
 "Grundy County Health Department (MO)": {
 "MO": 36
 },
 "Guernsey County OH Health Dept": {
-"OH": 91
+"OH": 93
 },
 "Gwinnett County Health Dept": {
 "GA": 2100
@@ -544,16 +568,16 @@
 "WI": 34
 },
 "Hamilton County OH Health Dept": {
-"OH": 1429
+"OH": 1470
 },
 "Hancock County IL Health Dept": {
 "IL": 45
 },
 "Hancock County OH Health Dept": {
-"OH": 171
+"OH": 174
 },
 "Hancock County WV Health Dept": {
-"WV": 114
+"WV": 118
 },
 "Hardin County Health Services": {
 "TX": 250
@@ -562,7 +586,7 @@
 "WV": 95
 },
 "Harney County OR Health Dept": {
-"OR": 17
+"OR": 18
 },
 "Harris County Public Health": {
 "TX": 8638
@@ -571,31 +595,37 @@
 "OH": 28
 },
 "Harrison-Clarksburg WV Health Dept": {
-"WV": 264
+"WV": 266
 },
 "Hawaii Health Dept": {
-"HI": 7809
+"HI": 7822
 },
 "Hendricks County Health Department (IN)": {
 "IN": 682
 },
 "Henry County IL Health Dept": {
-"IL": 176
+"IL": 177
 },
 "Henry County OH Health Dept": {
-"OH": 69
+"OH": 72
 },
 "Highland County OH Health Dept": {
-"OH": 36
+"OH": 40
+},
+"Hocking County Health Department (OH)": {
+"OH": 120
 },
 "Hood River County OR Health Dept": {
-"OR": 72
+"OR": 75
+},
+"Houston Health Department": {
+"TX": 372
 },
 "Houston Health Dept": {
-"TX": 20065
+"TX": 19722
 },
 "Huron County OH Health Dept": {
-"OH": 224
+"OH": 226
 },
 "Iowa Department of Inspections, Appeals, and Licensing": {
 "IA": 9228
@@ -613,19 +643,19 @@
 "MI": 161
 },
 "Jackson County IL Health Dept": {
-"IL": 165
+"IL": 166
 },
 "Jackson County MO Health Dept": {
-"MO": 826
+"MO": 851
 },
 "Jackson County OH Health Dept": {
-"OH": 6
+"OH": 10
 },
 "Jackson County OR Health Dept": {
-"OR": 434
+"OR": 461
 },
 "Jackson County WV Health Dept": {
-"WV": 89
+"WV": 93
 },
 "Jasper-Newton TX Health Dept": {
 "TX": 24
@@ -633,8 +663,11 @@
 "Jefferson County AL Department of Health": {
 "AL": 3582
 },
+"Jefferson County Environmental Public Health Consortium (WI)": {
+"WI": 245
+},
 "Jefferson County OR Health Dept": {
-"OR": 25
+"OR": 28
 },
 "Jefferson County Public Health (CO)": {
 "CO": 1858
@@ -643,37 +676,37 @@
 "WV": 32
 },
 "Johnson County MO Health Dept": {
-"MO": 126
+"MO": 132
 },
 "Joplin MO Health Dept": {
 "MO": 312
 },
 "Josephine County OR Health Dept": {
-"OR": 128
+"OR": 134
 },
 "Juneau County Health Department (WI)": {
-"WI": 93
+"WI": 94
 },
 "Kanawha-Charleston WV Health Dept": {
-"WV": 651
+"WV": 657
 },
 "Kankakee County IL Health Department": {
-"IL": 443
+"IL": 432
 },
 "Kankakee County IL Health Dept": {
-"IL": 100
+"IL": 116
 },
 "Kansas City MO Health Department": {
 "MO": 2473
 },
 "Kenosha County Division of Health (WI)": {
-"WI": 330
+"WI": 334
 },
 "Kent County Health Department (MI)": {
 "MI": 2364
 },
 "Kentucky local health departments": {
-"KY": 19393
+"KY": 19398
 },
 "King County Open Data": {
 "WA": 12335
@@ -682,16 +715,16 @@
 "WA": 981
 },
 "Klamath County OR Health Dept": {
-"OR": 126
+"OR": 137
 },
 "Knox County Health Department (IL)": {
 "IL": 212
 },
 "Knox County OH Health Dept": {
-"OH": 170
+"OH": 184
 },
 "LA County Open Data": {
-"CA": 36932
+"CA": 37103
 },
 "La Crosse County Health Department (WI)": {
 "WI": 339
@@ -703,10 +736,10 @@
 "IL": 3088
 },
 "Lake County OH Health Dept": {
-"OH": 96
+"OH": 106
 },
 "Lane County OR Health Dept": {
-"OR": 629
+"OR": 673
 },
 "Langlade County Health Department (WI)": {
 "WI": 67
@@ -719,13 +752,13 @@
 "OH": 183
 },
 "Ledge Light Health District CT Health Dept": {
-"CT": 6
+"CT": 7
 },
 "Lee County Health Department (IL)": {
 "IL": 167
 },
 "Lenawee County MI Health Dept": {
-"MI": 166
+"MI": 176
 },
 "Lewis County WV Health Dept": {
 "WV": 44
@@ -734,34 +767,34 @@
 "TX": 666
 },
 "Licking County OH Health Dept": {
-"OH": 431
+"OH": 457
 },
 "Lincoln County Health Department (MO)": {
 "MO": 149
 },
 "Lincoln County Health Department (WI)": {
-"WI": 106
+"WI": 108
 },
 "Lincoln County OR Health Dept": {
-"OR": 125
+"OR": 142
 },
 "Lincoln-Lancaster County Health Department": {
 "NE": 982
 },
 "Linn County OR Health Dept": {
-"OR": 159
+"OR": 165
 },
 "Livingston County Health Department": {
 "MI": 410
 },
 "Logan County Department of Public Health (IL)": {
-"IL": 126
+"IL": 127
 },
 "Lorain County OH Health Dept": {
-"OH": 793
+"OH": 802
 },
 "Louisiana LDH": {
-"LA": 27599
+"LA": 27670
 },
 "Louisville Metro Open Data": {
 "KY": 5484
@@ -773,13 +806,13 @@
 "MI": 2395
 },
 "Madison County Health Department (IL)": {
-"IL": 1087
+"IL": 1088
 },
 "Madison County IN Health Department": {
 "IN": 522
 },
 "Madison County OH Health Dept": {
-"OH": 76
+"OH": 81
 },
 "Mahoning County Public Health (OH)": {
 "OH": 718
@@ -788,13 +821,13 @@
 "ME": 5912
 },
 "Malheur County OR Health Dept": {
-"OR": 80
+"OR": 87
 },
 "Manitowoc County Health Department (WI)": {
-"WI": 201
+"WI": 207
 },
 "Marathon County Health Department (WI)": {
-"WI": 353
+"WI": 361
 },
 "Maricopa County Environmental Services": {
 "AZ": 11169
@@ -806,16 +839,16 @@
 "CA": 1131
 },
 "Marion County OH Health Dept": {
-"OH": 149
+"OH": 152
 },
 "Marion County OR Health Dept": {
-"OR": 450
+"OR": 482
 },
 "Marion County Public Health (IN)": {
 "IN": 2803
 },
 "Marion County WV Health Dept": {
-"WV": 80
+"WV": 82
 },
 "Marquette County Health Department": {
 "MI": 261
@@ -827,7 +860,7 @@
 "IL": 97
 },
 "McHenry County Department of Health (IL)": {
-"IL": 74
+"IL": 97
 },
 "McKinney Health Inspections": {
 "TX": 1809
@@ -836,10 +869,10 @@
 "IL": 566
 },
 "Medina County OH Health Dept": {
-"OH": 247
+"OH": 254
 },
 "Menard County Health Department (IL)": {
-"IL": 50
+"IL": 51
 },
 "Menasha Health Department (WI)": {
 "WI": 36
@@ -850,26 +883,29 @@
 "Merced County Environmental Health": {
 "CA": 719
 },
+"Mercer County Health District (OH)": {
+"OH": 57
+},
 "Mercer County WV Health Dept": {
 "WV": 150
 },
 "Mesa County Health Dept": {
-"CO": 175
+"CO": 178
 },
 "Mesquite Environmental Health": {
 "TX": 690
 },
 "Miami County OH Health Dept": {
-"OH": 266
+"OH": 268
 },
 "Michigan Department of Agriculture and Rural Development": {
 "MI": 6041
 },
 "Mid-Ohio Valley WV Health Dept": {
-"WV": 330
+"WV": 333
 },
 "Middletown OH Health Dept": {
-"OH": 145
+"OH": 148
 },
 "Midland Health Department": {
 "TX": 342
@@ -893,7 +929,7 @@
 "NJ": 2270
 },
 "Monongalia County WV Health Dept": {
-"WV": 307
+"WV": 316
 },
 "Monroe County Health Department (IN)": {
 "IN": 488
@@ -902,16 +938,16 @@
 "MI": 308
 },
 "Monroe County WI Health Dept": {
-"WI": 49
+"WI": 50
 },
 "Monroe County WV Health Dept": {
 "WV": 28
 },
 "Montana Health Dept": {
-"MT": 1045
+"MT": 1056
 },
 "Montgomery County IL Health Dept": {
-"IL": 121
+"IL": 123
 },
 "Montgomery County Office of Public Health": {
 "PA": 4159
@@ -923,38 +959,47 @@
 "IN": 171
 },
 "Morgan County OH Health Dept": {
-"OH": 5
+"OH": 8
 },
 "Morgan County WV Health Dept": {
 "WV": 36
 },
 "Morrow County OH Health Dept": {
-"OH": 64
+"OH": 68
 },
 "Multnomah County Health Dept": {
 "OR": 5892,
 "WA": 4
 },
 "Muskingum County OH Health Dept": {
-"OH": 163
+"OH": 165
 },
 "NH DHHS Food Protection": {
 "NH": 466
 },
+"NYC Health Department (school cafeterias)": {
+"NY": 2283
+},
 "NYC Open Data": {
-"NY": 28621
+"NY": 28428
 },
 "NYS Department of Health": {
-"NY": 21602
+"NY": 38329
 },
 "Napa County Environmental Health": {
 "CA": 1022
 },
 "Navajo County AZ Health Dept": {
-"AZ": 269
+"AZ": 279
+},
+"Nebraska Department of Agriculture": {
+"NE": 8481
 },
 "Nevada County Environmental Health (CA)": {
 "CA": 307
+},
+"New York State Department of Agriculture and Markets": {
+"NY": 19262
 },
 "Nicholas County WV Health Dept": {
 "WV": 62
@@ -966,7 +1011,7 @@
 "NC": 30503
 },
 "North Central Public Health OR Health Dept": {
-"OR": 61
+"OR": 66
 },
 "North Dakota Health & Human Services": {
 "ND": 3133
@@ -984,25 +1029,28 @@
 "MI": 1923
 },
 "Okanogan County WA Health Dept": {
-"WA": 73
+"WA": 74
 },
 "Oklahoma State Department of Health": {
-"OK": 22013
+"OK": 22015
 },
 "Oneida County Health Department (WI)": {
 "WI": 132
 },
 "Orange County Health Care Agency": {
-"CA": 12863
+"CA": 12936
 },
 "Orange County TX Health Dept": {
 "TX": 209
 },
 "Outagamie County Public Health (WI)": {
-"WI": 336
+"WI": 339
+},
+"Pasadena Public Health Department": {
+"CA": 823
 },
 "Pennsylvania Dept of Agriculture": {
-"PA": 41530
+"PA": 41570
 },
 "Peoria City/County Health Department (IL)": {
 "IL": 795
@@ -1017,10 +1065,10 @@
 "PA": 11879
 },
 "Pickaway County OH Health Dept": {
-"OH": 135
+"OH": 143
 },
 "Pierce County Public Health (WI)": {
-"WI": 92
+"WI": 93
 },
 "Pike County IL Health Dept": {
 "IL": 43
@@ -1032,10 +1080,10 @@
 "AZ": 980
 },
 "Placer County Health Dept": {
-"CA": 1114
+"CA": 1173
 },
 "Plano Health Dept": {
-"TX": 2245
+"TX": 2246
 },
 "Platte County Health Department": {
 "MO": 43
@@ -1047,19 +1095,19 @@
 "WI": 147
 },
 "Polk County OR Health Dept": {
-"OR": 94
+"OR": 101
 },
 "Portage County Health and Human Services (WI)": {
-"WI": 135
+"WI": 138
 },
 "Portage County OH Health Dept": {
-"OH": 45
+"OH": 49
 },
 "Porter County Health Department (IN)": {
 "IN": 535
 },
 "Portsmouth OH Health Dept": {
-"OH": 85
+"OH": 86
 },
 "Public Health Madison & Dane County (WI)": {
 "WI": 1948
@@ -1068,7 +1116,7 @@
 "MI": 487
 },
 "Pueblo County Health Dept": {
-"CO": 374
+"CO": 392
 },
 "Putnam County WV Health Dept": {
 "WV": 183
@@ -1077,19 +1125,22 @@
 "WI": 273
 },
 "Rhode Island Department of Health": {
-"RI": 2946
+"RI": 2947
 },
 "Richardson Health Dept": {
 "TX": 789
 },
 "Richland County OH Health Dept": {
-"OH": 342
+"OH": 354
+},
+"Riverside County Department of Environmental Health": {
+"CA": 75
 },
 "Rock County Public Health (WI)": {
-"WI": 350
+"WI": 355
 },
 "Ross County OH Health Dept": {
-"OH": 201
+"OH": 209
 },
 "Rural Environmental Health Alliance (WI)": {
 "WI": 116
@@ -1101,13 +1152,13 @@
 "SC": 24450
 },
 "Sacramento County Health Dept": {
-"CA": 5271
+"CA": 5482
 },
 "Sacramento County Open Data": {
-"CA": 1252
+"CA": 1103
 },
 "Salt Lake County Health Department": {
-"UT": 4904
+"UT": 4907
 },
 "San Antonio Metro Health": {
 "TX": 7335
@@ -1119,10 +1170,10 @@
 "CA": 16217
 },
 "San Joaquin County Environmental Health Department": {
-"CA": 419
+"CA": 480
 },
 "San Luis Obispo County Health Dept": {
-"CA": 615
+"CA": 634
 },
 "San Mateo County Environmental Health": {
 "CA": 3489
@@ -1134,7 +1185,7 @@
 "OH": 225
 },
 "Sangamon County Department of Public Health (IL)": {
-"IL": 860
+"IL": 870
 },
 "Santa Clara County Open Data": {
 "CA": 9815
@@ -1152,7 +1203,10 @@
 "OH": 171
 },
 "Sheboygan County Health and Human Services (WI)": {
-"WI": 290
+"WI": 297
+},
+"Sidney-Shelby County Health Department (OH)": {
+"OH": 74
 },
 "Sioux Falls Health Department": {
 "SD": 936
@@ -1164,19 +1218,22 @@
 "WA": 2637
 },
 "Solano County Environmental Health": {
-"CA": 1227
+"CA": 1228
 },
 "Somerset County NJ Health Dept": {
-"NJ": 329
+"NJ": 338
 },
 "Sonoma County Environmental Health": {
 "CA": 1235
 },
 "South Dakota Department of Health": {
-"SD": 2923
+"SD": 2925
 },
 "South Plains TX Health Dept": {
-"TX": 59
+"TX": 63
+},
+"Southeast Utah Health Department": {
+"UT": 267
 },
 "Southeastern Idaho Public Health": {
 "ID": 784
@@ -1194,43 +1251,46 @@
 "WA": 1688
 },
 "Springfield-Greene County Health Department": {
-"MO": 99
+"MO": 106
 },
 "St. Clair County Health Department (IL)": {
-"IL": 795
+"IL": 798
 },
 "St. Clair County MI Health Dept": {
-"MI": 237
+"MI": 242
 },
 "St. Croix County Public Health (WI)": {
 "WI": 234
 },
 "St. Louis Health Dept": {
-"MO": 879
+"MO": 897
 },
 "Stanislaus County Department of Environmental Resources": {
 "CA": 1643
 },
 "Stark County OH Health Dept": {
-"OH": 631
+"OH": 644
 },
 "Stone County Health Department (MO)": {
 "MO": 163
 },
 "Suffolk County Department of Health Services": {
-"NY": 4979
+"NY": 4978
 },
 "Summit County Health Department (UT)": {
 "UT": 323
 },
 "Summit County OH Health Dept": {
-"OH": 1468
+"OH": 1502
+},
+"Sussex County NJ Department of Environmental and Public Health Services": {
+"NJ": 845
 },
 "Tacoma-Pierce County Health Department": {
-"WA": 2708
+"WA": 2711
 },
 "Taney County MO Health Dept": {
-"MO": 92
+"MO": 94
 },
 "Tarrant County Health Dept": {
 "TX": 3372
@@ -1239,25 +1299,25 @@
 "WI": 21
 },
 "Tazewell County Health Department (IL)": {
-"IL": 496
+"IL": 503
 },
 "Tehama County CA Health Dept": {
-"CA": 108
+"CA": 119
 },
 "Tennessee DOH (Chattanooga) Health Dept": {
-"TN": 1549
+"TN": 1548
 },
 "Tennessee DOH (Knoxville) Health Dept": {
 "TN": 2037
 },
 "Tennessee DOH (Memphis) Health Dept": {
-"TN": 3495
+"TN": 3492
 },
 "Tennessee DOH (Nashville) Health Dept": {
 "TN": 7514
 },
 "Tennessee DOH (statewide) Health Dept": {
-"TN": 12529
+"TN": 12564
 },
 "Teton County WY Health Dept": {
 "WY": 84
@@ -1272,10 +1332,10 @@
 "IN": 620
 },
 "Toledo-Lucas County OH Health Dept": {
-"OH": 1807
+"OH": 1813
 },
 "Tooele County Health Department (UT)": {
-"UT": 303
+"UT": 304
 },
 "Town of Flower Mound Environmental Health Services": {
 "TX": 328
@@ -1287,98 +1347,98 @@
 "TX": 212
 },
 "Trempealeau County Health Department (WI)": {
-"WI": 87
+"WI": 89
 },
 "Tuscarawas County OH Health Dept": {
-"OH": 171
+"OH": 179
 },
 "Umatilla County OR Health Dept": {
-"OR": 95
+"OR": 101
 },
 "Uncas Health District CT Health Dept": {
-"CT": 115
+"CT": 118
 },
 "Union County NC Health Dept": {
-"NC": 591
+"NC": 593
 },
 "Union County OH Health Dept": {
-"OH": 97
+"OH": 106
 },
 "Union County OR Health Dept": {
-"OR": 42
+"OR": 48
 },
 "Utah County Health Dept": {
-"UT": 2394
+"UT": 2261
 },
 "VDH Alexandria Health Dept": {
-"VA": 635
+"VA": 636
 },
 "VDH Alleghany-Roanoke Health Dept": {
-"VA": 988
+"VA": 995
 },
 "VDH Arlington Health Dept": {
 "DC": 7,
 "MD": 9,
-"VA": 998
+"VA": 1008
 },
 "VDH Blue Ridge Health Dept": {
-"VA": 473
+"VA": 490
 },
 "VDH Central Shenandoah Health Dept": {
-"VA": 917
+"VA": 942
 },
 "VDH Central Virginia Health Dept": {
-"VA": 779
+"VA": 793
 },
 "VDH Chesapeake Health Dept": {
-"VA": 543
+"VA": 550
 },
 "VDH Chesterfield Health Dept": {
-"VA": 1297
+"VA": 1303
 },
 "VDH Chickahominy Health Dept": {
-"VA": 505
+"VA": 509
 },
 "VDH Crater Health Dept": {
-"VA": 422
+"VA": 430
 },
 "VDH Cumberland Plateau Health Dept": {
-"VA": 297
+"VA": 299
 },
 "VDH Eastern Shore Health Dept": {
-"VA": 266
+"VA": 267
 },
 "VDH Hampton Health Dept": {
-"VA": 342
+"VA": 344
 },
 "VDH Henrico Health Dept": {
-"VA": 937
+"VA": 947
 },
 "VDH Lenowisco Health Dept": {
 "KY": 4,
 "VA": 278
 },
 "VDH Lord Fairfax Health Dept": {
-"VA": 670
+"VA": 682
 },
 "VDH Loudoun Health Dept": {
-"VA": 1351
+"VA": 1360
 },
 "VDH Mount Rogers Health Dept": {
 "TN": 9,
-"VA": 721
+"VA": 728
 },
 "VDH New River Health Dept": {
-"VA": 303
+"VA": 308
 },
 "VDH Norfolk Health Dept": {
-"VA": 883
+"VA": 886
 },
 "VDH Peninsula Health Dept": {
-"VA": 968
+"VA": 973
 },
 "VDH Piedmont Health Dept": {
-"VA": 146
+"VA": 148
 },
 "VDH Pittsylvania-Danville Health Dept": {
 "NC": 4,
@@ -1388,36 +1448,36 @@
 "VA": 296
 },
 "VDH Prince William Health Dept": {
-"VA": 650
+"VA": 660
 },
 "VDH Rappahannock Health Dept": {
-"VA": 576
+"VA": 586
 },
 "VDH Rappahannock-Rapidan Health Dept": {
-"VA": 262
+"VA": 265
 },
 "VDH Richmond City Health Dept": {
-"VA": 947
+"VA": 961
 },
 "VDH Southside Health Dept": {
 "NC": 8,
-"VA": 243,
+"VA": 244,
 "WV": 3
 },
 "VDH Three Rivers Health Dept": {
-"VA": 483
+"VA": 484
 },
 "VDH Virginia Beach Health Dept": {
-"VA": 1149
+"VA": 1169
 },
 "VDH West Piedmont Health Dept": {
-"VA": 430
+"VA": 431
 },
 "VDH Western Tidewater Health Dept": {
 "VA": 408
 },
 "Van Wert County OH Health Dept": {
-"OH": 105
+"OH": 107
 },
 "Vanderburgh County Health Department (IN)": {
 "IN": 422
@@ -1447,7 +1507,7 @@
 "NC": 3408
 },
 "Walla Walla County WA Health Dept": {
-"WA": 43
+"WA": 47
 },
 "Warren County Health District (OH)": {
 "OH": 693
@@ -1459,22 +1519,22 @@
 "OR": 2487
 },
 "Washington Ozaukee Public Health (WI)": {
-"WI": 510
+"WI": 518
 },
 "Washtenaw County Health Department": {
 "MI": 1150
 },
 "Waukesha County Environmental Health (WI)": {
-"WI": 693
+"WI": 715
 },
 "Waupaca County Health Services (WI)": {
-"WI": 171
+"WI": 174
 },
 "Waushara County Health Department (WI)": {
-"WI": 41
+"WI": 42
 },
 "Wauwatosa Health Department (WI)": {
-"WI": 168
+"WI": 174
 },
 "Wayne County Public Health Division": {
 "MI": 3629
@@ -1489,7 +1549,7 @@
 "CO": 1230
 },
 "West Allis Health Department (WI)": {
-"WI": 175
+"WI": 176
 },
 "West Milwaukee Health Department (WI)": {
 "WI": 38
@@ -1498,37 +1558,37 @@
 "IL": 252
 },
 "Wichita Falls Environmental Health": {
-"TX": 666
+"TX": 668
 },
 "Williamson County and Cities Health District": {
 "TX": 2062
 },
 "Winnebago County Health Department (WI)": {
-"WI": 406
+"WI": 413
 },
 "Wisconsin DATCP Health Dept": {
-"WI": 814
+"WI": 828
 },
 "Wood County Health Department (WI)": {
 "WI": 208
 },
 "Wood County OH Health Dept": {
-"OH": 301
+"OH": 313
 },
 "Wyandot County OH Health Dept": {
-"OH": 72
+"OH": 73
 },
 "Wyoming Department of Agriculture": {
 "WY": 830
 },
 "Yamhill County OR Health Dept": {
-"OR": 168
+"OR": 180
 },
 "Yavapai County Health Dept": {
-"AZ": 482
+"AZ": 506
 },
 "Yolo County Health Dept": {
-"CA": 1059
+"CA": 1047
 },
 "Yuma County Public Health Services District (AZ)": {
 "AZ": 751
