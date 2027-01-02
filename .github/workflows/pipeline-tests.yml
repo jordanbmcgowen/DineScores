@@ -12,6 +12,8 @@ on:
       - 'functions/**'
       - 'scripts/**'
       - 'tests/**'
+      - 'CLAUDE.md'
+      - 'docs/guide/**'
       - '.github/workflows/pipeline-tests.yml'
 
 permissions:
