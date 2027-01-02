@@ -18,7 +18,7 @@ an e-mail the site sends.
   and `view_report` (with `via`), `open_stack`, `sort_change`,
   `theme_toggle` (plus a `theme` user property), `share`, `directions`,
   `official_record`, `finding_expand`, `select_inspection` (with `via` and
-  `latest`), `follow_open`, `follow_restaurant`, and `contact_submit` (its `topic` only, from the contact form's
+  `latest`), `follow_open`, `follow_restaurant`, `badge_open`, `badge_download`, `badge_embed_copy` (the restaurant page's badge kit) and `contact_submit` (its `topic` only, from the contact form's
   script). The restaurant, city and state pages
   send events too, from links marked with `evAttrs` (`functions/_lib/seo.js`;
   one click listener in `withAnalytics`'s tag): `open_map` (via `header`,
